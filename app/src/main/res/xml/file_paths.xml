@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- files handed to other apps through the share sheet (exchange log) -->
+<paths>
+    <cache-path name="share" path="share/" />
+    <cache-path name="update" path="update/" />
+</paths>

@@ -1,0 +1,29 @@
+# build
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# local research dumps (third-party files, see README for sources)
+research/
+
+# 3D source model and render scratch files (the rendered frames in assets/car are published)
+render/*
+!render/render_turntable.py
+!render/plate_sg5.png
+
+# Kotlin compiler caches
+.kotlin/
+
+# agent plans and notes, not for the public repo
+docs/superpowers/
+
+# Signing keys and credentials
+*.jks
+*.keystore
+key.properties

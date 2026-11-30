@@ -1,0 +1,24 @@
+# Build image for Subidash Light on AGP 9.2 (JDK 17, Gradle 9.4.1 via the wrapper, Build Tools 36.0.0, Platform 37.1 for compileSdk 37.1)
+FROM eclipse-temurin:17-jdk
+
+ENV ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    GRADLE_USER_HOME=/gradle
+ENV PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
+
+RUN apt-get update && apt-get install -y --no-install-recommends unzip wget dos2unix && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p $ANDROID_HOME/cmdline-tools \
+ && wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/t.zip \
+ && unzip -q /tmp/t.zip -d $ANDROID_HOME/cmdline-tools && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
+ && rm /tmp/t.zip \
+ && yes | sdkmanager --licenses > /dev/null
+
+# What this sdkmanager offers for API 35..39 goes to the build log
+RUN sdkmanager --list 2>/dev/null | grep -E "platforms;android-3[5-9]" || true
+# compileSdk 37.1 (Compose 1.13 asks for it): the platform 37.1, as «platforms;android-36.1» is named for API 36.1
+RUN sdkmanager "platforms;android-37.1" > /dev/null
+RUN sdkmanager "build-tools;36.0.0" "platform-tools" > /dev/null
+
+WORKDIR /src
+# The project is mounted at /src; the output lands in app/build/outputs/apk/release/
+CMD ["bash", "-c", "dos2unix -q gradlew && chmod +x gradlew && ./gradlew --no-daemon assembleRelease -PnoSplits $GRADLE_ARGS"]

@@ -1,0 +1,22 @@
+{
+ "ino_sha256": "784a4c8120023e997444b19560dfdf3efc7fcb63fdd00f6b00ac5303e0de3c4c",
+ "core": "arduino:avr@1.8.6",
+ "files": {
+  "nano": {
+   "sha256": "14433ea11de2863c18850fed495bf07c2462b16c11fe652ecb78f2d1c0142a27",
+   "bytes": 19504
+  },
+  "uno": {
+   "sha256": "ee70773fdec45b2dede874d06574a4b1d764d63e114024982b5929afb3fcb5e1",
+   "bytes": 19502
+  },
+  "32u4": {
+   "sha256": "04b4c2f0c164ef6b2d609c6057a750b90173e4ed416f8b2028a641e5d0802893",
+   "bytes": 21996
+  },
+  "mega": {
+   "sha256": "388c50da070c31ac40bdb5e7bc691381fa14532bb81e067c136be560499843e7",
+   "bytes": 21324
+  }
+ }
+}

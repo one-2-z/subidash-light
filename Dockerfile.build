@@ -1,0 +1,19 @@
+# Build image for CarPulse (AGP 8.5.2, Gradle 8.9, Kotlin 2.0.20, compileSdk 34, JDK 17)
+FROM eclipse-temurin:17-jdk
+
+ENV ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    GRADLE_USER_HOME=/gradle
+ENV PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
+
+RUN apt-get update && apt-get install -y --no-install-recommends unzip wget dos2unix && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p $ANDROID_HOME/cmdline-tools \
+ && wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/t.zip \
+ && unzip -q /tmp/t.zip -d $ANDROID_HOME/cmdline-tools && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
+ && rm /tmp/t.zip \
+ && yes | sdkmanager --licenses > /dev/null \
+ && sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+
+WORKDIR /src
+# The project is mounted at /src; the output lands in app/build/outputs/apk/release/
+CMD ["bash", "-c", "dos2unix -q gradlew && chmod +x gradlew && ./gradlew --no-daemon assembleRelease -PnoSplits $GRADLE_ARGS"]

@@ -8,7 +8,7 @@
  * Add Advanced Google service: Drive API (v3).
  */
 var ROOT_FOLDER_NAME = 'SubiDash Light logs';
-var MAX_BASE64_CHARS = 512 * 1024;
+var MAX_BASE64_CHARS = 5 * 1024 * 1024;
 var MAX_FILES_PER_BUCKET = 20;
 var MAX_VERIFIED_PER_DAY = 200;
 var MAX_OTHER_PER_DAY = 100;

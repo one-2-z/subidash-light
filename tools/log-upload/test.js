@@ -205,7 +205,7 @@ const tests = {
     const w = world();
     assert.strictEqual(w.post('ABCD2345', KEY_A, 'AAAA'), 'not gzip');
     assert.strictEqual(w.post('ABCD2345', KEY_A, ''), 'bad size');
-    assert.strictEqual(w.post('ABCD2345', KEY_A, 'A'.repeat(512 * 1024 + 1)), 'bad size');
+    assert.strictEqual(w.post('ABCD2345', KEY_A, 'A'.repeat(5 * 1024 * 1024 + 1)), 'bad size');
     assert.deepStrictEqual(w.driveRoot.dirs, []);
     assert.strictEqual(w.props.day, undefined, 'nothing counted');
   },

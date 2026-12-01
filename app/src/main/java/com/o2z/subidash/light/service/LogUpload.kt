@@ -24,7 +24,8 @@ object LogUpload {
     /** Off until the person turns it on. */
     const val DEFAULT_ENABLED = false
     /** The receiver refuses a body above this. */
-    const val MAX_BODY = 512 * 1024
+    /** The receiver refuses a body above this (tools/log-upload/Code.gs: MAX_BASE64_CHARS, 5 MB since 0.52). */
+    const val MAX_BODY = 5 * 1024 * 1024
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
     private const val PER_DAY = 5

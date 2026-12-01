@@ -522,10 +522,7 @@ fun App() {
     ) {
         // Split screen next to the navigator: switch to the compact driver layout instead of squeezing.
         // Narrow: split screen next to the navigator on the head unit, or a phone held upright.
-        // A phone lying on its side gets the full layout (the head-unit one, scaled): only a narrow window of a head unit,
-        // or a phone held upright, takes the compact panel. The width alone decided before, and a phone's landscape is about 900 dp.
-        val narrowWindow = maxWidth < 900.dp && (isPhone(ctx).not() || maxHeight > maxWidth)
-        if (narrowWindow) {
+        if (maxWidth < 900.dp) {
             var menu by remember { mutableStateOf(false) }
             val phone = isPhone(ctx)
             // the driver's panel first, whatever was open in the wide layout; a screen only when asked for from the menu

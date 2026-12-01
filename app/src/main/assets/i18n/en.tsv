@@ -5755,3 +5755,7 @@ ATF, ОЖ, масло, муфта полного привода и блокир�
 Свой эквалайзер и эффекты	Own equalizer and effects
 Выключите, чтобы звук обрабатывал штатный эквалайзер магнитолы, а не приложение	Turn off to let the head unit's own equalizer shape the sound instead of the app
 Свой эквалайзер выключен: приложение ничего не добавляет к звуку, им управляет штатный эквалайзер магнитолы.	The own equalizer is off: the app adds nothing to the sound, the head unit's own equalizer is in charge.
+Эквалайзер	Equalizer
+Включён: эквалайзер приложения. Выключен: системный	On: the app's equalizer. Off: the system one
+Фон: цвет схемы	Background: palette colour
+Фон: по умолчанию	Background: default

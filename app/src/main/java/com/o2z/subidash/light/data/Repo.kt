@@ -702,6 +702,13 @@ class Settings(ctx: Context) {
     fun board(key: String) = p.getString(key, "")!!
     fun setBoard(key: String, v: String) { p.edit().putString(key, v).apply(); Repo.boardFlow(key).value = v }
 
+    /**
+     * The background of a dial or the player card: "" (the default, as it always was) or "palette" (the colour of the
+     * chosen palette). Kept per card id, so the layout string keeps its format and old layouts read the same.
+     */
+    fun plateOf(id: String): String = p.getString("plate_$id", "")!!
+    fun setPlate(id: String, v: String) { p.edit().putString("plate_$id", v).apply(); Repo.plateTick.value++ }
+
     /** A plain text setting by its key: the own presets and each board's layout before a preset (see PresetStore). */
     fun text(key: String): String = p.getString(key, "")!!
     fun setText(key: String, v: String) = p.edit().putString(key, v).apply()
@@ -931,6 +938,8 @@ object Repo {
     }
     /** tachometer style id to speedometer style id */
     val dialStyles = MutableStateFlow("neon" to "neon")
+    /** Bumped when a card's background changes, so the cards that show it draw again. */
+    val plateTick = MutableStateFlow(0)
     val clusterSize = MutableStateFlow(1)
     val keepScreenOn = MutableStateFlow(true)
     /** Counts the times the Fast Poll switch was turned on: «try once more» for what the running service has learnt against the stream. */

@@ -532,9 +532,11 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         }
     }
     fun openMedia() { Repo.openScreen.value = System.nanoTime() to "Media" }
+    // the player's background without a picture: the old dark gradient, or the chosen palette's card colour (its card of «Мой экран» and the home cluster)
+    val plateBg = if (com.o2z.subidash.light.data.Repo.settings.plateOf("player") == "palette") Brush.verticalGradient(listOf(C.CardHi, C.Card))
+        else Brush.verticalGradient(listOf(Color(0xFF262B3B), Color(0xFF12141B)))
     BoxWithConstraints(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(corner))
-            .background(Brush.verticalGradient(listOf(Color(0xFF262B3B), Color(0xFF12141B)))),
+        Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(plateBg),
     ) {
         val mw = maxWidth
         val mh = maxHeight

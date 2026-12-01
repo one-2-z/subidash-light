@@ -91,15 +91,17 @@ private val TextDim = Color(0xFF9AA4B4)
 
 @Composable
 fun GaugePanel(id: String, m: Modifier) {
+    // the card's own background: the old dark plate, or the colour of the chosen palette (Панели → Фон)
+    val plate = if (com.o2z.subidash.light.data.Repo.settings.plateOf(id) == "palette") C.Card else PlateCol
     when (id) {
         "gforce" -> if (panelOffered(id)) GForceCard(m) else NoSensor("G-сила", m)
-        "p_tacho_blue" -> TachoPanel(TachoLook.BLUE, m)
-        "p_tacho_orange" -> TachoPanel(TachoLook.ORANGE, m)
-        "p_tacho_teal" -> TachoPanel(TachoLook.TEAL, m)
-        "p_turbo" -> if (panelOffered(id)) TurboPanel(m) else Note("Турбо-панель", "Покажется, когда турбина будет известна: на этой машине наддува пока нет", m)
-        "p_tilt" -> if (panelOffered(id)) TiltPanel(m) else NoSensor("Крен и тангаж", m)
-        "p_gradar" -> if (panelOffered(id)) RadarPanel(m) else NoSensor("G-радар", m)
-        "p_web" -> WebPanel(m)
+        "p_tacho_blue" -> TachoPanel(TachoLook.BLUE, m, plate)
+        "p_tacho_orange" -> TachoPanel(TachoLook.ORANGE, m, plate)
+        "p_tacho_teal" -> TachoPanel(TachoLook.TEAL, m, plate)
+        "p_turbo" -> if (panelOffered(id)) TurboPanel(m, plate) else Note("Турбо-панель", "Покажется, когда турбина будет известна: на этой машине наддува пока нет", m)
+        "p_tilt" -> if (panelOffered(id)) TiltPanel(m, plate) else NoSensor("Крен и тангаж", m)
+        "p_gradar" -> if (panelOffered(id)) RadarPanel(m, plate) else NoSensor("G-радар", m)
+        "p_web" -> WebPanel(m, plate)
         "p_pid" -> PidShortcut(m)
     }
 }
@@ -132,15 +134,15 @@ private class Pen {
 
 /** The dark plate of a panel in a layer with [static]; [live] on top of it, every frame. In a layer of its own: a frame re-records only this panel. */
 @Composable
-private fun PanelCanvas(m: Modifier, vararg keys: Any?, build: CacheDrawScope.(pen: Pen) -> PanelDraw) {
-    val art = remember(*keys) {
+private fun PanelCanvas(m: Modifier, plate: Color = PlateCol, vararg keys: Any?, build: CacheDrawScope.(pen: Pen) -> PanelDraw) {
+    val art = remember(plate, *keys) {
         Modifier.drawWithCache {
             val pen = Pen()
             val d = build(pen)
             val base = obtainGraphicsLayer().apply {
                 compositingStrategy = CompositingStrategy.Offscreen
                 record {
-                    drawRoundRect(PlateCol, Offset.Zero, size, CornerRadius(minOf(size.width, size.height) * 0.05f))
+                    drawRoundRect(plate, Offset.Zero, size, CornerRadius(minOf(size.width, size.height) * 0.05f))
                     d.static(this)
                 }
             }
@@ -170,7 +172,7 @@ private enum class TachoLook(val arc: List<Color>, val track: Color, val digits:
 }
 
 @Composable
-private fun TachoPanel(look: TachoLook, m: Modifier) {
+private fun TachoPanel(look: TachoLook, m: Modifier, plate: Color = PlateCol) {
     val e = Repo.live.collectAsStateWithLifecycle()
     val trip = Repo.trip.collectAsStateWithLifecycle()
     val engine = Repo.engineProfile.collectAsStateWithLifecycle()
@@ -185,7 +187,7 @@ private fun TachoPanel(look: TachoLook, m: Modifier) {
     val tank = GaugeMath.shownTank(Repo.settings.tankL, Repo.demoOn.collectAsStateWithLifecycle().value)
     val warnCol = C.Orange
     val coolRule = Warn.of("coolant")
-    PanelCanvas(m, look, low, top, red, tank, warnCol) { pen ->
+    PanelCanvas(m, plate, look, low, top, red, tank, warnCol) { pen ->
         val w = size.width
         val h = size.height
         val at = GaugeLayout.tacho(w, h, density)
@@ -283,7 +285,7 @@ private fun TachoPanel(look: TachoLook, m: Modifier) {
 // ---- Турбо ----
 
 @Composable
-private fun TurboPanel(m: Modifier) {
+private fun TurboPanel(m: Modifier, plate: Color = PlateCol) {
     val e = Repo.live.collectAsStateWithLifecycle()
     val trip = Repo.trip.collectAsStateWithLifecycle()
     val (lo, hi) = GaugeMath.boostScale(boostTop)
@@ -296,7 +298,7 @@ private fun TurboPanel(m: Modifier) {
     val km = rememberDigits { trip.value.trip?.distanceKm?.let { "%.1f".format(DistanceUnits.distance(it)) } ?: "—" }
     val warnCol = C.Orange
     val coolRule = Warn.of("coolant")
-    PanelCanvas(m, lo, hi, warnCol) { pen ->
+    PanelCanvas(m, plate, lo, hi, warnCol) { pen ->
         val w = size.width
         val h = size.height
         val at = GaugeLayout.turbo(w, h, density)
@@ -395,7 +397,7 @@ private fun rearCar(k: Float) = Path().apply {
 }
 
 @Composable
-private fun TiltPanel(m: Modifier) {
+private fun TiltPanel(m: Modifier, plate: Color = PlateCol) {
     val motion = Repo.motion.collectAsStateWithLifecycle()
     val e = Repo.live.collectAsStateWithLifecycle()
     val pitch = rememberSmooth(motion.slot { (it.pitchDeg ?: 0f).coerceIn(-GaugeMath.TILT_LIMIT, GaugeMath.TILT_LIMIT) }, 2 * GaugeMath.TILT_LIMIT) { motion.value.pitchDeg != null }
@@ -403,7 +405,7 @@ private fun TiltPanel(m: Modifier) {
     val pText = rememberDigits { motion.value.pitchDeg?.let { if (abs(it) < 0.5f) "0°" else "%+.0f°".format(it) } ?: "—" }
     val rText = rememberDigits { motion.value.rollDeg?.let { if (abs(it) < 0.5f) "0°" else "%+.0f°".format(it) } ?: "—" }
     val speed = rememberDigits { speedDigits(e.value.speedKmh) }
-    PanelCanvas(m, "tilt") { pen ->
+    PanelCanvas(m, plate, "tilt") { pen ->
         val w = size.width
         val h = size.height
         val at = GaugeLayout.tilt(w, h, density)
@@ -469,7 +471,7 @@ private const val RADAR_RINGS = 4
 private const val RADAR_FULL_G = 1.2f
 
 @Composable
-private fun RadarPanel(m: Modifier) {
+private fun RadarPanel(m: Modifier, plate: Color = PlateCol) {
     val motion = Repo.motion.collectAsStateWithLifecycle()
     val e = Repo.live.collectAsStateWithLifecycle()
     val g = rememberDigits {
@@ -479,7 +481,7 @@ private fun RadarPanel(m: Modifier) {
     val speed = rememberDigits { speedDigits(e.value.speedKmh) }
     val sector by motion.slot { GaugeMath.radarSector(it.latG ?: 0f, it.lonG ?: 0f, RADAR_SECTORS) }
     val rings by motion.slot { GaugeMath.radarRings(sqrt((it.latG ?: 0f).let { a -> a * a } + (it.lonG ?: 0f).let { a -> a * a }), RADAR_RINGS, RADAR_FULL_G) }
-    PanelCanvas(m, "radar") { pen ->
+    PanelCanvas(m, plate, "radar") { pen ->
         val w = size.width
         val h = size.height
         val at = GaugeLayout.radar(w, h)
@@ -536,7 +538,7 @@ fun GForceCard(m: Modifier) {
             T("Сбросить MAX", LocalCar.current.secondary, C.Text, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.CardHi)
                 .clickable { Motion.resetMax() }.padding(horizontal = 10.dp, vertical = 6.dp))
         }
-        PanelCanvas(Modifier.weight(1f).fillMaxWidth(), "gforce") { pen ->
+        PanelCanvas(Modifier.weight(1f).fillMaxWidth(), PlateCol, "gforce") { pen ->
             val w = size.width
             val h = size.height
             val at = GaugeLayout.force(w, h)
@@ -581,7 +583,7 @@ private const val G_FULL = 1.2f
 private class Spoke(val text: String, val label: String, val warn: Boolean)
 
 @Composable
-private fun WebPanel(m: Modifier) {
+private fun WebPanel(m: Modifier, plate: Color = PlateCol) {
     val e = Repo.live.collectAsStateWithLifecycle()
     val turbo = Repo.carTurbo.collectAsStateWithLifecycle()
     val ctx = rememberMetricCtx()
@@ -609,7 +611,7 @@ private fun WebPanel(m: Modifier) {
         }
     }
     val warnCol = C.Orange
-    PanelCanvas(m, "web", warnCol) { pen ->
+    PanelCanvas(m, plate, "web", warnCol) { pen ->
         val w = size.width
         val h = size.height
         val at = GaugeLayout.web(w, h, density)

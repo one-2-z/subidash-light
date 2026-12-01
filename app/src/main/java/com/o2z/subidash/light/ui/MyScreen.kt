@@ -56,6 +56,8 @@ fun MyScreen() {
             "Это ваш экран: удерживайте карточку, чтобы настроить его. Или начните с пресета", closable = false)
         BoardScreen(MyEdit, names, ::myRowWeight, leading = { PresetsChip(MyEdit, ::myRowWeight, names) }) { t, m ->
             if (t.id.startsWith("outw_")) { OutputWidget(t.id, m); return@BoardScreen }
+            // the player is a card of its own here too: one per screen (see playerCardOnScreen), the same widget as on the home screen
+            if (t.id == "player") { PlayerCard("home.player", m); return@BoardScreen }
             val info = "home.${t.id}"
             val ind = Metrics.of(t.id, avail)
             if (ind == null) {

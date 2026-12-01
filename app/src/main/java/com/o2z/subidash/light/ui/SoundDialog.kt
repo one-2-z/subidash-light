@@ -28,6 +28,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +76,7 @@ internal fun SoundDialog(onClose: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             // «Готово» stays in sight, the rest scrolls
             Column(Modifier.weight(1f, fill = false).cueScroll(null)) {
-            Toggle("Свой эквалайзер и эффекты", "Выключите, чтобы звук обрабатывал штатный эквалайзер магнитолы, а не приложение", cfg.own) { on -> AudioFx.setOwn(on) }
+            SwitchWithInfo("Эквалайзер", "Включён: эквалайзер приложения. Выключен: системный", cfg.own) { on -> AudioFx.setOwn(on) }
             Spacer(Modifier.height(10.dp))
             if (cfg.own) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -96,7 +100,7 @@ internal fun SoundDialog(onClose: () -> Unit) {
                     Knob("Громкость+", "+%.0f дБ".format(cfg.loud), cfg.loud / 10f, AudioFx.hasLoud) { v -> AudioFx.update { it.copy(loud = v * 10f) } }
                 }
             }
-            } else SettingHint("Свой эквалайзер выключен: приложение ничего не добавляет к звуку, им управляет штатный эквалайзер магнитолы.")
+            }
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (cfg.own) Toggle("Громкость по скорости",
@@ -215,4 +219,31 @@ private fun Toggle(title: String, sub: String, on: Boolean, onChange: (Boolean) 
     Box(Modifier.width(420.dp).clip(RoundedCornerShape(14.dp)).background(C.CardHi.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 4.dp)) {
         SwitchRow(title, sub, on, onChange = onChange)
     }
+}
+
+/**
+ * A switch with its description only behind the «i» (the text is too long for one line on a 7" screen): the row shows the
+ * title and the switch; the description opens in a dialog from the «i» button.
+ */
+@Composable
+private fun SwitchWithInfo(title: String, info: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.width(420.dp).clip(RoundedCornerShape(14.dp)).background(C.CardHi.copy(alpha = 0.7f))
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        T(title, 15.sp, modifier = Modifier.weight(1f))
+        IconTap(Lucide.Info, "Подробнее", { open = true }, tint = C.Sub, iconSize = 20.dp)
+        Spacer(Modifier.width(4.dp))
+        androidx.compose.material3.Switch(on, null, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = C.Purple),
+            modifier = Modifier.tapClickable(role = androidx.compose.ui.semantics.Role.Switch, afterClick = true) { onChange(!on) })
+    }
+    if (open) CarAlertDialog(
+        onDismissRequest = { open = false },
+        containerColor = C.idleFill(C.CardHi),
+        title = { T(title, 18.sp, weight = FontWeight.SemiBold) },
+        text = { T(info, 15.sp) },
+        confirmButton = { androidx.compose.material3.TextButton({ open = false }) { T("Понятно", 15.sp, C.Violet) } },
+    )
 }

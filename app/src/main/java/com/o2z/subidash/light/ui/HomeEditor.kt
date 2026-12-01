@@ -438,6 +438,13 @@ fun BoxScope.TileEditOverlay(edit: BoardEdit, cfg: TileCfg, title: String = "", 
                         Lucide.Plus, cfg.span < edit.board.maxSpan) { edit.resize(cfg.id, 1) }
                 }
                 if (gauge) MenuAction(Lucide.Gauge, "Вид прибора", if (cfg.style.isEmpty()) C.Text else C.Violet) { menu = false; picking = true }
+                // the background of a dial or the player: the old dark one, or the colour of the chosen palette
+                if (gauge || cfg.id == "player" || cfg.id in com.o2z.subidash.light.data.GAUGE_PANELS) {
+                    val plated = com.o2z.subidash.light.data.Repo.settings.plateOf(cfg.id) == "palette"
+                    MenuAction(Lucide.Palette, if (plated) "Фон: цвет схемы" else "Фон: по умолчанию", C.Violet) {
+                        com.o2z.subidash.light.data.Repo.settings.setPlate(cfg.id, if (plated) "" else "palette"); menu = false
+                    }
+                }
                 if (map) MenuAction(Lucide.Palette, "Вид карты", C.Violet) { menu = false; picking = true }
                 if (slot) MenuAction(Lucide.ListChecks, "Что показывает", C.Violet) { menu = false; picking = true }
                 if (own) MenuAction(Lucide.Palette, "Настроить вид", C.Violet) { menu = false; picking = true }

@@ -93,7 +93,18 @@ object SsmTrace {
         write(line)
     }
 
-    fun log(dir: String, b: ByteArray, len: Int = b.size) = log("$dir ${b.copyOf(len).toHex(" ")}")
+    fun log(dir: String, b: ByteArray, len: Int = b.size) = log("$dir ${hexHead(b.copyOf(len), LINE_BYTES)}")
+
+    /**
+     * At most [max] bytes as hex, then how many more. A head unit's own USB chip taken for the cable gave about a megabyte
+     * of zeros per request, and each «timeout, got N bytes» line held all of it: 12 MB of log and an OutOfMemoryError
+     * building one line.
+     */
+    fun hexHead(b: ByteArray, max: Int = LINE_BYTES): String =
+        if (b.size <= max) b.toHex(" ") else b.copyOf(max).toHex(" ") + " … (+${b.size - max} bytes)"
+
+    /** The longest frame (A8 with 64 addresses and its echo) is under 500 bytes. */
+    const val LINE_BYTES = 512
 
     /** The last [n] polling lines copied into the main log: what the ECU was asked just before it fell silent. */
     @Synchronized
@@ -119,7 +130,7 @@ object SsmTrace {
     /** The first line of a report: the build and the unit. */
     fun sysLine(ctx: Context): String {
         val ver = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
-        return "CarPulse $ver, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}"
+        return "SubiDash Light $ver, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}"
     }
 
     /** The recent exchange as it goes into the report. */

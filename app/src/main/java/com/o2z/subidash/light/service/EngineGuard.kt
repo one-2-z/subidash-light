@@ -27,7 +27,10 @@ data class GuardState(
     /** Oil temperature: read from the ECU, or estimated from the coolant and running time. */
     val oilC: Float? = null,
     val oilEstimated: Boolean = true,
-    /** Engine still cold (coolant under 80 °C, where the EJ ends its warm-up enrichment): keep the revs down. */
+    /**
+     * Engine still cold (coolant under 80 °C, where the EJ ends its warm-up enrichment, or a colder thermostat's own
+     * line; once warm this drive a dip under it doesn't count, nor does it with the oil warm: see [WarmLatch]).
+     */
     val cold: Boolean = false,
     val turbo: Boolean = false,
     /** A turbo car by what the ECU says (ROM, wastegate, boost seen), whether or not the turbo timer is on. */
@@ -35,8 +38,10 @@ data class GuardState(
     /** Turbo heat 0…100 and, at idle after a hard drive, the seconds left before switching off. */
     val heat: Float = 0f,
     val cooldownSec: Int = 0,
-    /** Minutes the last cold start took to reach 80 °C coolant. */
+    /** Minutes the last cold start took to reach the warm line (80 °C coolant on the stock thermostat). */
     val warmupMin: Float? = null,
+    /** The coolant the engine counts as warm from, °C: 80, or lower with a colder thermostat (Warmup.warmC). */
+    val warmC: Int = 80,
     val thermostat: String = "",
     val coolantMax: Int? = null,
     val atfMax: Int? = null,
@@ -131,6 +136,10 @@ class EngineGuard {
     private var movingMsSinceCold = 0L
     private var warmupMin: Float? = null
     private var thermostatWarned = false
+    /** Warm once this drive: a winter highway's dip under the warm line is no cold engine. */
+    private val warmLatch = WarmLatch()
+    /** The engine turned at the last sample (and it was in the same session): the next running one is no start. */
+    private var wasRunning = false
     private var maintenanceChecked = 0L
     private var features = -1
     private var custom = -1
@@ -337,6 +346,7 @@ class EngineGuard {
         oilEst = null; mafAvg = 0f; heat = 0f; cooldownAnnounced = false; turboSeen = false; boostMs = 0L
         iamStart = null; iamLogged = false; coldStartMs = 0L; movingMsSinceCold = 0L; warmupMin = null
         thermostatWarned = false; engineOnSince = 0L; lastMs = 0L; romIdSeen = null
+        warmLatch.reset(); wasRunning = false
         analyzer?.reset()
     }
 
@@ -360,7 +370,7 @@ class EngineGuard {
         // A long pause in the samples is a key-off: the ECU just goes dark and no sample with the engine stopped comes, so
         // the oil estimate and the warm-up clock of the last drive must not carry over to a cold start (owner's SG,
         // 2026-11-18: 87° of oil after a long stand, falling slowly towards the cold coolant).
-        if (newSession(lastMs, now)) { oilEst = null; engineOnSince = 0L; coldStartMs = 0L; movingMsSinceCold = 0L }
+        if (newSession(lastMs, now)) { oilEst = null; engineOnSince = 0L; coldStartMs = 0L; movingMsSinceCold = 0L; wasRunning = false }
         val dt = if (lastMs == 0L) 0f else ((now - lastMs) / 1000f).coerceIn(0f, 2f)
         lastMs = now
         val rpm = e.rpm ?: 0
@@ -466,9 +476,13 @@ class EngineGuard {
             // the driver's correction only on what is shown and judged: the estimate itself keeps its own course
             oilEstimate((o + (target - o) * (dt / 300f).coerceAtMost(1f)).also { oilEst = it }, s.oilCorrection)
         } else null
-        // warm by the coolant, as the ECU sees it: every EJ ends its warm-up enrichment at 80°. But a run on the motorway can hold
-        // the coolant at 79° with the radiator blown through while the oil is 90°: oil from 75° is warm (owner, 2026-11-28)
-        val cold = running && c != null && c < 80 && (oil ?: 0f) < OIL_WARM_C
+        // warm by the coolant, as the ECU sees it: every EJ ends its warm-up enrichment at 80° (a colder thermostat: a few
+        // degrees under its stamp). Once warm this drive, the radiator's dip under it on a winter highway is no cold
+        // engine, and the oil at 75° by a sensor (80° by the estimate, with the coolant near the line) is warm too
+        val thermo = s.carMods.thermostat
+        val warmC = Warmup.warmC(thermo)
+        val cold = warmLatch.cold(running, c, oil, oilEcu == null, warmC, engineStart = running && !wasRunning)
+        wasRunning = running
         boxAlarms(now, running, rpm, oil, e.gaugeKpa, dt)
 
         // --- thermostat: warm-up time from a cold start
@@ -478,10 +492,10 @@ class EngineGuard {
             }
             if (coldStartMs != 0L) {
                 if (speed > 30) movingMsSinceCold += (dt * 1000).toLong()
-                if (c >= 80) {
+                if (c >= warmC) {
                     warmupMin = (now - coldStartMs) / 60_000f
                     coldStartMs = 0L
-                } else if (fCool && movingMsSinceCold > 20 * 60_000L && c < 72 && !thermostatWarned) {
+                } else if (fCool && movingMsSinceCold > 20 * 60_000L && c < Warmup.stuckOpenC(thermo) && !thermostatWarned) {
                     thermostatWarned = true
                     Alerts.raise("thermostat", "Мотор не прогревается: 20 минут в движении, а ОЖ всего $c°. Похоже, термостат открыт", Alerts.Level.WARN, 6 * 3600_000L)
                 }
@@ -494,7 +508,7 @@ class EngineGuard {
         // a rule failing must not cost the guard's own update below
         if (rules) runCatching {
             analyzer?.process(RuleInput(e, tFresh, now, skippedMerged, iam = if (fKnock) iam else null, fbkc = if (fKnock) fbkc else null, flkc = if (fKnock) flkc else null,
-                iamInitial = romIam.initial, iamBoostCut = romIam.boostCut, oilC = oil, turbo = turboCar, targetBoostKpa = target, sportEcu = sport, box = boxInput(),
+                iamInitial = romIam.initial, iamBoostCut = romIam.boostCut, oilC = oil, turbo = turboCar, targetBoostKpa = target, sportEcu = sport, box = boxInput(), cold = cold,
                 targetAfr = roles["afrTarget"]?.let { p -> v("afrTarget")?.let { afrOf(it, p.units) } }, mods = s.carMods,
                 boostNormCar = if (otherState == com.o2z.subidash.light.data.TurboState.TURBO) s.otherTurbo.car else null,
                 fanLow = v("fan1")?.let { it >= 0.5f }, fan = listOf("fan1", "fan2", "fan3").mapNotNull { v(it) }.takeIf { it.isNotEmpty() }?.any { it >= 0.5f } ?: v("fanPct")?.let { it > 5f },
@@ -518,10 +532,10 @@ class EngineGuard {
             iam = iam, iamStart = iamStart, fbkc = fbkc, flkc = flkc, targetBoostKpa = target,
             learnedDeg = v("learned")?.takeIf { it in -20f..30f },
             oilC = oil, oilEstimated = oilEcu == null, cold = cold, turbo = turbo, turboCar = turboCar, heat = heat, cooldownSec = cooldown,
-            warmupMin = warmupMin ?: g.warmupMin,
+            warmupMin = warmupMin ?: g.warmupMin, warmC = warmC,
             thermostat = when {
                 coldStartMs != 0L -> "прогрев: ${(now - coldStartMs) / 60_000} мин, ОЖ ${c ?: "—"}°"
-                warmupMin != null -> "последний прогрев до 80°: %.0f мин".format(warmupMin)
+                warmupMin != null -> "последний прогрев до %d°: %.0f мин".format(warmC, warmupMin)
                 else -> ""
             },
             coolantMax = maxOf(g.coolantMax ?: Int.MIN_VALUE, c ?: Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
@@ -542,6 +556,12 @@ class EngineGuard {
         val fbkc = roles["fbkc"]?.takeIf { !it.desc.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE) }
         return fbkc to fastMap(roles)
     }
+
+    /**
+     * What of this ROM's own values moves with the pedal and is asked every round of a cable that takes one address per
+     * request, not in turn with the rest (see SlowPoll): the knock correction, the manifold pressure, the AFR target.
+     */
+    fun pedalRoles(): List<RrParam> = listOfNotNull(roles["fbkc"], fastMap(roles), roles["afrTarget"]).distinct()
 
     /** Min / max of every home card value over the trip (like BtSSM), only while the engine runs. */
     private fun updateRange(e: EcuSnapshot, t: TcuSnapshot?) {

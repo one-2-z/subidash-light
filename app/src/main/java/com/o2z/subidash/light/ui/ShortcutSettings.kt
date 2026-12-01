@@ -52,7 +52,11 @@ fun ShortcutSettings() {
     val ctx = LocalContext.current
     val items by Shortcuts.list.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Shortcut?>(null) }
-    val apps = remember { Shortcuts.installedApps(ctx) }
+    // «Штатный лаунчер» first, when the unit has one: a button that does what the same button in the apps list does
+    val apps = remember {
+        val stock = if (stockLauncher(ctx) != null) listOf(InstalledApp("Штатный лаунчер", Shortcuts.STOCK_LAUNCHER, null)) else emptyList()
+        stock + Shortcuts.installedApps(ctx)
+    }
 
     SettingHint("Появляются в боковой панели и внизу компактного режима. «Рядом» — открыть в половине экрана рядом с приборами.")
     Spacer(Modifier.height(8.dp))
@@ -141,7 +145,11 @@ private fun ShortcutEditor(initial: Shortcut, apps: List<InstalledApp>, onSave: 
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                             .background(if (a.pkg == pkg) C.Purple.copy(alpha = 0.25f) else androidx.compose.ui.graphics.Color.Transparent)
-                            .clickable { pkg = a.pkg; if (label.isBlank()) label = a.label }
+                            .clickable {
+                                pkg = a.pkg; if (label.isBlank()) label = a.label
+                                // the launcher opens full screen, whatever «рядом» says; a grid icon fits it
+                                if (a.pkg == Shortcuts.STOCK_LAUNCHER) { split = false; if (icon == "app") icon = "grid" }
+                            }
                             .padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -212,7 +220,7 @@ private fun SplitServiceRow() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             T("«Рядом» без root: " + if (on) "включено" else "выключено", 13.sp, if (on) C.Green else C.Orange)
-            SettingHint("Служба специальных возможностей «Subidash Light: разделение экрана» только включает и выключает " +
+            SettingHint("Служба специальных возможностей «SubiDash Light: разделение экрана» только включает и выключает " +
                 "разделение экрана. Приборы встают в одну половину, приложение — в другую.")
         }
         if (!on) {

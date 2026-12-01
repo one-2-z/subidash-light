@@ -44,7 +44,7 @@ object RunTrail {
                 if (f.isFile) previous(f.readText(), f.lastModified(), now)?.let { SsmTrace.log(it, keep = true) }
             }
         }
-        note("process start: CarPulse $version, pid ${android.os.Process.myPid()}")
+        note("process start: SubiDash Light $version, pid ${android.os.Process.myPid()}")
         // who brought the process up (a foreground service, a receiver, the activity) and whether we are the home app,
         // which Android starts again at once after a death: «closes and opens again as if from scratch»
         io.execute {

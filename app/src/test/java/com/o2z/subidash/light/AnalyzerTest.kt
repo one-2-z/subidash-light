@@ -594,7 +594,7 @@ class AnalyzerTest {
         r.a.onStatus = { st = it }
         r.feed(60) { RuleInput(warmIdle(it).copy(coolantC = 70)) }
         val bad = st!!.checks.filter { !it.ok }.map { it.label }
-        assertTrue(bad.contains("ОЖ не ниже 80°"))
+        assertTrue(bad.contains("ОЖ прогрета"))
         assertTrue(bad.contains("Мотор работает 5 минут"))
         assertFalse(bad.contains("Дроссель закрыт"))
     }

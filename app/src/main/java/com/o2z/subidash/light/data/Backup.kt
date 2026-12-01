@@ -74,7 +74,7 @@ object Backup {
         }
         if (!File(tmp, "databases/$DB").isFile) {
             tmp.deleteRecursively()
-            return "Это не резервная копия CarPulse"
+            return "Это не резервная копия SubiDash Light"
         }
         // stop everything that writes, then swap the files and start over
         ctx.stopService(Intent(ctx, com.o2z.subidash.light.service.EcuService::class.java))

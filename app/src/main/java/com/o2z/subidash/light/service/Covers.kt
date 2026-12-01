@@ -130,7 +130,7 @@ object Covers {
     private fun norm(s: String) = s.lowercase().replace('ё', 'е').replace(Regex("[^\\p{L}\\p{N}]"), "")
 
     private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        setRequestProperty("User-Agent", "CarPulse/0.9 (github.com/o2z/subidash)")
+        setRequestProperty("User-Agent", "SubiDashLight/0.9 (github.com/one-2-z/subidash-light)")
         connectTimeout = 4000; readTimeout = 6000
         if (responseCode != 200) { disconnect(); error("HTTP $responseCode") }
     }

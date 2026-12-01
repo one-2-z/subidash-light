@@ -185,7 +185,7 @@ class Settings(ctx: Context) {
 
     /** Screens a sideways swipe goes through, in order (Screen names); empty: no carousel. */
     var carousel: List<String>
-        get() = p.getString("carousel", "")!!.split(',').filter { it.isNotBlank() }
+        get() = p.getString("carousel", "")!!.split(',').filter { it.isNotBlank() && it != "Video" } // «Видео» is gone: an old list loses it
         set(v) { p.edit().putString("carousel", v.joinToString(",")).apply(); Repo.carousel.value = v }
 
     /** Cells the free layout snaps cards to: "10x6", "8x5", "12x8" or "" (half-percent steps). */
@@ -499,6 +499,16 @@ class Settings(ctx: Context) {
     var boxUsbIds: String
         get() = str("boxUsbIds", "")
         set(v) = putStr("boxUsbIds", v)
+
+    /** Last automatic look for a newer release (see Updater.checkDaily). */
+    var lastUpdateCheckMs: Long
+        get() = p.getLong("updCheck", 0L)
+        set(v) = p.edit().putLong("updCheck", v).apply()
+
+    /** Look for a newer release by itself once a day and say so in a banner: off until the person turns it on. */
+    var updateAuto: Boolean
+        get() = p.getBoolean("updateAuto", false)
+        set(v) = p.edit().putBoolean("updateAuto", v).apply()
 
     /** Sending the exchange log to the developer: off until the person turns it on (see LogUpload). */
     var logUploadEnabled: Boolean

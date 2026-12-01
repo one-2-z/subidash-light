@@ -319,6 +319,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         com.o2z.subidash.light.ui.SplitScreen.on.value = android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode
         com.o2z.subidash.light.service.WakeWatch.appOnScreen = true
+        // an update's confirmation that came while the app was in the background is shown now
+        com.o2z.subidash.light.data.Updater.onAppResumed(this)
     }
 
     override fun onPause() {

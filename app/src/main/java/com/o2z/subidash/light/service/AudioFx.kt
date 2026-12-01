@@ -22,6 +22,8 @@ import kotlin.math.min
  */
 object AudioFx {
     data class Cfg(
+        /** The app's own equalizer and effects on the player; off: none is put on it, the head unit's own equalizer does the sound. */
+        val own: Boolean = true,
         val preset: String = "Дорога",
         /** Band gains in dB, as many as the unit's equalizer has. */
         val bands: List<Float> = emptyList(),
@@ -73,6 +75,7 @@ object AudioFx {
             val o = JSONObject(s)
             val b = o.optJSONArray("bands")
             cfg.value = Cfg(
+                own = o.optBoolean("own", true),
                 preset = o.optString("preset", "Дорога"),
                 bands = if (b == null) emptyList() else List(b.length()) { b.getDouble(it).toFloat() },
                 bass = o.optDouble("bass", 0.3).toFloat(), surround = o.optDouble("surround", 0.0).toFloat(),
@@ -86,16 +89,20 @@ object AudioFx {
     private fun save() {
         val c = cfg.value
         appCtx?.getSharedPreferences("music", Context.MODE_PRIVATE)?.edit()?.putString("fx", JSONObject().apply {
-            put("preset", c.preset); put("bands", JSONArray(c.bands)); put("bass", c.bass.toDouble())
+            put("own", c.own); put("preset", c.preset); put("bands", JSONArray(c.bands)); put("bass", c.bass.toDouble())
             put("surround", c.surround.toDouble()); put("loud", c.loud.toDouble())
             put("speedVolume", c.speedVolume); put("fadeIn", c.fadeIn); put("strip", c.vis); put("ring", c.ring)
         }.toString())?.apply()
     }
 
-    /** Puts the effects on the player's audio [session]. */
+    /** The player's audio session last given to [attach]: the effects go back on it when «own» is switched on again. */
+    @Volatile private var lastSession = 0
+
+    /** Puts the effects on the player's audio [session], unless the app's own equalizer is switched off. */
     fun attach(session: Int) {
+        lastSession = session
         release()
-        if (session <= 0) return
+        if (session <= 0 || !cfg.value.own) return
         eq = runCatching { Equalizer(0, session) }.getOrNull()
         bassFx = runCatching { BassBoost(0, session) }.getOrNull()?.takeIf { it.strengthSupported }
         surroundFx = runCatching { Virtualizer(0, session) }.getOrNull()?.takeIf { it.strengthSupported }
@@ -137,7 +144,13 @@ object AudioFx {
         cfg.value = cfg.value.copy(preset = "Свой", bands = b); apply(); save()
     }
     fun update(block: (Cfg) -> Cfg) { cfg.value = block(cfg.value); apply(); save() }
-    fun reset() { cfg.value = Cfg(bands = presetBands("Дорога")); apply(); save() }
+    fun reset() { cfg.value = Cfg(own = cfg.value.own, bands = presetBands("Дорога")); apply(); save() }
+
+    /** The app's own equalizer and effects on or off. Off: they are taken off the player, the unit's system sound is all there is. */
+    fun setOwn(on: Boolean) {
+        cfg.value = cfg.value.copy(own = on); save()
+        if (on) attach(lastSession) else release()
+    }
 
     val hasEq get() = eq != null
     val hasBass get() = bassFx != null

@@ -1010,7 +1010,7 @@ FLKC (обучение)	FLKC (learning)
 Верхняя панель	Top bar
 Нижняя панель	Bottom bar
 Главный экран магнитолы	Head unit home screen
-Открывать CarPulse кнопкой «Домой» вместо штатного лаунчера	Open CarPulse with the Home button instead of the stock launcher
+Открывать SubiDash Light кнопкой «Домой» вместо штатного лаунчера	Open SubiDash Light with the Home button instead of the stock launcher
 Мини-карта открывает	Mini-map opens
 Приложение, которое запускается по нажатию на мини-карту	The app launched by a tap on the mini-map
 Автомобиль и ЭБУ	Car and ECU
@@ -1055,7 +1055,7 @@ FLKC (обучение)	FLKC (learning)
 Показывать приборы сразу после включения	Show the gauges right after power-up
 Для автооткрытия Android требует разрешение «Поверх других приложений».	For auto-open Android requires the “Display over other apps” permission.
 Разрешить	Allow
-Если после сна магнитолы приложение не запускается само: в настройках магнитолы «Батарея» → «Управление автозапуском» включите для CarPulse «автозапуск» и «вторичный запуск», а «Закрыть приложение после блокировки экрана» выключите. Самый надёжный вариант — включить выше «Главный экран магнитолы»: после сна магнитола всегда открывает главный экран.	If the app doesn't start by itself after the head unit sleeps: in the head unit settings, “Battery” → “Autostart management”, turn on “autostart” and “secondary start” for CarPulse, and turn off “Close app after screen lock”. Most reliable: turn on “Head unit home screen” above: after sleep the head unit always opens the home screen.
+Если после сна магнитолы приложение не запускается само: в настройках магнитолы «Батарея» → «Управление автозапуском» включите для SubiDash Light «автозапуск» и «вторичный запуск», а «Закрыть приложение после блокировки экрана» выключите. Самый надёжный вариант — включить выше «Главный экран магнитолы»: после сна магнитола всегда открывает главный экран.	If the app doesn't start by itself after the head unit sleeps: in the head unit settings, “Battery” → “Autostart management”, turn on “autostart” and “secondary start” for SubiDash Light, and turn off “Close app after screen lock”. Most reliable: turn on “Head unit home screen” above: after sleep the head unit always opens the home screen.
 Система может останавливать приложение в фоне для экономии батареи (актуально для телефонов).	The system may stop the app in the background to save battery (relevant for phones).
 Не ограничивать	Don't restrict
 Картинка номера загружена	Plate picture loaded
@@ -2141,7 +2141,7 @@ Bluetooth · телефон	Bluetooth · phone
 Яндекс Музыка, VK, YouTube Music…	Yandex Music, VK, YouTube Music…
 Нажмите ▶, чтобы открыть {}	Tap ▶ to open {}
 Плееры	Players
-Чтобы видеть трек и управлять {} отсюда, нажмите и разрешите CarPulse доступ к уведомлениям	To see the track and control {} from here, tap and allow CarPulse notification access
+Чтобы видеть трек и управлять {} отсюда, нажмите и разрешите SubiDash Light доступ к уведомлениям	To see the track and control {} from here, tap and allow SubiDash Light notification access
 Плееров не нашёл: установите Яндекс Музыку, VK Музыку или другой	No players found: install Yandex Music, VK Music or another
 Видео из приложений здесь не показывается: «Открыть» выводит само приложение.	Video from apps isn't shown here: “Open” brings up the app itself.
 Вейпорвейв	Vaporwave
@@ -2821,7 +2821,7 @@ ROM {}: доступно {} (база RomRaider). Отметьте, что см�
 Голосовая фраза (необязательно)	Voice phrase (optional)
 Открывать рядом с приборами	Open beside the gauges
 «Рядом» без root: {}	“Beside” without root: {}
-Служба специальных возможностей «CarPulse: разделение экрана» только включает и выключает разделение экрана. Приборы встают в одну половину, приложение — в другую.	The “CarPulse: split screen” accessibility service only turns split screen on and off. The gauges go in one half, the app in the other.
+Служба специальных возможностей «SubiDash Light: разделение экрана» только включает и выключает разделение экрана. Приборы встают в одну половину, приложение — в другую.	The “SubiDash Light: split screen” accessibility service only turns split screen on and off. The gauges go in one half, the app in the other.
 Демо-режим: пример, не ваша машина	Demo mode: an example, not your car
 Нужна связь с ЭБУ по SSM: включите зажигание и подключите кабель	An SSM link with the ECU is needed: turn on the ignition and connect the cable
 Читаю из ЭБУ…	Reading from the ECU…
@@ -4180,7 +4180,7 @@ KWP быстрый	KWP fast
 Автомобиль (OBD-II)	Car (OBD-II)
 подключите адаптер	connect the adapter
 стандартный OBD-II	standard OBD-II
-Чтобы открывать «рядом» без root, включите службу «CarPulse: разделение экрана» в Настройки → Кнопки запуска	To open “beside” without root, turn on the “CarPulse: split screen” service in Settings → Launch buttons
+Чтобы открывать «рядом» без root, включите службу «SubiDash Light: разделение экрана» в Настройки → Кнопки запуска	To open “beside” without root, turn on the “SubiDash Light: split screen” service in Settings → Launch buttons
 Ожидание подключения	Waiting for connection
 ELM327: связь потеряна	ELM327: link lost
 ELM327: нет ответа на «{}»	ELM327: no answer to “{}”
@@ -4188,7 +4188,7 @@ OpenPort: нет ответа на «{}»	OpenPort: no answer to “{}”
 OpenPort: ошибка {} на «{}»	OpenPort: error {} on “{}”
 короткий ответ на 0x{}	short answer to 0x{}
 загрузчик ответил ошибкой 0x{} на команду 0x{}	the bootloader answered with error 0x{} to command 0x{}
-Это не резервная копия CarPulse	This isn't a CarPulse backup
+Это не резервная копия SubiDash Light	This isn't a SubiDash Light backup
 ещё не было	not yet
 Link по CAN	Link over CAN
 Мой дизайн	My design
@@ -5574,7 +5574,7 @@ zaycev.net не отвечает, попробуйте позже	zaycev.net doe
 Переименовать пресет	Rename preset
 Описание (можно пусто)	Description (may be empty)
 Мест нет: удалите какой-нибудь из своих пресетов (их до {})	No room left: delete one of your presets (up to {} of them)
-Пресет CarPulse «{}» для экрана «{}»:	CarPulse preset “{}” for the “{}” screen:
+Пресет SubiDash Light «{}» для экрана «{}»:	SubiDash Light preset “{}” for the “{}” screen:
 Отправить пресет	Send preset
 Поделиться пресетом	Share preset
 «{}» для экрана «{}»	“{}” for the “{}” screen
@@ -5589,7 +5589,7 @@ zaycev.net не отвечает, попробуйте позже	zaycev.net doe
 Вставьте код, который вам прислали, или откройте файл .cpreset	Paste the code you were sent, or open a .cpreset file
 Здесь нет кода пресета: он начинается с CPP1:	No preset code here: it starts with CPP1:
 Код повреждён или обрезан	The code is damaged or cut short
-Пресет из более новой версии CarPulse: обновите приложение	A preset from a newer CarPulse: update the app
+Пресет из более новой версии SubiDash Light: обновите приложение	A preset from a newer SubiDash Light: update the app
 Это пресет для экрана «{}»	This is a preset for the “{}” screen
 Сохраните его в «Мои»: он появится в пресетах того экрана	Save it to “Mine”: it shows up in that screen's presets
 Сохранить в «Мои»	Save to “Mine”
@@ -5656,8 +5656,6 @@ ATF крупно со стрелкой и тревогой, селектор, г
 Поиск назад	Seek back
 Поиск вперёд	Seek forward
 Играть / пауза	Play / pause
-Открывать Subidash Light кнопкой «Домой» вместо штатного лаунчера	Open Subidash Light with the Home button instead of the stock launcher
-Если после сна магнитолы приложение не запускается само: в настройках магнитолы «Батарея» → «Управление автозапуском» включите для Subidash Light «автозапуск» и «вторичный запуск», а «Закрыть приложение после блокировки экрана» выключите. Самый надёжный вариант — включить выше «Главный экран магнитолы»: после сна магнитола всегда открывает главный экран.	If the app doesn't start by itself after the head unit sleeps: in the head unit settings, “Battery” → “Autostart management”, turn on “autostart” and “secondary start” for Subidash Light, and turn off “Close app after screen lock”. Most reliable: turn on “Head unit home screen” above: after sleep the head unit always opens the home screen.
 Тонкая настройка	Fine tuning
 Опрос ЭБУ и АКПП, легенда мин/макс, цвет предупреждений	ECU and transmission polling, the min/max legend, the warning colour
 Сигнал предупреждений	Warning beep
@@ -5687,8 +5685,7 @@ ST7735 на SPI: цветные цифры и полосы, дешёвый и я
 ESP32-C3 SuperMini прошивается через свой USB, разъём Type-C на плате. Если загрузчик не отвечает, зажмите BOOT, нажмите и отпустите RST, отпустите BOOT и прошейте ещё раз.	The ESP32-C3 SuperMini is flashed through its own USB, the Type-C connector on the board. If the bootloader does not answer, hold BOOT, press and release RST, release BOOT and flash again.
 Платы ESP32C3 нет в списке: Инструменты, Плата, Менеджер плат, найдите esp32 от Espressif и установите. Выберите ESP32C3 Dev Module.	The ESP32C3 board is not in the list: Tools, Board, Boards Manager, find esp32 by Espressif and install it. Choose ESP32C3 Dev Module.
 Порт не появился: включите USB CDC On Boot, подключите разъём Type-C, зажмите BOOT, нажмите RST, отпустите BOOT и снова Загрузка.	The port did not appear: turn on USB CDC On Boot, plug in the Type-C connector, hold BOOT, press RST, release BOOT and Upload again.
-Чтобы открывать «рядом» без root, включите службу «Subidash Light: разделение экрана» в Настройки → Внешний вид → Кнопки запуска	To open “beside” without root, turn on the “Subidash Light: split screen” service in Settings → Appearance → Launch buttons
-Служба специальных возможностей «Subidash Light: разделение экрана» только включает и выключает разделение экрана. Приборы встают в одну половину, приложение — в другую.	The “Subidash Light: split screen” accessibility service only turns split screen on and off. The gauges go in one half, the app in the other.
+Чтобы открывать «рядом» без root, включите службу «SubiDash Light: разделение экрана» в Настройки → Внешний вид → Кнопки запуска	To open “beside” without root, turn on the “SubiDash Light: split screen” service in Settings → Appearance → Launch buttons
 Если в магнитоле есть акселерометр — по нему (обнулите на ровном месте: Настройки → «Функции» → «G-метр»). Иначе продольная — по скорости ЭБУ, боковая — по датчику VDC (SH и новее, если блок отдаёт) или по скорости и повороту GPS (раз в секунду, грубее).	If the head unit has an accelerometer, from it (zero it on level ground: Settings → “Features” → “G-meter”). Otherwise the longitudinal one is from the ECU's speed, the lateral one from the VDC sensor (SH and newer, if the unit gives it) or from GPS speed and turning (once a second, rougher).
 Какие опасные ситуации приложение ловит само и о чём предупреждает (баннером и звуковым сигналом).	Which dangerous situations the app catches by itself and what it warns about (a banner and a beep).
 Все предупреждения приложения за эту работу: IAM, перегрев, термостат, АКБ, ТО.	All the app's warnings for this run: IAM, overheating, thermostat, battery, service.
@@ -5741,3 +5738,20 @@ ATF, ОЖ, масло, муфта полного привода и блокир�
 Что нужно для замера	What the measurement needs
 адрес приёма не задан	receiver address not set
 Отправка не настроена: адрес приёма не задан в приложении.	Sending is not set up: the receiver address is not in the app.
+Скачиваю… {} из {} МБ	Downloading… {} of {} MB
+Скачиваю… {} МБ	Downloading… {} MB
+У релиза нет контрольной суммы SHA-256 (строка «sha256: …» в описании): обновление отменено	The release has no SHA-256 checksum (a “sha256: …” line in the notes): the update is cancelled
+Связь прервалась на {} из {} МБ, продолжаю (попытка {} из {})…	Connection lost at {} of {} MB, going on (try {} of {})…
+Связь прервалась на {} из {} МБ. Скачанное сохранено: нажмите «Скачать и установить», и скачивание продолжится с этого места	Connection lost at {} of {} MB. What came is kept: press “Download and install” and the download goes on from there
+Обновление готово: откройте приложение, чтобы подтвердить установку	The update is ready: open the app to confirm the install
+ОЖ прогрета	Coolant warm
+Время прогрева считается от холодного пуска (ОЖ ниже 45°) до 80°. Если за 20 минут движения ОЖ ниже 72° — предупреждение о термостате. С холодным термостатом (Настройки → Функции → Термостат) оба порога ниже: прогрев до его температуры минус 4°, проверка на 10° ниже неё.	The warm-up time is counted from a cold start (coolant under 45°) to 80°. If the coolant is under 72° after 20 minutes of driving, there is a thermostat warning. With a colder thermostat (Settings → Features → Thermostat) both limits are lower: warm-up to its temperature minus 4°, the check 10° under it.
+С холодным термостатом антифриз на трассе зимой держится ниже 80°. Предупреждение о холодном моторе и проверка термостата считают прогрев по нему, перегрев считается как обычно	With a colder thermostat the coolant stays under 80° on a winter highway. The cold-engine warning and the thermostat check count the warm-up by it; overheating is counted as usual
+штатный	stock
+Проверять обновления раз в день	Check for updates once a day
+Приложение само посмотрит, нет ли новой версии, и скажет баннером. Без этого — только кнопкой выше	The app looks for a new version by itself and says so in a banner. Off: only with the button above
+Данные сохраняются: версии подписаны одним ключом. Обновление ставится, только если у релиза указана контрольная сумма SHA-256.	Your data is kept: the versions are signed with one key. An update is installed only if the release states its SHA-256 checksum.
+По температуре антифриза из ЭБУ: любой EJ заканчивает прогревное обогащение смеси на 80°. Подсказка пропадает, когда антифриз дойдёт до 80° или прогреется масло. Если антифриз потом опустится на трассе, мотор в этой поездке уже считается прогретым. С холодным термостатом выберите его в Настройки → Функции → Термостат: порог станет ниже.	By the coolant temperature from the ECU: every EJ ends its warm-up enrichment at 80°. The hint goes away when the coolant reaches 80° or the oil warms up. If the coolant then drops on the highway, the engine counts as warm for this trip. With a colder thermostat, pick it in Settings → Features → Thermostat: the limit becomes lower.
+Свой эквалайзер и эффекты	Own equalizer and effects
+Выключите, чтобы звук обрабатывал штатный эквалайзер магнитолы, а не приложение	Turn off to let the head unit's own equalizer shape the sound instead of the app
+Свой эквалайзер выключен: приложение ничего не добавляет к звуку, им управляет штатный эквалайзер магнитолы.	The own equalizer is off: the app adds nothing to the sound, the head unit's own equalizer is in charge.

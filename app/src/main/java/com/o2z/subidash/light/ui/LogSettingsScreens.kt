@@ -464,7 +464,7 @@ private fun SystemSettings() {
             Spacer(Modifier.height(12.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current
             var home by remember { mutableStateOf(isDefaultHome(ctx)) }
-            SegSwitch(0, 1, "Главный экран магнитолы", "Открывать Subidash Light кнопкой «Домой» вместо штатного лаунчера", home) {
+            SegSwitch(0, 1, "Главный экран магнитолы", "Открывать SubiDash Light кнопкой «Домой» вместо штатного лаунчера", home) {
                 setDefaultHome(ctx, it); home = isDefaultHome(ctx)
             }
             Spacer(Modifier.height(14.dp))
@@ -482,7 +482,8 @@ private fun SystemSettings() {
         Spacer(Modifier.width(12.dp))
         Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            InfoRow("Версия приложения", remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" })
+            UpdateSettings()
+            Spacer(Modifier.height(10.dp))
             SettingsSection("Журнал обмена")
             ExchangeLogSettings()
             SettingsSection("Автомобиль и ЭБУ")
@@ -636,7 +637,7 @@ private fun BackgroundSettings() {
         // FYT firmware (Teyes and others) stops third-party apps when it goes to sleep: nothing wakes them but the
         // driver, the launcher, or the firmware's own autostart list
         SettingHint("Если после сна магнитолы приложение не запускается само: в настройках магнитолы «Батарея» → «Управление " +
-            "автозапуском» включите для Subidash Light «автозапуск» и «вторичный запуск», а «Закрыть приложение после " +
+            "автозапуском» включите для SubiDash Light «автозапуск» и «вторичный запуск», а «Закрыть приложение после " +
             "блокировки экрана» выключите. Самый надёжный вариант — включить выше «Главный экран магнитолы»: " +
             "после сна магнитола всегда открывает главный экран.")
         Spacer(Modifier.height(8.dp))
@@ -709,6 +710,8 @@ private fun FeatureSettings(expert: Boolean) {
                 F("altAlert", "Генератор", "Не заряжает (ниже 12,6 В, или с пуска ни разу не было 13,6 В) или перезаряд (выше 15 В). 12,5–13 В на ходу у Subaru 2001–2008 норма: умная зарядка", 10, 12)
                 F("service", "Напоминания о ТО", "Раз в день при поездке, если подошёл срок по пробегу или дате", 11, 12)
             }
+            Spacer(Modifier.height(14.dp))
+            ThermostatSetting()
         }
         Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             PanelTitle(Lucide.Timer, "Датчики и экраны")
@@ -874,7 +877,7 @@ private fun CarouselSettings() {
     Spacer(Modifier.height(6.dp))
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip("Выключена", list.size < 2, { Repo.settings.carousel = emptyList() })
-        com.o2z.subidash.light.Screen.entries.filter { it != com.o2z.subidash.light.Screen.Settings }.forEach { sc ->
+        com.o2z.subidash.light.Screen.entries.filter { it != com.o2z.subidash.light.Screen.Settings && it != com.o2z.subidash.light.Screen.Video }.forEach { sc ->
             val i = list.indexOf(sc.name)
             Chip(if (i >= 0) "${i + 1}. ${sc.title}" else sc.title, i >= 0, {
                 Repo.settings.carousel = if (i >= 0) list - sc.name else if (list.size < 4) list + sc.name else list
@@ -910,6 +913,78 @@ private fun WarnColorSetting() {
             }
         }
     }
+}
+
+/**
+ * «Термостат»: with a colder one than the stock (TAMA 68°, 71°, 76°, the 78° some markets had) the coolant stays under
+ * 80° on a winter highway. The cold-engine warning and the warm-up check go by it; overheating does not (see Warmup).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ThermostatSetting() {
+    val s = Repo.settings
+    var mods by remember { mutableStateOf(s.carMods) }
+    T("Термостат", 15.sp)
+    SettingHint("С холодным термостатом антифриз на трассе зимой держится ниже 80°. Предупреждение о холодном моторе и проверка термостата " +
+        "считают прогрев по нему, перегрев считается как обычно")
+    Spacer(Modifier.height(6.dp))
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        com.o2z.subidash.light.service.Warmup.CHOICES.forEach { th ->
+            Chip(if (th == null) "штатный" else "$th°", mods.thermostat == th, {
+                val m = mods.copy(thermostat = th)
+                s.carMods = m; mods = m
+            })
+        }
+    }
+}
+
+/**
+ * «Обновление приложения»: the installed version, a look at the GitHub releases of SubiDash Light, what changed, and
+ * download and install over this one. The check, the download and the install live in Updater, not here: leaving the
+ * screen doesn't stop them and coming back shows the same one.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun UpdateSettings() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val s = Repo.settings
+    val current = remember { com.o2z.subidash.light.data.Updater.current(ctx) }
+    val st by com.o2z.subidash.light.data.Updater.state.collectAsStateWithLifecycle()
+    var auto by remember { mutableStateOf(s.updateAuto) }
+    val release = st.release
+    val progress = st.progress
+    val status = st.status
+    T("Обновление приложения", 16.sp)
+    Spacer(Modifier.height(6.dp))
+    InfoRow("Установлена версия", current)
+    Spacer(Modifier.height(6.dp))
+    // wraps: side by side they didn't fit the panel with a bigger system font, and the button was cut off
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip("Проверить обновления", false, { com.o2z.subidash.light.data.Updater.check(ctx) })
+        release?.let {
+            // a second press while it downloads only keeps showing the progress: one download per process
+            Chip(if (progress != null) "Скачиваю…" else "Скачать и установить", false, { com.o2z.subidash.light.data.Updater.downloadAndInstall(ctx) })
+            if (progress != null) Chip("Отменить", false, { com.o2z.subidash.light.data.Updater.cancel() })
+        }
+    }
+    progress?.let {
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.material3.LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth(), color = C.Purple)
+    }
+    if (status.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        T(status, 13.sp, if (st.failed || status.startsWith("Не ") || status.startsWith("Связь")) C.Orange else if (release != null) C.Green else C.Sub)
+    }
+    release?.let { r ->
+        Spacer(Modifier.height(6.dp))
+        T(r.name, 13.sp)
+        T(r.notes.replace(Regex("!\\[[^]]*]\\([^)]*\\)"), "").replace("**", "").trim().take(700), 11.sp, C.Sub, maxLines = 12)
+    }
+    Spacer(Modifier.height(6.dp))
+    SegSwitch(0, 1, "Проверять обновления раз в день", "Приложение само посмотрит, нет ли новой версии, и скажет баннером. Без этого — только кнопкой выше", auto) {
+        auto = it; s.updateAuto = it
+    }
+    SettingHint("Данные сохраняются: версии подписаны одним ключом. Обновление ставится, только если у релиза указана контрольная сумма SHA-256.")
 }
 
 /** The accelerometer's zero: was on «Замеры» → «G-метр», which the light build hasn't got. */

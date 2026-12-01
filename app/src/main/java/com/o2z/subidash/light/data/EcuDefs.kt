@@ -53,7 +53,7 @@ object EcuDefs {
         }.takeIf { it.isDirectory }
     }.getOrNull()
 
-    private const val README = "Сюда можно класть свои определения RomRaider для CarPulse: logger.xml целиком или кусок с\n" +
+    private const val README = "Сюда можно класть свои определения RomRaider для SubiDash Light: logger.xml целиком или кусок с\n" +
         "элементами parameter, ecuparam, switch (адреса и формулы для ЭБУ, которых нет в базе или где она ошибается).\n\n" +
         "В base/carpulse_base.xml лежит вся база приложения в том же формате: копируйте оттуда то, что надо поправить\n" +
         "(сама она не читается и обновляется с новой версией приложения).\n\n" +

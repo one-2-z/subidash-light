@@ -25,6 +25,9 @@ data class InstalledApp(val label: String, val pkg: String, val icon: Drawable?,
 }
 
 object Shortcuts {
+    /** The «pkg» of a button that opens the head unit's own launcher (same as «Штатный лаунчер» in the apps list). */
+    const val STOCK_LAUNCHER = "stock:launcher"
+
     /** Icons offered in the picker (Lucide). */
     val icons: Map<String, ImageVector> = linkedMapOf(
         "navigation" to Lucide.Navigation, "map" to Lucide.Map, "compass" to Lucide.Compass,
@@ -100,7 +103,7 @@ object Shortcuts {
         (if (a.activity != null) Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(a.pkg, a.activity)
         else ctx.packageManager.getLaunchIntentForPackage(a.pkg))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    fun appLabel(ctx: Context, pkg: String): String = runCatching {
+    fun appLabel(ctx: Context, pkg: String): String = if (pkg == STOCK_LAUNCHER) "Штатный лаунчер" else runCatching {
         val pm = ctx.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
@@ -112,6 +115,8 @@ object Shortcuts {
      * half, the other app to the second); with the service off it opens full screen and says how to enable it.
      */
     fun launch(ctx: Context, s: Shortcut, then: Intent? = null) {
+        // the head unit's own launcher, as the button in the apps list opens it (even when we are the home screen)
+        if (s.pkg == STOCK_LAUNCHER) { com.o2z.subidash.light.ui.openStockLauncher(ctx); return }
         val pm = ctx.packageManager
         val intent = pm.getLaunchIntentForPackage(s.pkg) ?: return
         val comp: ComponentName = intent.component ?: return
@@ -147,7 +152,7 @@ object Shortcuts {
                     return
                 }
                 com.o2z.subidash.light.service.Alerts.raise(
-                    "splitHelp", "Чтобы открывать «рядом» без root, включите службу «Subidash Light: разделение экрана» " +
+                    "splitHelp", "Чтобы открывать «рядом» без root, включите службу «SubiDash Light: разделение экрана» " +
                         "в Настройки → Внешний вид → Кнопки запуска", com.o2z.subidash.light.service.Alerts.Level.INFO, 24 * 3600_000L, speak = false,
                 )
             }

@@ -486,7 +486,7 @@ private fun SaveDialog(p: BoardPreset, onSave: (String, String) -> Boolean, onCl
 }
 
 private fun shareMessage(p: BoardPreset, code: String) =
-    tr("Пресет CarPulse «${p.name}» для экрана «${tr(boardTitle(p.board))}»:") + "\n" + code
+    tr("Пресет SubiDash Light «${p.name}» для экрана «${tr(boardTitle(p.board))}»:") + "\n" + code
 
 private fun sendText(ctx: Context, text: String) {
     runCatching {
@@ -596,7 +596,7 @@ private fun ImportDialog(
                 null -> T("Вставьте код, который вам прислали, или откройте файл .cpreset", 13.sp, C.Sub)
                 PresetCodec.Decoded.NoCode -> T("Здесь нет кода пресета: он начинается с CPP1:", 14.sp, C.Orange)
                 PresetCodec.Decoded.Damaged -> T("Код повреждён или обрезан", 14.sp, C.Orange)
-                PresetCodec.Decoded.Newer -> T("Пресет из более новой версии CarPulse: обновите приложение", 14.sp, C.Orange)
+                PresetCodec.Decoded.Newer -> T("Пресет из более новой версии SubiDash Light: обновите приложение", 14.sp, C.Orange)
                 is PresetCodec.Decoded.Ok -> when (checked) {
                     is Checked.WrongBoard -> {
                         T("Это пресет для экрана «${tr(boardTitle(checked.board))}»", 15.sp, C.Orange)

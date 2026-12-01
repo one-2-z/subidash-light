@@ -60,7 +60,7 @@ object CrashLog {
         val kept = lines.take(MAX_LINES).joinToString("\n").take(MAX_CHARS)
         val cut = if (lines.size > MAX_LINES || kept.length >= MAX_CHARS) "\n  … ${lines.size} lines in all" else ""
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(at))
-        return "CRASH $time CarPulse $version, thread \"$thread\": $kept$cut"
+        return "CRASH $time SubiDash Light $version, thread \"$thread\": $kept$cut"
     }
 
     /** The trace saved by the run before, once: the file goes. */

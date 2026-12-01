@@ -13,7 +13,7 @@ class CrashLogTest {
         val t = IllegalStateException("outer", RuntimeException("inner"))
         val text = CrashLog.text("ecu-poll", t, "1.0-beta5", 0L)
         assertTrue(text.startsWith("CRASH "))
-        assertTrue(text.contains("CarPulse 1.0-beta5, thread \"ecu-poll\""))
+        assertTrue(text.contains("SubiDash Light 1.0-beta5, thread \"ecu-poll\""))
         assertTrue(text.contains("IllegalStateException: outer"))
         assertTrue(text.contains("Caused by: java.lang.RuntimeException: inner"))
         assertTrue(text.contains("CrashLogTest"))

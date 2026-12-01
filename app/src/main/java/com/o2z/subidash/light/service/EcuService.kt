@@ -143,6 +143,15 @@ class EcuService : Service() {
      * bus reset. A port that fails to open is [openFailures]' and leaves the streak as it is.
      */
     private var writeTimeoutStreak = 0
+    /** The order the serial devices are tried in (see [UsbPick]), and the ones the last pick had. */
+    private val usbPick = UsbPick()
+    private var pickedFrom: Map<String, Boolean> = emptyMap()
+    /**
+     * The USB device open now and those an ECU init came through in this run, by vid:pid (a device re-enumerated after
+     * ACC off/on or a bus reset gets a new path but stays the same cable): never passed over, see UsbPick.
+     */
+    @Volatile private var openDevice: String? = null
+    private val ecuDevices = java.util.Collections.synchronizedSet(HashSet<String>())
     /** A chip that fails usb-serial's open() itself, before any session: retries, bus resets and a growing pause. */
     private val openFailures = UsbOpenFailures()
     /** Losses in the stream-start and early windows below: blamed on the ROM at the second, see [UsbBlame]. */
@@ -211,7 +220,7 @@ class EcuService : Service() {
         pollJob = scope.launch { pollLoop() }
         (getSystemService(Context.USB_SERVICE) as UsbManager).let { usb ->
             RelayEngine.start(scope)
-            SensorBoxLink.start(scope, usb, { SensorBoxLink.drivers(usb).let { it + unknownSerial(usb, it) } },
+            SensorBoxLink.start(scope, usb, { SensorBoxLink.drivers(usb).let { it + unknownSerial(usb, it).filterNot(::isUnitChip) } },
                 { isOp2(it) || isOp13(it) || isCanable(it) }) { requestUsbPermission(usb, it) }
             ScreenLink.start(scope, this, usb) { requestUsbPermission(usb, it) }
         }
@@ -223,6 +232,8 @@ class EcuService : Service() {
         scope.launch {
             while (isActive) {
                 Housekeeping.run(this@EcuService, Repo.logFile.value)
+                // a head unit keeps the screen alive for days: look for a new version from here too (only when it is on)
+                runCatching { com.o2z.subidash.light.data.Updater.checkDaily(this@EcuService) }
                 delay(3600_000)
             }
         }
@@ -384,11 +395,14 @@ class EcuService : Service() {
             val all = adapterProber.findAllDrivers(usb) + unknownSerial(usb, adapterProber.findAllDrivers(usb))
             logUsbDevices(usb, all)
             // the SensorBox (an Arduino next to the cable) and devices still being asked whether they are it
-            val drivers = SensorBoxLink.forEcu(all)
+            // a head unit's own serial chip is no cable at all, one whose writes kept timing out goes after the others (see UsbPick)
+            usbPick.seen(all.map { it.device.deviceName }.toSet())
+            val drivers = usbPick.order(SensorBoxLink.forEcu(all).filterNot(::isUnitChip), { it.device.deviceName }, ::isUnitChip)
+            pickedFrom = drivers.filter { takes(kind, it) }.associate { it.device.deviceName to isUnitChip(it) }
             val driver = pickDriver(kind, drivers)
             // a serial chip is plugged in and the loop may not have it: say why, once per change («не видит адаптер»
             // with a [serial] CH340 in the list and no session line)
-            val kept = if (driver != null) "" else all.mapNotNull { d -> SensorBoxLink.whyNotForEcu(d)?.let { "%04X:%04X %s".format(d.device.vendorId, d.device.productId, it) } }.joinToString("; ")
+            val kept = if (driver != null) "" else all.mapNotNull { d -> (if (isUnitChip(d)) "a head unit's own chip" else SensorBoxLink.whyNotForEcu(d))?.let { "%04X:%04X %s".format(d.device.vendorId, d.device.productId, it) } }.joinToString("; ")
             if (kept != lastKept) { lastKept = kept; if (kept.isNotEmpty()) SsmTrace.log("USB serial not for the ECU loop: $kept", keep = true) }
             // no CANable on USB: a SensorBox with CAN (an ESP32-S3, firmware 6+) takes its place. Its CAN is switched on by
             // hand, so it goes before a USB serial chip that would only be asked what protocol it speaks (CanLinks); a
@@ -462,6 +476,7 @@ class EcuService : Service() {
                 conn.close(); SensorBoxLink.releaseEcu(); continue
             }
             // the device path too: a new one after a hub event tells a re-enumerated device from a stale one
+            openDevice = "%04X:%04X".format(driver.device.vendorId, driver.device.productId)
             SsmTrace.log("=== ${driver.javaClass.simpleName} %04X:%04X ${driver.device.deviceName}, адаптер $kind, шина ${s.bus}"
                 .format(driver.device.vendorId, driver.device.productId))
             var op2: OpenPort2? = null
@@ -546,6 +561,14 @@ class EcuService : Service() {
                     // for minutes (see [writeTimeoutStreak]). Count only the hoho usb-serial SerialTimeoutException,
                     // not Bluetooth/Wi-Fi socket drops.
                     writeTimeoutStreak++
+                    val devName = driver.device.deviceName
+                    // a device that has never got an ECU init through it in this run, with another one plugged in that
+                    // this adapter setting would take: that one goes first next time (see UsbPick). A cable that has
+                    // worked (after ACC off/on) keeps its turn; the resets below go on either way
+                    if (writeTimeoutStreak >= WRITE_TIMEOUT_STREAK &&
+                        "%04X:%04X".format(driver.device.vendorId, driver.device.productId) !in ecuDevices && usbPick.wedge(devName, pickedFrom))
+                        SsmTrace.log("USB write timeouts × $writeTimeoutStreak on %04X:%04X $devName: the other serial device first"
+                            .format(driver.device.vendorId, driver.device.productId), keep = true)
                     if (writeTimeoutStreak >= WRITE_TIMEOUT_STREAK) {
                         resetUsbBeforeClose = true
                         Repo.linkMessage.value = "Магнитола не отправляет запросы в кабель. Возможно, магнитола " +
@@ -589,13 +612,14 @@ class EcuService : Service() {
                 runCatching { streams?.close() }
                 // before the port is closed: usb-serial's close() closes the connection as well, and on a closed one the
                 // reset quietly does nothing (controlTransfer gives -1, resetDevice false)
-                if (resetUsbBeforeClose) runCatching { resetUsb(conn, driver.device.vendorId == 0x0403) }
+                if (resetUsbBeforeClose && !isUnitChip(driver)) runCatching { resetUsb(conn, driver.device.vendorId == 0x0403) }
                     .onFailure { SsmTrace.log("USB reset: $it") }
                 runCatching { if (op2 != null) op2.close() else port.close() }
                 runCatching { conn.close() }
                 // still under the ECU's lease, so no other loop opens the device meanwhile
                 if (openStep == UsbOpenFailures.Step.BUS_RESET) runCatching { busResetFresh(usb, driver.device) }
                     .onFailure { SsmTrace.log("USB reset: $it") }
+                openDevice = null
                 SensorBoxLink.releaseEcu()
                 logger?.close(); logger = null
             }
@@ -683,9 +707,32 @@ class EcuService : Service() {
     private fun isOp13(d: UsbSerialDriver) = OpenPort13.matches(d.device.vendorId, d.device.productId) ||
         (d.device.vendorId == OpenPort13.VID && runCatching { d.device.productName }.getOrNull()?.contains("OpenPort 1.3", true) == true)
 
+    /**
+     * One plain read of [read]: with [slow] (a cable of one address per request) only what that round asks, the rest
+     * as it last read (see [SlowPoll]).
+     */
+    private suspend fun readPlain(client: SsmClient, read: IntArray, slow: SlowPoll?): ByteArray? {
+        if (slow == null) return EcuLink.mutex.withLock { client.read(read) }
+        val ask = slow.plan(read)
+        // a round lost (the ECU mute, Bluetooth dropped a moment): the next one reads everything, nothing from before it stays
+        val got = EcuLink.mutex.withLock { client.read(ask) } ?: return null.also { slow.forget() }
+        return slow.fill(read, ask, got)
+    }
+
+    /** A head unit's own serial chip (see [UsbPick.isUnitChip]): never taken for a cable, never reset. */
+    private fun isUnitChip(d: UsbSerialDriver) = SensorBoxLink.isUnitChip(d)
+
     /** A USB-CAN stick speaking slcan (CANable): the dash CAN of a sports ECU, not a diagnostic cable. */
     private fun isCanable(d: UsbSerialDriver) = com.o2z.subidash.light.ssm.Slcan.matches(
         d.device.vendorId, d.device.productId, runCatching { d.device.productName }.getOrNull())
+
+    /** [d] is one [pickDriver] may take for [kind]. */
+    private fun takes(kind: String, d: UsbSerialDriver): Boolean = when (kind) {
+        "op2" -> isOp2(d) || isOp13(d)
+        "canable" -> isCanable(d) || (!isOp2(d) && !isOp13(d) && CanLinks.mayProbe(d.device.deviceName))
+        "auto" -> true
+        else -> !isOp2(d) && !isCanable(d)
+    }
 
     private fun pickDriver(kind: String, drivers: List<UsbSerialDriver>): UsbSerialDriver? = when (kind) {
         // "OpenPort" picked for an OpenPort 1.3: it is a K-line cable like a KKL, just use it as one
@@ -1193,6 +1240,7 @@ class EcuService : Service() {
             ecuInitAtMs = android.os.SystemClock.elapsedRealtime()
             // the ECU answered through this cable: whatever timed out before is over
             writeTimeoutStreak = 0
+            openDevice?.let { ecuDevices += it }
             guard.romIam = EngineGuard.RomIam()
             val addrs = choosePollAddresses(client, init)
             if (addrs == null) {
@@ -1242,6 +1290,10 @@ class EcuService : Service() {
             /** Plain requests: the ticked parameters go in the regular read until that is refused (see joinRefused). */
             var joinWatch = true
             var joinRefused = 0
+            /** A cable of one address per request (ELM327): the moving gauges every round, the rest in turn (see SlowPoll). */
+            val slow = client.transport.maxReadAddrs == 1
+            val slowPoll = SlowPoll()
+            var slowTold = false
             try { while (scope.isActive && failures < 5 && !Repo.settings.demo && capsSeen == Repo.capsVersion.value &&
                 SensorBoxLink.ecuLease?.permitted != false) {
                 // «Сбросить ошибки» on the codes screen: the stream stops, the cable does OBD-II mode 04, the session ends and
@@ -1355,10 +1407,11 @@ class EcuService : Service() {
                 val extra = if (joinWatch && ecuWatch.answers) ecuWatch.addresses.filter { it !in addrs }.toIntArray() else IntArray(0)
                 var read = addrs + extra
                 val readStart = android.os.SystemClock.elapsedRealtime()
-                var raw = EcuLink.mutex.withLock { client.read(read) }
+                if (slow) slowPoll.alsoEvery = ecuWatch.addressesOf(guard.pedalRoles()).toSet()
+                var raw = readPlain(client, read, if (slow) slowPoll else null)
                 if (raw == null && extra.isNotEmpty() && !transport.passive) {
                     read = addrs
-                    raw = EcuLink.mutex.withLock { client.read(read) }
+                    raw = readPlain(client, read, if (slow) slowPoll else null)
                     // refused together only when the regular ones then answer on their own, twice running: one lost
                     // answer, or the ECU going mute, read the ticked ones apart for good on a Legacy BP and an alps unit
                     if (raw != null && ++joinRefused >= 2) {
@@ -1378,13 +1431,21 @@ class EcuService : Service() {
                 }
                 failures = 0
                 if (cycle == 0) logFirstRead(addrs, raw)
+                if (slow && !slowTold && slowPoll.rounds(read) > 1) {
+                    slowTold = true
+                    val every = read.distinct().count { slowPoll.everyRound(it) }
+                    SsmTrace.log("one address per request: $every addresses every round, the other ${read.distinct().size - every} " +
+                        "${SlowPoll.SLICE} at a time (all of them every ${slowPoll.rounds(read)} rounds)")
+                }
                 var snap = EcuParams.decode(read, raw, now, skip)
                 // SSM answers any address; an A/F byte from an ECU without the wideband sensor would fake
                 // "enrichment" in the fuel calculation
                 if (!afSensor) snap = snap.copy(lambda = null)
                 if (read.size > addrs.size) ecuWatch.take(read, raw) else ecuWatch.pollAlongside(client, read, raw)
                 onSnapshot(snap, now)
-                if (++cycle % Repo.settings.tcuEvery.coerceAtLeast(1) == 0 && Repo.settings.gearbox != "mt") pollTcu(client, now)
+                // a short round of a slow cable (see SlowPoll) is not a whole one: the transmission about as often as before
+                val tcuEvery = Repo.settings.tcuEvery.coerceAtLeast(1) * (if (slow) slowPoll.shortRounds(read) else 1)
+                if (++cycle % tcuEvery == 0 && Repo.settings.gearbox != "mt") pollTcu(client, now)
                 checkCodes(now)
             } } finally {
                 // the ECU would go on sending to nobody; whoever comes next starts from a quiet line (a cable taken
@@ -2065,6 +2126,9 @@ class EcuService : Service() {
         }
 
         /** The ticked parameters' values out of a read of [read] ([raw] in its order) that has their addresses. */
+        /** The addresses of those of [list] that are watched. */
+        fun addressesOf(list: List<RrParam>): IntArray = RomRaider.readList(list.filter { it in params }, all)
+
         fun take(read: IntArray, raw: ByteArray) {
             if (params.isEmpty()) return
             Repo.rrValues.value = Repo.rrValues.value + RomRaider.decode(params, read, raw, all)

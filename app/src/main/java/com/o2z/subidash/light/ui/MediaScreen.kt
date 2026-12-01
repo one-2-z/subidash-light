@@ -1052,7 +1052,7 @@ private fun AppsPanel(stockPlayer: Boolean) {
             ) {
                 Icon(Lucide.Bell, null, tint = C.Orange, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                T("Чтобы видеть трек и управлять $label отсюда, нажмите и разрешите CarPulse доступ к уведомлениям", 13.sp, C.Text)
+                T("Чтобы видеть трек и управлять $label отсюда, нажмите и разрешите SubiDash Light доступ к уведомлениям", 13.sp, C.Text)
             }
             Spacer(Modifier.height(10.dp))
         }

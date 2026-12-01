@@ -81,7 +81,7 @@ object Routing {
     private val io = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var lastBuildMs = 0L
     private var offCount = 0
-    private var agent = "CarPulse"
+    private var agent = "SubiDashLight"
 
     fun init(ctx: android.content.Context) {
         agent = ctx.packageName // the OpenStreetMap servers want to know who asks

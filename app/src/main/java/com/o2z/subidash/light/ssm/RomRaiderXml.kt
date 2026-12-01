@@ -104,7 +104,7 @@ object RomRaiderXml {
             sb.append("$pad</conversions>\n")
         }
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<!-- База параметров SSM, по которой работает CarPulse: ${comment(o.optString("source"))}.\n")
+        sb.append("<!-- База параметров SSM, по которой работает SubiDash Light: ${comment(o.optString("source"))}.\n")
         sb.append("     Это копия для справки, приложение её не читает. Чтобы поправить адрес или формулу, скопируйте parameter\n")
         sb.append("     или ecuparam в свой .xml в папке defs (уровнем выше): параметр с тем же id заменит базовый. -->\n")
         sb.append("<logger version=\"CarPulse base\">\n<protocols>\n<protocol id=\"SSM\">\n<parameters>\n")

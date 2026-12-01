@@ -53,7 +53,7 @@ class PresetCodecTest {
 
     @Test fun foundInsideAMessengerMessage() {
         val code = PresetCodec.encode(BuiltInPresets.of("myTiles").first())
-        val msg = "Пресет CarPulse «Каждый день» для экрана «Мой экран»:\n«$code»\nпробуй"
+        val msg = "Пресет SubiDash Light «Каждый день» для экрана «Мой экран»:\n«$code»\nпробуй"
         assertEquals("Каждый день", ok(msg).name)
         // a messenger that broke the long word over lines
         val broken = code.substring(0, 30) + "\n" + code.substring(30, 70) + " \r\n" + code.substring(70)

@@ -72,6 +72,9 @@ internal fun SoundDialog(onClose: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             // «Готово» stays in sight, the rest scrolls
             Column(Modifier.weight(1f, fill = false).cueScroll(null)) {
+            Toggle("Свой эквалайзер и эффекты", "Выключите, чтобы звук обрабатывал штатный эквалайзер магнитолы, а не приложение", cfg.own) { on -> AudioFx.setOwn(on) }
+            Spacer(Modifier.height(10.dp))
+            if (cfg.own) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (AudioFx.PRESETS.keys + if (cfg.preset == "Свой") listOf("Свой") else emptyList()).forEach { name ->
                     Pill(name, null, cfg.preset == name, 40.dp) { if (name != "Свой") AudioFx.setPreset(name) }
@@ -93,9 +96,10 @@ internal fun SoundDialog(onClose: () -> Unit) {
                     Knob("Громкость+", "+%.0f дБ".format(cfg.loud), cfg.loud / 10f, AudioFx.hasLoud) { v -> AudioFx.update { it.copy(loud = v * 10f) } }
                 }
             }
+            } else SettingHint("Свой эквалайзер выключен: приложение ничего не добавляет к звуку, им управляет штатный эквалайзер магнитолы.")
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Toggle("Громкость по скорости",
+                if (cfg.own) Toggle("Громкость по скорости",
                     com.o2z.subidash.light.data.DistanceUnits.prose("Громче на трассе, тише в пробке: до +6 дБ к 130 км/ч") + if (AudioFx.speedBoostDb > 0) " · сейчас +%.1f".format(AudioFx.speedBoostDb) else "",
                     cfg.speedVolume) { on -> AudioFx.update { it.copy(speedVolume = on) } }
                 Toggle("Плавное начало", "Музыка нарастает за секунду, без удара по ушам", cfg.fadeIn) { on -> AudioFx.update { it.copy(fadeIn = on) } }

@@ -52,11 +52,6 @@ Use the app with the car stationary or with a passenger. Warnings are advisory a
 
 - Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.4.1, JDK 17.
 - `./gradlew assembleRelease` builds the APK, `./gradlew test` runs the unit tests. A Docker recipe is in [BUILD_DOCKER_AGP9.md](BUILD_DOCKER_AGP9.md).
-- The release is signed with the key given by the `SUBARU_RELEASE_STORE`, `SUBARU_RELEASE_ALIAS` and `SUBARU_RELEASE_PASSWORD` properties.
-
-### Publishing a release
-
-Attach `subidash-light-<version>.apk` to a GitHub release (tag `v<version>`) and put one line in the notes: `sha256: <64 hex characters>`. The in-app update refuses a release without a checksum.
 
 ## Credits
 

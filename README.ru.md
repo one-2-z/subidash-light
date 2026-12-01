@@ -52,11 +52,6 @@
 
 - Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.4.1, JDK 17.
 - `./gradlew assembleRelease` собирает APK, `./gradlew test` запускает модульные тесты. Рецепт для Docker — в [BUILD_DOCKER_AGP9.md](BUILD_DOCKER_AGP9.md).
-- Релиз подписывается ключом из свойств `SUBARU_RELEASE_STORE`, `SUBARU_RELEASE_ALIAS` и `SUBARU_RELEASE_PASSWORD`.
-
-### Как выпустить релиз
-
-Прикрепите к релизу GitHub (тег `v<версия>`) файл `subidash-light-<версия>.apk` и добавьте в описание одну строку: `sha256: <64 шестнадцатеричных символа>`. Обновление в приложении отказывается работать с релизом без контрольной суммы.
 
 ## Благодарности
 

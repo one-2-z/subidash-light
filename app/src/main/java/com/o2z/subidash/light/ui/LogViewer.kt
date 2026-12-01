@@ -255,19 +255,44 @@ fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? 
     val ctx = LocalContext.current
     val writing = com.o2z.subidash.light.data.Repo.logFile.collectAsStateWithLifecycle().value == file.name
     var ask by remember(file) { mutableStateOf(false) }
+    var sending by remember(file) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     if (small) {
         IconTap(Lucide.Download, "Скачать", { saveLog(ctx, file) }, tint = C.Text)
         IconTap(Lucide.Share2, "Поделиться", { shareLog(ctx, file) }, tint = C.Text)
+        IconTap(Lucide.Send, "Отправить разработчику", { sending = "ask" }, tint = C.Text, enabled = !writing)
         if (onDeleted != null) IconTap(Lucide.Trash2, "Удалить", { ask = true }, tint = C.Text, enabled = !writing)
     } else {
         Chip("Скачать", false, { saveLog(ctx, file) }, Lucide.Download)
         Spacer(Modifier.width(6.dp))
         Chip("Поделиться", false, { shareLog(ctx, file) }, Lucide.Share2)
+        Spacer(Modifier.width(6.dp))
+        if (!writing) Chip("Отправить разработчику", false, { sending = "ask" }, Lucide.Send)
         if (onDeleted != null && !writing) {
             Spacer(Modifier.width(6.dp))
             Chip("Удалить", false, { ask = true }, Lucide.Trash2)
         }
     }
+    if (sending == "ask") CarAlertDialog(
+        onDismissRequest = { sending = "" },
+        containerColor = C.Card, titleContentColor = C.Text, textContentColor = C.Text,
+        title = { T("Отправить лог разработчику?", 19.sp, weight = FontWeight.SemiBold) },
+        text = {
+            T("${file.name} (${fileSize(file.length())}) уйдёт разработчику как есть: с адресом, VIN и всем журналом, без очистки. " +
+                "Так и нужно для разбора. Отправляйте только тому, кому доверяете.", 15.sp)
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton({
+                sending = "send"
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { com.o2z.subidash.light.service.LogUpload.sendFile(ctx, file) }
+                    sending = ""
+                    android.widget.Toast.makeText(ctx, if (r.ok) "Лог отправлен разработчику" else "Не отправилось: ${r.reason}", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }) { T("Отправить", 15.sp, C.Violet) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton({ sending = "" }) { T("Отмена", 15.sp, C.Sub) } },
+    )
     if (ask) CarAlertDialog(
         onDismissRequest = { ask = false },
         containerColor = C.Card, titleContentColor = C.Text, textContentColor = C.Text,
@@ -296,7 +321,7 @@ private fun saveLog(ctx: Context, f: File) {
             val values = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Downloads.DISPLAY_NAME, f.name)
                 put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/csv")
-                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/CarPulse")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/SubiDash Light")
             }
             val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("нет доступа")
             ctx.contentResolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
@@ -307,10 +332,10 @@ private fun saveLog(ctx: Context, f: File) {
                 error("разрешите доступ к памяти и нажмите ещё раз")
             }
             @Suppress("DEPRECATION")
-            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "CarPulse").apply { mkdirs() }
+            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "SubiDash Light").apply { mkdirs() }
             f.copyTo(File(dir, f.name), overwrite = true)
         }
-        "Сохранено: Загрузки/CarPulse/${f.name}"
+        "Сохранено: Загрузки/SubiDash Light/${f.name}"
     }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("log save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
     android.widget.Toast.makeText(ctx, com.o2z.subidash.light.data.tr(msg), android.widget.Toast.LENGTH_LONG).show()
 }

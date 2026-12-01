@@ -253,6 +253,24 @@ object LogUpload {
     /** The switch turned off: nothing is kept for later. */
     fun forget(ctx: Context) = clearPending(dir(ctx))
 
+    /**
+     * A log file of the «Логи» tab, sent as it is written: no cut, no scrub (the header with the address and the VIN is what
+     * the diagnosis needs). A file over the receiver's limit is refused here with its size, not cut at the start.
+     */
+    fun prepareFile(file: java.io.File): Prepared {
+        val text = file.readText(Charsets.UTF_8)
+        val p = Prepared(text, gz(text))
+        if (p.payload.length > MAX_BODY) error("файл ${p.payload.length / (1024 * 1024)} МБ в base64, больше лимита ${MAX_BODY / (1024 * 1024)} МБ")
+        return p
+    }
+
+    /** The «Логи» button: the file goes to the same receiver, with the same key, as the exchange log does. */
+    fun sendFile(ctx: Context, file: java.io.File): Result {
+        val url = endpointOf(LOG_ENDPOINT) ?: return Result(false, "адрес приёма не задан")
+        val p = runCatching { prepareFile(file) }.getOrElse { return Result(false, it.message ?: "файл не читается") }
+        return send(Http, url, DeviceId.get(ctx), DeviceId.key(ctx), p)
+    }
+
     /** The button: at once, whatever the limits say. A failure is kept for the next start only when the upload is on. */
     fun sendNow(ctx: Context, p: Prepared): Result {
         val url = endpointOf(LOG_ENDPOINT) ?: return Result(false, "адрес приёма не известен")

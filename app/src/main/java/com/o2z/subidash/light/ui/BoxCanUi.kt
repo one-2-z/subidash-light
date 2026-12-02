@@ -92,7 +92,7 @@ private fun canInput(c: BoxCanCfg) = "${c.tx}|${c.rx}|${if (c.chip != "sn65") c.
 
 /** The line under «CAN-шина» in the steps. */
 internal fun boxCanSummary(board: BoxBoard, c: BoxCanCfg, st: BoxCanStatus?, real: BoxInfo?): String = when {
-    board != BoxBoard.ESP32S3 -> "только на ESP32-S3"
+    !board.hasCan -> "только на ESP32-S3 и ESP32-C3"
     !c.on -> "выключена: вместо CANable"
     real != null && !BoxCan.supported(real) -> "Нужна прошивка 6: обновите"
     st == null -> BoxCan.speedTitle(c.kbit) + ", ждёт плату"
@@ -112,12 +112,12 @@ internal fun BoxCanPage(board: BoxBoard) {
 
     T("CAN-шина", 18.sp, weight = FontWeight.SemiBold)
     Spacer(Modifier.height(4.dp))
-    T("ESP32-S3 читает CAN своим контроллером через модуль-трансивер, отдельный CANable не нужен. Кадры идут туда же, " +
+    T("ESP32-S3 и ESP32-C3 читают CAN своим контроллером через модуль-трансивер, отдельный CANable не нужен. Кадры идут туда же, " +
         "что и от CANable: «Что идёт по CAN», свои значения из CAN, поток Link. Датчики и выходы платы работают как прежде", 13.sp, C.Sub)
     Spacer(Modifier.height(10.dp))
-    if (board != BoxBoard.ESP32S3) {
-        Hint(Lucide.Info, "CAN есть только у ESP32-S3: у неё свой контроллер CAN (TWAI). У Arduino Nano, Uno, Pro Micro и Mega его нет. " +
-            "Выберите ESP32-S3 на шаге «Плата», если она у вас")
+    if (!board.hasCan) {
+        Hint(Lucide.Info, "CAN есть только у ESP32-S3 и ESP32-C3: у них свой контроллер CAN (TWAI). У Arduino Nano, Uno, Pro Micro и Mega его нет. " +
+            "Выберите ESP32-S3 или ESP32-C3 на шаге «Плата», если она у вас")
         return
     }
     if (real != null && !BoxCan.supported(real)) Hint(Lucide.TriangleAlert, "На плате прошивка ${real.fw}: CAN появился в прошивке 6. " +
@@ -290,7 +290,7 @@ private fun CanWiringSteps(board: BoxBoard, c: BoxCanCfg, p: BoxPreset) {
 
 /** [c] with pins for the transceiver nobody else holds: its own if they are free, else 39/40/41, else the first free ones. */
 internal fun autoPins(c: BoxCanCfg, board: BoxBoard): BoxCanCfg {
-    if (board != BoxBoard.ESP32S3) return c
+    if (!board.hasCan) return c
     val free = SensorBox.freeOutPins(board, "can")
     return BoxCan.pickPins(c, free)
 }

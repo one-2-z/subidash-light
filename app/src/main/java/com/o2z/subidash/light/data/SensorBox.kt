@@ -46,8 +46,8 @@ enum class BoxBoard(
     val pinNames: Map<String, String> = emptyMap(),
     /** 3.3 V pins: a 5 V signal needs a divider in front of them. */
     val lowVolt: Boolean = false,
-    /** A board that only drives displays: no sensor inputs, no thermocouples, no frequency input, no outputs (the ESP32-C3 SuperMini). */
-    val displayOnly: Boolean = false,
+    /** A board with no MAX31855 thermocouple input (the ESP32-C3 SuperMini has no pins to spare for its SPI). */
+    val thermo: Boolean = true,
     /** An ESP32 board: the chip's id in an image's header (esptool's IMAGE_CHIP_ID: S3 9, C3 5); null for the AVR boards. */
     val chipId: Int? = null,
 ) {
@@ -99,25 +99,32 @@ enum class BoxBoard(
         pinNames = mapOf("A0" to "2", "A1" to "4", "A2" to "5", "A3" to "6", "A4" to "ADS A0", "A5" to "ADS A1", "A6" to "ADS A2", "A7" to "ADS A3"),
         lowVolt = true, chipId = 9,
     ),
-    // ESP32-C3 SuperMini (pinout: espboards.dev, ESP32-C3 datasheet v2.4): displays only, as hardware/sensorbox/sensorbox.ino builds it.
-    // I2C is GPIO8/9, the SPI screen's SCK GPIO6, MOSI GPIO7, CS GPIO10, DC GPIO5; GPIO0/1 are free for a TM1637.
+    // ESP32-C3 SuperMini (pinout: espboards.dev, ESP32-C3 datasheet v2.4), as hardware/sensorbox/sensorbox.ino builds it:
+    // CAN (TWAI) on GPIO3/GPIO4, the 5 V sense on GPIO0, A0 on GPIO1, the frequency input GPIO5, outputs GPIO3/4/6/7/10 (GPIO3/4 are
+    // the CAN's while it is open), I2C GPIO8/9 (a display and the ADS1115's A4..A7). No thermocouple. The colour screen's SCK is
+    // GPIO6 and MOSI GPIO7 (CS GPIO10, DC GPIO3/4), which then are not outputs.
     // The rows as printed, from the USB end: the left side, then the right side.
     ESP32C3(
-        "esp32c3", "ESP32-C3 SuperMini", "Только для дисплеев: OLED, LCD, TM1637 и цветной ST7735. Датчиков и выходов нет. " +
-            "Свой USB, прошивается с магнитолы. Пины 3,3 В",
-        emptyList(), "", "6", "", "10", "5V",
+        "esp32c3", "ESP32-C3 SuperMini", "Свой USB, прошивается с магнитолы. CAN (приём), 1 аналоговый вход, частотный вход, 3 выхода, экраны " +
+            "по I2C, с модулем ADS1115 ещё 4 точных входа. Пины 3,3 В: датчики 5 В через делитель 100k/150k",
+        listOf("A0", "A4", "A5", "A6", "A7"), "5", "6", "", "", "5V",
         listOf("5", "6", "7", "8", "9", "10", "20", "21"),
         listOf("5V", "GND", "3V3", "4", "3", "2", "1", "0"),
         ide = "ESP32C3 Dev Module (пакет esp32 от Espressif), затем USB CDC On Boot: Enabled",
-        pcb = 0xFF1B2433, outPins = listOf("10", "5", "0", "1"), sda = "8", scl = "9", mosi = "7",
-        lowVolt = true, displayOnly = true, chipId = 5,
+        pcb = 0xFF1B2433, outPins = listOf("3", "4", "6", "7", "10"), pwmPins = listOf("3", "4", "6", "7", "10"),
+        sda = "8", scl = "9", mosi = "7", v33 = "3V3",
+        pinNames = mapOf("A0" to "1", "A4" to "ADS A0", "A5" to "ADS A1", "A6" to "ADS A2", "A7" to "ADS A3"),
+        lowVolt = true, thermo = false, chipId = 5,
     );
 
     /** The name without its variants: «Arduino Nano», «Pro Micro 5 В». */
     val short: String get() = title.substringBefore(" /")
 
     /** Every input a sensor can take: the analog pins, four thermocouples (TC1–TC3 on CS pins of their own), the frequency input. */
-    val inputs: List<String> get() = if (displayOnly) emptyList() else analog + THERMOCOUPLES + listOf("F0")
+    val inputs: List<String> get() = analog + (if (thermo) THERMOCOUPLES else emptyList()) + listOf("F0")
+
+    /** A CAN controller on the chip (TWAI) and the G commands in the firmware: the ESP32-S3 and the ESP32-C3. */
+    val hasCan: Boolean get() = chipId != null
 
     /** An ESP32 board: its firmware is one .bin for address 0, written through the chip's own USB. */
     val esp: Boolean get() = chipId != null
@@ -541,7 +548,7 @@ object SensorBox {
             }
         }
         tcCs.value.forEach { (input, pin) -> put(pin, "термопара $input (CS)", "tc:$input") }
-        BoxCan.cfg.value.takeIf { it.on && b == BoxBoard.ESP32S3 }?.let { c ->
+        BoxCan.cfg.value.takeIf { it.on && b.hasCan }?.let { c ->
             put(c.tx, "CAN (TX)", "can"); put(c.rx, "CAN (RX)", "can"); put(c.s, "CAN (S)", "can")
         }
         return m

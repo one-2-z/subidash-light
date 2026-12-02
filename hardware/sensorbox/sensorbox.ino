@@ -6,7 +6,7 @@
  * each input. A new sensor is a setting in the app, never a reflash.
  *
  * Boards: Arduino Nano / Nano V3 and Uno (ATmega328P), Pro Micro 5 V / Leonardo / Micro (ATmega32U4), Mega 2560,
- * ESP32-S3 on its own USB (USB CDC On Boot). A Nano's USB chip (CH340, FTDI) is often the same as a KKL cable's, an
+ * ESP32-S3 and ESP32-C3 SuperMini on their own USB (USB CDC On Boot). A Nano's USB chip (CH340, FTDI) is often the same as a KKL cable's, an
  * ESP32-S3 has the colour screen's ids: the app tells them apart by the answer to «?».
  * MAX31855: SCK and SO on the board's SPI pins (Nano/Uno D13/D12, Pro Micro D15/D14, Mega D52/D50, ESP32-S3 12/13), CS on 10.
  *
@@ -52,7 +52,7 @@
  *   T <x> <y> <s> <fg> <bg> <text>   colour screen: text by pixel, size 1..8, colours RGB565 (hex)
  *   box → host: Y R          the app was silent for 5 s (the displays said НЕТ СВЯЗИ): draw everything again
  *
- * CAN (firmware 6+, ESP32-S3 only: its TWAI controller and a TJA1051T/3 or SN65HVD230 transceiver). The I line says
+ * CAN (firmware 6+, ESP32-S3 and ESP32-C3 SuperMini: their TWAI controller and a TJA1051T/3 or SN65HVD230 transceiver). The I line says
  * can=twai. Classic CAN, receive only: the box never sends a frame of its own; in normal mode it only acknowledges.
  *   G O <kbit> <L|N> <tx> <rx> <s|->   open the bus: 33, 50, 62, 83, 100, 125, 250, 500, 800 or 1000 kbit/s; L listen
  *                            only (the car's bus: no ACK, no error frames, and the transceiver's S pin held high, its
@@ -70,8 +70,8 @@
 #include <EEPROM.h>
 #include <SPI.h>
 #include <Wire.h>
-#if defined(ARDUINO_ARCH_ESP32) && !defined(CONFIG_IDF_TARGET_ESP32C3)
-#include "driver/twai.h"  // CAN: the chip's own controller (firmware 6+); not on the ESP32-C3 SuperMini (no CAN there)
+#if defined(ARDUINO_ARCH_ESP32)
+#include "driver/twai.h"  // CAN: the chip's own controller (firmware 6+): the ESP32-S3 and the ESP32-C3 (TWAI, classic CAN 2.0)
 #endif
 
 // The firmware's own version, sent as "fw=" in the I line: the app offers an update when the box runs an older one.
@@ -81,7 +81,7 @@
 
 // ---- what is fitted -------------------------------------------------------------------------------------------
 #if defined(CONFIG_IDF_TARGET_ESP32C3)
-#define USE_MAX31855 0  // the ESP32-C3 SuperMini is a display-only board: no thermocouple (GPIO10 is the screen's CS)
+#define USE_MAX31855 0  // the ESP32-C3 SuperMini has no thermocouple input: its few pins go to CAN, the inputs, the outputs and the screens
 #define TC_CS -1
 #else
 #define USE_MAX31855 1   // K-type thermocouple (exhaust gas) board on SPI; found at start, left out of «ch» if absent
@@ -102,21 +102,23 @@
   #define FREQ_PIN 2       // INT4
   const uint8_t OUT_PINS[] = {3, 4, 5, 6, 7, 8, 9, 11, 12, 22, 23, 24, 25, 26, 27, 28, 29};
 #elif defined(CONFIG_IDF_TARGET_ESP32C3)
-  // ESP32-C3 SuperMini (ESP32-C3FN4, USB on the chip): the same ESP_BOX code, no CAN. Analog only on ADC1 (GPIO0..4)
+  // ESP32-C3 SuperMini (ESP32-C3FN4, USB on the chip): the same ESP_BOX code as the S3, with CAN (TWAI), the chip's own
+  // ADC (ADC1 is GPIO0..4), an ADS1115 on I2C and the frequency input. Pins (the board's layout, nothing else is free):
+  //   GPIO0  the 5 V rail through the divider (VSENSE)      GPIO1  A0, the one analog input of the chip itself
+  //   GPIO3, GPIO4  CAN TX / RX (the app opens the bus with G O; they are also free as outputs when CAN is off)
+  //   GPIO5  the frequency input (F0)                       GPIO6, GPIO7, GPIO10  outputs (relays)
+  //   GPIO8, GPIO9  I2C: an OLED or LCD, and the ADS1115 (A4..A7) on the same bus
+  //   not used: GPIO2 (strapping), GPIO20/21 (UART0), GPIO8/9 are also strapping: the I2C pull-ups must not hold them low at reset
+  //   a 1.8" ST7735 colour screen (Y C 5 10 3): SCK GPIO6, MOSI GPIO7 (so no outputs there), CS GPIO10, DC GPIO3 or GPIO4
   #define BOARD "esp32c3"
   #define ESP_BOX 1
   #define ESP_C3 1
-  // display-only (firmware 0.3): no sensor inputs, no outputs, no frequency input. The pins are the displays':
-  //   I2C  SDA GPIO8, SCL GPIO9  (OLED 0.91"/0.96", LCD, ADS1115 if added later)
-  //   SPI  SCK GPIO6, MOSI GPIO7, CS GPIO10, DC GPIO5  (the 1.8" ST7735 colour screen, the «Y C 5 10 5» command)
-  //   TM1637 is free to take GPIO0 and GPIO1 (the app names its pins); GPIO2..4 stay free.
-  // A dummy input keeps the arrays non-empty; it is not wired and not used by the app.
-  const uint8_t AIN[] = {2};
-  const char *const AIN_NAME[] = {"A0"};
-  #define VSENSE_PIN 4     // unused: no 5 V sense wired on this board; readVccMv() takes 5.00 V
-  #define DIV_K 0.6f
-  #define FREQ_PIN 3       // not wired: the frequency input is off on the display board
-  const uint8_t OUT_PINS[] = {1};  // dummy: the outputs are off on this board (the app asks for none)
+  const uint8_t AIN[] = {1};
+  const char *const AIN_NAME[] = {"A0", "A4", "A5", "A6", "A7"};  // A4..A7: the ADS1115's inputs, named as on the S3
+  #define VSENSE_PIN 0     // the 5 V rail through the divider (100k from the rail, 150k to ground)
+  #define DIV_K 0.6f       // 150k / (100k + 150k)
+  #define FREQ_PIN 5
+  const uint8_t OUT_PINS[] = {3, 4, 6, 7, 10};
 #elif defined(ARDUINO_ARCH_ESP32)
   #define BOARD "esp32s3"
   #define ESP_BOX 1
@@ -284,7 +286,7 @@ uint8_t adsAddr = 0;  // an ADS1115 on I2C (ESP32-S3 only)
   #define ISR_ATTR
 #endif
 
-#if defined(ESP_BOX) && !defined(ESP_C3)
+#if defined(ESP_BOX)
 // ---- CAN (TWAI) -------------------------------------------------------------------------------------------------
 int8_t canTx = -1, canRx = -1, canS = -1;  // the transceiver's TXD, RXD and S (silent) pins while the bus is open
 bool canOn = false, canListen = true;
@@ -357,11 +359,7 @@ void findAds() {
 
 // the analog inputs as named in the I line: the chip's own A0..A3, then the ADS1115's A4..A7 when it is there
 // (the names stay put, so a sensor set up on one keeps its input when the module comes or goes)
-#if defined(ESP_C3)
-uint8_t nCh() { return 0; }  // the display-only board: no channels (the one entry of AIN is a dummy)
-#else
 uint8_t nCh() { return NAIN + (adsAddr ? 4 : 0); }
-#endif
 const char *chName(uint8_t i) { return AIN_NAME[i]; }
 bool chSkip(uint8_t i) { return false; }
 
@@ -434,13 +432,11 @@ bool pinAllowed(int p) {
   if (p == tmClk || p == tmDio) return false;
   if (p == colCs || p == colDc) return false;
 #if defined(ESP_C3)
-  // the display-only board: the screen's pins (SPI: GPIO6/7 and CS GPIO10, DC GPIO5) and the TM1637 (GPIO0/1) may be
-  // chosen by the app; the I2C pins (8/9) and the strapping/USB pins are never
-  if (p == 5 || p == 6 || p == 7 || p == 10 || p == 0 || p == 1) return true;
-  return false;
+  // the colour screen's SPI pins (SCK GPIO6, MOSI GPIO7) are the screen's while it is set up
+  if (colKind && (p == 6 || p == 7)) return false;
 #endif
   for (uint8_t i = 1; i < 4; i++) if (p == tcCs[i]) return false;
-#if defined(ESP_BOX) && !defined(ESP_C3)
+#if defined(ESP_BOX)
   if (p == canTx || p == canRx || p == canS) return false;
 #endif
   for (uint8_t i = 0; i < NOUT_PINS; i++) if (OUT_PINS[i] == p) return true;
@@ -687,9 +683,7 @@ void findDisplays() {
   Wire.begin();
 #if defined(ESP_BOX)
   Wire.setTimeOut(20);
-#if !defined(ESP_C3)
   if (!adsAddr) findAds();
-#endif
 #else
   Wire.setWireTimeout(3000, true);  // a sensor holding the line low must not hang the box
 #endif
@@ -789,6 +783,10 @@ void handleDisplay(char *s) {
     if (!k || k[0] == '-') return;
     int cs = c ? atoi(c + ((c[0] == 'D' || c[0] == 'd') ? 1 : 0)) : -1, dc = d ? atoi(d + ((d[0] == 'D' || d[0] == 'd') ? 1 : 0)) : -1;
     for (uint8_t i = 0; i < NCH; i++) if (outs[i].pin == cs || outs[i].pin == dc) { Serial.println(F("E Y C busy")); return; }
+#if defined(ESP_C3)
+    for (uint8_t i = 0; i < NCH; i++) if (outs[i].pin == 6 || outs[i].pin == 7) { Serial.println(F("E Y C busy")); return; }  // SCK and MOSI
+    if (canOn && (canTx == 6 || canTx == 7 || canRx == 6 || canRx == 7)) { Serial.println(F("E Y C busy")); return; }
+#endif
     if (!pinAllowed(cs) || !pinAllowed(dc) || cs == dc) { Serial.println(F("E Y C pin")); return; }
     colKind = k[0]; colCs = cs; colDc = dc;
     colW = colKind == 'S' ? 128 : colKind == '8' ? 320 : colKind == '5' ? 128 : 240;
@@ -987,7 +985,7 @@ void handleOut(char *s) {
   }
 }
 
-#if defined(ESP_BOX) && !defined(ESP_C3)
+#if defined(ESP_BOX)
 // ---- CAN: the TWAI controller behind a TJA1051T/3 (or SN65HVD230). Receive only; frames go to the app as slcan lines.
 
 /** The bit timing for [kbit]: 20 time quanta of the 80 MHz clock, sampled at 80 %; false for a speed not offered. */
@@ -1189,12 +1187,8 @@ void printInfo() {
   Serial.print(rateHz);
   Serial.print(F(" disp="));
   Serial.print(oledAddr && lcdAddr ? F("oled+lcd") : oledAddr ? F("oled") : lcdAddr ? F("lcd") : F("none"));
-#if defined(ESP_BOX) && !defined(ESP_C3)
+#if defined(ESP_BOX)
   Serial.print(F(" can=twai"));  // a CAN controller on the chip (firmware 6+): the G commands
-#endif
-#if defined(ESP_C3)
-  Serial.println(F(" ch= out="));  // the display-only board: nothing to read, nothing to switch
-  return;
 #endif
   Serial.print(F(" ch="));
   bool first = true;
@@ -1241,7 +1235,7 @@ void handle(char *s) {
     case 'L': case 'M': case 'Y': case 'N': case 'Z': case 'Q': case 'T':
       handleDisplay(s);
       break;
-#if defined(ESP_BOX) && !defined(ESP_C3)
+#if defined(ESP_BOX)
     case 'G':
       handleCan(s);
       break;
@@ -1295,10 +1289,8 @@ void setup() {
   boxId = (EEPROM.read(1) << 8) | EEPROM.read(2);
   rateHz = constrain(EEPROM.read(3), 1, 50);
 
-#if !defined(ESP_C3)
   pinMode(FREQ_PIN, INPUT_PULLUP);  // an open-collector sensor (flex fuel, hall speed) pulls it down
   attachInterrupt(digitalPinToInterrupt(FREQ_PIN), onEdge, RISING);
-#endif
 
 #if USE_MAX31855
   pinMode(TC_CS, OUTPUT);
@@ -1323,7 +1315,7 @@ void loop() {
   uint32_t now = millis();
   outputsTick(now);
   displaysTick(now);
-#if defined(ESP_BOX) && !defined(ESP_C3)
+#if defined(ESP_BOX)
   canTick(now);
 #endif
   if (!streaming || (int32_t)(now - nextFrame) < 0) return;
@@ -1387,12 +1379,10 @@ void loop() {
   } else if (now - fSeenMs > 1000) {
     fHz = 0;
   }
-#if !defined(ESP_C3)
   Serial.print(F(" F0="));
   Serial.print(fHz, 1);
-#endif
   printOutputs();
-#if defined(ESP_BOX) && !defined(ESP_C3)
+#if defined(ESP_BOX)
   printCan();
 #endif
   Serial.println();

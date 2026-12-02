@@ -271,7 +271,7 @@ private fun BoxSteps(step: BoxStep, selected: String?, go: (BoxStep, String?) ->
         if (step == BoxStep.DISPLAYS) Column(Modifier.padding(start = 14.dp)) { DisplaysSection(selected) { go(BoxStep.DISPLAYS, it) } }
         val canCfg by com.o2z.subidash.light.data.BoxCan.cfg.collectAsStateWithLifecycle()
         val canStatus by com.o2z.subidash.light.data.BoxCan.status.collectAsStateWithLifecycle()
-        val canOld = canCfg.on && real != null && board == BoxBoard.ESP32S3 && !com.o2z.subidash.light.data.BoxCan.supported(real)
+        val canOld = canCfg.on && real != null && board.hasCan && !com.o2z.subidash.light.data.BoxCan.supported(real)
         StepRow(BoxStep.CAN, boxCanSummary(board, canCfg, canStatus, real), done = canCfg.on && canStatus != null,
             warn = canOld || (canCfg.on && canStatus?.state == 'b'), open = step == BoxStep.CAN) { go(BoxStep.CAN, null) }
         val questions = faults + (if (real == null && info?.via != "демо") 1 else 0)
@@ -1815,7 +1815,7 @@ private fun boardUses(board: BoxBoard, slots: List<BoxSlot>, outs: List<com.o2z.
         BoardUse("Дисплей ${d.kind.title.substringBefore(" с ").substringBefore(" 0,96")}", sig.firstOrNull()?.first ?: "", null,
             Color(SENSOR_COLORS[i++ % SENSOR_COLORS.size]), sig, true, false, true, false)
     }
-    val can = com.o2z.subidash.light.data.BoxCan.cfg.value.takeIf { it.on && board == BoxBoard.ESP32S3 }?.let { cfg ->
+    val can = com.o2z.subidash.light.data.BoxCan.cfg.value.takeIf { it.on && board.hasCan }?.let { cfg ->
         val sig = listOf(cfg.tx to "CAN TX", cfg.rx to "CAN RX", cfg.s to "CAN S").filter { it.first.isNotEmpty() }
         listOf(BoardUse("CAN-трансивер", cfg.tx, null, Color(SENSOR_COLORS[i++ % SENSOR_COLORS.size]), sig, true, false, true, false))
     } ?: emptyList()

@@ -74,7 +74,7 @@ object FirmwareFlasher {
     /** The ESP32-S3's firmware: one image for address 0 (hardware/sensorbox/build-bin.sh). */
     const val ESP_ASSET = "sensorbox/bin/sensorbox-esp32s3.bin"
 
-    /** The ESP32-C3 SuperMini's firmware (displays only). */
+    /** The ESP32-C3 SuperMini's firmware (CAN, inputs, outputs, displays). */
     const val ESP_ASSET_C3 = "sensorbox/bin/sensorbox-esp32c3.bin"
 
     fun espAsset(board: BoxBoard) = if (board == BoxBoard.ESP32C3) ESP_ASSET_C3 else ESP_ASSET

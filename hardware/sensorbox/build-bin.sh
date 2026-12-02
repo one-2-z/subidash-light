@@ -1,8 +1,10 @@
 #!/bin/sh
 # Builds the SensorBox firmware for the ESP32 boards: the ESP32-S3 (assets: sensorbox/bin/sensorbox-esp32s3.bin) and the
-# ESP32-C3 SuperMini, displays only (sensorbox/bin/sensorbox-esp32c3.bin). Each is one image for address 0: bootloader,
+# ESP32-C3 SuperMini (sensorbox/bin/sensorbox-esp32c3.bin). Each is one image for address 0: bootloader,
 # partitions and the program. Writes bin/manifest.json with the sketch's hash, so a unit test fails when sensorbox.ino
 # changes and the files were not rebuilt. The AVR boards: build-hex.sh.
+# Usage: ./build-bin.sh [esp32s3|esp32c3]  (a board named: only that image is rebuilt, the other stays as it is; the
+# manifest is written for both either way).
 # Needs arduino-cli with the esp32 core pinned below (the same as the colour screen's).
 set -e
 cd "$(dirname "$0")"
@@ -10,6 +12,7 @@ CORE=esp32:esp32@3.3.10
 URL=https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core install "$CORE" --additional-urls "$URL" >/dev/null
 mkdir -p bin
+ONLY="$1"
 
 # build <name> <fqbn>: the merged image is padded with 0xFF to the whole flash; only up to the program's end goes into the app
 build() {
@@ -21,9 +24,13 @@ build() {
 }
 
 # the USB of the chip itself as Serial, like the colour screen: the app flashes it the same way
-build esp32s3 "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=default,PSRAM=disabled"
+if [ -z "$ONLY" ] || [ "$ONLY" = esp32s3 ]; then
+  build esp32s3 "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=default,PSRAM=disabled"
+fi
 # the C3's USB is always the chip's own serial/JTAG; CDC On Boot makes it Serial
-build esp32c3 "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=default"
+if [ -z "$ONLY" ] || [ "$ONLY" = esp32c3 ]; then
+  build esp32c3 "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=default"
+fi
 
 python3 - "$CORE" <<'PY'
 import hashlib, json, sys

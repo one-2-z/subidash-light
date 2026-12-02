@@ -5759,3 +5759,14 @@ ATF, ОЖ, масло, муфта полного привода и блокир�
 Включён: эквалайзер приложения. Выключен: системный	On: the app's equalizer. Off: the system one
 Фон: цвет схемы	Background: palette colour
 Фон: по умолчанию	Background: default
+Свой USB, прошивается с магнитолы. CAN (приём), 1 аналоговый вход, частотный вход, 3 выхода, экраны по I2C, с модулем ADS1115 ещё 4 точных входа. Пины 3,3 В: датчики 5 В через делитель 100k/150k	Own USB, flashed from the head unit. CAN (receive), 1 analog input, a frequency input, 3 outputs, screens on I2C, and with an ADS1115 module 4 more precise inputs. 3.3 V pins: 5 V sensors go through a 100k/150k divider
+Отправить разработчику	Send to the developer
+Отправить лог разработчику?	Send the log to the developer?
+{} ({}) уйдёт разработчику как есть: с адресом, VIN и всем журналом, без очистки. Так и нужно для разбора. Отправляйте только тому, кому доверяете.	{} ({}) goes to the developer as it is: with the address, the VIN and the whole log, uncleaned. That is what the analysis needs. Send it only to someone you trust.
+Лог отправлен разработчику	The log was sent to the developer
+Не отправилось: {}	Not sent: {}
+Сохранено: Загрузки/SubiDash Light/{}	Saved: Downloads/SubiDash Light/{}
+только на ESP32-S3 и ESP32-C3	only on ESP32-S3 and ESP32-C3
+ESP32-S3 и ESP32-C3 читают CAN своим контроллером через модуль-трансивер, отдельный CANable не нужен. Кадры идут туда же, что и от CANable: «Что идёт по CAN», свои значения из CAN, поток Link. Датчики и выходы платы работают как прежде	ESP32-S3 and ESP32-C3 read CAN with their own controller through a transceiver module, a separate CANable is not needed. The frames go where a CANable's go: «What is on the CAN», your own values from CAN, the Link stream. The board's sensors and outputs work as before
+CAN есть только у ESP32-S3 и ESP32-C3: у них свой контроллер CAN (TWAI). У Arduino Nano, Uno, Pro Micro и Mega его нет. Выберите ESP32-S3 или ESP32-C3 на шаге «Плата», если она у вас	Only the ESP32-S3 and ESP32-C3 have CAN: they have their own CAN controller (TWAI). The Arduino Nano, Uno, Pro Micro and Mega have none. Choose the ESP32-S3 or ESP32-C3 at the «Board» step if you have one
+файл {} МБ в base64, больше лимита {} МБ	file {} MB in base64, over the {} MB limit

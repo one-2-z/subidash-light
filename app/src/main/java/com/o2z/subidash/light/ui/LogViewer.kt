@@ -94,7 +94,8 @@ private fun logRows(lines: List<String>, sep: Char): List<List<String>> =
  * become charts. Another program's file may use ; or tabs, a decimal comma, units in brackets and clock times.
  */
 private fun readLog(f: File, rr: Map<String, com.o2z.subidash.light.ssm.RrParam> = emptyMap()): LogData {
-    val lines = f.bufferedReader().use { r -> r.lineSequence().filter { it.isNotBlank() }.take(400_000).toList() }
+    // the «# ROM ID: …» lines at the top of the app's own logs are no part of the table
+    val lines = f.bufferedReader().use { r -> r.lineSequence().filter { it.isNotBlank() && !com.o2z.subidash.light.service.LogDirs.isComment(it) }.take(400_000).toList() }
     if (lines.size < 2) return LogData(DoubleArray(0), null, emptyList())
     val sep = com.o2z.subidash.light.data.CsvRead.separator(lines[0].removePrefix("\uFEFF"))
     val head = com.o2z.subidash.light.data.CsvRead.split(lines[0].removePrefix("\uFEFF"), sep)
@@ -247,8 +248,9 @@ fun logLabel(name: String): String {
 }
 
 /**
- * Saves the file to «Загрузки/CarPulse», shares it, and (with [onDeleted]) deletes it after a confirmation;
- * the log being written right now cannot be deleted.
+ * Saves the file to «Загрузки/SubiDash Light», shares it, sends it to the developer, and (with [onDeleted]) deletes it
+ * after a confirmation; the log being written right now can be sent whole (what is buffered goes to the disk first) but
+ * not deleted.
  */
 @Composable
 fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? = null) {
@@ -258,16 +260,16 @@ fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? 
     var sending by remember(file) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     if (small) {
-        IconTap(Lucide.Download, "Скачать", { saveLog(ctx, file) }, tint = C.Text)
-        IconTap(Lucide.Share2, "Поделиться", { shareLog(ctx, file) }, tint = C.Text)
-        IconTap(Lucide.Send, "Отправить разработчику", { sending = "ask" }, tint = C.Text, enabled = !writing)
+        IconTap(Lucide.Download, "Скачать", { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); saveLog(ctx, file) }, tint = C.Text)
+        IconTap(Lucide.Share2, "Поделиться", { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); shareLog(ctx, file) }, tint = C.Text)
+        IconTap(Lucide.Send, "Отправить разработчику", { sending = "ask" }, tint = C.Text)
         if (onDeleted != null) IconTap(Lucide.Trash2, "Удалить", { ask = true }, tint = C.Text, enabled = !writing)
     } else {
-        Chip("Скачать", false, { saveLog(ctx, file) }, Lucide.Download)
+        Chip("Скачать", false, { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); saveLog(ctx, file) }, Lucide.Download)
         Spacer(Modifier.width(6.dp))
-        Chip("Поделиться", false, { shareLog(ctx, file) }, Lucide.Share2)
+        Chip("Поделиться", false, { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); shareLog(ctx, file) }, Lucide.Share2)
         Spacer(Modifier.width(6.dp))
-        if (!writing) Chip("Отправить разработчику", false, { sending = "ask" }, Lucide.Send)
+        Chip("Отправить разработчику", false, { sending = "ask" }, Lucide.Send)
         if (onDeleted != null && !writing) {
             Spacer(Modifier.width(6.dp))
             Chip("Удалить", false, { ask = true }, Lucide.Trash2)
@@ -278,14 +280,25 @@ fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? 
         containerColor = C.Card, titleContentColor = C.Text, textContentColor = C.Text,
         title = { T("Отправить лог разработчику?", 19.sp, weight = FontWeight.SemiBold) },
         text = {
-            T("${file.name} (${fileSize(file.length())}) уйдёт разработчику как есть: с адресом, VIN и всем журналом, без очистки. " +
-                "Так и нужно для разбора. Отправляйте только тому, кому доверяете.", 15.sp)
+            Column {
+                T("${file.name} (${fileSize(file.length())}) уйдёт разработчику как есть: с адресом, VIN и всем журналом, без очистки. " +
+                    "Так и нужно для разбора. Отправляйте только тому, кому доверяете.", 15.sp)
+                // the log of the drive that is still going: what is written by now goes, the recording goes on
+                if (writing) {
+                    Spacer(Modifier.height(8.dp))
+                    T("Запись ещё идёт: уйдёт всё, что записано к этому моменту.", 14.sp, C.Sub)
+                }
+            }
         },
         confirmButton = {
             androidx.compose.material3.TextButton({
                 sending = "send"
                 scope.launch {
-                    val r = withContext(Dispatchers.IO) { com.o2z.subidash.light.service.LogUpload.sendFile(ctx, file) }
+                    val r = withContext(Dispatchers.IO) {
+                        // the logger buffers up to 20 lines: the file on the disk must have all of them
+                        com.o2z.subidash.light.service.CsvLogger.flushOpen()
+                        com.o2z.subidash.light.service.LogUpload.sendFile(ctx, file)
+                    }
                     sending = ""
                     android.widget.Toast.makeText(ctx, if (r.ok) "Лог отправлен разработчику" else "Не отправилось: ${r.reason}", android.widget.Toast.LENGTH_LONG).show()
                 }
@@ -676,13 +689,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.OverlayLane(
  */
 private fun saveWindow(ctx: Context, f: File, d: LogData, w0: Double, w1: Double) {
     val name = runCatching {
-        val lines = f.bufferedReader().use { r -> r.lineSequence().filter { it.isNotBlank() }.take(400_000).toList() }
+        val all = f.bufferedReader().use { r -> r.lineSequence().filter { it.isNotBlank() }.take(400_000).toList() }
+        // the car's lines at the top go with the piece
+        val preface = all.takeWhile { com.o2z.subidash.light.service.LogDirs.isComment(it) }
+        val lines = all.drop(preface.size)
         val rows = lines.drop(1).filter { com.o2z.subidash.light.data.CsvRead.split(it, d.sep).size >= 2 }
         val i0 = lowerBound(d.t, w0).coerceIn(0, rows.size)
         val i1 = (lowerBound(d.t, w1) + 1).coerceIn(i0, rows.size)
         val a = clock(d.t.getOrElse(i0) { 0.0 }).replace(':', '-'); val b = clock(d.t.getOrElse(i1 - 1) { 0.0 }).replace(':', '-')
         val out = File(File(ctx.cacheDir, "share").apply { mkdirs() }, "${f.nameWithoutExtension}_${a}_$b.csv")
         out.bufferedWriter().use { w ->
+            for (p in preface) { w.write(p); w.newLine() }
             w.write(lines[0]); w.newLine()
             for (i in i0 until i1) { w.write(rows[i]); w.newLine() }
         }

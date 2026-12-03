@@ -895,6 +895,8 @@ object Repo {
     val trip = MutableStateFlow(TripState())
     val dataVersion = MutableStateFlow(0L) // bump to make screens re-query the DB
     val logFile = MutableStateFlow<String?>(null)
+    /** The record button of the «Лог» screen: written as usual, held, or stopped for the rest of this run. */
+    val logCtl = MutableStateFlow(LogCtl.AUTO)
 
     /** Last ~60 s of samples for the live charts. */
     val history = SampleLog<EcuSnapshot>(300)

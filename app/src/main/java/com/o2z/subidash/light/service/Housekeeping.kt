@@ -6,7 +6,7 @@ import java.io.File
 
 /**
  * Keeps storage bounded:
- *  - detailed per-run CSV logs: kept for [Settings.logRetentionHours] (default 24 h), folder capped at 200 MB
+ *  - detailed per-run CSV logs (a folder per car, see [LogDirs]): kept for [Settings.logRetentionHours] (default 24 h), all together capped at 200 MB
  *  - battery.csv: last 5000 lines, knock.csv: last 2000 lines
  *  - 10 s consumption buckets: compacted to 10 min after 2 days, dropped after 35 days
  *  - 1 min voltage history: dropped after 35 days
@@ -28,10 +28,12 @@ object Housekeeping {
     }
 
     private fun cleanLogs(ctx: Context, now: Long, currentLog: String?) {
-        val dir = File(ctx.getExternalFilesDir(null), "logs")
+        val dir = LogDirs.root(ctx)
         val keepMs = Repo.settings.logRetentionHours * 3600_000L
-        val files = dir.listFiles { f -> f.name.endsWith(".csv") && f.name !in journals && f.name != currentLog }
-            ?.sortedBy { it.lastModified() } ?: return
+        // the files of every car's folder and the old flat ones; a drive's file is named by its start, so the name is unique
+        val files = LogDirs.csvFiles(dir).filter { f -> f.name !in journals && f.name != currentLog }
+            .sortedBy { it.lastModified() }
+        if (files.isEmpty()) { LogDirs.dropEmptyFolders(dir); return }
         val remaining = files.filter { f ->
             val old = now - f.lastModified() > keepMs
             if (old) f.delete()
@@ -43,6 +45,7 @@ object Housekeeping {
             total -= f.length()
             f.delete()
         }
+        LogDirs.dropEmptyFolders(dir)
     }
 
     private fun trimCsv(ctx: Context, name: String, keep: Int) {

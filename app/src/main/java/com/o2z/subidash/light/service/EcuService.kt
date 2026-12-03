@@ -1577,16 +1577,32 @@ class EcuService : Service() {
         com.o2z.subidash.light.data.Scales.process(snap)
         knock.process(snap)
         extras(snap, now)
-        if (Repo.settings.logEnabled && (snap.rpm ?: 0) > 0 && !Repo.linkDemo.value) {
-            // the ticked parameters are extra columns: a new file when the choice changes
-            val extras = LogColumns.extras(Repo.rrPolled.value, guard.roleIds(), Repo.internalWatch.value, Repo.settings.watchIds)
-            if (logger != null && (logger?.extras != extras || logger?.columns?.map { it.key } != LogColumns.enabled().map { it.key })) {
-                logger?.close(); logger = null
+        val engineRuns = (snap.rpm ?: 0) > 0
+        // the record button's hold goes with the engine: the next drive is recorded as usual
+        if (!engineRuns && Repo.logCtl.value != com.o2z.subidash.light.data.LogCtl.AUTO) Repo.logCtl.value = com.o2z.subidash.light.data.LogCtl.AUTO
+        if (Repo.settings.logEnabled && engineRuns && !Repo.linkDemo.value) {
+            when (Repo.logCtl.value) {
+                // stopped by the driver: the file is closed and stays so until «Начать запись» or the next drive
+                com.o2z.subidash.light.data.LogCtl.STOPPED -> if (logger != null) { logger?.close(); logger = null; Repo.logFile.value = null }
+                // held: nothing is written, the file stays open and what is in it is on the disk
+                com.o2z.subidash.light.data.LogCtl.PAUSED -> logger?.flush()
+                com.o2z.subidash.light.data.LogCtl.AUTO -> {
+                    // the ticked parameters are extra columns: a new file when the choice changes
+                    val extras = LogColumns.extras(Repo.rrPolled.value, guard.roleIds(), Repo.internalWatch.value, Repo.settings.watchIds)
+                    if (logger != null && (logger?.extras != extras || logger?.columns?.map { it.key } != LogColumns.enabled().map { it.key })) {
+                        logger?.close(); logger = null
+                    }
+                    val l = logger ?: run {
+                        // the car's own folder: its ECU's ROM ID goes to the first line of the file, with the VIN when there is one
+                        val rom = Repo.ecuInit.value?.romId
+                        CsvLogger(this, extras, rom, Repo.vin.value.ifEmpty { null },
+                            rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) })
+                    }.also { logger = it; Repo.logFile.value = it.file.name }
+                    l.write(snap, Repo.gps.value, Repo.trip.value.instLh, Repo.tcu.value, Repo.rrValues.value)
+                }
             }
-            val l = logger ?: CsvLogger(this, extras).also { logger = it; Repo.logFile.value = it.file.name }
-            l.write(snap, Repo.gps.value, Repo.trip.value.instLh, Repo.tcu.value, Repo.rrValues.value)
-        } else if (logger != null && (snap.rpm ?: 0) == 0) {
-            logger?.close(); logger = null
+        } else if (logger != null && !engineRuns) {
+            logger?.close(); logger = null; Repo.logFile.value = null
         }
         updateNotification()
     }
@@ -2841,11 +2857,12 @@ class BootReceiver : BroadcastReceiver() {
 }
 
 /**
- * One CSV file per engine run in Android/data/com.o2z.subidash.light/files/logs; columns as chosen on the «Лог» screen. «Time»
+ * One CSV file per engine run in Android/data/com.o2z.subidash.light/files/logs/<ROM ID of the car's ECU>; the file starts
+ * with «# ROM ID: …» (and «# VIN: …», «# Car: …» when known), then the table. Columns as chosen on the «Лог» screen. «Time»
  * first is ms from the start of the file, as in RomRaider logs (EcuEdit and the like choke on epoch ms); «epoch_ms»
  * last is the wall clock. The start, to the second, is the file name.
  */
-class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList()) {
+class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList(), romId: String? = null, vin: String? = null, car: String? = null) {
     val file: File
     private val w: FileWriter
     private var lines = 0
@@ -2854,11 +2871,19 @@ class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList()) {
     private val t0 = System.currentTimeMillis() / 1000 * 1000
 
     init {
-        val dir = File(ctx.getExternalFilesDir(null), "logs").apply { mkdirs() }
+        val dir = LogDirs.dirFor(ctx, romId)
         val name = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(t0)) + ".csv"
         file = File(dir, name)
         w = FileWriter(file)
+        LogDirs.preface(romId, vin, car).forEach { w.write(it + "\n") }
         w.write(LogColumns.header(columns.map { it.key } + extras.map { p -> "${p.id} ${p.nameEn} ${p.units}".trim().replace(',', ' ') }) + "\n")
+        w.flush()
+        current = this
+    }
+
+    /** What is buffered goes to the file (the logger is held, or the file is about to be sent). */
+    fun flush() {
+        runCatching { w.flush() }
     }
 
     fun write(s: com.o2z.subidash.light.ssm.EcuSnapshot, g: GpsFix?, lh: Double, t: TcuSnapshot?, extra: Map<String, Double> = emptyMap()) {
@@ -2875,5 +2900,13 @@ class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList()) {
 
     fun close() {
         runCatching { w.flush(); w.close() }
+        if (current === this) current = null
+    }
+
+    companion object {
+        /** The file being written now, for a screen that wants all of it on the disk first. */
+        @Volatile private var current: CsvLogger? = null
+
+        fun flushOpen() { current?.flush() }
     }
 }

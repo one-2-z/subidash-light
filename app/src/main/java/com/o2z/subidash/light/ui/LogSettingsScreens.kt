@@ -54,16 +54,36 @@ fun LogScreen() {
     val current by Repo.logFile.collectAsStateWithLifecycle()
     var enabled by remember { mutableStateOf(Repo.settings.logEnabled) }
     var files by remember { mutableStateOf(listOf<File>()) }
+    // the list as drawn: a heading for each car's folder, then its files
+    var rows by remember { mutableStateOf(listOf<LogListRow>()) }
     // read with the listing: a file's length is a call to the disk, not for the main thread at each recomposition
     var sizes by remember { mutableStateOf(emptyMap<String, Long>()) }
+    val ctl by Repo.logCtl.collectAsStateWithLifecycle()
     val listScope = androidx.compose.runtime.rememberCoroutineScope()
     suspend fun listFiles() {
-        val (list, lengths) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val l = File(ctx.getExternalFilesDir(null), "logs").listFiles()?.sortedByDescending { it.name } ?: emptyList()
-            l to l.associate { it.name to it.length() }
+        val (list, shown) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val root = com.o2z.subidash.light.service.LogDirs.root(ctx)
+            // a folder per car (the ROM ID of its ECU), the one with the newest file first; its files newest first
+            val cars = com.o2z.subidash.light.service.LogDirs.carFolders(root)
+                .map { d -> d to d.listFiles { f -> f.isFile }.orEmpty().sortedByDescending { it.name } }
+                .filter { it.second.isNotEmpty() }
+                .sortedByDescending { (_, fs) -> fs.maxOf { it.lastModified() } }
+            // what was there before the folders, and the journals
+            val loose = root.listFiles { f -> f.isFile }?.sortedByDescending { it.name } ?: emptyList()
+            val out = ArrayList<LogListRow>()
+            cars.forEach { (d, fs) ->
+                out += LogListRow.Head(carFolderTitle(ctx, d.name), fs.size)
+                fs.forEach { out += LogListRow.Item(it) }
+            }
+            if (loose.isNotEmpty()) {
+                if (cars.isNotEmpty()) out += LogListRow.Head("Без машины и общие журналы", loose.size)
+                loose.forEach { out += LogListRow.Item(it) }
+            }
+            out.filterIsInstance<LogListRow.Item>().map { it.file } to out
         }
         files = list
-        sizes = lengths
+        rows = shown
+        sizes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { list.associate { it.absolutePath to it.length() } }
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -90,7 +110,32 @@ fun LogScreen() {
             }
             Spacer(Modifier.height(8.dp))
             T("Текущий файл: ${current ?: "—"}", 13.sp, C.Sub)
-            T("Папка: Android/data/com.o2z.subidash.light/files/logs", 13.sp, C.Sub)
+            T("Папка: Android/data/com.o2z.subidash.light/files/logs, в ней папка на каждую машину по ROM ID её блока двигателя", 13.sp, C.Sub)
+            if (enabled) {
+                Spacer(Modifier.height(8.dp))
+                val running = (e.rpm ?: 0) > 0
+                T(when {
+                    !running -> "Двигатель не работает: запись начнётся сама, когда он заведётся."
+                    ctl == com.o2z.subidash.light.data.LogCtl.PAUSED -> "Запись на паузе: строки не пишутся, файл остаётся открытым."
+                    ctl == com.o2z.subidash.light.data.LogCtl.STOPPED -> "Запись остановлена. Новый файл начнётся по кнопке «Начать запись» или в следующей поездке."
+                    else -> "Идёт запись."
+                }, 13.sp, if (running && ctl == com.o2z.subidash.light.data.LogCtl.AUTO) C.Green else C.Sub)
+                if (running) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (ctl == com.o2z.subidash.light.data.LogCtl.STOPPED) {
+                            Chip("Начать запись", false, { Repo.logCtl.value = com.o2z.subidash.light.data.LogCtl.AUTO }, Lucide.Play)
+                        } else {
+                            val paused = ctl == com.o2z.subidash.light.data.LogCtl.PAUSED
+                            Chip(if (paused) "Продолжить" else "Пауза", paused,
+                                { Repo.logCtl.value = if (paused) com.o2z.subidash.light.data.LogCtl.AUTO else com.o2z.subidash.light.data.LogCtl.PAUSED },
+                                if (paused) Lucide.Play else Lucide.Pause)
+                            Spacer(Modifier.width(6.dp))
+                            Chip("Стоп", false, { Repo.logCtl.value = com.o2z.subidash.light.data.LogCtl.STOPPED }, Lucide.Square)
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             var hours by remember { mutableStateOf(Repo.settings.logRetentionHours) }
             T("Хранить подробные логи:", 14.sp)
@@ -139,9 +184,21 @@ fun LogScreen() {
             T(if (files.isEmpty()) "Пока нет: файл появится, когда заведётся двигатель." else "Нажмите на файл — откроются графики. Справа: скачать в «Загрузки», поделиться, удалить.", 12.sp, C.Sub)
             Spacer(Modifier.height(6.dp))
             }, roomyAt = 620.dp) {
-                items(files.size) { i ->
-                    val f = files[i]
-                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(C.Border.copy(alpha = 0.6f)))
+                items(rows.size) { i ->
+                    val row = rows[i]
+                    if (row is LogListRow.Head) {
+                        // a car's folder: its name and ECU, and how many logs it holds
+                        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 6.dp, top = if (i > 0) 12.dp else 2.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Lucide.Car, null, tint = C.Violet, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            T(row.title, 13.sp, weight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
+                            T("${row.count}", 12.sp, C.Sub)
+                        }
+                        return@items
+                    }
+                    val f = (row as LogListRow.Item).file
+                    if (i > 0 && rows[i - 1] is LogListRow.Item) Box(Modifier.fillMaxWidth().height(1.dp).background(C.Border.copy(alpha = 0.6f)))
                     Row(Modifier.fillMaxWidth().background(C.CardHi).clickable { viewing = f }.padding(start = 10.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         val now = f.name == current
@@ -152,7 +209,7 @@ fun LogScreen() {
                         // «2026-11-1…» on a 7-8" unit, no day to tell the drives apart (Enderold, 2026-11-17)
                         Column(Modifier.weight(1f)) {
                             T(logLabel(f.name), 13.sp, maxLines = 1)
-                            T(fileSize(sizes[f.name] ?: 0L), 11.sp, C.Sub, maxLines = 1)
+                            T(fileSize(sizes[f.absolutePath] ?: 0L), 11.sp, C.Sub, maxLines = 1)
                         }
                         Spacer(Modifier.width(2.dp))
                         // no «›» after the buttons: the whole row opens the charts, and the room goes to the date
@@ -213,6 +270,17 @@ fun LogScreen() {
         }
     }
 }
+
+/** A line of the list of files: a car's heading or one of its files. */
+private sealed class LogListRow {
+    class Head(val title: String, val count: Int) : LogListRow()
+    class Item(val file: File) : LogListRow()
+}
+
+/** The heading of a car's folder: its model when the base knows the ROM ID, and the ID itself. */
+private fun carFolderTitle(ctx: android.content.Context, folder: String): String =
+    if (folder == com.o2z.subidash.light.service.LogDirs.NO_ECU) "Блок двигателя не ответил"
+    else com.o2z.subidash.light.ssm.EcuIds.car(ctx, folder)?.let { "$it · $folder" } ?: "ЭБУ $folder"
 
 private class LiveRow(val icon: androidx.compose.ui.graphics.vector.ImageVector, val name: String, val value: String?, val unit: String)
 

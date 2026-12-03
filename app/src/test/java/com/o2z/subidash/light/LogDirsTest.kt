@@ -1,0 +1,80 @@
+package com.o2z.subidash.light
+
+import com.o2z.subidash.light.service.LogDirs
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+/** The detailed logs go to a folder per car (its ECU's ROM ID); the first lines of a file say which car it is. */
+class LogDirsTest {
+    @Test fun theFolderIsTheRomId() {
+        assertEquals("6202154007", LogDirs.folderFor("6202154007"))
+        assertEquals("52521A4007", LogDirs.folderFor(" 52521a4007 "))
+        // nothing a file system dislikes gets into a name
+        assertEquals("AB12", LogDirs.folderFor("ab/12:"))
+        assertEquals(LogDirs.NO_ECU, LogDirs.folderFor(null))
+        assertEquals(LogDirs.NO_ECU, LogDirs.folderFor(""))
+        assertEquals(LogDirs.NO_ECU, LogDirs.folderFor("  /: "))
+    }
+
+    @Test fun theFirstLinesNameTheCar() {
+        assertEquals(listOf("# ROM ID: 6202154007"), LogDirs.preface("6202154007", null, null))
+        assertEquals(listOf("# ROM ID: 6202154007", "# VIN: JF1BL5KX08G000001", "# Car: JDM Legacy 2.5i AT"),
+            LogDirs.preface("6202154007", " JF1BL5KX08G000001 ", "JDM Legacy 2.5i AT"))
+        assertEquals(listOf("# ROM ID: -"), LogDirs.preface(null, "", ""))
+        // a name over two lines stays one line
+        assertEquals(1, LogDirs.preface("1", null, "a\nb").count { it.startsWith("# Car:") })
+        assertEquals("# Car: a b", LogDirs.preface("1", null, "a\nb").last())
+        assertTrue(LogDirs.preface("6202154007", "V", "C").all { LogDirs.isComment(it) })
+    }
+
+    @Test fun onlyThePrefaceIsAComment() {
+        assertTrue(LogDirs.isComment("# ROM ID: 1"))
+        // the header and the rows of a table, and another program's header that begins with the sign, are not
+        assertFalse(LogDirs.isComment("Time,rpm,speed_kmh,epoch_ms"))
+        assertFalse(LogDirs.isComment("#,Time,RPM"))
+        assertFalse(LogDirs.isComment("0,850,0,1767000000000"))
+    }
+
+    @Test fun theLogsOfEveryCarAndTheOldOnesAreFound() {
+        val root = File.createTempFile("logs", "").apply { delete(); mkdirs() }
+        try {
+            File(root, "2026-11-01_10-00-00.csv").writeText("old")           // flat, from before the folders
+            File(root, "battery.csv").writeText("journal")
+            File(root, "ssm_trace.txt").writeText("trace")
+            File(root, "6202154007").mkdirs()
+            File(root, "6202154007/2026-12-03_19-37-12.csv").writeText("a")
+            File(root, "52521A4007").mkdirs()
+            File(root, "52521A4007/2026-12-02_08-00-00.csv").writeText("b")
+            File(root, "no-ecu").mkdirs()                                    // nothing in it
+            assertEquals(listOf("52521A4007", "6202154007", "no-ecu"), LogDirs.carFolders(root).map { it.name })
+            val names = LogDirs.csvFiles(root).map { it.name }.sorted()
+            assertEquals(listOf("2026-11-01_10-00-00.csv", "2026-12-02_08-00-00.csv", "2026-12-03_19-37-12.csv", "battery.csv"), names)
+            LogDirs.dropEmptyFolders(root)
+            assertEquals(listOf("52521A4007", "6202154007"), LogDirs.carFolders(root).map { it.name })
+            // a folder with a file in it stays, even a file that is no CSV
+            File(root, "6202154007/2026-12-03_19-37-12.csv").delete()
+            File(root, "6202154007/note.txt").writeText("x")
+            LogDirs.dropEmptyFolders(root)
+            assertTrue(File(root, "6202154007").exists())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun theLoggerWritesTheCarFirstAndTheButtonsAreWired() {
+        val dir = File("src/main/java/com/o2z/subidash/light")
+        val svc = File(dir, "service/EcuService.kt").readText().replace("\r\n", "\n")
+        val logger = svc.substringAfter("class CsvLogger(")
+        // the lines of the car, then the header of the table
+        assertTrue(logger.indexOf("LogDirs.preface(") in 1 until logger.indexOf("LogColumns.header("))
+        assertTrue(logger.contains("LogDirs.dirFor(ctx, romId)"))
+        // the engine's ROM ID and the VIN reach the logger; stop closes the file, pause only holds it
+        assertTrue(svc.contains("Repo.ecuInit.value?.romId"))
+        assertTrue(svc.contains("LogCtl.STOPPED -> if (logger != null)"))
+        assertTrue(svc.contains("LogCtl.PAUSED -> logger?.flush()"))
+        // and the log being written can be sent
+        val view = File(dir, "ui/LogViewer.kt").readText()
+        assertFalse(view.lines().first { it.contains("IconTap(Lucide.Send") }.contains("enabled"))
+        assertFalse(view.contains("if (!writing) Chip(\"Отправить разработчику\""))
+        assertTrue(view.contains("CsvLogger.flushOpen()"))
+    }
+}

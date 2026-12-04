@@ -1596,7 +1596,7 @@ class EcuService : Service() {
                         // the car's own folder: its ECU's ROM ID goes to the first line of the file, with the VIN when there is one
                         val rom = Repo.ecuInit.value?.romId
                         CsvLogger(this, extras, rom, Repo.vin.value.ifEmpty { null },
-                            rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) })
+                            rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) }, Repo.settings.gearbox)
                     }.also { logger = it; Repo.logFile.value = it.file.name }
                     l.write(snap, Repo.gps.value, Repo.trip.value.instLh, Repo.tcu.value, Repo.rrValues.value)
                 }
@@ -2862,7 +2862,7 @@ class BootReceiver : BroadcastReceiver() {
  * first is ms from the start of the file, as in RomRaider logs (EcuEdit and the like choke on epoch ms); «epoch_ms»
  * last is the wall clock. The start, to the second, is the file name.
  */
-class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList(), romId: String? = null, vin: String? = null, car: String? = null) {
+class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList(), romId: String? = null, vin: String? = null, car: String? = null, gearbox: String? = null) {
     val file: File
     private val w: FileWriter
     private var lines = 0
@@ -2875,7 +2875,7 @@ class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList(), romId: St
         val name = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(t0)) + ".csv"
         file = File(dir, name)
         w = FileWriter(file)
-        LogDirs.preface(romId, vin, car).forEach { w.write(it + "\n") }
+        LogDirs.preface(romId, vin, car, gearbox).forEach { w.write(it + "\n") }
         w.write(LogColumns.header(columns.map { it.key } + extras.map { p -> "${p.id} ${p.nameEn} ${p.units}".trim().replace(',', ' ') }) + "\n")
         w.flush()
         current = this

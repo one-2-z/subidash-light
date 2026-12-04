@@ -20,13 +20,15 @@ object LogDirs {
     fun dirFor(ctx: Context, romId: String?): File = File(root(ctx), folderFor(romId)).apply { mkdirs() }
 
     /**
-     * The first lines of a log: the ROM ID, the VIN when the car gave it and the car's name when the base knows it.
-     * Each starts with «# » so a reader of the table skips it ([isComment]).
+     * The first lines of a log: the ROM ID, the VIN when the car gave it, the car's name when the base knows it and the
+     * gearbox the driver chose ("at" or "mt", as kept in the settings; anything else is left out). Each starts with «# »
+     * so a reader of the table skips it ([isComment]); the gearbox line comes last, right before the table's header.
      */
-    fun preface(romId: String?, vin: String?, car: String?): List<String> = buildList {
+    fun preface(romId: String?, vin: String?, car: String?, gearbox: String? = null): List<String> = buildList {
         add("# ROM ID: " + (romId?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: "-"))
         if (!vin.isNullOrBlank()) add("# VIN: " + vin.trim())
         if (!car.isNullOrBlank()) add("# Car: " + car.trim().replace('\n', ' '))
+        gearbox?.trim()?.lowercase()?.takeIf { it == "at" || it == "mt" }?.let { add("# Gearbox: $it") }
     }
 
     /** A line of the preface. «#,Time» of another program's header is not one: the space after the sign is. */

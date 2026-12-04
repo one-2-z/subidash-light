@@ -28,6 +28,19 @@ class LogDirsTest {
         assertTrue(LogDirs.preface("6202154007", "V", "C").all { LogDirs.isComment(it) })
     }
 
+    @Test fun theGearboxLineIsLastAndOnlyForAtOrMt() {
+        assertTrue(LogDirs.preface("6202154007", null, null, "mt").contains("# Gearbox: mt"))
+        assertTrue(LogDirs.preface("6202154007", null, null, "at").contains("# Gearbox: at"))
+        // after the car's lines, before the table's header
+        assertEquals(listOf("# ROM ID: 6202154007", "# VIN: V", "# Car: C", "# Gearbox: mt"), LogDirs.preface("6202154007", "V", "C", "mt"))
+        // spaces and capitals of a value are mended
+        assertEquals("# Gearbox: at", LogDirs.preface("1", null, null, " AT ").last())
+        // none, empty or something else: no line
+        for (g in listOf(null, "", " ", "cvt", "manual")) assertTrue(LogDirs.preface("1", "V", "C", g).none { it.startsWith("# Gearbox") })
+        assertTrue(LogDirs.preface("1", null, null).none { it.startsWith("# Gearbox") })
+        assertTrue(LogDirs.preface("1", "V", "C", "mt").all { LogDirs.isComment(it) })
+    }
+
     @Test fun onlyThePrefaceIsAComment() {
         assertTrue(LogDirs.isComment("# ROM ID: 1"))
         // the header and the rows of a table, and another program's header that begins with the sign, are not
@@ -69,6 +82,9 @@ class LogDirsTest {
         assertTrue(logger.contains("LogDirs.dirFor(ctx, romId)"))
         // the engine's ROM ID and the VIN reach the logger; stop closes the file, pause only holds it
         assertTrue(svc.contains("Repo.ecuInit.value?.romId"))
+        // the gearbox of the settings reaches the preface
+        assertTrue(svc.contains("EcuIds.car(this, it) }, Repo.settings.gearbox)"))
+        assertTrue(logger.contains("LogDirs.preface(romId, vin, car, gearbox)"))
         assertTrue(svc.contains("LogCtl.STOPPED -> if (logger != null)"))
         assertTrue(svc.contains("LogCtl.PAUSED -> logger?.flush()"))
         // and the log being written can be sent

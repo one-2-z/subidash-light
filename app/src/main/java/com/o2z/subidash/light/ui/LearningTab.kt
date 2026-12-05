@@ -146,14 +146,17 @@ internal fun LearningTab() {
             Spacer(Modifier.height(10.dp))
             val r = result
             val t = r?.flkc
-            if (r == null || t == null) {
+            val axRpm = r?.rpmStarts
+            val axLoad = r?.loadStarts
+            // EXPERIMENTAL (0.58.1): the axes may be missing in a saved reading (an older format): show the text, never crash
+            if (r == null || t == null || axRpm == null || axLoad == null) {
                 T(if (r == null) "Появится после чтения." else "Для прошивки ${r.romId} нет сетки таблицы в определениях, " +
                     "доступно только текущее значение FLKC на вкладке Мотор.", 13.sp, C.Sub)
             } else {
                 Grid(
                     corner = "RPM \\ нагрузка г/об",
-                    cols = r.loadStarts!!.map { "%.2f".format(it) },
-                    rows = r.rpmStarts!!.map { "%.0f".format(it) },
+                    cols = axLoad.map { "%.2f".format(it) },
+                    rows = axRpm.map { "%.0f".format(it) },
                     cell = { row, col -> t.getOrNull(row)?.getOrNull(col) },
                     text = { if (it == 0.0) "0" else "%.2f".format(it) },
                     color = { v -> if (v <= -2.8) C.Red else if (v < -0.1) C.Orange else if (v > 0.1) C.Green else C.Sub },

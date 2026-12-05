@@ -23,8 +23,8 @@ android {
         // no longer supported; the owner's head unit is Android 9. The way back for API 23 would be tools:overrideLibrary for that one library.
         minSdk = 24
         targetSdk = 34
-        versionCode = 57
-        versionName = "0.57"
+        versionCode = 58
+        versionName = "0.58"
         // Yandex Music's code sign-in («Войти с телефона») needs the official app's OAuth client secret. It is not in this
         // public repo: put yandexClientSecret=… into ~/.gradle/gradle.properties; without it that way in isn't offered
         // (the sign-in on Yandex's page and a pasted token need no secret)

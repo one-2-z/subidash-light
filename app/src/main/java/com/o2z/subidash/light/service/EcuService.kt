@@ -339,7 +339,7 @@ class EcuService : Service() {
                 if (faultWatch.looksLikeFault()) {
                     val since = System.currentTimeMillis()
                     scope.launch {
-                        delay(30_000)
+                        delay(10_000)
                         if (faultWatch.confirm(Repo.link.value == LinkState.CONNECTED, System.currentTimeMillis() - since)) LogUpload.auto(this@EcuService, "ECU silent")
                     }
                 }
@@ -1874,8 +1874,16 @@ class EcuService : Service() {
      * (a K-line gets its fast or 5-baud init, which takes a few seconds), it is closed again at once.
      */
     private suspend fun obdClearOnce(open: (() -> ObdLink?)?): Boolean {
-        val link = (if (open != null) runCatching { open() }.onFailure { SsmTrace.log("clear codes: $it") }.getOrNull() else null)
-        if (link == null) { SsmTrace.log("clear codes: no OBD-II link"); return false }
+        // the USB adapter may need a moment after SSM let go of it: try to open the OBD-II link up to three times,
+        // and log each failure with its reason (before, one silent try and no reason was written)
+        var found: ObdLink? = null
+        for (attempt in 1..3) {
+            found = if (open != null) runCatching { open() }.onFailure { SsmTrace.log("clear codes: open try $attempt: $it") }.getOrNull() else null
+            if (found != null) break
+            SsmTrace.log("clear codes: no OBD-II link (try $attempt of 3)")
+            if (attempt < 3) kotlinx.coroutines.delay(700)
+        }
+        val link = found ?: run { SsmTrace.log("clear codes: giving up, no OBD-II link after 3 tries"); return false }
         return try {
             val o = Obd2(link)
             EcuLink.mutex.withLock {

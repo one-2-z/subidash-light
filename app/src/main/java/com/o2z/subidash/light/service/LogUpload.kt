@@ -28,7 +28,9 @@ object LogUpload {
     const val MAX_BODY = 5 * 1024 * 1024
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
-    private const val PER_DAY = 5
+    // EXPERIMENTAL (0.58): raised from 1 an hour and 5 a day
+    private const val PER_DAY = 15
+    private const val PER_HOUR = 3
 
     data class State(val enabled: Boolean = DEFAULT_ENABLED, val endpoint: String = "", val history: List<Long> = emptyList())
 
@@ -68,7 +70,7 @@ object LogUpload {
         if (!s.enabled || endpointOf(s.endpoint) == null) return false
         val day = s.history.filter { now - it < DAY }
         if (day.size >= PER_DAY) return false
-        return day.none { now - it < HOUR }
+        return day.count { now - it < HOUR } < PER_HOUR
     }
 
     /** The button works whenever an address is known, switch or not, and no limit applies. */
@@ -138,16 +140,21 @@ object LogUpload {
     fun runAuto(sender: Sender, st: State, now: Long, id: String, key: String, dir: File, onlyPending: Boolean,
                 onTry: (List<Long>) -> Unit, make: () -> Prepared): Auto = try {
         val url = endpointOf(st.endpoint)
-        if (!canAuto(st, now) || url == null) Auto.OFF
+        if (!canAuto(st, now) || url == null) { SsmTrace.log("log upload: skipped (${if (url == null) "no address" else "limit or off"})"); Auto.OFF }
         else if (hasPending(dir)) {
             onTry(record(st.history, now))
-            if (retryPending(sender, url, id, key, dir).ok) Auto.RETRIED else Auto.FAILED
+            val r = retryPending(sender, url, id, key, dir)
+            SsmTrace.log("log upload: retry of the kept file ${if (r.ok) "sent" else "failed: ${r.reason.ifEmpty { "no reason given" }}"}")
+            if (r.ok) Auto.RETRIED else Auto.FAILED
         } else if (onlyPending) Auto.NOTHING
         else {
             onTry(record(st.history, now))
-            if (sendOrKeep(sender, url, id, key, make(), dir, keep = true).ok) Auto.SENT else Auto.FAILED
+            val r = sendOrKeep(sender, url, id, key, make(), dir, keep = true)
+            SsmTrace.log("log upload: ${if (r.ok) "sent" else "failed: ${r.reason.ifEmpty { "no reason given" }}, kept for the next try"}")
+            if (r.ok) Auto.SENT else Auto.FAILED
         }
     } catch (t: Throwable) {
+        SsmTrace.log("log upload: stopped by ${t.javaClass.simpleName}: ${t.message ?: "no message"}")
         Auto.FAILED
     }
 
@@ -331,7 +338,7 @@ class FaultWatch(
 
     /** 30 s on: still down on a running unit (not slept through: at most a minute and a half passed)? Fires once. */
     fun confirm(linkUp: Boolean, waitedMs: Long): Boolean {
-        if (fired || linkUp || waitedMs < 30_000 || waitedMs > 90_000) return false
+        if (fired || linkUp || waitedMs < 10_000 || waitedMs > 90_000) return false
         fired = true
         return true
     }

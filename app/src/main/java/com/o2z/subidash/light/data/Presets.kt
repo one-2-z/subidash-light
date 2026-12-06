@@ -58,7 +58,7 @@ object PresetLayout {
     fun shape(board: Board, saved: String): String {
         val free = board.isFree(saved)
         return (if (free) "F|" else "G|") + shown(board, saved).joinToString(";") { t ->
-            "${t.id}:${t.span}:${t.style}" + if (free) ":" + (t.free?.format() ?: "") else ""
+            "${t.id}:${t.span}${if (t.half) ".5" else ""}:${t.style}" + if (free) ":" + (t.free?.format() ?: "") else ""
         }
     }
 }

@@ -39,6 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -533,7 +537,10 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
     }
     fun openMedia() { Repo.openScreen.value = System.nanoTime() to "Media" }
     // the player's background without a picture: the old dark gradient, or the chosen palette's card colour (its card of «Мой экран» and the home cluster)
-    val plateBg = if (com.o2z.subidash.light.data.Repo.settings.plateOf("player") == "palette") Brush.verticalGradient(listOf(C.CardHi, C.Card))
+    val minimal = C.palette.isMinimal
+    // EXPERIMENTAL (0.57-ui.3): on the minimal palettes the card is the theme's own, more see-through; the old dark plate elsewhere
+    val plateBg = if (minimal) Brush.verticalGradient(listOf(C.Card.copy(alpha = 0.6f), C.Card.copy(alpha = 0.6f)))
+        else if (com.o2z.subidash.light.data.Repo.settings.plateOf("player") == "palette") Brush.verticalGradient(listOf(C.CardHi, C.Card))
         else Brush.verticalGradient(listOf(Color(0xFF262B3B), Color(0xFF12141B)))
     BoxWithConstraints(
         Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(plateBg),
@@ -549,13 +556,27 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         val art = now?.art
         if (art != null) {
             val img = remember(art) { art.asImageBitmap() }
-            Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            // from the middle down the picture goes dark: the words and the buttons stand on it
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                colorStops = arrayOf(0f to Color.Transparent, 0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f)),
-            )))
+            if (minimal) {
+                // EXPERIMENTAL (0.57-ui.3): the cover melts into the card at its edges (a mask of soft alpha ramps, no blur API
+                // needed: this works on Android 9 too), and the lower part is clear, so the words stand on the card, not on a dark plate
+                Image(
+                    img, null,
+                    Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                        drawContent()
+                        drawRect(Brush.horizontalGradient(colorStops = arrayOf(0f to Color.Transparent, 0.2f to Color.Black, 0.8f to Color.Black, 1f to Color.Transparent)), blendMode = BlendMode.DstIn)
+                        drawRect(Brush.verticalGradient(colorStops = arrayOf(0f to Color.Transparent, 0.16f to Color.Black, 0.4f to Color.Black, 0.82f to Color.Transparent, 1f to Color.Transparent)), blendMode = BlendMode.DstIn)
+                    },
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                // from the middle down the picture goes dark: the words and the buttons stand on it
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    colorStops = arrayOf(0f to Color.Transparent, 0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f)),
+                )))
+            }
         } else {
-            Icon(if (now?.source == "fm") Lucide.Radio else Lucide.Music, null, tint = Color.White.copy(alpha = 0.18f),
+            Icon(if (now?.source == "fm") Lucide.Radio else Lucide.Music, null, tint = playerInk().copy(alpha = 0.18f),
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = mh * 0.12f).size(minOf(mw, mh) * 0.32f))
         }
         Column(
@@ -613,20 +634,23 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
 }
 
 /** The title big, the artist under it; with nothing known, what to do about it. */
+/** EXPERIMENTAL (0.57-ui.3): the player writes in the theme's ink on the minimal palettes, in white as before elsewhere. */
+private fun playerInk(): Color = if (C.palette.isMinimal) C.Ink else Color.White
+
 @Composable
 private fun TrackWords(now: NowPlaying?, modifier: Modifier, center: Boolean = false) {
     val car = LocalCar.current
     val align = if (center) TextAlign.Center else null
     Column(modifier, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
         if (now == null) {
-            FitText("Ничего не играет", car.label, Modifier.fillMaxWidth(), Color.White, FontWeight.SemiBold, textAlign = align)
-            FitText("Нажмите, чтобы открыть «Медиа»", car.secondary, Modifier.fillMaxWidth(), Color.White.copy(alpha = 0.72f), textAlign = align)
+            FitText("Ничего не играет", car.label, Modifier.fillMaxWidth(), playerInk(), FontWeight.SemiBold, textAlign = align)
+            FitText("Нажмите, чтобы открыть «Медиа»", car.secondary, Modifier.fillMaxWidth(), playerInk().copy(alpha = 0.72f), textAlign = align)
             return@Column
         }
         // a song's name isn't translated; the tuner's «МГц» and «Музыка с телефона» are the app's
         val title = if (now.source == "fm" || now.title == "Музыка с телефона") now.title else I18n.raw(now.title)
-        T(title, car.label, Color.White, FontWeight.SemiBold, maxLines = 1, textAlign = align)
-        if (now.artist.isNotBlank()) T(I18n.raw(now.artist), car.secondary, Color.White.copy(alpha = 0.72f), maxLines = 1, textAlign = align)
+        T(title, car.label, playerInk(), FontWeight.SemiBold, maxLines = 1, textAlign = align)
+        if (now.artist.isNotBlank()) T(I18n.raw(now.artist), car.secondary, playerInk().copy(alpha = 0.72f), maxLines = 1, textAlign = align)
     }
 }
 
@@ -636,7 +660,7 @@ private fun Progress(now: NowPlaying?, posMs: Long) {
     val dur = now?.durMs ?: 0L
     val car = LocalCar.current
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f))) {
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(playerInk().copy(alpha = 0.28f))) {
             if (dur > 0) Box(Modifier.fillMaxHeight().fillMaxWidth((posMs.toFloat() / dur).coerceIn(0f, 1f)).clip(CircleShape).background(C.Violet))
         }
         Spacer(Modifier.height(4.dp))
@@ -644,11 +668,11 @@ private fun Progress(now: NowPlaying?, posMs: Long) {
             when {
                 now == null -> {}
                 dur > 0 -> {
-                    T(clock(posMs), car.secondary, Color.White.copy(alpha = 0.8f), maxLines = 1)
+                    T(clock(posMs), car.secondary, playerInk().copy(alpha = 0.8f), maxLines = 1)
                     Spacer(Modifier.weight(1f))
-                    T(clock(dur), car.secondary, Color.White.copy(alpha = 0.8f), maxLines = 1)
+                    T(clock(dur), car.secondary, playerInk().copy(alpha = 0.8f), maxLines = 1)
                 }
-                now.source == "fm" -> T(if (now.playing) "в эфире" else "пауза", car.secondary, Color.White.copy(alpha = 0.8f), maxLines = 1)
+                now.source == "fm" -> T(if (now.playing) "в эфире" else "пауза", car.secondary, playerInk().copy(alpha = 0.8f), maxLines = 1)
             }
         }
     }
@@ -674,7 +698,7 @@ private fun PlayerButton(
             .tapClickable(enabled = enabled, interactionSource = src, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, what, tint = when { !enabled -> Color.White.copy(alpha = 0.35f); active -> C.Violet; else -> Color.White }, modifier = Modifier.size(size * 0.5f))
+        Icon(icon, what, tint = when { !enabled -> playerInk().copy(alpha = 0.35f); active -> C.Violet; else -> playerInk() }, modifier = Modifier.size(size * 0.5f))
     }
 }
 

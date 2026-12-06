@@ -5779,3 +5779,4 @@ CAN есть только у ESP32-S3 и ESP32-C3: у них свой контр
 Начать запись	Start recording
 Блок двигателя не ответил	The engine ECU did not answer
 Запись ещё идёт: уйдёт всё, что записано к этому моменту.	The recording is still going: everything written so far is sent.
+Тёмная	Dark

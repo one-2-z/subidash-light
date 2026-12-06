@@ -21,13 +21,20 @@
 # 1. из корня проекта (где settings.gradle.kts)
 docker build -f Dockerfile.build.agp9 -t subidash-light-build-agp9 .
 
-# 2. сборка; отдельный том кэша Gradle 9, чтобы не смешивать с кэшем 8.9
+# 2. сборка; отдельный том кэша Gradle 9, чтобы не смешивать с кэшем 8.9.
+#    Том build/ сохраняет результаты между сборками: повторная сборка идёт только по изменённому.
+#    Демон Gradle не выключаем (без --no-daemon), кэш и конфигурационный кэш включены в gradle.properties.
 docker run --rm -m 6g \
   -v "$PWD":/src \
   -v subidash-gradle9:/gradle \
   -v subidash-android:/root/.android \
+  -v subidash-build:/src/app/build \
   subidash-light-build-agp9
 ```
+
+Для повторных сборок (после первой) отдельные действия не нужны: тома `subidash-gradle9`, `subidash-android`
+и `subidash-build` переиспользуются. Контейнер не удаляйте между сборками. Если сборка пошла странно,
+один раз удалите том `subidash-build` (`docker volume rm subidash-build`) и соберите заново.
 
 Результат: `app/build/outputs/apk/release/subidash-light-<версия>.apk`.
 Сообщить: имя файла, размер в МБ (`ls -l app/build/outputs/apk/release/`) и SHA-256.

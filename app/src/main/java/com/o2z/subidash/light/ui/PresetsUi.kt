@@ -653,11 +653,11 @@ private fun DrawScope.drawLayout(
         }
         rows.forEachIndexed { i, row ->
             val h = room * weights[i] / total
-            val spans = if (board.stretch) row.sumOf { it.span }.toFloat() else columns.toFloat()
+            val spans = if (board.stretch) row.sumOf { it.width.toDouble() }.toFloat() else columns.toFloat()
             var x = gap
             val wAll = size.width - gap * ((if (board.stretch) row.size else columns) + 1)
             row.forEach { t ->
-                val w = wAll * t.span / spans + if (board.stretch) 0f else gap * (t.span - 1)
+                val w = wAll * t.width / spans + if (board.stretch) 0f else gap * (t.width - 1)
                 placed += t to Rect(x, y, x + w, y + h)
                 x += w + gap
             }

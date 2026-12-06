@@ -17,7 +17,11 @@ data class FreeRect(val x: Float, val y: Float, val w: Float, val h: Float) {
  * One card on an editable screen: shown or not, how many grid columns it spans, gauge design ("" = normal look)
  * and its place when the screen uses the free layout.
  */
-data class TileCfg(val id: String, val on: Boolean, val span: Int = 1, val style: String = "", val free: FreeRect? = null)
+data class TileCfg(val id: String, val on: Boolean, val span: Int = 1, val style: String = "", val free: FreeRect? = null,
+    /** EXPERIMENTAL (0.57-ui.3): half a column more than [span]: the width step is half a column. Saved as "2.5". */
+    val half: Boolean = false) {
+    val width: Float get() = span + if (half) 0.5f else 0f
+}
 
 /**
  * Which cards a screen shows, in which order and how wide. Saved in the settings under [key] as
@@ -45,9 +49,10 @@ class Board(
             // the style may itself contain ':' ("photo:<file>"); the free rect is always the last field (5+ fields)
             val withRect = f.size >= 5
             TileCfg(
-                id, f.getOrNull(1) == "1", (f.getOrNull(2)?.toIntOrNull() ?: 1).coerceIn(1, maxSpan),
+                id, f.getOrNull(1) == "1", (f.getOrNull(2)?.toFloatOrNull()?.toInt() ?: 1).coerceIn(1, maxSpan),
                 if (withRect) f.subList(3, f.size - 1).joinToString(":") else f.getOrNull(3) ?: "",
                 if (withRect) FreeRect.parse(f.last()) else null,
+                half = (f.getOrNull(2)?.toFloatOrNull() ?: 1f).let { it - kotlin.math.floor(it) >= 0.5f },
             )
         }.distinctBy { it.id }
         val missing = defaults.filter { d -> saved.none { it.id == d.id } }.map { it.copy(on = false) }
@@ -55,7 +60,7 @@ class Board(
     }
 
     fun format(list: List<TileCfg>, free: Boolean = false) = (if (free) FREE else "") +
-        list.joinToString(";") { "${it.id}:${if (it.on) 1 else 0}:${it.span}:${it.style}:${it.free?.format() ?: ""}" }
+        list.joinToString(";") { "${it.id}:${if (it.on) 1 else 0}:${it.span}${if (it.half) ".5" else ""}:${it.style}:${it.free?.format() ?: ""}" }
 
     /**
      * Free-layout places for the cards that have none yet, taken from where the grid shows them now, so switching
@@ -70,10 +75,10 @@ class Board(
         var y = band.first
         rows.forEachIndexed { i, row ->
             val h = heights[i] / total * band.second
-            val width = if (stretch) row.sumOf { it.span }.toFloat() else columns.toFloat()
+            val width = if (stretch) row.sumOf { it.width.toDouble() }.toFloat() else columns.toFloat()
             var x = 0f
             row.forEach { t ->
-                val w = t.span / width
+                val w = t.width / width
                 placed[t.id] = FreeRect(x + 0.004f, y + 0.006f, w - 0.008f, h - 0.012f)
                 x += w
             }
@@ -88,11 +93,11 @@ class Board(
 
     fun rows(list: List<TileCfg>, columns: Int = this.columns): List<List<TileCfg>> {
         val rows = mutableListOf<MutableList<TileCfg>>()
-        var used = columns
+        var used = columns.toFloat()
         list.filter { it.on && it.id !in freeOnly }.forEach { t ->
-            if (used + t.span > columns) { rows += mutableListOf<TileCfg>(); used = 0 }
+            if (used + t.width > columns + 0.001f) { rows += mutableListOf<TileCfg>(); used = 0f }
             rows.last() += t
-            used += t.span
+            used += t.width
         }
         return rows
     }
@@ -189,7 +194,8 @@ object ScreenBoards {
 }
 
 object HomeLayout {
-    const val COLUMNS = 5
+    // EXPERIMENTAL (0.57-ui.4): six cards in a row, was five
+    const val COLUMNS = 6
 
     /** The night road card (ui/NightRoad.kt) of another make. */
     const val ROAD = "road3d"
@@ -228,7 +234,8 @@ object HomeLayout {
     private val SMALL_PICKS = listOf("coolant", "boost", "intake", "battery", "afr", "knock", "per100", "timing")
 
     /** The shown cards in order with their widths, plain ones only: what a layout is, whatever else its text holds. */
-    private fun shape(list: List<TileCfg>) = list.filter { it.on }.map { it.id to it.span }
+    // EXPERIMENTAL (0.57-ui.3): a half-column card never equals a factory shape (+1000), so it counts as the driver's own
+    private fun shape(list: List<TileCfg>) = list.filter { it.on }.map { it.id to it.span + if (it.half) 1000 else 0 }
 
     /**
      * The layout is one this app wrote and the driver has not touched: empty, or the cards of the factory screen, of the

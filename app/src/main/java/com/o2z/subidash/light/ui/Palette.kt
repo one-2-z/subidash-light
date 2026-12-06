@@ -44,6 +44,8 @@ data class Palette(
     /** A dialog's panel: over anything, so solid. */
     val sheet: Color,
     val border: Color,
+    /** EXPERIMENTAL (0.57-ui.1): the empty track behind a dial arc or a thin progress bar. */
+    val track: Color = border,
     val text: Color,
     val sub: Color,
     /** Not for text. */
@@ -185,6 +187,9 @@ data class Palette(
 
     private val dark get() = hair == Color.White
 
+    /** EXPERIMENTAL (0.57-ui.3): one of the two minimal palettes. */
+    val isMinimal: Boolean get() = id == "mdark" || id == "mlight"
+
     private fun deepen(c: Color, min: Float): Color {
         fun rgb(x: Color) = (((x.red * 255 + 0.5f).toInt()) shl 16) or (((x.green * 255 + 0.5f).toInt()) shl 8) or (x.blue * 255 + 0.5f).toInt()
         // against the darkest panel it has to read on: bg, and white on it for a filled button
@@ -240,6 +245,30 @@ data class Palette(
             overlay = Color(0xF7FFFFFF), veil = Color(0xEEF4F6FA), railTop = Color(0xFFF2F4F9), railFoot = Color(0xFFEDF1F6),
             // the engine's model is drawn for a dark stage
             stageTop = Color(0xFF1C2233), stageFoot = Color(0xFF080A12),
+        )
+
+        // EXPERIMENTAL (0.57-ui.1): the only two palettes offered in this build, replacing Неон/Светлая and the rest.
+        val MINIMAL_DARK = Palette(
+            "mdark", "Тёмная",
+            bg = Color(0xFF0B0F17), bgTop = Color(0xFF0B0F17), card = Color(0xFF151B27), cardHi = Color(0xFF1C2433),
+            sheet = Color(0xFF151B27), border = Color(0x00000000), track = Color(0xFF293244),
+            text = Color(0xFFF2F4F8), sub = Color(0xFF8C97AC),
+            gray = Color(0xFF8C97AC), blue = Color(0xFF4FA3FF), green = Color(0xFF34C77B), orange = Color(0xFFF2B33D),
+            red = Color(0xFFEF5A5A), yellow = Color(0xFFE4C84A), ink = Color(0xFFF7F9FC), hair = Color.White, onAccent = Color.White,
+            overlay = Color(0xF00B0F17), veil = Color(0xE60B0F17), railTop = Color(0xFF0B0F17), railFoot = Color(0xFF0B0F17),
+            stageTop = Color(0xFF1C2433), stageFoot = Color(0xFF0B0F17),
+            thin = true, corner = 16.dp, cornerSmall = 16.dp, hueFollows = true,
+        )
+        val MINIMAL_LIGHT = Palette(
+            "mlight", "Светлая",
+            bg = Color(0xFFEFF2F7), bgTop = Color(0xFFEFF2F7), card = Color(0xFFFFFFFF), cardHi = Color(0xFFF4F7FB),
+            sheet = Color.White, border = Color(0x00000000), track = Color(0xFFE2E7EF),
+            text = Color(0xFF14181F), sub = Color(0xFF6B7585),
+            gray = Color(0xFF6B7585), blue = Color(0xFF1D6FE0), green = Color(0xFF158A4C), orange = Color(0xFFB9690F),
+            red = Color(0xFFD03333), yellow = Color(0xFF8A6E12), ink = Color(0xFF14181F), hair = Color(0xFF14181F), onAccent = Color.White,
+            overlay = Color(0xF7EFF2F7), veil = Color(0xEEEFF2F7), railTop = Color(0xFFEFF2F7), railFoot = Color(0xFFEFF2F7),
+            stageTop = Color(0xFF1C2433), stageFoot = Color(0xFF0B0F17),
+            thin = true, corner = 16.dp, cornerSmall = 16.dp, hueFollows = true,
         )
 
         val STUDIO = Palette(
@@ -423,9 +452,10 @@ data class Palette(
             ownAccent = UiTheme(Color(0xFFFF6066), Color(0xFFE01A24), Color(0xFFC8141E)),
         )
 
-        val all = listOf(NEON, LIGHT, STUDIO, MIDNIGHT, NIGHT_RACE, MINT, NOIR, LAGOON, SHOWROOM, PURSUIT, CANYON, RALLY, WANTED)
+        // EXPERIMENTAL (0.57-ui.1): only the two minimal palettes are offered
+        val all = listOf(MINIMAL_DARK, MINIMAL_LIGHT)
 
-        fun byId(id: String?): Palette = all.firstOrNull { it.id == id } ?: NEON
+        fun byId(id: String?): Palette = all.firstOrNull { it.id == id } ?: MINIMAL_DARK
     }
 }
 
@@ -434,7 +464,12 @@ data class Palette(
  * gradients drawn once, per size, into one bitmap the size of the screen, then only copied: no blur, nothing per frame.
  * [flat] (the Low tier): one colour.
  */
-fun Modifier.themeBackdrop(p: Palette, flat: Boolean): Modifier = when {
+fun Modifier.themeBackdrop(p: Palette, flat: Boolean, glass: Boolean = false): Modifier = when {
+    // EXPERIMENTAL (0.57-ui.5): the glass look needs something coloured behind it: soft light spots, drawn once per size
+    glass -> drawWithCache {
+        val image = renderGlassBackdrop(p, size, this)
+        onDrawBehind { drawImage(image) }
+    }
     // one column of the gradient, stretched sideways: a gradient worked out per pixel for the whole window on every frame was
     // the costliest thing on a screen with nothing else to draw (1920x1080 on a software GPU: 36 ms a frame against 20)
     p.backdrop == Palette.Backdrop.PLAIN -> drawWithCache {
@@ -453,6 +488,21 @@ fun Modifier.themeBackdrop(p: Palette, flat: Boolean): Modifier = when {
         val image = renderBackdrop(p, size, this)
         onDrawBehind { drawImage(image) }
     }
+}
+
+private fun renderGlassBackdrop(p: Palette, size: Size, density: Density): ImageBitmap {
+    val w = size.width.toInt().coerceAtLeast(1)
+    val h = size.height.toInt().coerceAtLeast(1)
+    val image = ImageBitmap(w, h)
+    val dark = p.hair == Color.White
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image), Size(w.toFloat(), h.toFloat())) {
+        drawRect(Brush.verticalGradient(listOf(p.bgTop, p.bg)))
+        val big = maxOf(w, h).toFloat()
+        val a = if (dark) 0.10f else 0.14f
+        fun spot(c: Color, x: Float, y: Float, r: Float) =
+            drawRect(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), Offset(w * x, h * y), big * r))
+    }
+    return image
 }
 
 private fun renderBackdrop(p: Palette, size: Size, density: Density): ImageBitmap {

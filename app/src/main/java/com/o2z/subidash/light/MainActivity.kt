@@ -174,6 +174,8 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.RECORD_AUDIO,
         )
         if (android.os.Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.POST_NOTIFICATIONS
+        // EXPERIMENTAL (0.57-ui.6): the own player's files: asked with the others, not only from the Media screen
+        perms += com.o2z.subidash.light.ui.audioPermission()
         requestPermissions(perms.toTypedArray(), 1)
         EcuService.start(this)
         // «Выход» in the service notification closes the screen too
@@ -518,7 +520,7 @@ fun App() {
     }
     val miniWhere by Repo.miniPlayer.collectAsState()
     androidx.compose.foundation.layout.BoxWithConstraints(
-        Modifier.fillMaxSize().themeBackdrop(C.palette, C.flat).windowInsetsPadding(WindowInsets.displayCutout) // the background under the cutout, the content beside it
+        Modifier.fillMaxSize().themeBackdrop(C.palette, C.flat, C.glass).windowInsetsPadding(WindowInsets.displayCutout) // the background under the cutout, the content beside it
     ) {
         // Split screen next to the navigator: switch to the compact driver layout instead of squeezing.
         // Narrow: split screen next to the navigator on the head unit, or a phone held upright.

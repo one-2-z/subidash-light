@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -149,15 +150,15 @@ fun HomeScreen() {
                     if (rowOn) row.forEach { t ->
                         // keyed by the card: one moved along its row keeps its state (the open edit menu goes with it)
                         androidx.compose.runtime.key(t.id) {
-                            Box(Modifier.weight(t.span.toFloat()).fillMaxHeight().then(longPress)) {
+                            Box(Modifier.weight(t.width).fillMaxHeight().then(longPress)) {
                                 HomeTile(t.id, t.style, live, trip, gps, tcu, Modifier.fillMaxSize())
                                 // the block holds the player in the grid, so it is not offered here (as in the edit bar)
                                 if (edit) TileEditOverlay(HomeEdit, t, HomeTileInfo[t.id]?.first ?: "", names = HomeTileInfo - "player")
                             }
                         }
                     }
-                    val used = row.sumOf { it.span }
-                    if (used < columns) Spacer(Modifier.weight((columns - used).toFloat()))
+                    // EXPERIMENTAL (0.57-ui.1): no filler spacer - with fewer cards the row's weights alone
+                    // stretch them to the full width instead of leaving a gap where a removed card was
                 }
             }
             if (clusterW == 0f && rows.isEmpty()) {
@@ -188,8 +189,9 @@ private fun HomeCluster(
     live: State<com.o2z.subidash.light.ssm.EcuSnapshot>, tachCard: Boolean, speedoCard: Boolean, edit: Boolean, onEdit: () -> Unit,
     longPress: Modifier, modifier: Modifier,
 ) {
-    var stylePick by remember { mutableStateOf<String?>(null) }
     val styles by Repo.dialStyles.collectAsStateWithLifecycle()
+    val tick by Repo.plateTick.collectAsStateWithLifecycle()
+    var playerPick by remember { mutableStateOf(false) }
     Panel(modifier.then(longPress), padding = 0.dp) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             // dials as big as the block is tall, but never wider than ~27 % each; the player gets the room between
@@ -198,19 +200,26 @@ private fun HomeCluster(
             // the room a dial leaves on its side; a dial that is a card of its own leaves it to the player
             val left = if (tachCard) gap else gap + d + gap
             val right = if (speedoCard) gap else gap + d + gap
-            Box(Modifier.fillMaxSize().padding(start = left, end = right, top = 12.dp, bottom = 12.dp)) { PlayerBody(null) }
+            // EXPERIMENTAL (0.57-ui.6): long press on the player picks what the middle shows: the player or the arc
+            val centre = Repo.settings.clusterCentre
+            Box(Modifier.fillMaxSize().padding(start = left, end = right, top = 12.dp, bottom = 12.dp)
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { playerPick = true }) }) {
+                if (centre == "arc") ArcCentre(live) else PlayerBody(null)
+            }
+            if (playerPick) CentreChooser { playerPick = false }
             // long press on a gauge: pick its design (NFS Underground style custom gauges)
+            var slotPick by remember { mutableStateOf<String?>(null) }
+            val tachSlot by remember { derivedStateOf { tick; Repo.settings.dialSlot("tach") } }
+            val speedoSlot by remember { derivedStateOf { tick; Repo.settings.dialSlot("speedo") } }
             if (!tachCard) Box(Modifier.align(Alignment.CenterStart).padding(start = gap).size(d)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { stylePick = "tach" }) }) {
-                LiveDial(live, true, styles.first, Modifier.fillMaxSize())
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { slotPick = "tach" }) }) {
+                DialSlot(tachSlot, "tach") { m, k -> LiveDial(live, k == "tach", if (k == "tach") styles.first else styles.second, m) }
             }
             if (!speedoCard) Box(Modifier.align(Alignment.CenterEnd).padding(end = gap).size(d)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { stylePick = "speedo" }) }) {
-                LiveDial(live, false, styles.second, Modifier.fillMaxSize())
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { slotPick = "speedo" }) }) {
+                DialSlot(speedoSlot, "speedo") { m, k -> LiveDial(live, k == "tach", if (k == "tach") styles.first else styles.second, m) }
             }
-            stylePick?.let { which ->
-                DialStylePicker(which, Modifier.align(if (which == "tach") Alignment.CenterStart else Alignment.CenterEnd)) { stylePick = null }
-            }
+            slotPick?.let { DialSlotSheet(it) { slotPick = null } }
             // the pencil stays small in the corner; the area that takes the tap round it is 48 dp
             if (!edit) Box(
                 Modifier.align(Alignment.TopEnd).padding(1.dp).size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onEdit),
@@ -352,26 +361,27 @@ private fun BarCard(
         val pad = 6.dp + 6.dp * low
         val titleH = minOf(fullTitle, 16.dp + (fullTitle - 16.dp) * low)
         val gap = 2.dp + 4.dp * low
-        val barH = 4.dp + 2.dp * low
+        // EXPERIMENTAL (0.57-ui.4): the bar is half as thick again
+        val barH = (4.dp + 2.dp * low) * 1.5f
         val marks = 4.dp + 2.dp * low
         // the min/max lines: the value row's height is known from the card's (title, gap, bar), with no second
         // measuring pass; a low card gets them smaller and fading out below 9 sp instead of vanishing at once
         val rowH = maxHeight - pad * 2 - titleH - gap - barH - marks
         val rangeSp = minOf(rangeMax, with(androidx.compose.ui.platform.LocalDensity.current) { (rowH / 2.7f).toSp().value })
-        if (maxWidth > maxHeight * 3.4f) {
+        if (maxWidth > maxHeight * 2.4f) {
             // a wide low card (five columns on 1920×720, a card over two cells): the number takes the whole height
             // under the title, the min/max and the bar go beside it, instead of a long thin bar under a small number
             Panel(Modifier.fillMaxSize(), padding = pad, warn = warn) {
                 CardTitle(icon, title, info, titleH, warn)
                 val range = rangeNow?.value
-                Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                // EXPERIMENTAL (0.57-ui.5): the bar stands to the right of the number, close to it; min/max above the bar
+                Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     FitValue(
-                        // as tall as the row: the width beside it is plenty
                         text, if (noUnit) "" else unit, 60f,
-                        Modifier.weight(1.2f).fillMaxHeight(), if (warn) C.Warn else C.Ink, widest = widest, everyMs = 0L,
+                        Modifier.weight(0.9f).fillMaxHeight(), if (warn) C.Warn else C.Ink, widest = widest, everyMs = 0L,
                     )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f).padding(bottom = 4.dp), horizontalAlignment = Alignment.End) {
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1.5f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center) {
                         if (extra != null) FitText(extra, car.secondary, Modifier.fillMaxWidth(), C.Sub)
                         if (range != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             MinMaxLine(Lucide.ArrowUp, format.format(range.second), MaxMarkColor, rangeSp)
@@ -408,6 +418,7 @@ private fun BarCard(
             }
             if (extra != null) FitText(extra, car.secondary, Modifier.fillMaxWidth(), C.Sub)
             Spacer(Modifier.height(gap))
+            // EXPERIMENTAL (0.57-ui.5): the bar is the card's full inner width again, so it stretches with the card
             RangeBar(frac, range?.let(::barRange), color, Modifier.fillMaxWidth(), barH, marks)
         }
     }

@@ -62,8 +62,19 @@ fun ThemeDialog(onClose: () -> Unit) {
         Spacer(Modifier.height(10.dp))
     }) {
         UiThemeChooser()
+        Spacer(Modifier.height(8.dp))
+        GlassSwitch()
         Spacer(Modifier.height(14.dp))
         AccentSection()
+    }
+}
+
+/** EXPERIMENTAL (0.57-ui.5): the frosted-glass look on or off. */
+@Composable
+fun GlassSwitch() {
+    var on by remember { mutableStateOf(Repo.settings.glass) }
+    SegSwitch(0, 1, "Матовое стекло", "Полупрозрачные карточки с светлой кромкой на цветном фоне. Без размытия, поэтому не нагружает магнитолу", on) {
+        on = it; Repo.settings.glass = it
     }
 }
 

@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -142,7 +143,8 @@ internal fun DialStyle.numberMode(): NumberMode = when {
 private val WarmLcd = Readout(Color(0xFFB9A46A), Color(0xFF1B1608), Color(0x2A1B1608), Color(0xFF6B5A2A))
 
 /** All gauge designs: the original ones, then the preset collection (GaugePresets.kt). */
-val DialStyles: List<DialStyle> by lazy { CoreDialStyles + PresetDialStyles }
+// EXPERIMENTAL (0.57-ui.6): one design left, our arc («Неон» in the theme's colours); the others are removed
+val DialStyles: List<DialStyle> by lazy { CoreDialStyles.filter { it.id == "neon" } }
 
 private val CoreDialStyles = listOf(
     DialStyle(
@@ -153,48 +155,6 @@ private val CoreDialStyles = listOf(
         value = Color.White, unit = Palette.NEON.sub, needle = Color(0xFFFF4D6D),
     ),
     DialStyle(
-        "underground", "Underground",
-        face = listOf(Color(0xF2020A10), Color(0xF2041218), Color(0xCC00151C)), rim = Color(0xFF22D3EE), track = Color(0xFF0B2A33),
-        arc = listOf(Color(0xFF22D3EE), Color(0xFF67E8F9), Color(0xFF22D3EE)), red = Color(0xFFFF3B3B),
-        tickMajor = Color(0xFF67E8F9), tickMinor = Color(0xFF155E75), numbers = Color(0xFF67E8F9),
-        value = Color(0xFFE0FBFF), unit = Color(0xFF67E8F9), needle = Color(0xFFFF8A00), glow = Color(0xFF22D3EE),
-    ),
-    DialStyle(
-        "acid", "Кислота",
-        face = listOf(Color(0xF2050A04), Color(0xF2071006), Color(0xCC0A1A06)), rim = Color(0xFFA3E635), track = Color(0xFF1A2E0B),
-        arc = listOf(Color(0xFF84CC16), Color(0xFFD9F99D), Color(0xFF84CC16)), red = Color(0xFFFF2D55),
-        tickMajor = Color(0xFFBEF264), tickMinor = Color(0xFF3F6212), numbers = Color(0xFFBEF264),
-        value = Color(0xFFF7FEE7), unit = Color(0xFFA3E635), needle = Color(0xFFFF2D55), glow = Color(0xFF84CC16),
-    ),
-    DialStyle(
-        "sti", "STI",
-        face = listOf(Color(0xFA0A0A0C), Color(0xFA121214), Color(0xF01A0B0B)), rim = Color(0xFF7F1D1D), track = Color(0xFF2A1212),
-        arc = listOf(Color(0xFFB91C1C), Color(0xFFEF4444), Color(0xFFB91C1C)), red = Color(0xFFFF1F1F),
-        tickMajor = Color(0xFFFF5A5A), tickMinor = Color(0xFF7F1D1D), numbers = Color(0xFFFF6B6B),
-        value = Color.White, unit = Color(0xFFFCA5A5), needle = Color(0xFFF8FAFC), glow = Color(0xFFDC2626),
-    ),
-    DialStyle(
-        "white", "Белая классика",
-        face = listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0), Color(0xFFCBD5E1)), rim = Color(0xFF94A3B8), track = Color(0xFFCBD5E1),
-        arc = null, red = Color(0xFFDC2626),
-        tickMajor = Color(0xFF0F172A), tickMinor = Color(0xFF475569), numbers = Color(0xFF0F172A),
-        value = Color(0xFF0F172A), unit = Color(0xFF475569), needle = Color(0xFFDC2626),
-    ),
-    DialStyle(
-        "carbon", "Карбон",
-        face = listOf(Color(0xFF1C1F24), Color(0xFF15171B), Color(0xFF0E1013)), rim = Color(0xFFC0C7D1), track = Color(0xFF2A2E35),
-        arc = listOf(Color(0xFFC0C7D1), Color(0xFFF1F5F9)), red = Color(0xFFE11D48),
-        tickMajor = Color(0xFFF1F5F9), tickMinor = Color(0xFF64748B), numbers = Color(0xFFE2E8F0),
-        value = Color.White, unit = Color(0xFF94A3B8), needle = Color(0xFFE11D48), carbon = true,
-    ),
-    DialStyle(
-        "retro", "Ретро",
-        face = listOf(Color(0xF2120C02), Color(0xF2160F04), Color(0xCC1F1404)), rim = Color(0xFFB45309), track = Color(0xFF2E1F06),
-        arc = listOf(Color(0xFFF59E0B), Color(0xFFFCD34D), Color(0xFFF59E0B)), red = Color(0xFFEF4444),
-        tickMajor = Color(0xFFFBBF24), tickMinor = Color(0xFF78350F), numbers = Color(0xFFFBBF24),
-        value = Color(0xFFFFF7E0), unit = Color(0xFFFBBF24), needle = Color(0xFFFFE08A), glow = Color(0xFFF59E0B),
-    ),
-    DialStyle(
         "minimal", "Минимал",
         face = listOf(Color.Transparent, Color.Transparent), rim = Color.Transparent, track = Color(0x33FFFFFF),
         arc = listOf(Color.White, Color.White), red = Color(0xFFEF4444),
@@ -202,110 +162,7 @@ private val CoreDialStyles = listOf(
         value = Color.White, unit = Color(0x99FFFFFF), needle = Color.Transparent, minimal = true,
     ),
     // --- NFS Most Wanted: light textured face, orange/green outer ring, LCD read-out
-    DialStyle(
-        "lcd", "LCD",
-        face = listOf(Color(0xFFE9EAEC), Color(0xFFD5D7DB), Color(0xFFBFC2C8)), rim = Color(0xFF8A8F99), track = Color(0x00000000),
-        arc = null, red = Color(0xFFD32222),
-        tickMajor = Color(0xFF3A3F48), tickMinor = Color(0xFF6B7280), numbers = Color(0xFF3A3F48),
-        value = Color(0xFF1B1608), unit = Color(0xFF4B5160), needle = Color(0xFF2A2D33), hub = Color(0xFF1F2127),
-        outer = Color(0xFFF59E0B) to Color(0xFF9BE22B), readout = WarmLcd, needleWidth = 0.035f,
-        pattern = FacePattern.SPARKLES, patternColor = Color(0x14FFFFFF),
-    ),
-    DialStyle(
-        "lcd_night", "Ночной LCD",
-        face = listOf(Color(0xFF1B2733), Color(0xFF15202B), Color(0xFF0E161E)), rim = Color(0xFF2B3B4A), track = Color(0xFF203040),
-        arc = null, red = Color(0xFFE11D2E),
-        tickMajor = Color(0xFF5BC8F5), tickMinor = Color(0xFF2E6E8C), numbers = Color(0xFF5BC8F5),
-        value = Color(0xFFFFB347), unit = Color(0xFF5BC8F5), needle = Color(0xFFE8B04A), hub = Color(0xFF0B1118),
-        outer = Color(0xFFF59E0B) to Color(0xFF9BE22B), needleWidth = 0.03f,
-        readout = Readout(Color(0xFF2A1E08), Color(0xFFFFB347), Color(0x26FFB347), Color(0xFF6B4A12)),
-    ),
-    // --- NFS Hot Pursuit: white line art, framed digital number, short needle, side bars
-    DialStyle(
-        "pursuit", "Погоня",
-        face = listOf(Color(0xCC14161C), Color(0xB314161C), Color(0x6614161C)), rim = Color.Transparent, track = Color(0xFFF1F5F9),
-        arc = null, red = Color(0xFFE5232A),
-        tickMajor = Color(0xFFF1F5F9), tickMinor = Color(0xFFF1F5F9), numbers = Color(0xFFF1F5F9),
-        value = Color.White, unit = Color(0xFFCBD5E1), needle = Color(0xFFE5232A), shortNeedle = true, needleWidth = 0.03f,
-        outer = Color(0xFF5BC0EB) to Color(0xFFE5232A), sweep = 240f,
-        readout = Readout(Color(0x33000000), Color.White, Color.Transparent, Color(0x99F1F5F9), segments = false),
-    ),
-    // --- NFS Underground 2 custom gauges
-    DialStyle(
-        "flames", "Пламя",
-        face = listOf(Color(0xFF3A3B3F), Color(0xFF26272B), Color(0xFF16171A)), rim = Color(0xFF6B6E76), track = Color(0x00000000),
-        arc = null, red = Color(0xFFE5232A),
-        tickMajor = Color.White, tickMinor = Color(0xCCFFFFFF), numbers = Color.White,
-        value = Color.White, unit = Color(0xFFD4D4D8), needle = Color(0xFFE5E7EB), hub = Color(0xFF52525B),
-        ticks = TickShape.DOT, italic = true, pattern = FacePattern.FLAMES, patternColor = Color(0x30FFFFFF),
-    ),
-    DialStyle(
-        "circuit", "Плата",
-        face = listOf(Color(0xFF1A1D21), Color(0xFF121417), Color(0xFF0A0B0D)), rim = Color(0xFFE5E7EB), track = Color(0xFF2A2D33),
-        arc = listOf(Color.White, Color.White), red = Color(0xFFB91C1C),
-        tickMajor = Color.White, tickMinor = Color(0xFF9CA3AF), numbers = Color(0xFFE5E7EB),
-        value = Color.White, unit = Color(0xFF9CA3AF), needle = Color.White, glow = Color(0x66FFFFFF),
-        italic = true, pattern = FacePattern.CIRCUIT, patternColor = Color(0x33A3E6B4), sweep = 250f,
-    ),
-    DialStyle(
-        "chrome", "Хром",
-        face = listOf(Color(0xFF2A2A2E), Color(0xFF151518), Color(0xFF0B0B0D)), rim = Color(0xFFD9DCE1), track = Color(0x00000000),
-        arc = null, red = Color(0xFFF2A0A0),
-        tickMajor = Color(0xFF111111), tickMinor = Color(0xFF333333), numbers = Color(0xFF111111),
-        value = Color.White, unit = Color(0xFFBFC3C9), needle = Color(0xFFF5F5F5), hub = Color(0xFFE5E7EB),
-        band = listOf(Color(0xFFFFFFFF), Color(0xFFC9CDD3), Color(0xFFF4F5F7), Color(0xFF9EA3AA), Color(0xFFFFFFFF)),
-        bandText = Color(0xFF111111), italic = true, sweep = 240f, needleWidth = 0.04f,
-    ),
-    DialStyle(
-        "diamond", "Бриллиант",
-        face = listOf(Color(0xFF27272A), Color(0xFF111113), Color(0xFF050506)), rim = Color(0xFFD4D4D8), track = Color(0xFF3F3F46),
-        arc = listOf(Color(0xFFE4E4E7), Color.White), red = Color(0xFFDC2626),
-        tickMajor = Color.White, tickMinor = Color(0xFFA1A1AA), numbers = Color.White,
-        value = Color.White, unit = Color(0xFFA1A1AA), needle = Color(0xFFF4F4F5), glow = Color(0x55FFFFFF),
-        ticks = TickShape.DOT, italic = true, pattern = FacePattern.SPARKLES, patternColor = Color(0xCCFFFFFF),
-    ),
-    DialStyle(
-        "ultraviolet", "Ультрафиолет",
-        face = listOf(Color(0xFF14104A), Color(0xFF0C0A33), Color(0xFF07061F)), rim = Color(0xFF6D5BD0), track = Color(0x00000000),
-        arc = null, red = Color(0xFFD946EF),
-        tickMajor = Color(0xFFFBBF24), tickMinor = Color(0xFFB45309), numbers = Color(0xFFFBBF24),
-        value = Color.White, unit = Color(0xFFC4B5FD), needle = Color(0xFFE11D48), hub = Color(0xFFFBBF24),
-        band = listOf(Color(0xFF3B2F9E), Color(0xFF4C3FC2), Color(0xFF2E2480), Color(0xFF3B2F9E)), bandText = Color(0xFFFBBF24),
-        italic = true, needleWidth = 0.035f,
-    ),
-    DialStyle(
-        "kitty", "Котик",
-        face = listOf(Color(0xFF2A2C31), Color(0xFF1F2125), Color(0xFF141518)), rim = Color(0xFFE5E7EB), track = Color(0x00000000),
-        arc = null, red = Color(0xFFB91C1C),
-        tickMajor = Color.White, tickMinor = Color(0xCCFFFFFF), numbers = Color.White,
-        value = Color.White, unit = Color(0xFFD4D4D8), needle = Color(0xFF111111), hub = Color(0xFF111111),
-        ticks = TickShape.TRIANGLE, pattern = FacePattern.CAT, patternColor = Color(0xFFB8BBC2), needleWidth = 0.03f,
-    ),
-    // --- real-car inspired
-    DialStyle(
-        "amber", "Янтарь",
-        face = listOf(Color(0xFF0A0A0A), Color(0xFF050505), Color(0xFF000000)), rim = Color(0xFF3F2A0A), track = Color(0xFF221605),
-        arc = listOf(Color(0xFFFF9F1C), Color(0xFFFFC15E)), red = Color(0xFFFF3B1F),
-        tickMajor = Color(0xFFFFB13B), tickMinor = Color(0xFF8A5A12), numbers = Color(0xFFFFB13B),
-        value = Color(0xFFFFD08A), unit = Color(0xFFFFB13B), needle = Color.White, hub = Color(0xFFFF9F1C), glow = Color(0xFFFF9F1C),
-    ),
-    DialStyle(
-        "aqua", "Аква",
-        face = listOf(Color(0xFF2E5560), Color(0xFF1F3F49), Color(0xFF122A31)), rim = Color(0xFF8FB8C2), track = Color(0x00000000),
-        arc = null, red = Color(0xFFD62828),
-        tickMajor = Color.White, tickMinor = Color(0xCCE0F2F7), numbers = Color(0xFFE0F2F7),
-        value = Color.White, unit = Color(0xFFBFE3EC), needle = Color(0xFFE0A030), hub = Color(0xFF0E1F24),
-        outer = Color(0xFFF59E0B) to Color(0xFF9BE22B), needleWidth = 0.04f,
-        readout = Readout(Color(0xFF0E2A33), Color(0xFF7DD3FC), Color(0x227DD3FC), Color(0xFF4A8A9A)),
-    ),
-    DialStyle(
-        "cobalt", "Кобальт",
-        face = listOf(Color(0xFF0B1020), Color(0xFF070B17), Color(0xFF03050C)), rim = Color(0xFF9CA3AF), track = Color(0xFF111A33),
-        arc = listOf(Color(0xFF1E6BFF), Color(0xFF5AA0FF)), red = Color(0xFFFF2D2D),
-        tickMajor = Color(0xFF7FB2FF), tickMinor = Color(0xFF2B4C8C), numbers = Color(0xFFBFD6FF),
-        value = Color.White, unit = Color(0xFF7FB2FF), needle = Color(0xFFFF5A1F), glow = Color(0xFF1E6BFF),
-        ticks = TickShape.TRIANGLE,
-    ),
+
 )
 
 /** Look for a user picture: the picture shows through a dark vignette, neon pink/cyan scale for contrast. */
@@ -393,6 +250,13 @@ private fun themedDial(st: DialStyle): DialStyle {
         Palette.WANTED.id -> st.copy(
             arc = listOf(Color(0xFFC8141E), Color(0xFFE01A24), Color(0xFFE01A24), Color(0xFFC8141E)), face = listOf(Color(0xFF1A1B1D), Color(0xFF141517), Color(0xFF0E0E0F)), rim = C.Border, track = Color(0xFF2C2D30), red = C.Orange,
             tickMajor = Color(0xFFE6E6E6), tickMinor = Color(0xFF5C5D61), numbers = Color(0xFFE6E6E6), value = C.Ink, unit = Color(0xFFB9BABD), needle = Color(0xFFE01A24),
+        )
+        // EXPERIMENTAL (0.57-ui.1): one flat minimal arc, no plate, no scale marks, coloured by the chosen accent
+        // EXPERIMENTAL (0.57-ui.1): no needle, thicker arc (see the stroke calc below), bigger centered number
+        Palette.MINIMAL_DARK.id, Palette.MINIMAL_LIGHT.id -> st.copy(
+            arc = arc, face = listOf(C.Card, C.Card, C.Card), rim = Color.Transparent, track = C.Track, red = C.Red,
+            tickMajor = Color.Transparent, tickMinor = Color.Transparent, numbers = Color.Transparent,
+            value = C.Ink, unit = C.Sub, needle = Color.Transparent, numberScale = 1.45f, minimal = true,
         )
         else -> st.copy(arc = arc)
     }
@@ -508,11 +372,18 @@ private fun DialBody(
             }
             Canvas(Modifier.fillMaxSize()) { drawDial(anim.value.floatValue.coerceIn(min, max), min, max, step, labelDiv, redFrom, style, photo, layer = DialLayer.NEEDLE) }
         } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 4.dp)) {
+            // EXPERIMENTAL (0.57-ui.1): a downward nudge puts the number's own centre on the dial's centre
+            // instead of the whole (number + unit) block's centre, which used to sit visibly above it
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = 10.dp)) {
                 BoxWithConstraints(Modifier.fillMaxWidth(((if (style.minimal) 0.62f else 0.5f) * style.numberScale).coerceAtMost(0.9f))) {
                     val d = LocalDensity.current
                     val sp = with(d) { (maxWidth / 3.1f).toSp() }
-                    if (!style.hideValue) T(text, sp, style.value, FontWeight.Bold, maxLines = 1, modifier = Modifier.align(Alignment.Center))
+                    if (!style.hideValue) {
+                        // EXPERIMENTAL (0.57-ui.5): the minimal palettes write the dial's number in SemiBold Roboto (Black was too heavy, T() too thin)
+                        if (C.palette.isMinimal) androidx.compose.material3.Text(text, Modifier.align(Alignment.Center), style.value, fontSize = sp,
+                            fontWeight = FontWeight.SemiBold, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, maxLines = 1, softWrap = false)
+                        else T(text, sp, style.value, FontWeight.Bold, maxLines = 1, modifier = Modifier.align(Alignment.Center))
+                    }
                 }
                 T(unit, 12.sp, style.unit, maxLines = 1)
                 if (scaleNote != null) T(scaleNote, 10.sp, style.unit.copy(alpha = 0.6f), maxLines = 1)
@@ -629,7 +500,9 @@ internal fun DrawScope.drawDial(
     }
     val band = st.band
     val arcR = if (band != null) r * 0.80f else r * 0.86f
-    val stroke = r * (if (st.minimal) 0.035f else 0.07f)
+    // EXPERIMENTAL (0.57-ui.1): about twice the usual thickness on the two minimal palettes
+    val stroke = r * (if (C.palette.id == Palette.MINIMAL_DARK.id || C.palette.id == Palette.MINIMAL_LIGHT.id) 0.14f
+        else if (st.minimal) 0.035f else 0.07f)
     fun needle() {
         if (st.needle.alpha <= 0f || st.segments) return
         val na = ang(v)
@@ -693,8 +566,11 @@ internal fun DrawScope.drawDial(
             Offset(c.x - arcR - bw * 0.33f, c.y - arcR - bw * 0.33f), Size((arcR + bw * 0.33f) * 2, (arcR + bw * 0.33f) * 2),
             style = Stroke(bw * 0.3f))
     } else if (base) {
-        if (st.track.alpha > 0f) drawArc(st.track, start, sweep, false, tl, sz, style = Stroke(if (st.readout?.segments == false) 2f else stroke))
-        if (redFrom != null) {
+        // EXPERIMENTAL (0.57-ui.3): the empty track of the minimal palettes has round ends, like the lit arc over it
+        if (st.track.alpha > 0f) drawArc(st.track, start, sweep, false, tl, sz,
+            style = Stroke(if (st.readout?.segments == false) 2f else stroke, cap = if (C.palette.isMinimal) StrokeCap.Round else StrokeCap.Butt))
+        // EXPERIMENTAL (0.57-ui.4): the minimal palettes draw no red zone on the scale
+        if (redFrom != null && !C.palette.isMinimal) {
             drawArc(st.red.copy(alpha = if (st.minimal) 0.5f else 0.6f), ang(redFrom), ang(max) - ang(redFrom), false, tl, sz, style = Stroke(stroke))
         }
     }
@@ -743,7 +619,7 @@ internal fun DrawScope.drawDial(
         if (x > max + minor * 0.01f) break
         val major = i % 2 == 1 // ticks alternate major/minor from [min], which is a multiple of [step]
         val a = ang(x)
-        val red = redFrom != null && x >= redFrom
+        val red = redFrom != null && x >= redFrom && !C.palette.isMinimal
         val low = st.tickLow
         val col = if (red && band == null) st.red
             else if (low != null) lerp(low, st.tickMajor, (x - min) / (max - min)).let { if (major) it else it.copy(alpha = it.alpha * 0.7f) }
@@ -769,7 +645,7 @@ internal fun DrawScope.drawDial(
     for (m in ownMarks.indices) {
         val x = ownMarks[m]
         val a = ang(x)
-        val red = redFrom != null && x >= redFrom
+        val red = redFrom != null && x >= redFrom && !C.palette.isMinimal
         val tickR = if (band != null) arcR - r * 0.13f else arcR
         drawLine(if (red && band == null) st.red else st.tickMajor, pt(a, tickR - stroke * 0.9f), pt(a, tickR - stroke * 2.6f), 2.5f)
         val p = pt(a, if (band != null) arcR else arcR - stroke * (if (st.minimal) 5.5f else 3.9f))

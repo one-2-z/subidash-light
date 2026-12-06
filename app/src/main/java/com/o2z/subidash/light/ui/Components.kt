@@ -124,7 +124,7 @@ object C {
     }
 
     /** The look of the whole interface. One state, changed only on a switch: a read costs what any state read does. */
-    var palette by mutableStateOf(Palette.NEON)
+    var palette by mutableStateOf(Palette.MINIMAL_DARK) // EXPERIMENTAL (0.57-ui.1)
         private set
 
     fun applyPalette(id: String) {
@@ -132,19 +132,26 @@ object C {
         shown = palette.accentFor(chosen)
     }
 
+    /** EXPERIMENTAL (0.57-ui.5): frosted glass: see-through cards with a light edge over a drawn coloured background. */
+    var glass by mutableStateOf(false)
+        private set
+    fun applyGlass(on: Boolean) { glass = on }
+
     /** The Low tier: no gradient and no glow. */
     var flat by mutableStateOf(false)
     /** A 7" screen: smaller panel corners where the theme has them. */
     var smallCorners by mutableStateOf(false)
 
     val Bg: Color get() = palette.bg
-    val Card: Color get() = palette.card
-    val CardHi: Color get() = palette.cardHi
+    val Card: Color get() = if (glass) palette.card.copy(alpha = 0.82f) else palette.card
+    val CardHi: Color get() = if (glass) palette.cardHi.copy(alpha = 0.88f) else palette.cardHi
     /** A dialog's panel: solid in every theme. */
     val Sheet: Color get() = palette.sheet
     /** The raised fill of an alert: [CardHi], unless that one is see-through in this theme. */
     val DialogHi: Color get() = if (palette.cardHi.alpha < 1f) palette.sheet else palette.cardHi
-    val Border: Color get() = palette.border
+    val Border: Color get() = if (glass) palette.hair.copy(alpha = 0.08f) else palette.border
+    /** EXPERIMENTAL (0.57-ui.1): the empty track behind a dial arc or a thin progress bar. */
+    val Track: Color get() = palette.track
     val Text: Color get() = palette.text
     val Sub: Color get() = palette.sub
     /** The big values. */
@@ -217,7 +224,8 @@ val Rounded: androidx.compose.ui.graphics.Shape get() = if (C.smallCorners) C.pa
 /** A panel's fill: flat [C.Card], or the theme's diagonal gradient, cached for each panel's size. */
 fun Modifier.panelFill(fill: Color = C.Card): Modifier {
     val g = C.palette.cardGradient
-    return if (g == null || C.flat) background(fill)
+    return if (C.glass) background(fill)
+    else if (g == null || C.flat) background(fill)
     else drawWithCache {
         val b = Brush.linearGradient(g, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width, size.height))
         onDrawBehind { drawRect(b) }

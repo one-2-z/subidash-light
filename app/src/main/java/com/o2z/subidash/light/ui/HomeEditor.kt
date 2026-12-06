@@ -153,8 +153,14 @@ class BoardEdit(
         save(l)
     }
 
+    /** EXPERIMENTAL (0.57-ui.3): [delta] is in half columns. */
     fun resize(id: String, delta: Int) =
-        save(list().map { if (it.id == id) it.copy(span = (it.span + delta).coerceIn(1, board.maxSpan)) else it })
+        save(list().map {
+            if (it.id != id) it else {
+                val w = (it.width + delta * 0.5f).coerceIn(1f, board.maxSpan.toFloat())
+                it.copy(span = w.toInt(), half = w - w.toInt() >= 0.5f)
+            }
+        })
 
     fun setStyle(id: String, style: String) = save(list().map { if (it.id == id) it.copy(style = style) else it })
 
@@ -171,7 +177,7 @@ class BoardEdit(
         if (i < 0 || j < 0 || i == j) return
         val old = l[i]
         val new = l[j]
-        l[i] = new.copy(on = true, span = old.span.coerceIn(1, board.maxSpan), free = if (isFree()) old.free ?: new.free else new.free)
+        l[i] = new.copy(on = true, span = old.span.coerceIn(1, board.maxSpan), half = old.half, free = if (isFree()) old.free ?: new.free else new.free)
         l[j] = old.copy(on = false)
         save(l)
     }
@@ -434,16 +440,8 @@ fun BoxScope.TileEditOverlay(edit: BoardEdit, cfg: TileCfg, title: String = "", 
                 } else {
                     MenuStepper("Место", null, Lucide.ChevronLeft, true, { edit.move(cfg.id, -1) },
                         Lucide.ChevronRight, true) { edit.move(cfg.id, 1) }
-                    MenuStepper("Ширина", "${cfg.span}", Lucide.Minus, cfg.span > 1, { edit.resize(cfg.id, -1) },
-                        Lucide.Plus, cfg.span < edit.board.maxSpan) { edit.resize(cfg.id, 1) }
-                }
-                if (gauge) MenuAction(Lucide.Gauge, "Вид прибора", if (cfg.style.isEmpty()) C.Text else C.Violet) { menu = false; picking = true }
-                // the background of a dial or the player: the old dark one, or the colour of the chosen palette
-                if (gauge || cfg.id == "player" || cfg.id in com.o2z.subidash.light.data.GAUGE_PANELS) {
-                    val plated = com.o2z.subidash.light.data.Repo.settings.plateOf(cfg.id) == "palette"
-                    MenuAction(Lucide.Palette, if (plated) "Фон: цвет схемы" else "Фон: по умолчанию", C.Violet) {
-                        com.o2z.subidash.light.data.Repo.settings.setPlate(cfg.id, if (plated) "" else "palette"); menu = false
-                    }
+                    MenuStepper("Ширина", if (cfg.half) "${cfg.span},5" else "${cfg.span}", Lucide.Minus, cfg.width > 1f, { edit.resize(cfg.id, -1) },
+                        Lucide.Plus, cfg.width < edit.board.maxSpan) { edit.resize(cfg.id, 1) }
                 }
                 if (map) MenuAction(Lucide.Palette, "Вид карты", C.Violet) { menu = false; picking = true }
                 if (slot) MenuAction(Lucide.ListChecks, "Что показывает", C.Violet) { menu = false; picking = true }
@@ -517,14 +515,14 @@ fun BoardScreen(
                 if (rowOn || rowAt == 0) row.forEach { t ->
                     // keyed by the card: one moved along its row takes its state along (the open edit menu stays its own)
                     key(t.id) {
-                        Box(Modifier.weight(t.span.toFloat()).fillMaxHeight().then(longPress)) {
+                        Box(Modifier.weight(t.width).fillMaxHeight().then(longPress)) {
                             card(t, Modifier.fillMaxSize())
                             if (editing) TileEditOverlay(edit, t, names[t.id]?.first ?: "", names = names)
                         }
                     }
                 }
-                val used = row.sumOf { it.span }
-                if (!edit.board.stretch && used < edit.board.columns) Spacer(Modifier.weight((edit.board.columns - used).toFloat()))
+                val used = row.sumOf { it.width.toDouble() }.toFloat()
+                if (!edit.board.stretch && used < edit.board.columns) Spacer(Modifier.weight(edit.board.columns - used))
             }
         }
         if (rows.isEmpty()) {

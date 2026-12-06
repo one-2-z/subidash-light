@@ -119,7 +119,7 @@ private fun Note(title: String, text: String, m: Modifier) {
 }
 
 /** Text on a panel's canvas: one paint per panel and size. The size comes as the height of the digits, y is their middle. */
-private class Pen {
+internal class Pen {
     val light: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     val plain: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     val bold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -134,7 +134,7 @@ private class Pen {
 
 /** The dark plate of a panel in a layer with [static]; [live] on top of it, every frame. In a layer of its own: a frame re-records only this panel. */
 @Composable
-private fun PanelCanvas(m: Modifier, plate: Color = PlateCol, vararg keys: Any?, build: CacheDrawScope.(pen: Pen) -> PanelDraw) {
+internal fun PanelCanvas(m: Modifier, plate: Color? = PlateCol, vararg keys: Any?, build: CacheDrawScope.(pen: Pen) -> PanelDraw) {
     val art = remember(plate, *keys) {
         Modifier.drawWithCache {
             val pen = Pen()
@@ -142,7 +142,7 @@ private fun PanelCanvas(m: Modifier, plate: Color = PlateCol, vararg keys: Any?,
             val base = obtainGraphicsLayer().apply {
                 compositingStrategy = CompositingStrategy.Offscreen
                 record {
-                    drawRoundRect(plate, Offset.Zero, size, CornerRadius(minOf(size.width, size.height) * 0.05f))
+                    if (plate != null) drawRoundRect(plate, Offset.Zero, size, CornerRadius(minOf(size.width, size.height) * 0.05f))
                     d.static(this)
                 }
             }
@@ -156,9 +156,9 @@ private fun PanelCanvas(m: Modifier, plate: Color = PlateCol, vararg keys: Any?,
     Box(m.fillMaxSize().graphicsLayer().then(art))
 }
 
-private class PanelDraw(val static: DrawScope.() -> Unit, val live: DrawScope.() -> Unit)
+internal class PanelDraw(val static: DrawScope.() -> Unit, val live: DrawScope.() -> Unit)
 
-private fun rad(deg: Float) = deg * (PI / 180.0).toFloat()
+internal fun rad(deg: Float) = deg * (PI / 180.0).toFloat()
 
 // ---- Тахо-арка ----
 

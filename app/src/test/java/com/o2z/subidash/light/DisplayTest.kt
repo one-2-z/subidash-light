@@ -257,9 +257,9 @@ class DisplayTest {
         assertEquals(free, HomeLayout.effective(free, small = true))
         // and larger screens keep the factory's grid
         assertEquals("", HomeLayout.effective("", small = false))
-        assertEquals(5, HomeLayout.columnsFor(HomeLayout.parse(""), small = false))
+        assertEquals(6, HomeLayout.columnsFor(HomeLayout.parse(""), small = false))
         // a saved screen of 15 cards keeps its five columns on a 7", too
-        assertEquals(5, HomeLayout.columnsFor(HomeLayout.parse(""), small = true))
+        assertEquals(6, HomeLayout.columnsFor(HomeLayout.parse(""), small = true))
     }
 
     private fun homeOn(saved: String) = HomeLayout.parse(HomeLayout.effective(saved, small = true)).filter { it.on }.map { it.id }

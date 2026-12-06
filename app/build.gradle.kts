@@ -18,13 +18,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.o2z.subidash.light"
+        applicationId = "com.o2z.subidash.light" // EXPERIMENTAL (0.57-ui.1): installs beside the regular app
         // minSdk 24: material3-ripple 1.5.0 (Material 3 1.5.0) declares 24 and the manifest merger stops below it. Android 6 units (API 23) are
         // no longer supported; the owner's head unit is Android 9. The way back for API 23 would be tools:overrideLibrary for that one library.
         minSdk = 24
         targetSdk = 34
-        versionCode = 58
-        versionName = "0.58"
+        versionCode = 59
+        versionName = "0.59"
         // Yandex Music's code sign-in («Войти с телефона») needs the official app's OAuth client secret. It is not in this
         // public repo: put yandexClientSecret=… into ~/.gradle/gradle.properties; without it that way in isn't offered
         // (the sign-in on Yandex's page and a pasted token need no secret)

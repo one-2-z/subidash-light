@@ -399,6 +399,8 @@ private fun AppearanceSettings() {
             SettingHint("Оформление всего приложения. Кнопка с палитрой есть и в верхней строке")
             Spacer(Modifier.height(6.dp))
             UiThemeChooser()
+            Spacer(Modifier.height(8.dp))
+            GlassSwitch()
             Spacer(Modifier.height(14.dp))
             AccentSection()
             SettingsSection("Логотип и заставка")
@@ -527,7 +529,8 @@ private fun SystemSettings() {
     val msg by Repo.linkMessage.collectAsStateWithLifecycle()
     var caps by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize()) {
-        Panel(Modifier.width(460.dp).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        // EXPERIMENTAL (0.57-ui.6): both blocks of «Система» share the width equally
+        Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             PanelTitle(Lucide.Cog, "Система")
             Spacer(Modifier.height(12.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current

@@ -709,6 +709,24 @@ class Settings(ctx: Context) {
     fun plateOf(id: String): String = p.getString("plate_$id", "")!!
     fun setPlate(id: String, v: String) { p.edit().putString("plate_$id", v).apply(); Repo.plateTick.value++ }
 
+    /** EXPERIMENTAL (0.57-ui.5): what a dial's side half-arc shows: [which] "tach"/"speedo", [side] "l"/"r"; "" = nothing. */
+    fun sideArc(which: String, side: String): String = p.getString("sidearc_${which}_$side", "")!!
+    fun setSideArc(which: String, side: String, v: String) { p.edit().putString("sidearc_${which}_$side", v).apply(); Repo.plateTick.value++ }
+
+    /** EXPERIMENTAL (0.57-ui.6): what a dial slot ("tach"/"speedo") shows instead of the dial: "" / "player" / "navmap". */
+    fun dialSlot(which: String): String = p.getString("dialslot_$which", "")!!
+    fun setDialSlot(which: String, v: String) { p.edit().putString("dialslot_$which", v).apply(); Repo.plateTick.value++ }
+
+    /** EXPERIMENTAL (0.57-ui.6): what the middle of the home block shows: "player" or "arc". */
+    var clusterCentre: String
+        get() = p.getString("clusterCentre", "player")!!
+        set(v) { p.edit().putString("clusterCentre", v).apply(); Repo.plateTick.value++ }
+
+    /** EXPERIMENTAL (0.57-ui.5): the frosted-glass look: see-through cards over a coloured background. */
+    var glass: Boolean
+        get() = p.getBoolean("glass", false)
+        set(v) { p.edit().putBoolean("glass", v).apply(); com.o2z.subidash.light.ui.C.applyGlass(v) }
+
     /** A plain text setting by its key: the own presets and each board's layout before a preset (see PresetStore). */
     fun text(key: String): String = p.getString(key, "")!!
     fun setText(key: String, v: String) = p.edit().putString(key, v).apply()
@@ -741,7 +759,7 @@ class Settings(ctx: Context) {
     /** Interface colour theme: an ui.AccentTheme id or "custom:RRGGBB". */
     /** The look of the interface (ui/Palette); the hue is [accentTheme], kept when the look changes. */
     var uiTheme: String
-        get() = p.getString("uiTheme", com.o2z.subidash.light.ui.Palette.NEON.id)!!
+        get() = p.getString("uiTheme", com.o2z.subidash.light.ui.Palette.MINIMAL_DARK.id)!! // EXPERIMENTAL (0.57-ui.1)
         set(v) { p.edit().putString("uiTheme", v).apply(); com.o2z.subidash.light.ui.C.applyPalette(v) }
 
     var accentTheme: String
@@ -1039,6 +1057,7 @@ object Repo {
             clusterSize.value = settings.clusterSize
             keepScreenOn.value = settings.keepScreenOn
             com.o2z.subidash.light.ui.C.applyPalette(settings.uiTheme)
+            com.o2z.subidash.light.ui.C.applyGlass(settings.glass)
             com.o2z.subidash.light.ui.C.applyTheme(settings.accentTheme)
             com.o2z.subidash.light.ssm.SsmTrace.enabled = settings.traceEnabled
             CustomGauges.init(ctx)

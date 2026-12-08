@@ -380,7 +380,7 @@ object HomeLayout {
     fun clusterWeight(size: Int) = when (size) {
         0 -> 0f
         2 -> 3.0f
-        3 -> 4.6f
+        3 -> 6.2f // EXPERIMENTAL (0.59-ui.4): «Макс.» gives the dials more of the screen (was 4.6)
         else -> 1.9f
     }
 }

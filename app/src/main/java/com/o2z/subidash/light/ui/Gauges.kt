@@ -35,6 +35,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
@@ -84,7 +86,7 @@ data class DialStyle(
     val glow: Color? = null,           // backlight halo around numbers / needle
     val carbon: Boolean = false,
     val minimal: Boolean = false,
-    val sweep: Float = 270f,           // scale angle; smaller = open "C" gauge
+    val sweep: Float = 240f,           // scale angle; smaller = open "C" gauge (0.59.2: 240 as SubieScope, open at the bottom)
     val ticks: TickShape = TickShape.LINE,
     val italic: Boolean = false,       // slanted numbers
     val band: List<Color>? = null,     // wide ring carrying the numbers (chrome / ultraviolet)
@@ -344,6 +346,9 @@ private fun DialBody(
                 // half a pixel at the needle's tip: a reading trembling less than that costs no frame
                 anim.quantum = (max - min) * 0.5f / (size.minDimension * 1.9f).coerceAtLeast(1f)
                 val at = anim.value.floatValue.coerceIn(min, max)
+                // EXPERIMENTAL (0.59-ui.8): in Обычный, Большой and Макс. the arc and its face sit 10% of the dial lower; the numbers stay put
+                val lift = if (com.o2z.subidash.light.data.Repo.settings.clusterSize in 1..3) size.minDimension * 0.10f else 0f
+                translate(top = lift) {
                 drawLayer(face)
                 // red by the reading itself: a warning does not wait for the needle to get there
                 val hot = redFrom != null && reading.value >= redFrom
@@ -352,6 +357,7 @@ private fun DialBody(
                 // a read-out sits below the hub, where the needle passes at the bottom of the scale: the needle goes over it
                 if (ro == null) drawDial(at, min, max, step, labelDiv, redFrom, style, photo, layer = DialLayer.NEEDLE)
                 peaks.value()?.let { drawPeakMarks(it, min, max, style, minMark) }
+                }
             }
         }
     }
@@ -361,7 +367,8 @@ private fun DialBody(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val d = minOf(maxWidth, maxHeight)
                 Column(
-                    Modifier.align(Alignment.Center).padding(top = d * 0.42f),
+                    // EXPERIMENTAL (0.60): values centred in the arc: the arc is lifted 10% in modes 1-3, the values follow it
+                    Modifier.align(Alignment.Center).offset(y = if (com.o2z.subidash.light.data.Repo.settings.clusterSize in 1..3) d * 0.335f else 0.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // sized by the scale's widest number, so the digits keep their size from «99» to «100»
@@ -374,8 +381,11 @@ private fun DialBody(
         } else {
             // EXPERIMENTAL (0.57-ui.1): a downward nudge puts the number's own centre on the dial's centre
             // instead of the whole (number + unit) block's centre, which used to sit visibly above it
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = 10.dp)) {
-                BoxWithConstraints(Modifier.fillMaxWidth(((if (style.minimal) 0.62f else 0.5f) * style.numberScale).coerceAtMost(0.9f))) {
+            // EXPERIMENTAL (0.60): in Обычный, Большой and Макс. the number goes down by half its own height
+            val numH = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val half = if (com.o2z.subidash.light.data.Repo.settings.clusterSize in 1..3) with(LocalDensity.current) { (numH.intValue / 2).toDp() } else 0.dp
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = 10.dp + half - half / 2)) {
+                BoxWithConstraints(Modifier.fillMaxWidth(((if (style.minimal) 0.62f else 0.5f) * style.numberScale).coerceAtMost(0.9f)).onSizeChanged { numH.intValue = it.height }) {
                     val d = LocalDensity.current
                     val sp = with(d) { (maxWidth / 3.1f).toSp() }
                     if (!style.hideValue) {
@@ -450,7 +460,8 @@ private fun DrawScope.drawPeakMarks(range: Pair<Float, Float>, min: Float, max: 
     val c = center
     val start = 90f + (360f - st.sweep) / 2f
     fun ang(x: Float) = start + st.sweep * ((x.coerceIn(min, max) - min) / (max - min))
-    val arcR = if (st.band != null) r * 0.80f else r * 0.86f
+    // same radius as the arc itself (drawDial), «Макс.» included
+    val arcR = if (st.band != null) r * 0.80f else r * (if (com.o2z.subidash.light.data.Repo.settings.clusterSize == 3) 0.93f else 0.86f)
     val outside = if (st.band != null) r * 0.13f else r * (if (st.minimal) 0.035f else 0.07f) / 2f
     val rr = arcR + outside + r * 0.035f
     fun pt(deg: Float, rad: Float): Offset {
@@ -462,18 +473,10 @@ private fun DrawScope.drawPeakMarks(range: Pair<Float, Float>, min: Float, max: 
     val a1 = ang(hi)
     if (a1 > a0) drawArc(Color.White.copy(alpha = 0.22f), a0, a1 - a0, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2),
         style = Stroke(r * 0.022f, cap = StrokeCap.Round))
+    // EXPERIMENTAL (0.59-ui.7): a short bar across the track, as on the arc, instead of a triangle
+    val sw = r * (if (C.palette.isMinimal) 0.14f else if (st.minimal) 0.035f else 0.07f)
     fun mark(deg: Float, col: Color) {
-        val tip = pt(deg, rr - r * 0.01f)
-        val base = rr + r * 0.085f
-        val half = 4.5f
-        val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(tip.x, tip.y)
-            pt(deg - half, base).let { lineTo(it.x, it.y) }
-            pt(deg + half, base).let { lineTo(it.x, it.y) }
-            close()
-        }
-        drawPath(path, col)
-        drawPath(path, Color.Black.copy(alpha = 0.5f), style = Stroke(1.2f))
+        drawLine(col, pt(deg, arcR - sw * 0.75f), pt(deg, arcR + sw * 0.75f), strokeWidth = r * 0.03f, cap = StrokeCap.Round)
     }
     if (minMark) mark(ang(lo), MinMarkColor)
     mark(ang(hi), MaxMarkColor)
@@ -499,7 +502,8 @@ internal fun DrawScope.drawDial(
         return Offset(c.x + rr * kotlin.math.cos(a).toFloat(), c.y + rr * kotlin.math.sin(a).toFloat())
     }
     val band = st.band
-    val arcR = if (band != null) r * 0.80f else r * 0.86f
+    // EXPERIMENTAL (0.59-ui.6): in «Макс.» the arc fills the block, nearly top to bottom
+    val arcR = if (band != null) r * 0.80f else r * (if (com.o2z.subidash.light.data.Repo.settings.clusterSize == 3) 0.93f else 0.86f)
     // EXPERIMENTAL (0.57-ui.1): about twice the usual thickness on the two minimal palettes
     val stroke = r * (if (C.palette.id == Palette.MINIMAL_DARK.id || C.palette.id == Palette.MINIMAL_LIGHT.id) 0.14f
         else if (st.minimal) 0.035f else 0.07f)
@@ -569,6 +573,7 @@ internal fun DrawScope.drawDial(
         // EXPERIMENTAL (0.57-ui.3): the empty track of the minimal palettes has round ends, like the lit arc over it
         if (st.track.alpha > 0f) drawArc(st.track, start, sweep, false, tl, sz,
             style = Stroke(if (st.readout?.segments == false) 2f else stroke, cap = if (C.palette.isMinimal) StrokeCap.Round else StrokeCap.Butt))
+        // EXPERIMENTAL (0.59.2): the trip's min and max under the arc ends, as SubieScope prints them
         // EXPERIMENTAL (0.57-ui.4): the minimal palettes draw no red zone on the scale
         if (redFrom != null && !C.palette.isMinimal) {
             drawArc(st.red.copy(alpha = if (st.minimal) 0.5f else 0.6f), ang(redFrom), ang(max) - ang(redFrom), false, tl, sz, style = Stroke(stroke))

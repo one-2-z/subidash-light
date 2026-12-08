@@ -57,11 +57,12 @@ import com.o2z.subidash.light.ssm.EcuSnapshot
 
 /** EXPERIMENTAL (0.57-ui.6): what a tachometer/speedometer slot shows: the dial itself, or one of these widgets. */
 @Composable
-fun DialSlot(slot: String, side: String, dial: @Composable (Modifier, String) -> Unit) {
+fun DialSlot(slot: String, side: String, arc: (@Composable () -> Unit)? = null, dial: @Composable (Modifier, String) -> Unit) {
     val kind = slot.ifEmpty { side }
     when (kind) {
         "player" -> SideMiniPlayer(Modifier.fillMaxSize())
         "navmap" -> NavMapCard("Карта в приборе", Modifier.fillMaxSize())
+        "arc" -> if (arc != null) arc() else dial(Modifier.fillMaxSize(), side)
         else -> dial(Modifier.fillMaxSize(), kind)
     }
 }
@@ -78,7 +79,7 @@ fun DialSlotSheet(which: String, onClose: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
     }) {
-        listOf("tach" to "Тахометр", "speedo" to "Спидометр", "player" to "Плеер", "navmap" to "Карта").forEach { (id, label) ->
+        listOf("tach" to "Тахометр", "speedo" to "Спидометр", "player" to "Плеер", "navmap" to "Карта", "arc" to "Арка").forEach { (id, label) ->
             Chip(label, sel == id, { Repo.settings.setDialSlot(which, id); sel = id }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
         }
@@ -277,7 +278,7 @@ fun CentreChooser(onClose: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
     }) {
-        listOf("player" to "Плеер", "arc" to "Арка").forEach { (id, label) ->
+        listOf("player" to "Плеер", "arc" to "Арка", "map" to "Карта").forEach { (id, label) ->
             Chip(label, sel == id, { Repo.settings.clusterCentre = id; sel = id }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
         }

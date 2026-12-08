@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -137,7 +138,11 @@ fun HomeScreen() {
         // a short screen with several rows of cards (1024×600): the block gives up some of its height, down to 0.55
         // of the size picked in the settings, so the cards keep their name and number at full size; a roomy screen keeps it
         val rowsRoom = maxHeight - 12.dp * rows.size
-        val clusterShare = if (clusterW > 0f && rows.isNotEmpty()) ((rowsRoom / cardHeight - rows.size) / clusterW).coerceIn(0.55f, 1f) else 1f
+        // EXPERIMENTAL (0.59-ui.5): «Макс.» gives the dials the top of the screen: the block takes at least 75% of the height
+    val clusterShare = if (clusterW > 0f && rows.isNotEmpty()) {
+        val fit = ((rowsRoom / cardHeight - rows.size) / clusterW).coerceIn(0.55f, 1f)
+        if (clusterSize == 3) maxOf(fit, 0.75f) else fit
+    } else 1f
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (edit) HomeEditBar { edit = false }
             else if (tip) HomeTip { tip = false; Repo.settings.homeTipSeen = true }
@@ -195,7 +200,9 @@ private fun HomeCluster(
     Panel(modifier.then(longPress), padding = 0.dp) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             // dials as big as the block is tall, but never wider than ~27 % each; the player gets the room between
-            val d = minOf(maxHeight - 20.dp, (maxWidth - 28.dp) * 0.27f)
+            // EXPERIMENTAL (0.59-ui.4): the dials grow only in «Макс.» (cluster size 3): the wider cap and the bigger block
+            val maxMode = Repo.settings.clusterSize == 3
+            val d = minOf(maxHeight - 20.dp, (maxWidth - 28.dp) * (if (maxMode) 0.40f else 0.27f))
             val gap = 14.dp
             // the room a dial leaves on its side; a dial that is a card of its own leaves it to the player
             val left = if (tachCard) gap else gap + d + gap
@@ -204,7 +211,11 @@ private fun HomeCluster(
             val centre = Repo.settings.clusterCentre
             Box(Modifier.fillMaxSize().padding(start = left, end = right, top = 12.dp, bottom = 12.dp)
                 .pointerInput(Unit) { detectTapGestures(onLongPress = { playerPick = true }) }) {
-                if (centre == "arc") ArcCentre(live) else PlayerBody(null)
+                when (centre) {
+                    "arc" -> ArcCentre(live)
+                    "map" -> NavMapCard("Карта в центре", Modifier.fillMaxSize())
+                    else -> PlayerBody(null)
+                }
             }
             if (playerPick) CentreChooser { playerPick = false }
             // long press on a gauge: pick its design (NFS Underground style custom gauges)
@@ -213,11 +224,11 @@ private fun HomeCluster(
             val speedoSlot by remember { derivedStateOf { tick; Repo.settings.dialSlot("speedo") } }
             if (!tachCard) Box(Modifier.align(Alignment.CenterStart).padding(start = gap).size(d)
                 .pointerInput(Unit) { detectTapGestures(onLongPress = { slotPick = "tach" }) }) {
-                DialSlot(tachSlot, "tach") { m, k -> LiveDial(live, k == "tach", if (k == "tach") styles.first else styles.second, m) }
+                DialSlot(tachSlot, "tach", arc = { ArcCentre(live) }) { m, k -> LiveDial(live, k == "tach", if (k == "tach") styles.first else styles.second, m) }
             }
             if (!speedoCard) Box(Modifier.align(Alignment.CenterEnd).padding(end = gap).size(d)
                 .pointerInput(Unit) { detectTapGestures(onLongPress = { slotPick = "speedo" }) }) {
-                DialSlot(speedoSlot, "speedo") { m, k -> LiveDial(live, k == "tach", if (k == "tach") styles.first else styles.second, m) }
+                DialSlot(speedoSlot, "speedo", arc = { ArcCentre(live) }) { m, k -> LiveDial(live, k == "tach", if (k == "tach") styles.first else styles.second, m) }
             }
             slotPick?.let { DialSlotSheet(it) { slotPick = null } }
             // the pencil stays small in the corner; the area that takes the tap round it is 48 dp

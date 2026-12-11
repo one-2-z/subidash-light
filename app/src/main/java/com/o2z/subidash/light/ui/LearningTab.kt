@@ -78,11 +78,20 @@ internal fun LearningTab() {
         busy = true
         status = "Читаю из ЭБУ…"
         scope.launch {
+            // 0.61: a session being reopened leaves the old client closed for a moment: wait and ask once more with the new one
             val r = withContext(Dispatchers.IO) {
-                EcuLink.mutex.withLock {
-                    val c = EcuLink.client ?: return@withLock Result.failure(IllegalStateException("Связь с ЭБУ потеряна"))
-                    runCatching { LearnedValues.read(ctx, c, i) }
+                var res: Result<LearnedValues.Result> = Result.failure(IllegalStateException("Связь с ЭБУ потеряна"))
+                for (attempt in 1..2) {
+                    res = EcuLink.mutex.withLock {
+                        val c = EcuLink.client ?: return@withLock Result.failure(IllegalStateException("Связь с ЭБУ переоткрывается, повторите"))
+                        runCatching { LearnedValues.read(ctx, c, i) }
+                    }
+                    val closed = res.exceptionOrNull()?.let { it is java.io.IOException || it.cause is java.io.IOException } == true
+                    if (res.isSuccess || !closed) break
+                    com.o2z.subidash.light.ssm.SsmTrace.log("learning: the link was reopening, retry $attempt")
+                    kotlinx.coroutines.delay(2500)
                 }
+                res
             }
             busy = false
             r.onSuccess {

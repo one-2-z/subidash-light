@@ -607,8 +607,10 @@ class EcuService : Service() {
                     }
                 }
             } finally {
-                runCatching { EcuLink.client?.close() }
+                // 0.61: unpublish first, then close: the learning tab must not pick up a client that is being closed
+                val dying = EcuLink.client
                 EcuLink.client = null
+                runCatching { dying?.close() }
                 runCatching { streams?.close() }
                 // before the port is closed: usb-serial's close() closes the connection as well, and on a closed one the
                 // reset quietly does nothing (controlTransfer gives -1, resetDevice false)

@@ -84,7 +84,8 @@ internal fun LearningTab() {
                 for (attempt in 1..2) {
                     res = EcuLink.mutex.withLock {
                         val c = EcuLink.client ?: return@withLock Result.failure(IllegalStateException("Связь с ЭБУ переоткрывается, повторите"))
-                        runCatching { LearnedValues.read(ctx, c, i) }
+                        // the init of the session that is up now (a reopened session brings its own), not the one at the press
+                        runCatching { LearnedValues.read(ctx, c, Repo.ecuInit.value ?: i) }
                     }
                     val closed = res.exceptionOrNull()?.let { it is java.io.IOException || it.cause is java.io.IOException } == true
                     if (res.isSuccess || !closed) break

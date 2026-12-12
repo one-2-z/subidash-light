@@ -107,7 +107,10 @@ object LearnedValues {
 
     /** Reads everything over [client] (blocking, a few seconds over an ELM327); throws with a message for the driver. */
     fun read(ctx: Context, client: SsmClient, init: EcuInit): Result {
-        val params = RomRaider.available(ctx, init, false).filter { it.kind == RrParam.Kind.EXT }.associateBy { it.id }
+        val avail = RomRaider.available(ctx, init, false)
+        val params = avail.filter { it.kind == RrParam.Kind.EXT }.associateBy { it.id }.toMutableMap()
+        // 0.61: the same IAM source as the gauge: the standard P90 (x/16, one byte) first, E31/E1 as the fallback and for the table
+        avail.firstOrNull { it.id == "P90" && it.addr >= 0 && it.expr != null }?.let { params["P90"] = it }
         val own = com.o2z.subidash.light.data.EcuDefs.romAxes(ctx)[init.romId.uppercase()]
         return read(client, init, params, own?.let { ownAxes(it, if ("E31" in params) 32 else 16) } ?: axesFor(ctx, init.romId))
     }
@@ -167,14 +170,36 @@ object LearnedValues {
             asked++
             // one more try: a single missed answer (an ELM327 under load) is not a dead ECU
             // and one address that never answers (a second bank's, one taken from a neighbouring ROM) costs that value only
-            val raw = client.read(p.addresses) ?: client.read(p.addresses) ?: run { missed++; return null }
+            val addrs = p.addresses
+            val t0 = clock()
+            var how = "group"
+            var raw = client.read(addrs) ?: client.read(addrs)
+            // 0.61: over CAN a group of 4 extended addresses can fail while single ones answer: ask one by one, in order
+            if (raw == null && addrs.size > 1 && client.transport.maxReadAddrs > 1 && client.transport !is KLineTransport) {
+                how = "single"
+                val out = java.io.ByteArrayOutputStream(addrs.size)
+                var ok = true
+                for (a in addrs) {
+                    if (expired()) { ok = false; break }
+                    val b = client.read(intArrayOf(a)) ?: client.read(intArrayOf(a))
+                    if (b == null || b.isEmpty()) { ok = false; break }
+                    out.write(b, 0, 1)
+                }
+                if (ok && out.size() == addrs.size) raw = out.toByteArray()
+            }
+            val at = if (addrs.size <= 4) addrs.joinToString(" ") { "%06X".format(it) } else "%06X+%d".format(addrs.firstOrNull() ?: 0, addrs.size)
+            SsmTrace.log("learning: $id [$at] ${addrs.size} addr, $how, ${clock() - t0} ms, ${if (raw != null) "answered" else "no answer"}")
+            if (raw == null) { missed++; return null }
             return p.expr?.eval(p.raw(raw)) { _, _ -> null }
         }
         val iam32 = params["E31"]
         val iam16 = params["E1"]
         if (iam32 == null && iam16 == null) throw IllegalStateException(
             "Для прошивки ${init.romId} в базе RomRaider нет адресов обучения, прочитать таблицу не получится")
-        val iam = if (iam32 != null) value("E31") else value("E1")?.let { it / 16.0 } // 16-bit: 16 = full advance
+        SsmTrace.log("learning: start ROM ${init.romId}, ${client.transport.name}, P90 ${if ("P90" in params) "yes" else "no"}, E31 ${if (iam32 != null) "yes" else "no"}")
+        // the gauge's source first (P90), then the table's own (E31, or the 16-bit E1: 16 = full advance)
+        val iam = (if ("P90" in params) value("P90") else null)
+            ?: if (iam32 != null) value("E31") else value("E1")?.let { it / 16.0 }
         val banks = listOf(listOf("E44", "E45", "E46", "E47"), listOf("E13", "E14", "E15", "E16"), listOf("E62", "E63", "E64", "E65"))
             .filter { ids -> ids.all { it in params } }
             // a 32-bit ROM may list the 16-bit ones too: keep the first bank #1 found and bank #2

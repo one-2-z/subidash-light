@@ -369,8 +369,10 @@ fun DtcScreen() {
             ActionButton("Прочитать ошибки", !busy) { readNow() }
             Spacer(Modifier.height(10.dp))
             // a Link's codes are cleared in PCLink: the Subaru clear command means nothing to it
-            // «Сбросить ошибки»: the codes only, as any scan tool does (OBD-II mode 04); on the gearbox tab there is no such thing
-            if (!unitTcu) {
+            // «Сбросить ошибки»: OBD-II mode 04, as any scan tool does. Not on a Subaru unit by SSM: on it mode 04 resets the learned
+            // values too (the owner's 2008 Legacy: IAM 1.00 → 0.50 after it), so there «Сброс ЭБУ» is the one honest button; on the gearbox
+            // tab there is no such thing
+            if (!unitTcu && (obdMode || other)) {
                 ActionButton("Сбросить ошибки", !busy && !com.o2z.subidash.light.data.CanEcu.active) { confirmCodes = true }
                 Spacer(Modifier.height(10.dp))
             }

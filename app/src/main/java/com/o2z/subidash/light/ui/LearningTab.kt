@@ -97,7 +97,11 @@ internal fun LearningTab() {
             busy = false
             r.onSuccess {
                 result = it
-                Repo.settings.learnedLast = it.toJson().toString()
+                // the unit's JSON may give nothing (Android's JSONObject.toString() returns null on its own error): the reading
+                // is on the screen, the last saved one stays
+                val saved = it.toJson().toString() as String?
+                if (saved == null) com.o2z.subidash.light.ssm.SsmTrace.log("learning: the reading is not saved: the unit gave no text for it", keep = true)
+                else Repo.settings.learnedLast = saved
                 status = listOfNotNull(
                     if (it.flkc == null) it.flkcError ?: it.axesError ?: "Таблицу FLKC не прочитать: в определениях нет её сетки для этой прошивки" else null,
                     if (it.missed > 0) "ЭБУ не ответил на часть значений (${it.missed}), они остались пустыми" else null,

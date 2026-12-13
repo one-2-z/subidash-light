@@ -108,6 +108,32 @@ class LearnedValuesTest {
     }
 
     /** A 16-bit ECU: IAM is a raw byte (16 = full), the table a byte per cell 2 bytes after it. */
+    /** What a definition's address holds when it is other memory: NaN. No value, no axis, and still a reading. */
+    @Test fun nanIsNoValueAndNoAxis() {
+        val mem = HashMap<Int, Int>()
+        mem.float(0xFF2538, Float.NaN)
+        mem.float(0xFF24B4, Float.NEGATIVE_INFINITY); mem.float(0xFF24BC, -4.5f / 100f)
+        mem.float(0xFF24C4, Float.POSITIVE_INFINITY); mem.float(0xFF24CC, -2.9f / 100f)
+        mem.float(806548, Float.NaN); mem.float(806552, 9.0f); mem.float(806556, 40.0f)
+        listOf(2000f, 2800f, 3600f, 4400f, 5200f, 6000f).forEachIndexed { i, v -> mem.float(821940 + i * 4, v) }
+        listOf(1.15f, 1.5f, 1.9f, 4.0f).forEachIndexed { i, v -> mem.float(821924 + i * 4, v) }
+        val params = mapOf(
+            "E31" to param("E31", 0xFF2538, 4, "float", "x"),
+            "E44" to param("E44", 0xFF24B4, 4, "float", "x*100"), "E45" to param("E45", 0xFF24BC, 4, "float", "x*100"),
+            "E46" to param("E46", 0xFF24C4, 4, "float", "x*100"), "E47" to param("E47", 0xFF24CC, 4, "float", "x*100"),
+        )
+        val axes = LearnedValues.Axes(
+            "A2UI000A", 32,
+            LearnedValues.Axis(806548, 3, "float", 1.0), LearnedValues.Axis(821940, 6, "float", 1.0),
+            LearnedValues.Axis(821924, 4, "float", 1.0),
+        )
+        val r = LearnedValues.read(SsmClient(FakeEcu(mem)), init, params, axes)
+        assertEquals(null, r.iam)
+        assertEquals(listOf(null, -4.5, null, -2.9), r.afBanks[0])
+        assertEquals(null, r.afStarts)
+        assertEquals(listOf(0.0, 2000.0, 2800.0, 3600.0, 4400.0, 5200.0, 6000.0), r.rpmStarts)
+    }
+
     @Test fun reads16bitTable() {
         val iam = 0x2010
         val mem = HashMap<Int, Int>()

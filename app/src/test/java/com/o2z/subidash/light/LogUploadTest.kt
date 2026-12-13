@@ -285,9 +285,12 @@ class LogUploadTest {
     // ---- I1, I2: the real formats
 
     @Test fun knownValuesIncludeTheBluetoothName() {
-        val k = LogUpload.knownFrom("JF1SG5LS59H012345", "Мой Форестер", "", "OBDII-Vasya", "02:00:00:00:00:01", "192.168.0.10:35000", "{\"38:89:00:00:A1:B2\":\"FL\"}", listOf("38:89:00:00:A1:B3"))
-        assertTrue("OBDII-Vasya" in k && "192.168.0.10" in k && "38:89:00:00:A1:B2" in k && "38:89:00:00:A1:B3" in k && "Мой Форестер" in k)
+        val k = com.o2z.subidash.light.service.LogReport.knownFrom("Мой Форестер", "", "OBDII-Vasya", "192.168.0.10:35000")
+        assertTrue("OBDII-Vasya" in k && "192.168.0.10" in k && "Мой Форестер" in k)
+        // the VIN and the adapter's address are what the owner tells a car and a unit by: not cut out
+        assertFalse("JF1SG5LS59H012345" in k || "02:00:00:00:00:01" in k)
         val out = LogScrub.scrub("12:00:00.001 === Bluetooth OBDII-Vasya 02:00:00:00:00:01, шина K\nсвязь: Подключение к OBDII-Vasya…", k)
+        assertTrue(out.contains("02:00:00:00:00:01"))
         assertFalse(out.contains("Vasya"))
         assertTrue(text("service/LogUpload.kt").contains("s.btName"))
     }
@@ -338,6 +341,8 @@ class LogUploadTest {
         val lu = text("service/LogUpload.kt")
         assertTrue(lu.contains("fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx))"))
         assertTrue(lu.contains("DeviceId.get(ctx)"))
+        // the VIN is the header's: its reading is kept out of the log (C1), and the owner tells a car by it
+        assertTrue(lu.contains("+ LogReport.vinPart()"))
     }
 
     @Test fun updaterReadsTheSameFile() {

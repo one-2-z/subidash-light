@@ -147,7 +147,7 @@ object EngineId {
             else -> saved(ctx) ?: EngineInfo("EJ", false, "EJ", "нет")
         }
         // turbo by the ECU (boost seen, a wastegate it reports), whether or not the turbo timer is switched on
-        val turbo = if (init != null) turbo(ctx, init, seen || Repo.settings.boostRom == init.romId) else seen || base.turbo
+        val turbo = if (init != null) turbo(ctx, init, seen || rememberedBoost(ctx, init)) else seen || base.turbo
         val e = if (turbo != base.turbo) base.copy(turbo = turbo) else base
         if (init != null && e.source != "ЭБУ без модели") save(ctx, e)
         return e
@@ -173,6 +173,26 @@ object EngineId {
         ctx?.let { romTurbo(it, init.romId) } ?: fromRomId(init.romId)?.takeIf { it.family != "EJ" || it.turbo }?.turbo,
         EcuParams.reported(init, EcuParams.WGDC), init.capabilities.size > 4, boostSeen,
     )
+
+    /**
+     * A boost remembered for this ROM from an earlier run. Not when the ROM ID itself says the engine has none: then
+     * only a boost seen in this run counts, so one wrong reading doesn't make an atmosphere a turbo for good (an EJ253
+     * Outback, ROM 52421A4007, was one). A null context (the guard before its service is up) remembers nothing.
+     */
+    fun rememberedBoost(ctx: Context?, init: EcuInit): Boolean = ctx != null && Repo.settings.boostRom == init.romId && romTurbo(ctx, init.romId) != false
+
+    /**
+     * The engine and the turbo again as the ECU says them now: the boost remembered for its ROM from an earlier run is forgotten, so an
+     * atmosphere that once read boost is one again without waiting for the next connection.
+     */
+    fun forgetBoost(ctx: Context) {
+        val init = Repo.ecuInit.value ?: return
+        if (Repo.settings.boostRom == init.romId) Repo.settings.boostRom = ""
+        // no boost seen in this recount: a genuine turbo keeps its ROM ID, an unknown one falls back to the wastegate
+        Repo.settings.carTurbo = com.o2z.subidash.light.data.HomeLayout.carHasTurbo(true, turbo(ctx, init, false), false, false)
+        // the guard drops its own latch and counts its romTurbo again, without the remembered boost
+        Repo.boostForget.value++
+    }
 
     /** Turbo by the ECU alone (its ROM ID): null = can't tell. */
     fun romTurbo(ctx: Context, romId: String): Boolean? =

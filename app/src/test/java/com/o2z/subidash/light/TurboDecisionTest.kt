@@ -1,6 +1,7 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.data.ecuTurbo
+import com.o2z.subidash.light.ssm.EngineId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,7 +59,7 @@ class TurboDecisionTest {
         val guard = text("service/EngineGuard.kt")
         assertTrue(guard.contains("s.carTurbo = true"))
         assertTrue(guard.contains("s.boostRom = "))
-        assertTrue(text("service/EcuService.kt").contains("Repo.settings.boostRom"))
+        assertTrue(text("service/EcuService.kt").contains("EngineId.rememberedBoost("))
     }
 
     @Test fun anAtmoFactoryScreenGoesBackWhenBoostShowsUp() {
@@ -67,5 +68,22 @@ class TurboDecisionTest {
         val own = com.o2z.subidash.light.data.HomeLayout.board.format(com.o2z.subidash.light.data.HomeLayout.board.defaults.take(3))
         assertEquals("a driver's own screen stays", own, com.o2z.subidash.light.data.HomeLayout.tilesAfterBoost(own))
         assertEquals("", com.o2z.subidash.light.data.HomeLayout.tilesAfterBoost(""))
+    }
+
+    @Test fun aRememberedBoostDoesNotOutvoteTheRom() {
+        // the ROM ID's own bytes say no turbo: only a boost seen in this run makes it one; a ROM nobody can read keeps its memory
+        val engine = text("ssm/EngineId.kt")
+        assertTrue(engine.contains("Repo.settings.boostRom == init.romId && romTurbo(ctx, init.romId) != false"))
+        assertEquals("52421A4007 is an EJ25 without a turbo by its bytes", false, EngineId.fromRomId("52421A4007")!!.turbo)
+        assertFalse("the three callers don't read the remembered ROM themselves", engine.contains("seen || Repo.settings.boostRom"))
+    }
+
+    @Test fun aRomPressureFarFromTheByteIsNoMap() {
+        // the 2008 with ROM 5242164007: its E113 read 0, the byte said 34
+        assertFalse(com.o2z.subidash.light.data.romMapAgrees(34f, 99f))
+        assertTrue(com.o2z.subidash.light.data.romMapAgrees(34f, 35.5f))
+        // no byte, or one past what a byte holds: the parameter's turn, that is what it is for
+        assertTrue(com.o2z.subidash.light.data.romMapAgrees(null, 280f))
+        assertTrue(com.o2z.subidash.light.data.romMapAgrees(255f, 320f))
     }
 }

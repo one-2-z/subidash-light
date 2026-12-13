@@ -105,6 +105,8 @@ class EngineGuard {
     private var turboSeen = false
     /** This run's boost is written to Repo.settings.boostRom. */
     private var romBoostSaved = false
+    /** The last count of [com.o2z.subidash.light.data.Repo.boostForget] seen: «Обновить» in the car settings bumps it. */
+    private var forgetSeen = Repo.boostForget.value
     private var boostMs = 0L
     private val turboWatch = com.o2z.subidash.light.data.TurboWatch()
     private var turboWatchCar = ""
@@ -220,14 +222,16 @@ class EngineGuard {
     /**
      * [e] with the manifold pressure from the ROM's direct parameter when it has one (4-byte float or 2-byte): the
      * standard address is one byte, 0–255 kPa absolute, so above ~1.53 bar of boost it sticks at 255. And the knock
-     * correction from the FBKC when that pulls deeper than the standard byte.
+     * correction from the FBKC when that pulls deeper than the standard byte. The standard byte stays the reference
+     * ([com.o2z.subidash.light.data.romMapAgrees]): a unit that doesn't serve the parameter's address is left with its byte.
      */
     fun withDirectMap(e: EcuSnapshot): EcuSnapshot {
         val rr = Repo.rrValues.value
         fun v(role: String) = roles[role]?.let { rr[it.id] }?.toFloat()
-        val abs = v("mapAbs")?.takeIf { it in 10f..450f }
-            ?: v("mapRel")?.let { r -> e.atmKpa?.let { it + r } }?.takeIf { it in 10f..450f }
-            ?: v("mapRelSea")?.let { it + 101.325f }?.takeIf { it in 10f..450f }
+        fun direct(x: Float) = x in 10f..450f && com.o2z.subidash.light.data.romMapAgrees(e.mapKpa, x)
+        val abs = v("mapAbs")?.takeIf { direct(it) }
+            ?: v("mapRel")?.let { r -> e.atmKpa?.let { it + r } }?.takeIf { direct(it) }
+            ?: v("mapRelSea")?.let { it + 101.325f }?.takeIf { direct(it) }
         mapLimit(e, abs != null)
         // the live pull comes from the FBKC when there is one: the standard byte 0x22 is the knock correction advance
         // (with the base advance in it), so it hides a pull on some ROMs (a 16-bit 572 keeps it at 0) and shows one
@@ -402,15 +406,24 @@ class EngineGuard {
         val gauge = e.gaugeKpa ?: 0f
         // turbo only after real boost: above 0.15 bar, below 2.5 bar (a junk 0xFF reads +127 kPa), held for 2 s
         boostMs = if (gauge in 15f..250f && (e.rpm ?: 0) > 1500) boostMs + (dt * 1000).toLong() else 0L
+        if (boostMs > 2000 && !turboSeen) {
+            // kept: on an engine without a turbo this line says which reading made it one
+            com.o2z.subidash.light.ssm.SsmTrace.log("turbo by boost seen: ${gauge.toInt()} kPa over the atmosphere, atm ${e.atmKpa?.toInt()}, ${e.rpm} rpm, ROM ${Repo.ecuInit.value?.romId}", keep = true)
+        }
         if (boostMs > 2000) turboSeen = true
         // another make: its ECU doesn't say, the PIDs it lists and the boost it really makes do (see OtherTurbo)
         val otherState = otherTurboState(e)
+        // «Обновить» in the car settings forgot the remembered boost: the latch with it, and romTurbo is counted again
+        if (forgetSeen != Repo.boostForget.value) {
+            forgetSeen = Repo.boostForget.value
+            turboSeen = false; boostMs = 0L; romIdSeen = null
+        }
         // turbo by what the ECU says (its ROM ID, a wastegate it reports, boost seen), not by the name typed in the settings
         val init = Repo.ecuInit.value
         if (init?.romId != romIdSeen) {
             romIdSeen = init?.romId
             romBoostSaved = false
-            romTurbo = init != null && com.o2z.subidash.light.ssm.EngineId.turbo(ctx, init, s.boostRom == init.romId)
+            romTurbo = init != null && com.o2z.subidash.light.ssm.EngineId.turbo(ctx, init, com.o2z.subidash.light.ssm.EngineId.rememberedBoost(ctx, init))
         }
         val sport = com.o2z.subidash.light.data.CanEcu.active
         if (sport && turboSeen && !s.linkTurbo) s.linkTurbo = true

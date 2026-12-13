@@ -46,6 +46,15 @@ object TurboRules {
 fun ecuTurbo(romTurbo: Boolean?, wastegateReported: Boolean, longInit: Boolean, boostSeen: Boolean): Boolean =
     boostSeen || (romTurbo ?: (wastegateReported && longInit))
 
+/**
+ * May a reading of the ROM's own pressure parameter ([rom]) stand in for the standard MAP byte ([std], kPa): not when
+ * the byte is sane and the two are more than 30 kPa apart, which is an address this unit doesn't serve (a 2008 with
+ * ROM 5242164007 read 0 at E113, and its gauge sat at the atmosphere). A byte that tells nothing (none, 0, or 255 =
+ * past what one byte holds, the case the parameter is for) leaves it to the parameter.
+ */
+fun romMapAgrees(std: Float?, rom: Float): Boolean =
+    std?.takeIf { it in 10f..254f }?.let { kotlin.math.abs(it - rom) <= 30f } ?: true
+
 /** What the PIDs a unit lists say: a boost PID is a turbo at once; no MAP PID at all is a car with no boost to show. */
 fun turboFromPids(supported: Set<Int>): TurboState? = when {
     supported.isEmpty() -> null

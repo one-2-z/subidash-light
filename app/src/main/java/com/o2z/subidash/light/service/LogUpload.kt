@@ -228,19 +228,9 @@ object LogUpload {
         return State(s.logUploadEnabled, LOG_ENDPOINT, parseHistory(s.logUploadHistory))
     }
 
-    /** Values the app knows are private, to cut out of a log wherever they stand. */
-    fun knownFrom(vin: String, carTitle: String, carSub: String, btName: String, btAddress: String, wifiHost: String,
-                  tpmsWheelsJson: String, sensors: Collection<String>): Set<String> {
-        val out = mutableSetOf(vin, carTitle, carSub, btName, btAddress, wifiHost.substringBefore(':'))
-        runCatching { org.json.JSONObject(tpmsWheelsJson).keys().forEach { out += it } }
-        out += sensors
-        return out.filter { it.isNotBlank() }.toSet()
-    }
-
     fun known(): Set<String> {
         val s = Repo.settings
-        // no TPMS in Light: no tyre sensors to keep out
-        return knownFrom(Repo.vin.value, s.carTitle, s.carSub, s.btName, s.btAddress, s.wifiHost, "", emptyList())
+        return LogReport.knownFrom(s.carTitle, s.carSub, s.btName, s.wifiHost)
     }
 
     /** The header of every report, the manual one too: the device id first, so that the owner finds the unit. */
@@ -249,7 +239,7 @@ object LogUpload {
 
     fun headerNow(ctx: Context): String {
         val s = Repo.settings
-        return header(DeviceId.get(ctx), s.carTitle, s.gearbox, s.adapter, s.bus, Repo.adapterFound.value, Repo.linkMessage.value, Repo.ecuInit.value?.romId)
+        return header(DeviceId.get(ctx), s.carTitle, s.gearbox, s.adapter, s.bus, Repo.adapterFound.value, Repo.linkMessage.value, Repo.ecuInit.value?.romId) + LogReport.vinPart()
     }
 
     /** The text that will go, exactly: for the preview, the upload and the manual send and save. */

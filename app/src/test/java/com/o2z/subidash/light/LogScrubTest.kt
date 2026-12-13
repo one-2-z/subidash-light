@@ -41,12 +41,13 @@ class LogScrubTest {
     @Test fun scrubRemovesPrivate() {
         val out = LogScrub.scrub("$header\n\n$raw", setOf("Мой Форестер Вася"))
         for (secret in listOf(
-            vin, vinHex, "4A 46 31 53 47 35", "02:00:00:00:00:01", "38:89:00:00:A1:B2", "192.168.0.10",
+            "192.168.0.10",
             "42.874612", "74.569803", "включи музыку", "Вася", "Last Christmas", "Wham", "Артист", "Artist - Song", "Секрет",
-            "Ленина", "49 02 01", "3C8A1F5B9D20",
+            "Ленина", "3C8A1F5B9D20",
         )) assertFalse("left in: $secret\n$out", out.contains(secret))
-        // what the owner needs stays
+        // what the owner needs stays: the VIN and the device addresses among it, they tell him the car and the unit
         for (kept in listOf(
+            vin, vinHex, "49 02 01", "02:00:00:00:00:01", "38:89:00:00:A1:B2",
             "ROM 7A4C700A", "caps 5D 3F 00 12", "SSM 0A1B2C", "TX 80 10 F0 05 A8 00 00 00 08 00 5D", "build 83",
             "ERROR_CODE_IO_FILE_NOT_FOUND", "turn_left", "com.android.music.metachanged", "track=", "VIN", "адаптер op2",
         )) assertTrue("lost: $kept\n$out", out.contains(kept))

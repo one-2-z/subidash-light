@@ -2,12 +2,13 @@ package com.o2z.subidash.light.service
 
 /**
  * Takes what is private out of a log before it leaves the unit (the upload and the preview before it, one text for
- * both). What stays: ROM ID, capability bytes, SSM frames, errors, versions.
+ * both). What stays: ROM ID, capability bytes, SSM frames, errors, versions, and since 0.64 the VIN and the addresses
+ * of devices: while the app is tried by a few testers, the owner tells a car and a unit by them.
  *
- * Two ways at once, since the log is free text: the values the app knows are private ([known]: the VIN, the car's
- * name, the adapter's address) are cut out wherever they are, and the shapes of private things (a VIN, a MAC, an
- * IP address, coordinates, what was said, track names, street names) go by pattern. A pattern is a net, not a proof:
- * a new log line with a new private thing has to be added here (see the SsmTrace.log audit of Task 16).
+ * Two ways at once, since the log is free text: the values the app knows are private ([known]: the car's name, the
+ * adapter's name) are cut out wherever they are, and the shapes of private things (an IP address, coordinates, what
+ * was said, track names, street names) go by pattern. A pattern is a net, not a proof: a new log line with a new
+ * private thing has to be added here (see the SsmTrace.log audit of Task 16).
  */
 object LogScrub {
     const val HIDDEN = "[скрыто]"
@@ -15,16 +16,7 @@ object LogScrub {
     private val rules: List<Pair<Regex, String>> = listOf(
         // the car's name in the header
         Regex("Машина: «[^»\\n]*»") to "Машина: «$HIDDEN»",
-        // every line that says VIN: the value goes
-        Regex("(?i)(\\bVIN\\b[^:\\n]*:[ \\t]*).*") to "$1[VIN скрыт]",
-        // the answer to OBD 09 02 in any form (ELM lines with 0:/1: parts, K-line, CAN): the whole answer
-        Regex("(?m)^([ \\t]*\\S+ (?:<<|K RX|CAN RX|RX)(?=\\s)).*\\b49 ?02 ?0[0-9A-Fa-f].*$") to "$1 [ответ с VIN скрыт]",
-        // 17 ASCII letters and digits in a row in a hex dump (the VIN read from SSM memory, or inside any frame)
-        Regex("\\b(?:(?:3[0-9]|4[1-8A-E]|50|5[2-9A]) ){16}(?:3[0-9]|4[1-8A-E]|50|5[2-9A])\\b") to "[VIN]",
-        // a VIN in text
-        Regex("\\b(?=[A-HJ-NPR-Z0-9]{0,16}\\d)(?=[A-HJ-NPR-Z0-9]{0,16}[A-HJ-NPR-Z])[A-HJ-NPR-Z0-9]{17}\\b") to "[VIN]",
-        // addresses of Bluetooth devices (adapter, tyre sensors), IPv4 of a Wi-Fi adapter or a router
-        Regex("\\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\\b") to "[MAC]",
+        // IPv4 of a Wi-Fi adapter or a router
         Regex("\\b\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?\\b") to "[IP]",
         // places
         Regex("-?\\d{1,3}[.,]\\d{4,}(?:\\s*[;,]\\s*|\\s+)-?\\d{1,3}[.,]\\d{4,}") to "[GPS]",

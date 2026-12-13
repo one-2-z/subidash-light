@@ -5780,3 +5780,6 @@ CAN есть только у ESP32-S3 и ESP32-C3: у них свой контр
 Блок двигателя не ответил	The engine ECU did not answer
 Запись ещё идёт: уйдёт всё, что записано к этому моменту.	The recording is still going: everything written so far is sent.
 Тёмная	Dark
+Таблица FLKC не прочитана: сетка (обороты и нагрузка) для этой прошивки есть в определениях, но ЭБУ её не отдал. IAM и коррекции A/F показаны	The FLKC table wasn't read: the definitions have the grid (RPM and load) for this firmware, but the ECU didn't give it. IAM and A/F trims are shown
+Таблица FLKC не прочитана: обороты и нагрузка прочитаны, но не похожи на оси таблицы	The FLKC table wasn't read: RPM and load were read, but they don't look like the table's axes
+Таблица FLKC не показана: по адресу таблицы для этой прошивки лежит не таблица коррекций (адрес не подтверждён)	The FLKC table isn't shown: what lies at the table's address for this firmware is not a correction table (the address isn't confirmed)

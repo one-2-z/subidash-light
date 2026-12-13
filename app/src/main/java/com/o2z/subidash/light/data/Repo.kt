@@ -977,6 +977,8 @@ object Repo {
     /** RomRaider parameters the app itself needs (IAM, knock corrections, target boost, VDC G sensor…). */
     val internalWatch = MutableStateFlow<Set<String>>(emptySet())
     val guard = MutableStateFlow(com.o2z.subidash.light.service.GuardState())
+    /** Bumped by «Обновить» in the car settings ([com.o2z.subidash.light.ssm.EngineId.forgetBoost]): the guard forgets its boost latch. */
+    val boostForget = MutableStateFlow(0)
     val peaks = MutableStateFlow(com.o2z.subidash.light.service.Peaks())
     /** What the units last said about trouble codes (see [com.o2z.subidash.light.service.CodeWatch]); null: not known. */
     val checkEngine = MutableStateFlow<com.o2z.subidash.light.service.CheckEngine?>(null)

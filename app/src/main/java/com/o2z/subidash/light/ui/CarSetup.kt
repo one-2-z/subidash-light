@@ -111,7 +111,9 @@ fun CarAdapterSettings() {
             // the car is what its ECU says: model, year and engine by the ROM, nothing to pick here
             val demoOn by Repo.demoOn.collectAsStateWithLifecycle()
             val turboCar = Repo.guard.collectAsStateWithLifecycle().value.turboCar
-            val engine = remember(init, demoOn, turboCar) { com.o2z.subidash.light.ssm.EngineId.detect(ctx) }
+            // counted up by «Обновить»: the engine is looked at again
+            var refetch by remember { mutableStateOf(0) }
+            val engine = remember(init, demoOn, turboCar, refetch) { com.o2z.subidash.light.ssm.EngineId.detect(ctx) }
             val (hTitle, hSub) = carHeader(engine, s.carTitle, s.carSub, s.carTitleCustom)
             val link = engine.source == "Link"
             T(when {
@@ -121,6 +123,10 @@ fun CarAdapterSettings() {
                 else -> "Модель определится, когда ответит ЭБУ"
             }, 16.sp, weight = FontWeight.SemiBold)
             T(engineSource(engine), 11.sp, C.Sub)
+            Spacer(Modifier.height(10.dp))
+            // the engine and the turbo again as the ECU says them now: a boost remembered from an earlier run is forgotten (an EJ253
+            // Outback, ROM 52421A4007, stayed a turbo for good after one wrong reading)
+            ActionButton("Обновить", true) { com.o2z.subidash.light.ssm.EngineId.forgetBoost(ctx); refetch++ }
             Spacer(Modifier.height(10.dp))
             TextBox(if (link) "Название в шапке, например WRX STI 2018" else "Своё название в шапке (необязательно)", title) {
                 title = it; s.carTitle = it; s.carTitleCustom = it.isNotBlank()

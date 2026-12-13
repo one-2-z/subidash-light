@@ -7,19 +7,34 @@ import com.o2z.subidash.light.ssm.LearnedValues
 import com.o2z.subidash.light.ssm.RrExpr
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.SsmTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class LearnedValuesTest {
-    /** An ECU that answers A8 reads from a memory map (unset bytes read 0), in chunks like a K-line cable. */
+    /**
+     * An ECU that answers A8 reads from a memory map (unset bytes read 0), in chunks like a K-line cable; with
+     * [blocks] it answers A0 too (an area some units give only whole).
+     */
     private class FakeEcu(val mem: Map<Int, Int>, val limit: Int = Int.MAX_VALUE, val silent: (Int) -> Boolean = { false },
-                          override val maxReadAddrs: Int = 64, val tick: () -> Unit = {}) : SsmTransport {
-        override val name = "test"
-        override val isCan = false
+                          override val maxReadAddrs: Int = 64, val tick: () -> Unit = {}, val blocks: Boolean = false,
+                          val can: Boolean = false) : SsmTransport {
+    override val name = "test"
+    override val isCan = can
         var reads = 0
+        var blockAsks = 0
+        var blockReads = 0
         override fun exchange(dest: Int, body: ByteArray): ByteArray? {
+            if (body[0] == 0xA0.toByte()) {
+                blockAsks++
+                if (!blocks || body.size != 6) return null
+                blockReads++
+                val a = ((body[2].toInt() and 0xFF) shl 16) or ((body[3].toInt() and 0xFF) shl 8) or (body[4].toInt() and 0xFF)
+                val k = (body[5].toInt() and 0xFF) + 1
+                return ByteArray(1 + k) { i -> if (i == 0) 0xE0.toByte() else (mem[a + i - 1] ?: 0).toByte() }
+            }
             if (body[0] != 0xA8.toByte()) return null
             reads++
             tick()
@@ -267,5 +282,214 @@ class LearnedValuesTest {
         assertEquals(null, r.flkc)
         assertEquals(true, r.flkcError!!.contains("времени"))
         assertEquals(false, r.flkcError!!.contains("не ответил"))
+    }
+
+    /** The 2007 Legacy (ROM 52421A4007, cal E2TB102L): what its firmware has where the definition puts the axes and the logger IAM. */
+    private fun legacy2007(): Triple<Map<Int, Int>, Map<String, RrParam>, LearnedValues.Axes> {
+        val iam = 0xFF2BFC
+        val mem = HashMap<Int, Int>()
+        mem.float(iam, 1.0f)
+        val trims = listOf(0xFF2B64, 0xFF2B6C, 0xFF2B74, 0xFF2B7C)
+        listOf(-3.25f, -1.5f, 0.75f, 2.0f).forEachIndexed { i, v -> mem.float(trims[i], v / 100f) }
+        listOf(4.5f, 10f, 22f, 60f, -40f, -30f, 0f, 0f).forEachIndexed { i, v -> mem.float(0x0C6818 + i * 4, v) }
+        listOf(1300f, 1800f, 2400f, 2800f, 3200f, 3600f, 4400f, -7f).forEachIndexed { i, v -> mem.float(0x0CB5A4 + i * 4, v) }
+        listOf(0.68f, 0.85f, 1f, 1.2f, 1.5f, 1.7f, 1.9f, 1300f).forEachIndexed { i, v -> mem.float(0x0CB588 + i * 4, v) }
+        mem.float(iam + 0x14 + 9 * 8, -0.35f)
+        mem.float(iam + 0x14 + 9 * 8 + 4, 0.35f) // the check copy must not be taken for the next cell
+        val params = mapOf("E31" to param("E31", iam, 4, "float", "x")) +
+            trims.indices.associate { "E4${it + 4}" to param("E4${it + 4}", trims[it], 4, "float", "x*100") }
+        val axes = LearnedValues.Axes(
+            "E2TB102L", 32,
+            LearnedValues.Axis(0x0C6818, 8, "float", 1.0, auto = true), LearnedValues.Axis(0x0CB5A4, 8, "float", 1.0, auto = true),
+            LearnedValues.Axis(0x0CB588, 8, "float", 1.0, auto = true),
+        )
+        return Triple(mem, params, axes)
+    }
+
+    /** That car's axes sit in the calibration, which the unit refuses address by address while its RAM (IAM, the trims,
+     *  the FLKC table) answers: the axes come as blocks, the rest as before. */
+    @Test fun axesRefusedAddressByAddressAreReadAsABlock() {
+        val (mem, params, axes) = legacy2007()
+        val trims = listOf(-3.25, -1.5, 0.75, 2.0)
+        for (max in listOf(1, 64)) { // one address per request (an ELM327), and a cable that takes the whole list
+            val ecu = FakeEcu(mem, silent = { it < 0x100000 }, maxReadAddrs = max, blocks = true)
+            val r = LearnedValues.read(SsmClient(ecu), init, params, axes)
+            assertEquals("max $max", 1.0, r.iam!!, 1e-6)
+            r.afBanks[0].forEachIndexed { i, v -> assertEquals("max $max", trims[i], v!!, 1e-4) }
+            assertEquals(listOf(0.0, 4.5, 10.0, 22.0, 60.0), r.afStarts!!.map { Math.round(it * 100) / 100.0 })
+            assertEquals(listOf(0.0, 1300.0, 1800.0, 2400.0, 2800.0, 3200.0, 3600.0, 4400.0), r.rpmStarts)
+            assertEquals(listOf(0.0, 0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9), r.loadStarts!!.map { Math.round(it * 100) / 100.0 })
+            val t = assertNotNull(r.flkc).let { r.flkc!! }
+            assertEquals(8, t.size)
+            assertEquals(8, t[0].size)
+            assertEquals("max $max", -0.35, t[1][1], 1e-6)
+            assertEquals(3, ecu.blockReads) // one per axis
+        }
+    }
+
+    /** The table is refused address by address as well: its blocks bring the cells and leave the check copy after each out. */
+    @Test fun tableRefusedAddressByAddressIsReadAsABlock() {
+        val (mem, params, axes) = legacy2007()
+        val from = 0xFF2BFC + 0x14
+        val ecu = FakeEcu(mem, silent = { it < 0x100000 || it in from until from + 512 }, maxReadAddrs = 1, blocks = true)
+        val t = LearnedValues.read(SsmClient(ecu), init, params, axes).flkc!!
+        assertEquals(-0.35, t[1][1], 1e-6)
+        assertEquals(1, t.flatten().count { it != 0.0 })
+        assertEquals(3 + 512 / 32, ecu.blockReads) // three axes, sixteen of the table
+    }
+
+    /** What A8 gives is not asked for again: the usual reading sends no block request at all. */
+    @Test fun nothingIsReadAsABlockWhileA8Answers() {
+        val (mem, params, axes) = table16()
+        for (max in listOf(1, 4, 64)) {
+            val ecu = FakeEcu(mem, maxReadAddrs = max, blocks = true)
+            assertNotNull(LearnedValues.read(SsmClient(ecu), init, params, axes).flkc)
+            assertEquals("max $max", 0, ecu.blockAsks)
+        }
+    }
+
+    /** The unit gives no blocks either: one ask per list, and what was read before stays. */
+    @Test fun aListRefusedAsABlockIsAskedOnce() {
+        val (mem, params, axes) = table16()
+        val ecu = FakeEcu(mem, silent = { it in 0x3000..0x400E }, maxReadAddrs = 1) // both axes dead, no A0
+        val r = LearnedValues.read(SsmClient(ecu), init, params, axes)
+        assertEquals(1.0, r.iam!!, 1e-9)
+        assertEquals(null, r.rpmStarts)
+        assertEquals(null, r.loadStarts)
+        assertEquals(null, r.flkc)
+        assertEquals(2, ecu.blockAsks)
+        assertEquals(true, r.axesError!!.contains("FLKC")) // said so: not «no grid in the definitions»
+        assertEquals(null, r.flkcError)
+    }
+
+    /** The attempts at the addresses took the time there was: no block is asked for past it. */
+    @Test fun noBlockIsAskedForPastTheDeadline() {
+        val (mem, params, axes) = table16()
+        var now = 0L
+        val ecu = FakeEcu(mem, silent = { it in 0x3000..0x400E }, maxReadAddrs = 1, blocks = true, tick = { now += 5000 })
+        val r = LearnedValues.read(SsmClient(ecu), init, params, axes) { now }
+        assertEquals(1.0, r.iam!!, 1e-9)
+        assertEquals(null, r.rpmStarts)
+        assertEquals(0, ecu.blockAsks)
+        assertEquals(true, r.flkcError!!.contains("времени"))
+        assertEquals(null, r.axesError) // out of time is said, not «not given»
+    }
+
+    /** Other memory where the table was guessed to lie (a denormal, not a number, 123.456): not shown as learned corrections. */
+    @Test fun otherMemoryIsNotShownAsTheTable() {
+        val (mem, params, axes) = legacy2007()
+        val m = HashMap(mem)
+        val from = 0xFF2BFC + 0x14
+        listOf(1, 0x7FC00000, 0x42F6E979).forEachIndexed { i, bits ->
+            for (k in 0 until 4) m[from + i * 8 + k] = (bits shr (24 - 8 * k)) and 0xFF
+        }
+        val r = LearnedValues.read(SsmClient(FakeEcu(m)), init, params, axes)
+        assertEquals(1.0, r.iam!!, 1e-6)
+        assertEquals(4, r.afBanks[0].size)
+        assertEquals(null, r.flkc)
+        assertEquals(true, r.flkcError!!.contains("FLKC"))
+        assertEquals(true, r.flkcError!!.contains("подтверждён"))
+        assertEquals(null, r.axesError)
+    }
+
+    /** Corrections as large as they get are a table: shown. */
+    @Test fun largeCorrectionsAreStillTheTable() {
+        val (mem, params, axes) = legacy2007()
+        val m = HashMap(mem)
+        val from = 0xFF2BFC + 0x14
+        listOf(-4.05f, 1.05f, -0.35f).forEachIndexed { i, v -> m.float(from + (i + 1) * 8, v) }
+        val r = LearnedValues.read(SsmClient(FakeEcu(m)), init, params, axes)
+        assertEquals(null, r.flkcError)
+        assertEquals(4, r.flkc!!.flatten().count { it != 0.0 })
+    }
+
+    /** The bytes come but don't rise like an axis (a definition without its length): said so too, the other axis stays. */
+    @Test fun axesThatDoNotRiseAreSaidSo() {
+        val (mem, params, axes) = legacy2007()
+        val m = HashMap(mem)
+        for (a in 0x0CB5A4 until 0x0CB5A4 + 32) m.remove(a)
+        val r = LearnedValues.read(SsmClient(FakeEcu(m)), init, params, axes)
+        assertEquals(listOf(0.0, 0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9), r.loadStarts!!.map { Math.round(it * 100) / 100.0 })
+        assertEquals(null, r.rpmStarts)
+        assertEquals(true, r.axesError!!.contains("похожи"))
+        assertEquals(null, r.flkc)
+        assertEquals(null, r.flkcError)
+    }
+
+    /** The result stays in the exchange log, out of the polling's way: what came and what didn't, for the developer's report. */
+    @Test fun theResultStaysInTheExchangeLog() {
+        val (mem, params, axes) = legacy2007()
+        SsmTrace.clear()
+        LearnedValues.read(SsmClient(FakeEcu(mem, silent = { it < 0x100000 }, maxReadAddrs = 1)), init, params, axes)
+        val refused = SsmTrace.lines().lines().first { it.contains("learning: done") }
+        assertEquals(true, refused.contains("IAM 1.00, A/F 1 bank(s), af none, rpm none, load none, FLKC none: axes not given"))
+        SsmTrace.clear()
+        LearnedValues.read(SsmClient(FakeEcu(mem, silent = { it < 0x100000 }, maxReadAddrs = 1, blocks = true)), init, params, axes)
+        val whole = SsmTrace.lines().lines().first { it.contains("learning: done") }
+        assertEquals(true, whole.contains("rpm 1300.00-4400.00 (7), load 0.68-1.90 (7), FLKC 8 wide, 8 rows, min -0.35"))
+    }
+
+    /**
+     * The 2007 Legacy over an ELM327 (its car, 2026-12-12): 7F A8 12 to each axis address, nothing to a block. Over CAN the axes are the stock
+     * ROM's and are not asked for (the memory holds 4 A/F limits, the stock image 3), the table is read from the RAM as before. By K-line the
+     * same unit gives its axes, and they are read (its car does: 4 limits there).
+     */
+    @Test fun axesOfARomThatGivesNoCalibrationAreItsStockRoms() {
+        val (mem, params, axes) = legacy2007()
+        val car = EcuInit("A21002", "52421A4007", ByteArray(0))
+        val ecu = FakeEcu(mem, maxReadAddrs = 1, can = true)
+        val r = LearnedValues.read(SsmClient(ecu), car, params, axes)
+        assertEquals("E2TB102L", r.cal)
+        assertEquals(listOf(0.0, 4.5, 10.0, 22.0), r.afStarts)
+        assertEquals(listOf(0.0, 1300.0, 1800.0, 2400.0, 2800.0, 3200.0, 3600.0, 4400.0), r.rpmStarts)
+        assertEquals(listOf(0.0, 0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9), r.loadStarts!!.map { Math.round(it * 100) / 100.0 })
+        assertEquals(1.0, r.iam!!, 1e-6)
+        assertEquals(null, r.axesError)
+        assertEquals(null, r.flkcError)
+        val t = r.flkc!!
+        assertEquals(8, t.size)
+        assertEquals(8, t[0].size)
+        assertEquals(-0.35, t[1][1], 1e-6)
+        assertEquals(0, ecu.blockAsks)
+        // by K-line the axes are the unit's own
+        val k = LearnedValues.read(SsmClient(FakeEcu(mem, maxReadAddrs = 1)), car, params, axes)
+        assertEquals(listOf(0.0, 4.5, 10.0, 22.0, 60.0), k.afStarts!!.map { Math.round(it * 100) / 100.0 })
+        assertEquals(-0.35, k.flkc!![1][1], 1e-6)
+    }
+
+    /**
+     * The other car (a tuned ROM 6202154007, E2SB001K; its car, 2026-12-13): over CAN 7F A8 12 to the learning RAM, IAM comes from the
+     * gauge's address. The axes are the ones its car gave by K-line (rpm to 6400), not asked for, and the table is read in the RAM at
+     * IAM + 0x14, where its image has it.
+     */
+    @Test fun axesOfTheOtherCarOverCanAreTheOnesItsCarGave() {
+        val iam = 0xFF2518
+        val mem = HashMap<Int, Int>()
+        mem.float(iam, 0.5f)
+        mem.float(iam + 0x14 + 9 * 8, -0.35f)
+        val trims = listOf(0xFF2498, 0xFF24A0, 0xFF24A8, 0xFF24B0)
+        val params = mapOf("P90" to param("P90", iam, 4, "float", "x"), "E31" to param("E31", iam, 4, "float", "x")) +
+            trims.indices.associate { "E4${it + 4}" to param("E4${it + 4}", trims[it], 4, "float", "x*100") }
+        val ecu = FakeEcu(mem, silent = { trims.contains(it) }, maxReadAddrs = 1, can = true)
+        val r = LearnedValues.read(SsmClient(ecu), EcuInit("A21002", "6202154007", ByteArray(0)), params, null)
+        assertEquals(0.5, r.iam!!, 1e-6)
+        assertEquals(listOf(0.0, 4.5, 10.0, 22.0), r.afStarts)
+        assertEquals(listOf(0.0, 1300.0, 1800.0, 2400.0, 2800.0, 3200.0, 3600.0, 6400.0), r.rpmStarts)
+        assertEquals(listOf(0.0, 0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9), r.loadStarts!!.map { Math.round(it * 100) / 100.0 })
+        assertEquals(null, r.axesError)
+        assertEquals(null, r.flkcError)
+        assertEquals(-0.35, r.flkc!![1][1], 1e-6)
+    }
+
+    /** What the adapter said to the last try stays in the log: a report keeps seconds of polling only. */
+    @Test fun theLastFramesStayWithARefusedBlock() {
+        val (mem, params, axes) = legacy2007()
+        SsmTrace.clear()
+        SsmTrace.log(">> A0000C68181F")
+        SsmTrace.log("<< NO DATA")
+        LearnedValues.read(SsmClient(FakeEcu(mem, silent = { it in 0x0C6818..0x0C6837 }, maxReadAddrs = 1)), init, params, axes)
+        val line = SsmTrace.lines().lines().first { it.contains("learning: last frames:") }
+        assertEquals(true, line.contains(">> A0000C68181F | << NO DATA"))
+        SsmTrace.clear()
     }
 }

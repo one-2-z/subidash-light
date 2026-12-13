@@ -99,7 +99,7 @@ internal fun LearningTab() {
                 result = it
                 Repo.settings.learnedLast = it.toJson().toString()
                 status = listOfNotNull(
-                    if (it.flkc == null) it.flkcError ?: "Таблицу FLKC не прочитать: в определениях нет её сетки для этой прошивки" else null,
+                    if (it.flkc == null) it.flkcError ?: it.axesError ?: "Таблицу FLKC не прочитать: в определениях нет её сетки для этой прошивки" else null,
                     if (it.missed > 0) "ЭБУ не ответил на часть значений (${it.missed}), они остались пустыми" else null,
                 ).joinToString(". ")
             }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("learning: $it"); status = com.o2z.subidash.light.data.Failure.text(it, "Не прочиталось") }
@@ -160,7 +160,7 @@ internal fun LearningTab() {
             val axLoad = r?.loadStarts
             // EXPERIMENTAL (0.58.1): the axes may be missing in a saved reading (an older format): show the text, never crash
             if (r == null || t == null || axRpm == null || axLoad == null) {
-                T(if (r == null) "Появится после чтения." else "Для прошивки ${r.romId} нет сетки таблицы в определениях, " +
+                T(if (r == null) "Появится после чтения." else r.axesError ?: r.flkcError ?: "Для прошивки ${r.romId} нет сетки таблицы в определениях, " +
                     "доступно только текущее значение FLKC на вкладке Мотор.", 13.sp, C.Sub)
             } else {
                 Grid(

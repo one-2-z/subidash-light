@@ -34,6 +34,8 @@ object LearnedValues {
         val flkcError: String? = null,
         /** How many of IAM and the A/F trims didn't answer: they stay empty, for the driver to know why. */
         val missed: Int = 0,
+        /** Why there is no grid when the definitions have the axes but the ECU gave nothing usable, for the driver. */
+        val axesError: String? = null,
     ) {
         fun toJson(): JSONObject = JSONObject().apply {
             put("rom", romId); put("cal", cal ?: ""); put("t", timeMs)
@@ -75,6 +77,30 @@ object LearnedValues {
     }
 
     internal data class Axes(val cal: String, val bits: Int, val af: Axis?, val rpm: Axis?, val load: Axis?)
+
+    /** The axes of a ROM as its stock image has them (g/s, rpm, g/rev): for a unit that gives no calibration at all. */
+    private data class FixedAxes(val cal: String, val af: List<Double>, val rpm: List<Double>, val load: List<Double>)
+
+    /**
+     * ROMs whose axes can't be read from the unit over CAN. A 2007 Legacy (52421A4007, E2TB102L) over CAN answers 7F A8 12 to each axis
+     * address in about 25 ms and nothing to a block (A0: NO DATA), while by K-line it gives them; so over CAN its axes are taken from the
+     * stock ROM image: 4.5/10/22 g/s, 1300…4400 rpm, 0.68…1.9 g/rev, 8 × 8 cells (what the car itself gave by K-line on 2026-12-12).
+     * Another car (a tuned ROM 6202154007, E2SB001K) answers the same way to the learning RAM; its axes are what its car gave by K-line on
+     * 2026-12-13 (its image has them there too): the same, only rpm to 6400. Its table is still asked for in the RAM at IAM + 0x14.
+     * A custom ROM with its axes moved would be shown with these over CAN.
+     */
+    private val FIXED: Map<String, FixedAxes> = mapOf(
+        "52421A4007" to FixedAxes(
+            "E2TB102L", listOf(4.5, 10.0, 22.0),
+            listOf(1300.0, 1800.0, 2400.0, 2800.0, 3200.0, 3600.0, 4400.0),
+            listOf(0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9),
+        ),
+        "6202154007" to FixedAxes(
+            "E2SB001K", listOf(4.5, 10.0, 22.0),
+            listOf(1300.0, 1800.0, 2400.0, 2800.0, 3200.0, 3600.0, 6400.0),
+            listOf(0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9),
+        ),
+    )
 
     @Volatile private var axes: Map<String, Axes>? = null
 
@@ -132,14 +158,24 @@ object LearnedValues {
     /** Frame sizes to fall back to: the whole list in one request, then 16 addresses, then 4. */
     private val STEPS = intArrayOf(16, 4)
 
+    /** Blocks of the last resort (see [readAsBlocks]): 33 bytes over CAN are six frames, few next to the init answer's hundred. */
+    private const val BLOCK = 32
+
     /** The whole Learning read holds the link's lock: past this the rest is reported as not read, so live gauges don't stall. */
     private const val BUDGET_MS = 8_000L
     private const val TIMEOUT_MSG = "Таблицу FLKC прочитать не удалось: чтение заняло слишком много времени, остальное не прочитано"
+    private const val AXES_REFUSED_MSG = "Таблица FLKC не прочитана: сетка (обороты и нагрузка) для этой прошивки есть в определениях, но ЭБУ её не отдал. IAM и коррекции A/F показаны"
+    private const val NOT_AN_AXIS_MSG = "Таблица FLKC не прочитана: обороты и нагрузка прочитаны, но не похожи на оси таблицы"
+    private const val NOT_A_TABLE_MSG = "Таблица FLKC не показана: по адресу таблицы для этой прошивки лежит не таблица коррекций (адрес не подтверждён)"
+
+    /** A cell the ECU could have learned: nothing, or a correction of a few degrees. Anything else (a denormal, a huge number, not a
+     *  number) is other memory where the table was guessed to lie, as it is for most ROMs (0x14 after IAM). */
+    private fun aCell(v: Double) = v == 0.0 || (v.isFinite() && kotlin.math.abs(v) in 0.01..10.0)
 
     /**
-     * [a] over [c] in one request (what the transport takes at most), else in pieces of each of [steps] in turn; null when
-     * none of them is answered or [expired]. A step that is not smaller than the last attempt's frame would send the same
-     * request again and is skipped. Some 16-bit units answer short requests only.
+     * [a] over [c] in one request (what the transport takes at most), else in pieces of each of [steps] in turn, at last
+     * as blocks ([readAsBlocks]); null when none of them is answered or [expired]. A step that is not smaller than the
+     * last attempt's frame would send the same request again and is skipped. Some 16-bit units answer short requests only.
      */
     private fun readAll(c: SsmClient, a: IntArray, steps: IntArray, expired: () -> Boolean = { false }): ByteArray? {
         if (expired()) return null
@@ -155,12 +191,42 @@ object LearnedValues {
             }
             return out.toByteArray()
         }
-        return null
+        return readAsBlocks(c, a, expired)
+    }
+
+    /**
+     * The same bytes as blocks of [BLOCK] from the first address on (A0): a unit may let an area through whole and
+     * refuse it address by address (a 2007 Legacy, ROM 52421A4007: 7F A8 12 to each address of the axes in its
+     * calibration; whether it answers A0 there is not known yet). Only a list that lies together, twice its length at
+     * most (the FLKC table takes 4 of every 8 bytes). A block not coming ends it.
+     */
+    private fun readAsBlocks(c: SsmClient, a: IntArray, expired: () -> Boolean): ByteArray? {
+        val lo = a.firstOrNull() ?: return null
+        val hi = a.lastOrNull() ?: return null
+        if (hi - lo >= a.size * 2) return null
+        val out = java.io.ByteArrayOutputStream(a.size)
+        var at = lo
+        var blocks = 0
+        while (at <= hi) {
+            if (expired()) return null
+            val n = minOf(BLOCK, hi - at + 1)
+            val b = c.readBlock(at, n) ?: break
+            blocks++
+            for (x in a) if (x >= at && x < at + n) out.write(b[x - at].toInt())
+            at += n
+        }
+        val whole = blocks > 0 && at > hi
+        val what = if (whole) "read in $blocks block(s)" else "$blocks block(s) came, no more"
+        SsmTrace.log("learning: A8 gave nothing for ${"%06X".format(lo)}, A0: $what", keep = true)
+        // what the adapter said to the last tries, kept: a report keeps only seconds of polling, and the refusal is the point
+        if (!whole) SsmTrace.log("learning: last frames: ${SsmTrace.tail().joinToString(" | ")}", keep = true)
+        return if (whole) out.toByteArray() else null
     }
 
     /** [params]: the ROM's extended parameters by id; [ax]: its axes, null when unknown. */
     internal fun read(client: SsmClient, init: EcuInit, params: Map<String, RrParam>, ax: Axes?, clock: () -> Long = System::currentTimeMillis): Result {
-        val end = clock() + BUDGET_MS
+        val started = clock()
+        val end = started + BUDGET_MS
         val expired = { clock() > end }
         var missed = 0
         var asked = 0
@@ -209,13 +275,43 @@ object LearnedValues {
         // not one answer: the ECU isn't talking, there is no point in waiting through a table
         if (asked > 0 && missed == asked) throw IllegalStateException("ЭБУ не ответил")
 
+        // the axes' limits, and whether their bytes came at all: when they did but don't rise like an axis, the definition's length is a guess
         // an axis without its count: the rising run at its start, within what such an axis can be
-        fun readAxis(a: Axis?, hi: Double): List<Double>? = a?.let { x ->
-            readAll(client, x.addresses, STEPS, expired)?.let(x::values)?.let { v -> if (!x.auto) v else EcuFlashDefs.risingRun(v, 0.0, hi)?.let { v.take(it) } }
+        fun readAxis(a: Axis?, hi: Double): Pair<List<Double>?, Boolean> {
+            if (a == null) return null to false
+            val raw = readAll(client, a.addresses, STEPS, expired) ?: return null to false
+            val v = a.values(raw)
+            return (if (!a.auto) v else EcuFlashDefs.risingRun(v, 0.0, hi)?.let { v.take(it) }) to true
         }
-        val afLimits = readAxis(ax?.af, 1000.0)
-        val rpmLimits = readAxis(ax?.rpm, 12000.0)
-        val loadLimits = readAxis(ax?.load, 10.0)
+        // a unit that gives no calibration over CAN (see [FIXED]): the axes as its stock ROM has them, not asked for
+        val fixed = FIXED[init.romId.uppercase()]?.takeIf { client.transport.isCan }
+        var afLimits: List<Double>? = null
+        var rpmLimits: List<Double>? = null
+        var loadLimits: List<Double>? = null
+        var rpmAnswered = false
+        var loadAnswered = false
+        if (fixed != null) {
+            afLimits = fixed.af; rpmLimits = fixed.rpm; loadLimits = fixed.load
+            SsmTrace.log("learning: axes of ${init.romId} are its stock ROM's, the unit gives no calibration over CAN", keep = true)
+        } else {
+            val (af) = readAxis(ax?.af, 1000.0)
+            val (rpm, rpmOk) = readAxis(ax?.rpm, 12000.0)
+            val (load, loadOk) = readAxis(ax?.load, 10.0)
+            afLimits = af; rpmLimits = rpm; loadLimits = load; rpmAnswered = rpmOk; loadAnswered = loadOk
+        }
+        fun num(x: Double?) = x?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "none"
+        fun span(l: List<Double>?) = l?.let { "${num(it.first())}-${num(it.last())} (${it.size})" } ?: "none"
+
+        // why the table is missing, short for the log
+        var why = "no grid in the definitions"
+        // the definitions have an axis but the unit gave nothing usable: said so, not left as «no grid in the definitions»
+        var axesError: String? = null
+        fun noAxis(answered: Boolean) {
+            axesError = if (answered) NOT_AN_AXIS_MSG else AXES_REFUSED_MSG
+            why = if (answered) "axes don't rise" else "axes not given"
+        }
+        if (rpmLimits == null && ax?.rpm != null && !expired()) noAxis(rpmAnswered)
+        else if (loadLimits == null && ax?.load != null && !expired()) noAxis(loadAnswered)
 
         var flkc: List<List<Double>>? = null
         var flkcError: String? = null
@@ -223,12 +319,12 @@ object LearnedValues {
             val rows = rpmLimits.size + 1
             val cols = loadLimits.size + 1
             val n = rows * cols
+            // the table's own address when the ROM lists it (E173): the offset from IAM differs between ROMs
+            val base = if (iam32 != null) params["E173"]?.addr ?: (iam32.addr + 0x14) else iam16!!.addr + 2
             // unreadable (in one frame, in 16 addresses, in 4): the IAM and the A/F trims stay, the driver is told which part failed
-            flkc = try {
+            val cells = try {
                 if (iam32 != null) {
                     // floats, each followed by its check copy: every 8 bytes
-                    // the table's own address when the ROM lists it (E173): the offset from IAM differs between ROMs
-                    val base = params["E173"]?.addr ?: (iam32.addr + 0x14)
                     val addrs = IntArray(n * 4) { base + (it / 4) * 8 + it % 4 }
                     val raw = readAll(client, addrs, STEPS, expired) ?: throw IllegalStateException("нет ответа")
                     List(n) { i ->
@@ -237,25 +333,38 @@ object LearnedValues {
                         java.lang.Float.intBitsToFloat(u).toDouble()
                     }
                 } else {
-                    val base = iam16!!.addr + 2
                     val raw = readAll(client, IntArray(n) { base + it }, STEPS, expired) ?: throw IllegalStateException("нет ответа")
                     val conv = params["E12"]?.expr
                     List(n) { i ->
                         val x = (raw[i].toInt() and 0xFF).toDouble()
                         conv?.eval(x) { _, _ -> null } ?: (x * 0.3515625 - 45)
                     }
-                }.chunked(cols)
+                }
             } catch (e: IllegalStateException) {
                 flkcError = if (expired()) TIMEOUT_MSG else "Таблицу FLKC прочитать не удалось: ЭБУ не ответил на чтение таблицы, IAM и коррекции A/F показаны"
+                why = if (expired()) "out of time" else "not answered"
                 null
             }
+            // what came and is no correction is other memory: not shown as what the ECU learned
+            if (cells != null && cells.any { !aCell(it) }) {
+                SsmTrace.log("learning: FLKC at ${"%06X".format(base)} is not a table (min ${num(cells.minOrNull())}, max ${num(cells.maxOrNull())}), not shown", keep = true)
+                flkcError = NOT_A_TABLE_MSG
+                why = "not a table"
+            } else flkc = cells?.chunked(cols)
         }
-        if (flkc == null && flkcError == null && expired()) flkcError = TIMEOUT_MSG
+        if (flkc == null && flkcError == null && expired()) { flkcError = TIMEOUT_MSG; why = "out of time" }
+        // kept out of the polling: what came and what didn't, for the developer's report
+        SsmTrace.log(
+            "learning: done ${init.romId} in ${clock() - started} ms: IAM ${num(iam)}, A/F ${banks.size} bank(s), af ${span(afLimits)}, " +
+                "rpm ${span(rpmLimits)}, load ${span(loadLimits)}, " +
+                (if (flkc != null) "FLKC ${flkc[0].size} wide, ${flkc.size} rows, min ${num(flkc.flatten().minOrNull())}" else "FLKC none: $why"),
+            keep = true)
         val starts = { l: List<Double>? -> l?.let { listOf(0.0) + it } }
         return Result(
-            romId = init.romId, cal = ax?.cal, timeMs = System.currentTimeMillis(), iam = iam,
+            romId = init.romId, cal = ax?.cal ?: fixed?.cal, timeMs = System.currentTimeMillis(), iam = iam,
             afStarts = starts(afLimits), afBanks = banks,
             rpmStarts = starts(rpmLimits), loadStarts = starts(loadLimits), flkc = flkc, flkcError = flkcError, missed = missed,
+            axesError = axesError,
         )
     }
 }

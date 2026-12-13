@@ -732,6 +732,18 @@ class SsmClient(val transport: SsmTransport) {
         return parts
     }
 
+    /**
+     * [n] bytes from [addr] in one block (A0): the last resort of a list that [read] could not get, for a unit that
+     * serves an area whole and refuses it address by address. Null when it is refused or not answered, or the answer
+     * is not exactly [n] bytes.
+     */
+    fun readBlock(addr: Int, n: Int, dest: Int = ECU): ByteArray? {
+        if (n !in 1..BLOCK_MAX) return null
+        val data = transport.exchange(dest, blockBody(addr, n)) ?: return null
+        if (data.size != 1 + n || data[0] != 0xE0.toByte()) return null
+        return data.copyOfRange(1, data.size)
+    }
+
     /** In even parts of at most [step]: 33 by 12 is 11+11+11, by 8 it is 6+6+7+7+7 (not 8+8+8+8+1). */
     private fun readSplit(addresses: IntArray, dest: Int, step: Int): ByteArray? {
         if (addresses.size <= step) return readChunk(addresses, dest)
@@ -828,6 +840,15 @@ class SsmClient(val transport: SsmTransport) {
         const val TCU = 0x18
         /** The fewest addresses per request [read] goes down to. */
         const val MIN_SPLIT = 8
+        /** The most bytes one block is asked for: the request counts them less one, in a byte. */
+        const val BLOCK_MAX = 256
+
+        /** A0 <address, 3 bytes> <n − 1>: [n] bytes read as one block, answered with E0. */
+        fun blockBody(addr: Int, n: Int) = byteArrayOf(
+            0xA0.toByte(), 0x00,
+            (addr shr 16).toByte(), (addr shr 8).toByte(), addr.toByte(),
+            (n - 1).toByte(),
+        )
 
         /** B8 <address, 3 bytes> <value>: one byte written, the way FreeSSM's writeDatabyte sends it. */
         fun writeBody(address: Int, value: Int) = byteArrayOf(

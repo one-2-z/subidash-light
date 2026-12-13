@@ -25,10 +25,16 @@ AXES = {
     "load": ["Fine Correction Columns (Load)", "Fine Correction Columns (Load)_"],
 }
 
-# ROMs the metric definitions above don't have, added by hand. 2A04446305 (A8AK210A, JDM Forester XT, 32-bit): the
-# addresses and 7 + 7 elements are from TD-D's SubaruDefs (Alpha, ECUFlash/subaru standard/A8AK210A.xml), no A/F axis there.
+# ROMs the metric definitions above don't have or get wrong, put right by hand: they win over what the tool found.
+# 2A04446305 (A8AK210A, JDM Forester XT, 32-bit): the addresses and 7 + 7 elements are from TD-D's SubaruDefs (Alpha,
+# ECUFlash/subaru standard/A8AK210A.xml), no A/F axis there.
+# 52421A4007 (E2TB102L, 2007 Legacy, 32-bit): the addresses it was given first (0x0C96A4 / 0x0C96D0) point at other
+# tables of the stock ROM (0.3-1.0 g/rev, 400-1800 rpm). Its fine correction grid is where the 52521A4007 definition
+# (E2TB102M) has it, as the stock image shows at these addresses: 4.5/10/22/60 g/s, 1300-4400 rpm, 0.68-1.9 g/rev.
 MANUAL = {
     "2A04446305": {"bits": 32, "cal": "A8AK210A", "load": [0x6A4EC, 7, "float", 1.0], "rpm": [0x6A508, 7, "float", 1.0]},
+    "52421A4007": {"bits": 32, "cal": "E2TB102L", "af": [0xC6818, 3, "float", 1.0], "load": [0xCB588, 7, "float", 1.0],
+                   "rpm": [0xCB5A4, 7, "float", 1.0]},
 }
 
 
@@ -121,7 +127,7 @@ def main(src, out):
             skipped += 1
 
     for ecuid, entry in MANUAL.items():
-        result.setdefault(ecuid, entry)
+        result[ecuid] = entry  # by hand wins: a definition may have a ROM's axes wrong, not only missing
 
     with open(out, "w") as f:
         json.dump({"source": "SubaruDefs ECUFlash metric (Stable), https://github.com/RomRaider/SubaruDefs",

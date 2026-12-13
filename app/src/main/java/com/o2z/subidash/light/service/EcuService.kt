@@ -1257,7 +1257,7 @@ class EcuService : Service() {
             ecuWatch.setup(init)
             tcuWatch.clear()
             // boost once seen on this ROM counts from the start: the boost cards must not leave at every connection
-            val ecuSaysTurbo = com.o2z.subidash.light.ssm.EngineId.turbo(this, init, Repo.settings.boostRom == init.romId)
+            val ecuSaysTurbo = com.o2z.subidash.light.ssm.EngineId.turbo(this, init, com.o2z.subidash.light.ssm.EngineId.rememberedBoost(this, init))
             Repo.settings.carTurbo = com.o2z.subidash.light.data.HomeLayout.carHasTurbo(true, ecuSaysTurbo, false, false)
             // an engine without a turbo on the untouched factory screen: no empty boost cards
             if (Repo.settings.homeTiles.isEmpty() && !ecuSaysTurbo) {

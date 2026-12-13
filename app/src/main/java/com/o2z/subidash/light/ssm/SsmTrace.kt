@@ -24,12 +24,15 @@ object SsmTrace {
     private const val KEEP = 3000
     private const val KEEP_POLL = 400
     private const val KEEP_GAPS = 300
+    private const val KEEP_LAST = 12
     /** Connecting, errors, everything but the steady polling: what shows why a car does not connect. */
     private val ring = ArrayDeque<String>(KEEP)
     /** The steady polling once connected: many lines a second, so only the latest are kept, apart. */
     private val pollRing = ArrayDeque<String>(KEEP_POLL)
     /** How evenly fixes, samples and frames come. */
     private val gapRing = ArrayDeque<String>(KEEP_GAPS)
+    /** The latest lines whatever ring they went to: what the adapter said just before a read gave up (see [tail]). */
+    private val last = ArrayDeque<String>(KEEP_LAST)
     /** Set by the service while it polls a connected ECU. */
     @Volatile var polling = false
 
@@ -68,6 +71,8 @@ object SsmTrace {
         val r = if (poll) pollRing else ring
         if (r.size >= (if (poll) KEEP_POLL else KEEP)) r.removeFirst()
         r.addLast(line)
+        if (last.size >= KEEP_LAST) last.removeFirst()
+        last.addLast(line)
         write(line)
     }
 
@@ -116,6 +121,10 @@ object SsmTrace {
         tail.forEach { add("  $it", keep = true) }
     }
 
+    /** The latest [n] lines as they came, the oldest first, without their time stamps. */
+    @Synchronized
+    fun tail(n: Int = KEEP_LAST): List<String> = last.takeLast(n).map { it.substringAfter(' ') }
+
     @Synchronized
     fun clear() {
         runCatching { w?.close() }
@@ -124,6 +133,7 @@ object SsmTrace {
         ring.clear()
         pollRing.clear()
         gapRing.clear()
+        last.clear()
     }
 
     /** What the tester sends: the phone and settings first, then the recent exchange. */

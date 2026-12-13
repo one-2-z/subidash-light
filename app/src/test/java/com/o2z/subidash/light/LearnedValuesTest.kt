@@ -134,6 +134,20 @@ class LearnedValuesTest {
         assertEquals(listOf(0.0, 2000.0, 2800.0, 3600.0, 4400.0, 5200.0, 6000.0), r.rpmStarts)
     }
 
+    /** The definitions send a 2008 Legacy 2.5i AT to other memory; its firmware keeps the learning where E2TB102L's does. */
+    @Test fun learningAddressesMovedToWhereTheFirmwareKeepsThem() {
+        val p = mapOf(
+            "E31" to param("E31", 0xFF2E28, 4, "float", "x"), "E44" to param("E44", 0xFF2D8C, 4, "float", "x*100"),
+            "E45" to param("E45", 0xFF2D94, 4, "float", "x*100"), "E47" to param("E47", 0xFF2DA4, 4, "float", "x*100"),
+        )
+        val f = LearnedValues.learningAt("5242164007", p)
+        assertEquals(0xFF2BFC, f["E31"]!!.addr)
+        assertEquals(0xFF2B64, f["E44"]!!.addr)
+        assertEquals(0xFF2B6C, f["E45"]!!.addr)
+        assertEquals(0xFF2B7C, f["E47"]!!.addr)
+        assertEquals(p, LearnedValues.learningAt("6202154007", p))
+    }
+
     @Test fun reads16bitTable() {
         val iam = 0x2010
         val mem = HashMap<Int, Int>()

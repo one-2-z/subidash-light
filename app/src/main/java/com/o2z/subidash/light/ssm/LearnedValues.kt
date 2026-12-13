@@ -138,7 +138,30 @@ object LearnedValues {
         // 0.61: the same IAM source as the gauge: the standard P90 (x/16, one byte) first, E31/E1 as the fallback and for the table
         avail.firstOrNull { it.id == "P90" && it.addr >= 0 && it.expr != null }?.let { params["P90"] = it }
         val own = com.o2z.subidash.light.data.EcuDefs.romAxes(ctx)[init.romId.uppercase()]
-        return read(client, init, params, own?.let { ownAxes(it, if ("E31" in params) 32 else 16) } ?: axesFor(ctx, init.romId))
+        return read(client, init, learningAt(init.romId, params), own?.let { ownAxes(it, if ("E31" in params) 32 else 16) } ?: axesFor(ctx, init.romId))
+    }
+
+    /**
+     * ROMs whose learning addresses in the definitions point at other memory, and where their firmware really keeps the values. The
+     * stock image's code refers to these RAM addresses (written 0xFFFFxxxx: the IAM 8–9 times, the FLKC table 3, the trims 2), the
+     * addresses the definitions give not once. Read this way, the images of the two cars whose addresses were proven by K-line give
+     * exactly those (E2TB102L: 0xFF2BFC / 0xFF2B64; E2SB001K: 0xFF2518 / 0xFF2498). 5242164007 (E2TB101L, a 2008 Legacy 2.5i AT)
+     * has E2TB102L's code at the same places and refers to the same addresses.
+     */
+    internal val IAM_AT = mapOf("5242164007" to 0xFF2BFC)
+    internal val TRIMS_AT = mapOf("5242164007" to 0xFF2B64)
+
+    /** [params] with IAM (E31) and the trims (E44–E47) of such a ROM at [IAM_AT] and [TRIMS_AT]; other ROMs as they are. */
+    internal fun learningAt(romId: String, params: Map<String, RrParam>): Map<String, RrParam> {
+        val rom = romId.uppercase()
+        fun moved(id: String, a: Int): RrParam? = params[id]?.takeIf { it.more.isEmpty() }?.copy(addr = a)
+        val iam = IAM_AT[rom]?.let { moved("E31", it) }
+        val trims = TRIMS_AT[rom]?.let { base -> listOf("E44", "E45", "E46", "E47").mapNotNull { id -> moved(id, base + 8 * (id.last() - '4')) } }.orEmpty()
+        if (iam == null && trims.isEmpty()) return params
+        val out = params.toMutableMap()
+        iam?.let { out["E31"] = it }
+        trims.forEach { out[it.id] = it }
+        return out
     }
 
     /**

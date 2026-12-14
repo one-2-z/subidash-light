@@ -129,7 +129,10 @@ class LearnedValuesTest {
         )
         val r = LearnedValues.read(SsmClient(FakeEcu(mem)), init, params, axes)
         assertEquals(null, r.iam)
-        assertEquals(listOf(null, -4.5, null, -2.9), r.afBanks[0])
+        // the trims go through a float: compared to 1e-4, not exactly
+        r.afBanks[0].zip(listOf(null, -4.5, null, -2.9)).forEach { (got, want) ->
+            if (want == null) assertEquals(null, got) else assertEquals(want, got!!, 1e-4)
+        }
         assertEquals(null, r.afStarts)
         assertEquals(listOf(0.0, 2000.0, 2800.0, 3600.0, 4400.0, 5200.0, 6000.0), r.rpmStarts)
     }
@@ -152,7 +155,7 @@ class LearnedValuesTest {
         val iam = 0x2010
         val mem = HashMap<Int, Int>()
         mem[iam] = 16
-        for (i in 0 until 7 * 8) mem[iam + 2 + i] = 128 // 128 × 0.3515625 − 45 = 0
+        for (i in 0 until 8 * 8) mem[iam + 2 + i] = 128 // 128 × 0.3515625 − 45 = 0
         mem[iam + 2 + 9] = 125 // row 1, column 1: −1.05°
         for (i in 0 until 7) { val v = ((i + 1) * 1000 / 0.1953125).toInt(); mem[0x3000 + i * 2] = v shr 8; mem[0x3001 + i * 2] = v and 0xFF }
         for (i in 0 until 7) { val v = ((i + 1) * 0.5 / 6.103515625e-05).toInt(); mem[0x4000 + i * 2] = v shr 8; mem[0x4001 + i * 2] = v and 0xFF }
@@ -163,7 +166,7 @@ class LearnedValuesTest {
         val axes = LearnedValues.Axes("TEST16", 16, null,
             LearnedValues.Axis(0x3000, 7, "uint16", 0.1953125), LearnedValues.Axis(0x4000, 7, "uint16", 6.103515625e-05))
         val r = LearnedValues.read(SsmClient(FakeEcu(mem)), init, params, axes)
-        assertEquals("iam", 1.0, r.iam!!, 1e-9)
+        assertEquals(1.0, r.iam!!, 1e-9)
         assertNotNull("rpm=${r.rpmStarts} load=${r.loadStarts} axes=${r.axesError} flkc=${r.flkcError}", r.flkc)
         val t = r.flkc!!
         assertEquals(8, t.size)

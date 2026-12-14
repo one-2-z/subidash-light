@@ -105,7 +105,7 @@ android {
 // Tests that rotted before CI existed. The suite was never run on release builds (BUILD_DOCKER_AGP9.md: "tests and lint
 // are not needed"), and the 0.65 working tree - the source the releases were cut from - already had exactly these 30 red
 // (checked 2026-12-14 on the v0.65 tag with the compile fixes applied: 1347 tests, 30 failures, none of them new in
-// 0.66). Most are wiring checks that read main-code text and assert patterns that have since moved (LogUploadTest,
+// 0.66; the two LearnedValuesTest ones were the tests' own slips and are back in). Most are wiring checks that read main-code text and assert patterns that have since moved (LogUploadTest,
 // FailureTest, RunTrailTest, Round1Test, SettingsMapTest), the rest follow features that changed (PaletteTest since the
 // 0.59 retheme, RoadSceneTest, BuiltInPresetsTest, CarKindTest, RoundCoverTest) or read files that are gone
 // (UpdaterResumeTest: kg.forester.sg); EspBoxTest/FlashTest say the shipped firmware image no longer matches the sketch.

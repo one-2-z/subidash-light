@@ -1,13 +1,13 @@
 {
- "ino_sha256": "db51b22b1e4fabf6060cb0ed38288efde98d26ea2e8d3275834e1fb2c07b768d",
+ "ino_sha256": "88577acd1eab0be0da4abbc910f762f64217d5e7d2f82650b5fa77c4a2ee54eb",
  "core": "esp32:esp32@3.3.10",
  "files": {
   "esp32s3": {
-   "sha256": "ca7385a17b6112f13a5cbbbc3231db05e1799fb4c4b872d743fa3ebec8da6f36",
+   "sha256": "9ae4f5ac5fe845491ecb673c20ca5a45f9a3bd56918e07d9f3c97cf409163407",
    "bytes": 454656
   },
   "esp32c3": {
-   "sha256": "47b1b9c1485046e1fbf84c4e8b27527eed47e09d0ec769436179a4fdf20de31d",
+   "sha256": "f6f80e15fa4b7d5e3efd357e93a477ea4752f624058a2259d80dd0c3f5db030e",
    "bytes": 450560
   }
  }

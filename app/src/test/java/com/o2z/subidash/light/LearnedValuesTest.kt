@@ -163,8 +163,8 @@ class LearnedValuesTest {
         val axes = LearnedValues.Axes("TEST16", 16, null,
             LearnedValues.Axis(0x3000, 7, "uint16", 0.1953125), LearnedValues.Axis(0x4000, 7, "uint16", 6.103515625e-05))
         val r = LearnedValues.read(SsmClient(FakeEcu(mem)), init, params, axes)
-        assertEquals(1.0, r.iam!!, 1e-9)
-        val t = r.flkc!!
+        assertEquals("iam", 1.0, r.iam!!, 1e-9)
+        assertNotNull("rpm=${r.rpmStarts} load=${r.loadStarts} axes=${r.axesError} flkc=${r.flkcError}", r.flkc)
         assertEquals(8, t.size)
         assertEquals(8, t[0].size)
         assertEquals(-1.0546875, t[1][1], 1e-9)

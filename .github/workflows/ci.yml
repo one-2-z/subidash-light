@@ -2,7 +2,7 @@
 name: CI
 
 # SubiDash Light: тесты + сборка APK.
-# Требования проекта: JDK 17, проверяем Gradle 9.9.4 (wrapper пока 9.4.1), AGP 9.2,
+# Требования проекта: JDK 17, Gradle 9.9.4 (wrapper), AGP 9.2,
 # Android platform 37.1 + build-tools 36.0.0 (compileSdk 37.1).
 # Тесты — чистые JVM (JUnit 4), эмулятор не нужен.
 # Публичный репозиторий: минуты GitHub Actions не тарифицируются.
@@ -30,10 +30,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Gradle 9.9.4 (с кэшем зависимостей)
+      # Кэширует зависимости Gradle между запусками.
+      - name: Gradle (с кэшем зависимостей)
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.9.4'
 
       # На раннере SDK есть, но platform 37.1 и build-tools 36.0.0 могут отсутствовать
       - name: Компоненты Android SDK
@@ -41,8 +40,8 @@ jobs:
           SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
 
-      - name: Gradle test
-        run: gradle test --stacktrace --no-configuration-cache
+      - name: ./gradlew test
+        run: ./gradlew test --stacktrace --no-configuration-cache
 
       - name: Отчёты тестов (при падении)
         if: failure()
@@ -67,10 +66,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Gradle 9.9.4 (с кэшем зависимостей)
+      - name: Gradle (с кэшем зависимостей)
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.9.4'
 
       - name: Компоненты Android SDK
         run: |
@@ -97,11 +94,11 @@ jobs:
             -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
 
       - name: Отчёт о конфигурации подписи Gradle
-        run: gradle :app:signingReport --no-configuration-cache
+        run: ./gradlew :app:signingReport --no-configuration-cache
 
       # Проверочная сборка с debug-подписью, НЕ для релиза.
-      - name: Gradle assembleRelease
-        run: gradle assembleRelease --stacktrace --no-configuration-cache
+      - name: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease --stacktrace --no-configuration-cache
 
       - name: Проверка подписи APK
         run: |

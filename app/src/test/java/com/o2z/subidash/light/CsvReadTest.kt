@@ -2,6 +2,7 @@ package com.o2z.subidash.light
 
 import com.o2z.subidash.light.data.CsvRead
 import com.o2z.subidash.light.ui.niceRange
+import com.o2z.subidash.light.ui.niceStep
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

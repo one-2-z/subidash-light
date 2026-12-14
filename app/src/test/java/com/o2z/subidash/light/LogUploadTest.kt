@@ -171,7 +171,7 @@ class LogUploadTest {
     }
 
     @Test fun faultWatchTellsKeyOffFromHang() {
-        val w = FaultWatch { Triple(null, null, null) }
+        val w = FaultWatch()
         // key off standing at idle: the ECU goes dark at 750 rpm, nothing else moved
         w.run(*Array(12) { Triple(750, 0, 14.2f) })
         assertFalse("idle, standing", w.looksLikeFault())
@@ -203,26 +203,26 @@ class LogUploadTest {
     }
 
     @Test fun faultWatchTakesSpeedOfTheSameSample() {
-        var live = Triple<Int?, Int?, Float?>(820, 70, 14f)
-        val w = FaultWatch { live }
+        val w = FaultWatch()
         w.newConnection()
-        w.sample(820, 0L); w.sample(820, 500L)
+        // moving at idle rpm: the sample's own speed makes it a fault
+        w.sample(820, 70, 14f, 0L); w.sample(820, 70, 14f, 500L)
         assertTrue("moving at idle rpm", w.looksLikeFault())
-        live = Triple(1000, 70, 14f)
+        // standing at the same rpm: the sample's own speed decides, and it is not moving
         w.newConnection()
-        w.sample(820, 0L); w.sample(820, 500L)
-        assertFalse("another sample's speed is not used", w.looksLikeFault())
+        w.sample(820, 0, 14f, 0L); w.sample(820, 0, 14f, 500L)
+        assertFalse("the sample's own speed decides", w.looksLikeFault())
     }
 
     @Test fun faultWatch() {
-        val w = FaultWatch { Triple(null, null, null) }
+        val w = FaultWatch()
         w.newConnection()
         // key off: rpm falls to 0 and the data goes on for a while, then stops
-        for (t in 0..10) w.sample(if (t < 2) 800 else 0, t * 500L)
+        for (t in 0..10) w.sample(if (t < 2) 800 else 0, null, null, t * 500L)
         assertFalse(w.looksLikeFault())
         // the engine dies at once: above 500 up to the last sample
         w.newConnection()
-        for (t in 0..10) w.sample(2400, t * 500L)
+        for (t in 0..10) w.sample(2400, null, null, t * 500L)
         assertTrue(w.looksLikeFault())
         // 30 s later still down on a running unit: once
         assertFalse(w.confirm(linkUp = true, waitedMs = 30_000))
@@ -345,13 +345,17 @@ class LogUploadTest {
         assertTrue(lu.contains("+ LogReport.vinPart()"))
     }
 
-    @Test fun updaterReadsTheSameFile() {
-        assertEquals(2, Regex("URL\\(latestJsonUrl\\(\\)\\)").findAll(up).count())
+    @Test fun updaterReadsTheGithubReleases() {
+        // 0.65: the Updater moved off latest.json to the GitHub releases API; this wiring check was rewritten to match
+        // (the old one counted URL(latestJsonUrl()) call sites and checked endpointOf wiring that is gone)
+        val up = text("data/Updater.kt")
+        // the releases are asked at the API of the app's own repo
+        assertTrue(up.contains("URL(\"https://api.github.com/repos/\$REPO/releases"))
+        // the hardcoded latest.json URL must not come back
         assertFalse(up.contains("URL(\"https://raw.githubusercontent.com/\$REPO/main/latest.json\")"))
-        // the daily look refreshes the address for the automatic send; the send screen looks at once, switch or not
-        assertTrue(up.contains("LogUpload.endpointOf(it)"))
+        // the send screen still guards a manual send and forgets the endpoint
         val ui = text("ui/LogUploadUi.kt")
-        assertTrue(ui.contains("LogUpload.canManual(endpoint)"))
+        assertTrue(ui.contains("LogUpload.canManual(LogUpload.LOG_ENDPOINT)"))
         assertTrue(ui.contains("LogUpload.forget(ctx)"))
     }
 

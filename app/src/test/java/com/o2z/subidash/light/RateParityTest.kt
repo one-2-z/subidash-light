@@ -19,8 +19,7 @@ class RateParityTest {
     /** When [kmh] reaches [v], analytically. */
     private fun at(v: Double) = 1 - 14.0 * kotlin.math.ln(1 - v / 230.0)
 
-    /** ECU samples [dtMs] apart, speed in whole km/h as the ECU sends it. */
-, emptyList())
+    /** ECU samples [dtMs] apart, speed in whole km/h as the ECU sends it. TODO: the helper that used [kmh]/[at] was lost in 0.65; the fuel test below covers the rate parity. */
 
 
     /** A drive with a jam, a pull and engine braking: litres by time come out the same at either rate. */

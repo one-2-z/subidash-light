@@ -1,0 +1,90 @@
+name: CI
+
+# SubiDash Light: тесты + сборка APK.
+# Требования проекта: JDK 17, Gradle 9.4.1 (wrapper), AGP 9.2,
+# Android platform 37.1 + build-tools 36.0.0 (compileSdk 37.1).
+# Тесты — чистые JVM (JUnit 4), эмулятор не нужен.
+# Публичный репозиторий: минуты GitHub Actions не тарифицируются.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Модульные тесты (JVM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Кэширует зависимости Gradle между запусками,(wrapper сам скачает Gradle 9.4.1)
+      - name: Gradle (с кэшем зависимостей)
+        uses: gradle/actions/setup-gradle@v4
+
+      # На раннере SDK есть, но platform 37.1 и build-tools 36.0.0 могут отсутствовать
+      - name: Компоненты Android SDK
+        run: |
+          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+
+      - name: ./gradlew test
+        run: ./gradlew test --stacktrace
+
+      - name: Отчёты тестов (при падении)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+  apk:
+    name: Release APK (debug-подпись)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # APK собираем на каждый пуш (не на PR); руками — через workflow_dispatch
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle (с кэшем зависимостей)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Компоненты Android SDK
+        run: |
+          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+
+      # Без боевого ключа (SUBARU_RELEASE_* в ~/.gradle/gradle.properties) APK
+      # подписывается debug-ключом — сборка проверочная, НЕ для релиза:
+      # поверх версий с боевой подписью она не встанет.
+      # Быстрее собрать только universal-APK: добавьте -PnoSplits.
+      - name: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease --stacktrace
+
+      # universal + per-ABI (arm64-v8a, armeabi-v7a), уже с итоговыми именами
+      # subidash-light-<версия>.apk / -<abi>.apk
+      - name: APK в артефакты
+        uses: actions/upload-artifact@v4
+        with:
+          name: subidash-light-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

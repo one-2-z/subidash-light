@@ -145,9 +145,16 @@ class LogUploadTest {
         val dir = tmp()
         val f = Fake(listOf(LogUpload.Result(true)))
         assertEquals(LogUpload.Auto.OFF, LogUpload.runAuto(f, LogUpload.State(), 0L, "ABCD2345", "00112233445566778899aabbccddeeff", dir, false, {}, prep))
-        assertEquals(LogUpload.Auto.OFF, LogUpload.runAuto(f, on.copy(history = listOf(0L)), 60_000L, "ABCD2345", "00112233445566778899aabbccddeeff", dir, false, {}, prep))
         assertEquals(LogUpload.Auto.OFF, LogUpload.runAuto(f, on.copy(endpoint = ""), 0L, "ABCD2345", "00112233445566778899aabbccddeeff", dir, false, {}, prep))
         assertEquals(0, f.calls)
+        // the limits as they are since 0.58 (3 an hour, 15 a day): under them a send still goes
+        assertEquals(LogUpload.Auto.SENT, LogUpload.runAuto(f, on.copy(history = listOf(10_000_000L - 600_000L, 10_000_000L - 1_200_000L)), 10_000_000L, "ABCD2345", "00112233445566778899aabbccddeeff", dir, false, {}, prep))
+        assertEquals(1, f.calls)
+        // the third within the hour is the limit
+        assertEquals(LogUpload.Auto.OFF, LogUpload.runAuto(f, on.copy(history = List(3) { 10_000_000L - (it + 1) * 600_000L }), 10_000_000L, "ABCD2345", "00112233445566778899aabbccddeeff", dir, false, {}, prep))
+        // and so is the 15th of the day, an hour old or more
+        assertEquals(LogUpload.Auto.OFF, LogUpload.runAuto(f, on.copy(history = List(15) { 10_000_000L - 2 * 3_600_000L - it * 600_000L }), 10_000_000L, "ABCD2345", "00112233445566778899aabbccddeeff", dir, false, {}, prep))
+        assertEquals(1, f.calls)
         dir.deleteRecursively()
     }
 
@@ -241,7 +248,8 @@ class LogUploadTest {
         assertTrue("faultWatch.sample must come after Repo.live.value = snap", svc.indexOf("Repo.live.value = snap") in 0 until svc.indexOf("faultWatch.sample(snap.rpm"))
         assertTrue(svc.contains("faultWatch.looksLikeFault()"))
         assertTrue(svc.contains("faultWatch.confirm("))
-        assertTrue(svc.contains("faultWatch.newConnection()"))
+        // the watch is never reset between connections (0.48..0.66 wiring): an "ECU silent" report goes at most once per service run
+        assertFalse(svc.contains("faultWatch.newConnection()"))
         assertFalse("not on every silence", svc.contains("LogUpload.auto(this, \"ECU silent\")"))
         assertTrue(svc.contains("LogUpload.auto(this, \"start\", onlyPending = true)"))
     }
@@ -332,13 +340,18 @@ class LogUploadTest {
 
     @Test fun manualShareAndSaveGoThroughTheScrub() {
         val ui = text("ui/CarSetup.kt")
-        assertTrue(ui.contains("LogUpload.prepareNow(ctx).text"))
-        assertTrue(ui.contains("SsmTrace.shareIntent(ctx, text)"))
-        assertTrue(ui.contains("SsmTrace.saveToDownloads(ctx, text)"))
+        // the save button writes the scrubbed report of LogReport (the share intent is gone: the report became a file)
+        assertTrue(ui.contains("SsmTrace.saveToDownloads(ctx, com.o2z.subidash.light.service.LogReport.text(ctx))"))
         assertFalse(ui.contains("header()"))
+        assertFalse(ui.contains("shareIntent"))
         val tr = text("ssm/SsmTrace.kt")
         assertFalse("no unscrubbed report builder left", tr.contains("private fun report("))
+        val lr = text("service/LogReport.kt")
+        // the file's text is the system line and the header, then the log - both through the scrub
+        assertTrue(lr.contains("LogScrub.scrub(\"${'$'}{SsmTrace.sysLine(ctx)}\\n${'$'}head\\n\\n\", known) + LogScrub.scrub(SsmTrace.lines(), known)"))
+        assertTrue(lr.contains("+ vinPart()"))
         val lu = text("service/LogUpload.kt")
+        // the upload goes through the same scrub, with the key never in the text
         assertTrue(lu.contains("fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx))"))
         assertTrue(lu.contains("DeviceId.get(ctx)"))
         // the VIN is the header's: its reading is kept out of the log (C1), and the owner tells a car by it
@@ -369,8 +382,9 @@ class LogUploadTest {
         assertEquals(2, Regex("<exclude domain=\"sharedpref\" path=\"device_id.xml\"").findAll(b).count())
         // the id lives in exactly that file
         assertTrue(text("data/DeviceId.kt").contains("getSharedPreferences(\"device_id\""))
-        // created at the first launch
-        assertTrue(text("data/Repo.kt").contains("DeviceId.get(ctx.applicationContext)"))
+        // the id is made the first time the upload side needs it - on the send screen (off the main thread) or by a send
+        assertTrue(text("ui/LogUploadUi.kt").contains("DeviceId.get(ctx)"))
+        assertTrue(text("service/LogUpload.kt").contains("DeviceId.get(ctx)"))
     }
 
     @Test fun scriptMatchesTheClient() {
@@ -420,18 +434,19 @@ class LogUploadTest {
 
     @Test fun manualShareAndSaveRunOffTheMainThread() {
         val ui = text("ui/CarSetup.kt")
-        val a = ui.indexOf("fun manualReport")
-        val b = ui.indexOf("ActionButton(\"Очистить журнал\"")
+        val a = ui.indexOf("fun saveReport")
+        val b = ui.indexOf("ActionButton(\"Сохранить в Загрузки\"")
         val block = ui.substring(a, b)
         assertTrue(block.contains("Dispatchers.IO"))
         assertTrue(block.contains("catch (t: Throwable)"))
-        assertFalse("not computed per call on the UI thread", block.contains("report()"))
-        assertEquals(1, Regex("prepareNow\\(ctx\\)").findAll(block).count())
-        // no second run while one is going; the file writes are inside the IO block, only startActivity is outside it
+        assertEquals(1, Regex("LogReport\\.text\\(ctx\\)").findAll(block).count())
+        // no second run while one is going; the report is made and the file written inside the IO block
         assertTrue(block.contains("if (busy) return"))
-        val io = block.substring(block.indexOf("withContext(kotlinx.coroutines.Dispatchers.IO)"), block.indexOf("if (intent != null"))
-        assertTrue(io.contains("SsmTrace.shareIntent(ctx, text)")); assertTrue(io.contains("SsmTrace.saveToDownloads(ctx, text)"))
-        assertFalse(io.contains("startActivity"))
+        val io = block.substring(block.indexOf("withContext(kotlinx.coroutines.Dispatchers.IO)"))
+        assertTrue(io.contains("LogReport.text(ctx)"))
+        assertTrue(io.contains("SsmTrace.saveToDownloads"))
+        // the share intent is gone: nothing is started from this file or the trace
+        assertFalse(ui.contains("startActivity"))
         assertFalse(text("ssm/SsmTrace.kt").contains("startActivity"))
     }
 }

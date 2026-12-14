@@ -1,0 +1,67 @@
+package com.o2z.subidash.light.service
+
+import android.content.Context
+import com.o2z.subidash.light.data.GpsFix
+import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.ssm.RrParam
+import com.o2z.subidash.light.ssm.TcuSnapshot
+import java.io.File
+import java.io.FileWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * One CSV file per engine run in Android/data/com.o2z.subidash.light/files/logs/<ROM ID of the car's ECU>; the file starts
+ * with «# ROM ID: …» (and «# VIN: …», «# Car: …» when known), then the table. Columns as chosen on the «Лог» screen. «Time»
+ * first is ms from the start of the file, as in RomRaider logs (EcuEdit and the like choke on epoch ms); «epoch_ms»
+ * last is the wall clock. The start, to the second, is the file name.
+ */
+class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList(), romId: String? = null, vin: String? = null, car: String? = null, gearbox: String? = null) {
+    val file: File
+    private val w: FileWriter
+    private var lines = 0
+    val columns: List<LogColumn> = LogColumns.enabled()
+    /** The start: now, down to the whole second the file name shows. */
+    private val t0 = System.currentTimeMillis() / 1000 * 1000
+
+    init {
+        val dir = LogDirs.dirFor(ctx, romId)
+        val name = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(t0)) + ".csv"
+        file = File(dir, name)
+        w = FileWriter(file)
+        LogDirs.preface(romId, vin, car, gearbox).forEach { w.write(it + "\n") }
+        w.write(LogColumns.header(columns.map { it.key } + extras.map { p -> "${p.id} ${p.nameEn} ${p.units}".trim().replace(',', ' ') }) + "\n")
+        w.flush()
+        current = this
+    }
+
+    /** What is buffered goes to the file (the logger is held, or the file is about to be sent). */
+    fun flush() {
+        runCatching { w.flush() }
+    }
+
+    fun write(s: com.o2z.subidash.light.ssm.EcuSnapshot, g: GpsFix?, lh: Double, t: TcuSnapshot?, extra: Map<String, Double> = emptyMap()) {
+        val row = LogRow(s, g, lh, t, Repo.guard.value)
+        val values = columns.map { it.get(row) } + extras.map { p ->
+            extra[p.id]?.let { v ->
+                if (kotlin.math.abs(v) >= 1e7) "%.6g".format(Locale.US, v)
+                else "%.4f".format(Locale.US, v).trimEnd('0').trimEnd('.')
+            } ?: ""
+        }
+        w.write(LogColumns.line(s.timeMs, t0, values.joinToString(",")) + "\n")
+        if (++lines % 20 == 0) w.flush()
+    }
+
+    fun close() {
+        runCatching { w.flush(); w.close() }
+        if (current === this) current = null
+    }
+
+    companion object {
+        /** The file being written now, for a screen that wants all of it on the disk first. */
+        @Volatile private var current: CsvLogger? = null
+
+        fun flushOpen() { current?.flush() }
+    }
+}

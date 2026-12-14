@@ -76,7 +76,8 @@ class LogDirsTest {
     @Test fun theLoggerWritesTheCarFirstAndTheButtonsAreWired() {
         val dir = File("src/main/java/com/o2z/subidash/light")
         val svc = File(dir, "service/EcuService.kt").readText().replace("\r\n", "\n")
-        val logger = svc.substringAfter("class CsvLogger(")
+        // the logger lives in its own file since the extraction from EcuService.kt
+        val logger = File(dir, "service/CsvLogger.kt").readText().replace("\r\n", "\n")
         // the lines of the car, then the header of the table
         assertTrue(logger.indexOf("LogDirs.preface(") in 1 until logger.indexOf("LogColumns.header("))
         assertTrue(logger.contains("LogDirs.dirFor(ctx, romId)"))

@@ -47,7 +47,7 @@ data class BatteryEvent(val timeMs: Long, val type: String, val value: Double, v
     fun num(key: String): Double? = info.split(';').firstOrNull { it.startsWith("$key=") }?.substringAfter('=')?.toDoubleOrNull()
 }
 
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 4) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -61,6 +61,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 4) {
         )
         db.execSQL("CREATE TABLE buckets(time INTEGER PRIMARY KEY, fuel REAL, km REAL)")
         createV2(db)
+        createIndices(db)
     }
 
     private fun createV2(db: SQLiteDatabase) {
@@ -68,10 +69,22 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 4) {
         db.execSQL("CREATE TABLE IF NOT EXISTS volts(time INTEGER PRIMARY KEY, v REAL, running INTEGER)")
     }
 
+    /**
+     * Sort keys of the tables kept forever (see Housekeeping: trips, refills and battery events): every screen reads the
+     * newest first (ORDER BY … DESC LIMIT), which without an index is a full scan and a sort of the whole table.
+     * volts and buckets sort by their INTEGER PRIMARY KEY, which is the rowid, already indexed.
+     */
+    private fun createIndices(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS trips_start_idx ON trips(start)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS battery_time_idx ON battery(time)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS refills_time_idx ON refills(time)")
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createV2(db)
         if (oldVersion < 3) db.execSQL("ALTER TABLE trips ADD COLUMN idle_l REAL DEFAULT 0")
         if (oldVersion in 2..3) db.execSQL("ALTER TABLE battery ADD COLUMN info TEXT DEFAULT ''")
+        if (oldVersion < 5) createIndices(db)
     }
 
     fun addBatteryEvent(e: BatteryEvent) {
@@ -125,7 +138,11 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 4) {
     }
 
     fun trips(limit: Int = 200): List<Trip> =
-        readableDatabase.rawQuery("SELECT * FROM trips ORDER BY start DESC LIMIT $limit", null).use { c ->
+        // explicit columns, not SELECT *: the order of the positional reads below must survive a later ALTER TABLE
+        readableDatabase.rawQuery(
+            "SELECT id,start,end,km,fuel,city_km,city_l,hwy_km,hwy_l,mix_km,mix_l," +
+                "idle_s,hard_accel,hard_brake,max_boost,max_rpm,idle_l FROM trips ORDER BY start DESC LIMIT $limit", null
+        ).use { c ->
             val out = ArrayList<Trip>()
             while (c.moveToNext()) {
                 out += Trip(

@@ -108,15 +108,15 @@ android {
 // 0.66; the two LearnedValuesTest ones were the tests' own slips and are back in). Most are wiring checks that read main-code text and assert patterns that have since moved (LogUploadTest,
 // FailureTest, RunTrailTest, Round1Test, SettingsMapTest), the rest follow features that changed (PaletteTest since the
 // 0.59 retheme, RoadSceneTest, BuiltInPresetsTest, CarKindTest, RoundCoverTest) or read files that are gone
-// (UpdaterResumeTest: kg.forester.sg); EspBoxTest/FlashTest say the shipped firmware image no longer matches the sketch.
+// (UpdaterResumeTest: kg.forester.sg). The EspBoxTest/FlashTest image ones came back on 2026-12-14: the shipped images
+// were rebuilt from the sketch, and the sketch's hash (in the manifests, the build scripts and the tests) is now
+// line-ending independent - the old manifests hashed a CRLF working copy, so every fresh checkout (CI included) failed them.
 // Quarantined in this one list - not with @Ignore in the files, so the tests stay as the previous author wrote them -
 // so that a push that breaks something new still goes red. Take them back one by one as they are rewritten.
 val staleTests = listOf(
     "BuiltInPresetsTest.realCardsAndDesigns",
     "CarKindTest.obdHomeCardsFromWhatTheCarReports",
-    "EspBoxTest.shippedImageIsBuiltFromTheSketch",
     "FailureTest.noRawExceptionTextInWhatIsShown",
-    "FlashTest.shippedHexFilesAreCurrent",
     "I18nCoverageTest.theAllowlistHasNoDeadLines",
     "LogUploadTest.autoOffAndLimitsMeanNoPost",
     "LogUploadTest.backupLeavesTheIdOut",

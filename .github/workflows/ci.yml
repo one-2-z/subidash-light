@@ -76,7 +76,8 @@ jobs:
       # Постоянный debug-ключ из секрета ANDROID_DEBUG_KEYSTORE (base64 того же
       # debug.keystore, что в томе subidash-android у Docker-бота) — чтобы APK
       # из артефактов ставился ПОВЕРХ установленной версии, а не только начисто.
-      # Если секрет не задан, шаг пропускается и остаётся прежнее поведение.
+
+      # Секрет должен восстановить прежний debug-keystore.
       - name: Постоянный debug-keystore из секрета
         env:
           ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
@@ -85,6 +86,14 @@ jobs:
             mkdir -p ~/.android
             printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
           fi
+
+      - name: Проверка восстановленного debug-keystore
+        run: |
+          test -s "$HOME/.android/debug.keystore"
+          keytool -list -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
 
       # Без боевого ключа (SUBARU_RELEASE_* в ~/.gradle/gradle.properties) APK
       # подписывается debug-ключом — сборка проверочная, НЕ для релиза:

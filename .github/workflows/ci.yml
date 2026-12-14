@@ -39,9 +39,8 @@ jobs:
           SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
 
-      - name: ./gradlew test
-        run: ./gradlew test --stacktrace --no-configuration-cache
-
+      - name: ./gradlew test (без кэша задач)
+        run: ./gradlew test --rerun-tasks --stacktrace --no-configuration-cache
       - name: Отчёты тестов (при падении)
         if: failure()
         uses: actions/upload-artifact@v4

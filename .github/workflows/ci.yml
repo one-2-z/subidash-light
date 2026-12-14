@@ -82,10 +82,9 @@ jobs:
         env:
           ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
-                test -n "$ANDROID_DEBUG_KEYSTORE"
+          test -n "$ANDROID_DEBUG_KEYSTORE"
           mkdir -p "$HOME/.config/.android"
           printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$HOME/.config/.android/debug.keystore"
-
       - name: Проверка восстановленного debug-keystore
         run: |
           test -s "$HOME/.config/.android/debug.keystore"

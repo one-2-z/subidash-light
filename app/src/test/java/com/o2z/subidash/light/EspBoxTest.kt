@@ -13,9 +13,12 @@ class EspBoxTest {
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
+    /** Folds CRLF to LF: the sketch's hash must not depend on the line endings of the machine it was built on. */
+    private fun lf(b: ByteArray) = b.toString(Charsets.ISO_8859_1).replace("\r\n", "\n").toByteArray(Charsets.ISO_8859_1)
+
     @Test fun shippedImageIsBuiltFromTheSketch() {
         val manifest = org.json.JSONObject(File(dir, "bin/manifest.json").readText())
-        assertEquals("sensorbox.ino changed: run hardware/sensorbox/build-bin.sh", sha(File(dir, "sensorbox.ino").readBytes()), manifest.getString("ino_sha256"))
+        assertEquals("sensorbox.ino changed: run hardware/sensorbox/build-bin.sh", sha(lf(File(dir, "sensorbox.ino").readBytes())), manifest.getString("ino_sha256"))
         val img = File(dir, "bin/sensorbox-esp32s3.bin").readBytes()
         assertEquals(manifest.getJSONObject("files").getJSONObject("esp32s3").getString("sha256"), sha(img))
         assertEquals("sensorbox/bin/sensorbox-esp32s3.bin", com.o2z.subidash.light.flash.FirmwareFlasher.ESP_ASSET)

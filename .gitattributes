@@ -2,3 +2,5 @@
 hardware/sensorbox/sensorbox.ino text eol=lf
 hardware/usbscreen/usbscreen.ino text eol=lf
 hardware/usbscreen/boards.h text eol=lf
+# The AVR tools write ihex with CRLF on every platform; build-hex.sh folds it back to LF, and the manifests hash LF.
+hardware/sensorbox/hex/*.hex text eol=lf

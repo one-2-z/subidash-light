@@ -173,7 +173,8 @@ class FlashTest {
     @Test fun shippedHexFilesAreCurrent() {
         val dir = File("../hardware/sensorbox")
         val manifest = org.json.JSONObject(File(dir, "hex/manifest.json").readText())
-        val sha = MessageDigest.getInstance("SHA-256").digest(File(dir, "sensorbox.ino").readBytes()).joinToString("") { "%02x".format(it) }
+        // CRLF is folded to LF: the hash must not depend on the line endings of the machine the sketch was built on
+        val sha = MessageDigest.getInstance("SHA-256").digest(File(dir, "sensorbox.ino").readBytes().toString(Charsets.ISO_8859_1).replace("\r\n", "\n").toByteArray(Charsets.ISO_8859_1)).joinToString("") { "%02x".format(it) }
         assertEquals("sensorbox.ino changed: run hardware/sensorbox/build-hex.sh", manifest.getString("ino_sha256"), sha)
         for ((b, max) in listOf("nano" to 30720, "uno" to 32256, "32u4" to 28672, "mega" to 253952)) {
             val img = IntelHex.parse(File(dir, "hex/sensorbox-$b.hex").readText(), max)

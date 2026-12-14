@@ -35,10 +35,13 @@ fi
 python3 - "$CORE" <<'PY'
 import hashlib, json, sys
 def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest()
+# the sketch's hash is EOL-independent (CRLF is folded to LF): a Windows working copy
+# must hash the same as the LF checkout the test reads, or the test rots per machine
+def sha_ino(p): return hashlib.sha256(open(p, 'rb').read().replace(b'\r\n', b'\n')).hexdigest()
 files = {}
 for b in ("esp32s3", "esp32c3"):
     p = f"bin/sensorbox-{b}.bin"
     files[b] = {"sha256": sha(p), "bytes": len(open(p, "rb").read())}
-json.dump({"ino_sha256": sha("sensorbox.ino"), "core": sys.argv[1], "files": files}, open("bin/manifest.json", "w"), indent=1)
+json.dump({"ino_sha256": sha_ino("sensorbox.ino"), "core": sys.argv[1], "files": files}, open("bin/manifest.json", "w"), indent=1)
 print(json.dumps(files))
 PY

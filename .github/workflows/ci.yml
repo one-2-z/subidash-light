@@ -94,6 +94,8 @@ jobs:
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
             -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
+      - name: Отчёт о конфигурации подписи Gradle
+        run: ./gradlew :app:signingReport --no-configuration-cache
 
       # Без боевого ключа (SUBARU_RELEASE_* в ~/.gradle/gradle.properties) APK
       # подписывается debug-ключом — сборка проверочная, НЕ для релиза:

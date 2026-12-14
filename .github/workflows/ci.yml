@@ -31,7 +31,7 @@ jobs:
 
       # Кэширует зависимости Gradle между запусками,(wrapper сам скачает Gradle 9.4.1)
       - name: Gradle (с кэшем зависимостей)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       # На раннере SDK есть, но platform 37.1 и build-tools 36.0.0 могут отсутствовать
       - name: Компоненты Android SDK
@@ -66,7 +66,7 @@ jobs:
           java-version: '17'
 
       - name: Gradle (с кэшем зависимостей)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Компоненты Android SDK
         run: |

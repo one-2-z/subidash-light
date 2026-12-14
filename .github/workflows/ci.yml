@@ -73,6 +73,19 @@ jobs:
           SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
 
+      # Постоянный debug-ключ из секрета ANDROID_DEBUG_KEYSTORE (base64 того же
+      # debug.keystore, что в томе subidash-android у Docker-бота) — чтобы APK
+      # из артефактов ставился ПОВЕРХ установленной версии, а не только начисто.
+      # Если секрет не задан, шаг пропускается и остаётся прежнее поведение.
+      - name: Постоянный debug-keystore из секрета
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE" ]; then
+            mkdir -p ~/.android
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          fi
+
       # Без боевого ключа (SUBARU_RELEASE_* в ~/.gradle/gradle.properties) APK
       # подписывается debug-ключом — сборка проверочная, НЕ для релиза:
       # поверх версий с боевой подписью она не встанет.

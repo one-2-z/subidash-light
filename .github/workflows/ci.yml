@@ -89,9 +89,9 @@ jobs:
 
       - name: Проверка восстановленного debug-keystore
         run: |
-          test -s "$HOME/.android/debug.keystore"
+          test -s "$HOME/.config/.android/debug.keystore"
           keytool -list -v \
-            -keystore "$HOME/.android/debug.keystore" \
+            -keystore "$HOME/.config/.android/debug.keystore" \
             -storepass android \
             -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
       - name: Отчёт о конфигурации подписи Gradle

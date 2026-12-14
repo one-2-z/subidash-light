@@ -118,8 +118,6 @@ val staleTests = listOf(
     "FailureTest.noRawExceptionTextInWhatIsShown",
     "FlashTest.shippedHexFilesAreCurrent",
     "I18nCoverageTest.theAllowlistHasNoDeadLines",
-    "LearnedValuesTest.nanIsNoValueAndNoAxis",
-    "LearnedValuesTest.reads16bitTable",
     "LogUploadTest.autoOffAndLimitsMeanNoPost",
     "LogUploadTest.backupLeavesTheIdOut",
     "LogUploadTest.faultWatch",

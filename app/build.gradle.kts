@@ -115,7 +115,6 @@ android {
 // so that a push that breaks something new still goes red. Take them back one by one as they are rewritten.
 val staleTests = listOf(
     "I18nCoverageTest.theAllowlistHasNoDeadLines",
-    "RoundCoverTest.everyPlayerGoesThroughTheRoundCoverAndNothingCutsItsRing",
     "UpdaterResumeTest.thePartOfTheSameReleaseIsNotWipedAtTheStart",
 )
 tasks.withType<Test>().configureEach {

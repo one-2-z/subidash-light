@@ -83,8 +83,8 @@ class RoundCoverTest {
         assertFalse(glow.contains("RoundedCornerShape"))
         // a clip on the box round the cover would cut the ring
         (media + radio).lines().filter { "cover = " in it }.forEach { assertFalse(it, it.contains(".clip(")) }
-        // FM, internet radio, files, Bluetooth, other apps
-        assertEquals(5, (media + radio).lines().count { "cover = " in it && "GlowCover(" in it })
+        // FM with internet radio, files, Bluetooth, other apps
+        assertEquals(4, (media + radio).lines().count { "cover = " in it && "GlowCover(" in it })
         val mini = File(ui, "MiniPlayer.kt").readText()
         assertTrue(mini.contains("val coverShape = CircleShape"))
     }

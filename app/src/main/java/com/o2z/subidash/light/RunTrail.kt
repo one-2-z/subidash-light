@@ -272,7 +272,7 @@ object ExitInfo {
     fun nativeLines(bytes: ByteArray, max: Int): List<String> {
         val out = LinkedHashSet<String>()
         val run = StringBuilder()
-        val wanted = Regex("""\.so\b|signal|SIG[A-Z]{3,}|[Aa]bort|Cause|kg\.forester""")
+        val wanted = Regex("""\.so\b|signal|SIG[A-Z]{3,}|[Aa]bort|Cause|com\.o2z\.subidash\.light""")
         fun flush() {
             if (run.length >= 6) run.toString().trim().takeIf { wanted.containsMatchIn(it) }?.let { out += it.take(200) }
             run.setLength(0)

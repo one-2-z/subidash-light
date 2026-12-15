@@ -131,7 +131,6 @@ val staleTests = listOf(
     "RoadSceneTest.thereIsNoSceneWhereItDoesNotFit",
     "Round1Test.noLongParagraphsLeftInSettings",
     "RoundCoverTest.everyPlayerGoesThroughTheRoundCoverAndNothingCutsItsRing",
-    "RunTrailTest.nativeTombstoneKeepsTheReadableClues",
     "SettingsMapTest.tabsAreFewEnoughAndEachHasItsPanel",
     "UpdaterResumeTest.thePartOfTheSameReleaseIsNotWipedAtTheStart",
 )

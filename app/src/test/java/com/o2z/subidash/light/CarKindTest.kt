@@ -4,6 +4,7 @@ import com.o2z.subidash.light.data.Brands
 import com.o2z.subidash.light.data.CarKind
 import com.o2z.subidash.light.data.CarKind.LogoPick
 import com.o2z.subidash.light.data.CarKind.SplashPick
+import com.o2z.subidash.light.data.HomeLayout
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -101,7 +102,8 @@ class CarKindTest {
         val turbo = CarKind.obdHomeCards(setOf("coolant", "battery", "maf", "map", "boost"), turbo = true)
         assertTrue("boost" in turbo)
         assertFalse("map" in turbo) // with a MAF the MAP card is left out
+        // the factory screen is the grid: COLUMNS * 3 cards
         assertTrue(CarKind.obdHomeCards(setOf("coolant", "intake", "battery", "throttle", "maf", "afr", "afcorr", "aflearn",
-            "timing", "pedal", "atm", "rpm", "speed"), false).size <= 15)
+            "timing", "pedal", "atm", "rpm", "speed"), false).size <= HomeLayout.COLUMNS * 3)
     }
 }

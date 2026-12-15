@@ -19,10 +19,6 @@
 // A number plus «к» (3к), its line is «#к».
 {}к
 // Voice command stems (service/Voice.kt), parsed against what was heard, never shown.
-открой
-запусти
-покажи
-включи
 // Keyboard letters of a search normaliser (service/LocalMusic.kt) and a tag of BtAudio: logic.
 йцукенгшщзхъфывапролджэячсмитьбю
 муз
@@ -31,8 +27,6 @@
 ID устройства: {}. Машина: «{}», коробка {}; адаптер {}, шина {}; найден: {}; связь: {}; ROM {}
 [скрыто]
 Машина: «{}»
-$1[VIN скрыт]
-$1 [ответ с VIN скрыт]
 $1 [трек скрыт]
 $1: [описание скрыто]
 $1[ид платы скрыт]
@@ -47,7 +41,6 @@ $1[ид платы скрыт]
 // Written into files for people reading logs and folders, not screens: log headers (ssm/SsmTrace.kt), the note in the definitions folder (data/EcuDefs.kt), the reference XML (ssm/RomRaiderXml.kt).
 \n--- интервалы GPS, опроса и кадров карты ---\n
 \n--- последние запросы опроса ---\n
-CarPulse: журнал обмена
 <!-- База параметров SSM, по которой работает SubiDash Light: {}.\n
      Это копия для справки, приложение её не читает. Чтобы поправить адрес или формулу, скопируйте parameter\n
      или ecuparam в свой .xml в папке defs (уровнем выше): параметр с тем же id заменит базовый. -->\n
@@ -55,8 +48,5 @@ CarPulse: журнал обмена
 неизвестно
 неизвестный исполнитель
 // Matched against the video sites' texts (video/TsKg.kt, video/OcKg.kt), never shown.
-[субтитры]
-Сериал
-похож
 // Column names a log CSV may have for its time (data/CsvRead.kt): compared, never shown.
 дата

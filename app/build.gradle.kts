@@ -114,7 +114,6 @@ android {
 // Quarantined in this one list - not with @Ignore in the files, so the tests stay as the previous author wrote them -
 // so that a push that breaks something new still goes red. Take them back one by one as they are rewritten.
 val staleTests = listOf(
-    "I18nCoverageTest.theAllowlistHasNoDeadLines",
     "UpdaterResumeTest.thePartOfTheSameReleaseIsNotWipedAtTheStart",
 )
 tasks.withType<Test>().configureEach {

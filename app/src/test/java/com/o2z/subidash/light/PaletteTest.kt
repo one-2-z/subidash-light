@@ -95,11 +95,11 @@ class PaletteTest {
         assertSame("the hue is the driver's", accent, p.accentFor(accent))
     }
 
-    @Test fun neonIsTheDefaultAndAnUnknownIdFallsBackToIt() {
-        assertSame(Palette.NEON, Palette.byId(null))
-        assertSame(Palette.NEON, Palette.byId("what"))
-        assertEquals(listOf("neon", "light", "studio", "midnight", "nightrace", "mint", "noir", "lagoon", "showroom", "pursuit", "canyon", "rally", "wanted"), Palette.all.map { it.id })
-        assertEquals(listOf("Неон", "Светлая", "Студия", "Полночь", "Ночная гонка", "Мята", "Нуар", "Лагуна", "Шоурум", "Погоня", "Каньон", "Ралли", "Розыск"), Palette.all.map { it.title })
+    @Test fun darkIsTheDefaultAndAnUnknownIdFallsBackToIt() {
+        assertSame(Palette.MINIMAL_DARK, Palette.byId(null))
+        assertSame(Palette.MINIMAL_DARK, Palette.byId("what"))
+        assertEquals(listOf("mdark", "mlight"), Palette.all.map { it.id })
+        assertEquals(listOf("Тёмная", "Светлая"), Palette.all.map { it.title })
     }
 
     @Test fun textReadsInEveryTheme() {
@@ -253,17 +253,17 @@ class PaletteTest {
     @Test fun thePaletteChangesOnlyOnASwitch() {
         val c = text("Components.kt")
         assertEquals("written only in applyPalette", 1, Regex("(?m)^\\s+palette = ").findAll(c).count())
-        assertTrue(c.contains("var palette by mutableStateOf(Palette.NEON)"))
+        assertTrue(c.contains("var palette by mutableStateOf(Palette.MINIMAL_DARK)"))
         val objC = c.substring(c.indexOf("object C {"), c.indexOf("val Rounded"))
         assertFalse("every colour of C comes from the palette", objC.contains("Color(0x"))
     }
 
-    @Test fun theChooserIsInBothPlacesAndNeonIsTheDefault() {
+    @Test fun theChooserIsInBothPlacesAndDarkIsTheDefault() {
         assertTrue(text("LogSettingsScreens.kt").contains("UiThemeChooser()"))
         val picker = text("ThemePicker.kt")
         assertTrue(picker.substring(picker.indexOf("fun ThemeDialog"), picker.indexOf("fun UiThemeChooser")).contains("UiThemeChooser()"))
         val repo = File("src/main/java/com/o2z/subidash/light/data/Repo.kt").readText()
-        assertTrue(repo.contains("p.getString(\"uiTheme\", com.o2z.subidash.light.ui.Palette.NEON.id)"))
+        assertTrue(repo.contains("p.getString(\"uiTheme\", com.o2z.subidash.light.ui.Palette.MINIMAL_DARK.id)"))
         assertTrue("applied at the start", repo.contains("C.applyPalette(settings.uiTheme)"))
     }
 
@@ -277,13 +277,12 @@ class PaletteTest {
 
     private val newOnes = listOf(Palette.MINT, Palette.NOIR, Palette.LAGOON, Palette.SHOWROOM)
 
-    @Test fun thirteenThemesInTheChooserAndInEnglish() {
-        assertEquals(13, Palette.all.size)
-        assertEquals(13, Palette.all.map { it.id }.toSet().size)
-        assertEquals(listOf("Мята", "Нуар", "Лагуна", "Шоурум"), newOnes.map { it.title })
+    @Test fun twoThemesInTheChooserAndInEnglish() {
+        assertEquals(2, Palette.all.size)
+        assertEquals(2, Palette.all.map { it.id }.toSet().size)
         val en = java.io.File("src/main/assets/i18n/en.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
-        assertEquals(listOf("Mint", "Noir", "Lagoon", "Showroom"), newOnes.map { en[it.title] })
-        for (p in newOnes) assertFalse(p.id, p.hueFollows)
+        assertEquals(listOf("Dark", "Light"), Palette.all.map { en[it.title] })
+        for (p in Palette.all) assertTrue(p.id, p.hueFollows)
     }
 
     @Test fun onlyTheNewThemesHaveASolidActiveItemOrAShadow() {
@@ -461,8 +460,9 @@ class PaletteTest {
         }
     }
 
-    @Test fun onlyTheRacingThemesHaveType() {
-        assertEquals(setOf("nightrace", "pursuit", "canyon", "rally", "wanted"), Palette.all.filter { it.font != null }.map { it.id }.toSet())
+    @Test fun noThemeHasItsOwnType() {
+        // the two minimal palettes read on the system's type: no display faces in this build
+        assertEquals(emptySet<String>(), Palette.all.filter { it.font != null }.map { it.id }.toSet())
     }
 
     @Test fun aThemesTypeIsSetAndItsNumbersKeepStill() {

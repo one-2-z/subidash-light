@@ -57,6 +57,7 @@ Use the app with the car stationary or with a passenger. Warnings are advisory a
 
 - Based on [CarPulse](https://github.com/surtaeff/subaru-ssm-dashboard) by its author and contributors, GPL-3.0.
 - Data of the vehicle databases: OBDb (CC BY-SA 4.0) and obdex (CC0); their licences are shown in the app.
+- Fonts: Exo 2, Russo One, Roboto Condensed, Jura — SIL OPEN FONT LICENSE 1.1, the texts are in the app (`assets/licenses`).
 
 ## Licence
 

@@ -116,7 +116,6 @@ android {
 val staleTests = listOf(
     "BuiltInPresetsTest.realCardsAndDesigns",
     "CarKindTest.obdHomeCardsFromWhatTheCarReports",
-    "FailureTest.noRawExceptionTextInWhatIsShown",
     "I18nCoverageTest.theAllowlistHasNoDeadLines",
     "PaletteTest.neonIsTheDefaultAndAnUnknownIdFallsBackToIt",
     "PaletteTest.onlyTheRacingThemesHaveType",

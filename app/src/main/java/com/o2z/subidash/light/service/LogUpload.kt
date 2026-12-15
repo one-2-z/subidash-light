@@ -264,7 +264,7 @@ object LogUpload {
     /** The «Логи» button: the file goes to the same receiver, with the same key, as the exchange log does. */
     fun sendFile(ctx: Context, file: java.io.File): Result {
         val url = endpointOf(LOG_ENDPOINT) ?: return Result(false, "адрес приёма не задан")
-        val p = runCatching { prepareFile(file) }.getOrElse { return Result(false, it.message ?: "файл не читается") }
+        val p = runCatching { prepareFile(file) }.getOrElse { return Result(false, com.o2z.subidash.light.data.Failure.text(it, "файл не читается")) }
         return send(Http, url, DeviceId.get(ctx), DeviceId.key(ctx), p)
     }
 

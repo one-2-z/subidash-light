@@ -43,17 +43,17 @@ private val MY = listOf(
     ),
     my(
         "trip", "Трасса", "Скорость, расход и запас хода крупно, внизу итоги поездки и топливо в баке", G_DRIVE,
-        listOf(t("speed", 4, "minimal"), t("per100", 4, "minimal"), t("range", 4, "minimal")) + row(3, "tripAvg", "tripFuel", "fuelLeft", "coolant"),
+        listOf(t("speed", 4, "neon"), t("per100", 4, "neon"), t("range", 4, "neon")) + row(3, "tripAvg", "tripFuel", "fuelLeft", "coolant"),
     ),
     my(
         "cluster", "Приборка", "Тахометр и спидометр по краям, температуры и передача между ними, внизу расход и запас хода", G_DRIVE,
         free = true,
         tiles = listOf(
-            f("rpm", 0.01f, 0.02f, 0.31f, 0.66f, "sti"),
-            f("coolant", 0.335f, 0.03f, 0.16f, 0.32f, "sti"),
-            f("oil", 0.505f, 0.03f, 0.16f, 0.32f, "sti"),
+            f("rpm", 0.01f, 0.02f, 0.31f, 0.66f, "neon"),
+            f("coolant", 0.335f, 0.03f, 0.16f, 0.32f, "neon"),
+            f("oil", 0.505f, 0.03f, 0.16f, 0.32f, "neon"),
             f("gear", 0.335f, 0.37f, 0.33f, 0.29f),
-            f("speed", 0.68f, 0.02f, 0.31f, 0.66f, "sti"),
+            f("speed", 0.68f, 0.02f, 0.31f, 0.66f, "neon"),
             f("battery", 0.01f, 0.70f, 0.24f, 0.28f),
             f("per100", 0.255f, 0.70f, 0.24f, 0.28f),
             f("range", 0.50f, 0.70f, 0.24f, 0.28f),
@@ -67,7 +67,7 @@ private val MY = listOf(
     ),
     my(
         "warmup", "Прогрев и зима", "ОЖ и масло крупно, напряжение, впуск и подсказка, когда можно крутить мотор и глушить турбину", G_DRIVE,
-        listOf(t("coolant", 6, "lcd_amber"), t("oil", 6, "lcd_amber")) + row(4, "battery", "intake", "turbo"),
+        listOf(t("coolant", 6, "neon"), t("oil", 6, "neon")) + row(4, "battery", "intake", "turbo"),
         upgrades = ATF_FOR_INTAKE,
     ),
     my(
@@ -77,35 +77,35 @@ private val MY = listOf(
     ),
     my(
         "track", "Трек-день", "Масло и ОЖ с тревогой, наддув, перегрузки и пики, внизу смесь, детонация и напряжение", G_DRIVE,
-        listOf(t("oil", 4, "sti|a"), t("coolant", 4, "sti|a"), t("boost", 4, "sti")) + row(6, "gmeter", "peaks") +
+        listOf(t("oil", 4, "neon|a"), t("coolant", 4, "neon|a"), t("boost", 4, "neon")) + row(6, "gmeter", "peaks") +
             row(3, "afr", "knock", "battery", "intake"),
-        small = listOf(t("oil", 4, "sti|a"), t("coolant", 4, "sti|a"), t("boost", 4, "sti")) + row(6, "gmeter", "peaks"),
+        small = listOf(t("oil", 4, "neon|a"), t("coolant", 4, "neon|a"), t("boost", 4, "neon")) + row(6, "gmeter", "peaks"),
         swaps = mapOf("boost" to listOf("rpm")), upgrades = ATF_FOR_INTAKE,
     ),
     my(
         "turbo", "Турбо", "Наддув и обороты крупно, масло, смесь, откат и IAM, ниже ошибка наддува и форсунки", G_ENGINE,
-        listOf(t("boost", 6, "pursuit"), t("rpm", 6, "pursuit")) + row(3, "oil", "afr", "fbkc", "iamV") +
+        listOf(t("boost", 6, "neon"), t("rpm", 6, "neon")) + row(3, "oil", "afr", "fbkc", "iamV") +
             row(3, "coolant", "intake", "boostErr", "injDuty"),
-        small = listOf(t("boost", 6, "pursuit"), t("rpm", 6, "pursuit")) + row(3, "oil", "afr", "fbkc", "iamV"),
+        small = listOf(t("boost", 6, "neon"), t("rpm", 6, "neon")) + row(3, "oil", "afr", "fbkc", "iamV"),
         needs = setOf(Need.TURBO), reserve = listOf("timing", "knock", "load"),
     ),
     my(
         "sensorbox", "SensorBox", "Давление и температура масла, температура выхлопа и смесь с ваших датчиков", G_ENGINE,
-        listOf(t("@oilP", 4, "sti|a"), t("@oil", 4, "sti|a"), t("@egt", 4, "sti")) + row(3, "boost", "@afr", "coolant", "battery"),
+        listOf(t("@oilP", 4, "neon|a"), t("@oil", 4, "neon|a"), t("@egt", 4, "neon")) + row(3, "boost", "@afr", "coolant", "battery"),
         needs = setOf(Need.BOX), reserve = listOf("oil", "intake", "afr"),
     ),
     my(
         "offroad", "Бездорожье и прицеп", "ATF, ОЖ и масло с тревогой, муфта полного привода и блокировка", G_OFFROAD,
-        listOf(t("atf", 4, "sti|a"), t("coolant", 4, "sti|a"), t("oil", 4, "sti")) + listOf(t("transfer", 6), t("lockupPct", 6)),
+        listOf(t("atf", 4, "neon|a"), t("coolant", 4, "neon|a"), t("oil", 4, "neon")) + listOf(t("transfer", 6), t("lockupPct", 6)),
         needs = setOf(Need.TCU), swaps = mapOf("transfer" to listOf("battery"), "lockupPct" to listOf("per100")),
     ),
     my(
         "night", "Ночной LCD", "Три прибора с цифрами в стиле ЖК-табло, мягкие для глаз ночью", G_NIGHT,
-        listOf(t("rpm", 4, "lcd_night"), t("speed", 4, "lcd_night"), t("coolant", 4, "lcd_night")) + row(3, "battery", "per100", "range", "oil"),
+        listOf(t("rpm", 4, "neon"), t("speed", 4, "neon"), t("coolant", 4, "neon")) + row(3, "battery", "per100", "range", "oil"),
     ),
     my(
         "minimal", "Минимум", "Только скорость, температура и напряжение: три крупных прибора без лишнего", G_NIGHT,
-        listOf(t("speed", 4, "minimal"), t("coolant", 4, "minimal"), t("battery", 4, "minimal")),
+        listOf(t("speed", 4, "neon"), t("coolant", 4, "neon"), t("battery", 4, "neon")),
     ),
     my(
         "diag", "Диагностика", "На стоянке: шестнадцать чисел, температуры, смесь и коррекции, зажигание, нагрузка", G_DIAG,
@@ -183,7 +183,7 @@ private val HOME = listOf(
     home(
         "night", "Ночь", "Мягкие ЖК-приборы и три числа", G_NIGHT, 2,
         row(1, "coolant", "battery", "range"),
-        extras = mapOf("tachStyle" to "lcd_night", "speedoStyle" to "lcd_night"),
+        extras = mapOf("tachStyle" to "neon", "speedoStyle" to "neon"),
     ),
     home(
         "diag", "Диагностика", "На стоянке: пятнадцать чисел без машины, температуры, смесь, коррекции, зажигание, давление", G_DIAG, 0,
@@ -223,7 +223,7 @@ private val DRIVE = listOf(
     ),
     drive(
         "minimal", "Минимум", "Две большие стрелки и график смеси", G_NIGHT,
-        listOf(t("boost", 6, "minimal"), t("rpm", 6, "minimal"), t("chartAfr", 12)),
+        listOf(t("boost", 6, "neon"), t("rpm", 6, "neon"), t("chartAfr", 12)),
         swaps = mapOf("boost" to listOf("load", "throttle")),
     ),
     drive(
@@ -240,13 +240,13 @@ private val TCU = listOf(
     tcu("factory", "Как было", "Селектор, ATF и гидротрансформатор, блокировка, давление, муфта, колёса и два графика", G_DRIVE,
         TcuBoard.defaults.filter { it.on }, factory = true),
     tcu("atf", "Температура ATF", "ATF крупно со стрелкой и тревогой, селектор, график температуры: для прицепа и пробок", G_OFFROAD,
-        listOf(t("atf", 6, "sti|a"), t("range", 6), t("chartAtf", 12)) + row(4, "lockup", "line", "awd")),
+        listOf(t("atf", 6, "neon|a"), t("range", 6), t("chartAtf", 12)) + row(4, "lockup", "line", "awd")),
     tcu("awd", "Полный привод", "Муфта, скорость колёс и ATF, графики колёс и блокировки: проверка пробуксовки", G_OFFROAD,
         row(4, "awd", "wheels", "atf") + row(6, "chartWheels", "chartLock")),
     tcu("minimal", "Минимум", "Селектор, ATF и гидротрансформатор, под ними график температуры", G_NIGHT,
         row(4, "range", "atf", "converter") + listOf(t("chartAtf", 12))),
     tcu("lockup", "Блокировка ГДТ", "Гидротрансформатор и блокировка, графики блокировки и оборотов турбины", G_DIAG,
-        listOf(t("converter", 6), t("lockup", 6, "minimal")) + row(6, "chartLock", "chartTurbine") + row(4, "range", "atf", "line")),
+        listOf(t("converter", 6), t("lockup", 6, "neon")) + row(6, "chartLock", "chartTurbine") + row(4, "range", "atf", "line")),
     tcu("diag", "Диагностика АКПП", "На стоянке: селектор, ATF, гидротрансформатор, давление, муфта, колёса и графики турбины и колёс", G_DIAG,
         listOf(t("range", 3), t("atf", 3), t("converter", 6)) + row(3, "lockup", "line", "awd", "wheels") + row(6, "chartTurbine", "chartWheels"),
         small = listOf(t("range", 3), t("atf", 3), t("converter", 6)) + row(3, "lockup", "line", "awd", "wheels")),

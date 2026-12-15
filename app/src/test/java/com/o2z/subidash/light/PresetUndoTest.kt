@@ -36,7 +36,7 @@ class PresetUndoTest {
         h.layouts["homeTiles"] = mine
         val night = BuiltInPresets.all.first { it.id == "homeTiles/night" }
         PresetStore.apply(h, "homeTiles", layout(night), night.extras, shapes("homeTiles"))
-        assertEquals("lcd_night", h.extras["tachStyle"])
+        assertEquals("neon", h.extras["tachStyle"])
         assertEquals("2", h.extras["clusterSize"])
         assertTrue(PresetStore.undo(h, "homeTiles"))
         assertEquals(mine, h.layouts["homeTiles"])

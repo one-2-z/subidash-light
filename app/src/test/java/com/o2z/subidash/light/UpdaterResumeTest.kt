@@ -164,7 +164,7 @@ class UpdaterResumeTest {
     }
 
     @Test fun thePartOfTheSameReleaseIsNotWipedAtTheStart() {
-        val src = File("src/main/java/kg/forester/sg/data/Updater.kt").readText()
+        val src = File("src/main/java/com/o2z/subidash/light/data/Updater.kt").readText()
         assertTrue(src.contains("if (it.name != f.name && it.name != part.name) it.deleteRecursively()"))
         // the connection keeps the bytes it read; only the person's cancel and a broken file throw them away
         assertTrue(src.contains("if (cancelled() || !resumable(t)) part.delete()"))

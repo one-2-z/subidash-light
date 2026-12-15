@@ -113,9 +113,7 @@ android {
 // line-ending independent - the old manifests hashed a CRLF working copy, so every fresh checkout (CI included) failed them.
 // Quarantined in this one list - not with @Ignore in the files, so the tests stay as the previous author wrote them -
 // so that a push that breaks something new still goes red. Take them back one by one as they are rewritten.
-val staleTests = listOf(
-    "UpdaterResumeTest.thePartOfTheSameReleaseIsNotWipedAtTheStart",
-)
+val staleTests = emptyList<String>()
 tasks.withType<Test>().configureEach {
     filter { staleTests.forEach { excludeTestsMatching("com.o2z.subidash.light.$it") } }
 }

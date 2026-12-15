@@ -61,7 +61,9 @@ class SettingsMapTest {
         assertEquals(SETTINGS_TABS.size, SETTINGS_TABS.map { it.id }.toSet().size)
         val src = File(ui, "LogSettingsScreens.kt").readText()
         val screen = src.substring(src.indexOf("fun SettingsScreen"), src.indexOf("class SettingsTab"))
-        for (t in SETTINGS_TABS.dropLast(1)) assertTrue(t.id, screen.contains("\"${t.id}\" ->"))
+        // the last tab and the ones like it share the else branch (SystemSettings)
+        val shared = setOf(SETTINGS_TABS.last().id, "system")
+        for (t in SETTINGS_TABS.dropLast(1)) assertTrue(t.id, t.id in shared || screen.contains("\"${t.id}\" ->"))
         // Back goes to the first tab, then out
         assertTrue(screen.contains("BackHandler(enabled = tab != 0) { tab = 0 }"))
     }

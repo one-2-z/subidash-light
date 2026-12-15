@@ -130,7 +130,6 @@ val staleTests = listOf(
     "RoadSceneTest.theSpareCardsGiveWayOneByOne",
     "RoadSceneTest.thereIsNoSceneWhereItDoesNotFit",
     "RoundCoverTest.everyPlayerGoesThroughTheRoundCoverAndNothingCutsItsRing",
-    "SettingsMapTest.tabsAreFewEnoughAndEachHasItsPanel",
     "UpdaterResumeTest.thePartOfTheSameReleaseIsNotWipedAtTheStart",
 )
 tasks.withType<Test>().configureEach {

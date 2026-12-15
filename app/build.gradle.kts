@@ -117,10 +117,6 @@ val staleTests = listOf(
     "BuiltInPresetsTest.realCardsAndDesigns",
     "CarKindTest.obdHomeCardsFromWhatTheCarReports",
     "I18nCoverageTest.theAllowlistHasNoDeadLines",
-    "RoadSceneTest.aCarFillingAllRowsGivesUpTheLeastLookedAtForTheScene",
-    "RoadSceneTest.anotherMakesFirstScreenHasTheSceneInTheRoomItLeft",
-    "RoadSceneTest.theSpareCardsGiveWayOneByOne",
-    "RoadSceneTest.thereIsNoSceneWhereItDoesNotFit",
     "RoundCoverTest.everyPlayerGoesThroughTheRoundCoverAndNothingCutsItsRing",
     "UpdaterResumeTest.thePartOfTheSameReleaseIsNotWipedAtTheStart",
 )

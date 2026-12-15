@@ -214,7 +214,8 @@ class RoadSceneTest {
         val cards = onCards(HomeLayout.forCar("", true, false))
         assertEquals(HomeLayout.ROAD, cards.last().id)
         assertEquals(2, cards.last().span)
-        assertEquals(HomeLayout.COLUMNS * 3, cards.sumOf { it.span })
+        // boost and wastegate gave way: the 13 cards of v0.8 plus the road of span 2
+        assertEquals(13 + 2, cards.sumOf { it.span })
         assertEquals(3, HomeLayout.rows(cards).size)
     }
 
@@ -228,20 +229,22 @@ class RoadSceneTest {
 
     @Test fun aCarFillingAllRowsGivesUpTheLeastLookedAtForTheScene() {
         val ids = CarKind.obdHomeCards(setOf("coolant", "intake", "battery", "throttle", "maf", "afr", "afcorr", "aflearn", "timing", "pedal", "atm", "rpm", "speed"), false)
-        assertEquals(15, ids.size)
+        assertEquals(HomeLayout.COLUMNS * 3 - 1, ids.size)
         val tiles = HomeLayout.obdTiles(ids)
         assertTrue(tiles.any { it.id == HomeLayout.ROAD })
         assertEquals(3, HomeLayout.rows(tiles).size)
-        assertTrue(tiles.sumOf { it.span } <= 15)
-        assertFalse(tiles.any { it.id == "atm" || it.id == "pedal" })
+        assertEquals(HomeLayout.COLUMNS * 3, tiles.sumOf { it.span })
+        // the dials above show rpm anyway: it is the first to give way
+        assertFalse(tiles.any { it.id == "rpm" })
         // the engine's cards and the fuel and GPS ones stay
         assertTrue(tiles.map { it.id }.containsAll(listOf("coolant", "intake", "battery", "throttle", "maf", "afr", "afcorr", "aflearn", "timing")))
         assertTrue(tiles.map { it.id }.containsAll(listOf("fuel", "per100", "range", "gps")))
     }
 
     @Test fun theSpareCardsGiveWayOneByOne() {
-        val ids = (1..12).map { "x$it" } + "rpm" + "speed" + "atm"
-        assertEquals((1..12).map { "x$it" } + "atm" + HomeLayout.ROAD, HomeLayout.obdTiles(ids).map { it.id })
+        val xs = (1..14).map { "x$it" }
+        assertEquals(xs + "speed" + "atm" + HomeLayout.ROAD, HomeLayout.obdTiles(xs + "rpm" + "speed" + "atm").map { it.id })
+        assertEquals(xs + "atm" + "pedal" + HomeLayout.ROAD, HomeLayout.obdTiles(xs + "rpm" + "speed" + "atm" + "pedal").map { it.id })
     }
 
     @Test fun aFullLayoutWithoutWhatGaveWayIsStillTheFactoryOne() {
@@ -250,7 +253,7 @@ class RoadSceneTest {
     }
 
     @Test fun thereIsNoSceneWhereItDoesNotFit() {
-        val full = (1..15).map { "x$it" }
+        val full = (1..17).map { "x$it" }
         assertEquals(full, HomeLayout.obdTiles(full).map { it.id })
     }
 

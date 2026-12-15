@@ -129,7 +129,6 @@ val staleTests = listOf(
     "RoadSceneTest.anotherMakesFirstScreenHasTheSceneInTheRoomItLeft",
     "RoadSceneTest.theSpareCardsGiveWayOneByOne",
     "RoadSceneTest.thereIsNoSceneWhereItDoesNotFit",
-    "Round1Test.noLongParagraphsLeftInSettings",
     "RoundCoverTest.everyPlayerGoesThroughTheRoundCoverAndNothingCutsItsRing",
     "SettingsMapTest.tabsAreFewEnoughAndEachHasItsPanel",
     "UpdaterResumeTest.thePartOfTheSameReleaseIsNotWipedAtTheStart",

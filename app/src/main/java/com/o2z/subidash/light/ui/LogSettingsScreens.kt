@@ -110,7 +110,8 @@ fun LogScreen() {
             }
             Spacer(Modifier.height(8.dp))
             T("Текущий файл: ${current ?: "—"}", 13.sp, C.Sub)
-            T("Папка: Android/data/com.o2z.subidash.light/files/logs, в ней папка на каждую машину по ROM ID её блока двигателя", 13.sp, C.Sub)
+            T("Папка: Android/data/com.o2z.subidash.light/files/logs", 13.sp, C.Sub)
+            T("в ней папка на каждую машину по ROM ID её блока двигателя", 13.sp, C.Sub)
             if (enabled) {
                 Spacer(Modifier.height(8.dp))
                 val running = (e.rpm ?: 0) > 0

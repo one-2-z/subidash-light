@@ -1,6 +1,5 @@
 package com.o2z.subidash.light
 
-import com.o2z.subidash.light.ui.GaugeDesign
 import com.o2z.subidash.light.ui.GaugeLayout
 import com.o2z.subidash.light.ui.LayoutBox
 import org.junit.Assert.assertEquals
@@ -27,74 +26,13 @@ class GaugeLayoutTest {
         assertEquals("$what top and bottom", b.t, h - b.b, 0.5f)
     }
 
-    @Test fun everyDesignStaysOnItsCardWithEqualMargins() {
-        for ((name, card) in cards) for (dp in listOf(1f, 1.5f, 2f)) for (d in GaugeDesign.entries) {
-            val w = card.first * dp
-            val h = card.second * dp
-            val s = GaugeLayout.design(d, w, h, dp).split
-            inside("$name $d dial", s.dial, w, h)
-            s.side?.let { inside("$name $d column", it, w, h) }
-            s.line?.let { inside("$name $d line", it, w, h) }
-            equalMargins("$name $d", s.all, w, h)
-        }
-    }
 
-    @Test fun aColumnStandsOnTheDialsCentreLineOnAWideCard() {
-        for (d in listOf(GaugeDesign.RED_LINE, GaugeDesign.BLUE_GLOW)) {
-            val l = GaugeLayout.design(d, 450f, 260f, 1f)
-            val col = assertColumn(l.split.side)
-            assertEquals(l.split.cy, col.cy, eps)
-            assertEquals(130f, l.split.cy, eps)
-            assertTrue("dial left, column right", l.split.dial.r <= col.l)
-            assertTrue(l.plate)
-        }
-    }
 
     private fun assertColumn(b: LayoutBox?): LayoutBox { assertNotNull(b); return b!! }
 
-    @Test fun onASquareCardTheDialIsInTheMiddleWithNoPlate() {
-        for (d in listOf(GaugeDesign.RED_LINE, GaugeDesign.BLUE_GLOW)) {
-            val l = GaugeLayout.design(d, 300f, 260f, 1f)
-            assertNull(l.split.side)
-            assertNull(l.split.line)
-            assertEquals(150f, l.split.cx, eps)
-            assertEquals(130f, l.split.cy, eps)
-            assertFalse(l.plate)
-        }
-    }
 
-    @Test fun onATallCardALineGoesUnderTheDial() {
-        val s = GaugeLayout.design(GaugeDesign.RED_LINE, 150f, 260f, 1f).split
-        val line = assertColumn(s.line)
-        assertTrue(s.dial.b <= line.t)
-        assertEquals(75f, s.cx, eps)
-        assertEquals(s.cx, line.cx, eps)
-    }
 
-    @Test fun plainDesignsAreOneDialInTheMiddleOfAnyCard() {
-        val plain = GaugeDesign.entries - listOf(GaugeDesign.RED_LINE, GaugeDesign.BLUE_GLOW)
-        for ((_, card) in cards) for (d in plain) {
-            val s = GaugeLayout.design(d, card.first, card.second, 1f).split
-            assertEquals(card.first / 2f, s.cx, eps)
-            assertEquals(card.second / 2f, s.cy, eps)
-            assertNull(s.side)
-        }
-    }
 
-    @Test fun columnRowsAreCentredAndFit() {
-        for ((name, card) in cards) for (d in listOf(GaugeDesign.RED_LINE, GaugeDesign.BLUE_GLOW)) {
-            val l = GaugeLayout.design(d, card.first, card.second, 1f)
-            val col = l.split.side ?: continue
-            assertTrue("$name $d readout", l.readoutH <= col.h)
-            assertTrue("$name $d rows", l.readoutH + l.rows * l.rowH <= col.h + eps)
-            for (n in 0..l.rows) {
-                val top = GaugeLayout.stackTop(col.cy, l.readoutH, l.rowH, n)
-                assertTrue("$name $d top with $n rows", top >= col.t - eps)
-                assertEquals(col.cy, top + (l.readoutH + n * l.rowH) / 2f, eps)
-            }
-            assertTrue("$name $d text", l.rows == 0 || l.rowText >= GaugeLayout.MIN_TEXT_DP)
-        }
-    }
 
     @Test fun tachoArcAndItsRowsStayOnTheCard() {
         for ((name, card) in cards) for (dp in listOf(1f, 2f)) {

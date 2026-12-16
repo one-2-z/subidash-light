@@ -300,11 +300,7 @@ MP-T: в ровном круизе скважность небольшая, ра
 Все числа приходят из ЭБУ по SSM и пересчитываются по стандартным формулам. «Давление отн. атмосферы» = MAP − атмосферное: плюс — наддув, минус — разрежение. «—» — ЭБУ параметр не отдаёт.	All numbers come from the ECU over SSM and are converted by the standard formulas. “Pressure rel. atmosphere” = MAP − atmospheric: plus is boost, minus is vacuum. “—”: the ECU doesn't give the parameter.
 Удобно проверить, какие параметры поддерживает ваш ЭБУ.	Handy for checking which parameters your ECU supports.
 Перегрузки: точка уходит вправо в правом повороте, вверх при разгоне, вниз при торможении. Круги — 0,5 и 1 g.	G-forces: the dot goes right in a right turn, up under acceleration, down under braking. Circles: 0.5 and 1 g.
-Если в магнитоле есть акселерометр — по нему (обнулите на ровном месте в «Замеры» → «G-метр»). Иначе продольная — по скорости ЭБУ, боковая — по датчику VDC (SH и новее, если блок отдаёт) или по скорости и повороту GPS (раз в секунду, грубее).	If the head unit has an accelerometer, by it (zero it on level ground in “Measure” → “G-meter”). Otherwise longitudinal by ECU speed, lateral by the VDC sensor (SH and newer, if the unit gives it) or by speed and GPS turn (once a second, coarser).
 Обычная езда — до 0,3 g, резкое торможение 0,6–0,9 g, предел шин в повороте 0,8–0,9 g на летней резине.	Normal driving: up to 0.3 g, hard braking 0.6–0.9 g, tyre limit in a turn 0.8–0.9 g on summer tyres.
-Крен и тангаж машины (для бездорожья) или уклон дороги в процентах.	Vehicle roll and pitch (for off-road) or road grade in percent.
-Крен и тангаж — только с акселерометром магнитолы после обнуления на ровном месте. Без него показывается уклон по высоте GPS на последних ~150 м: это оценка, GPS-высота шумит на ±5 м.	Roll and pitch only with the head unit's accelerometer after zeroing on level ground. Without it, grade by GPS altitude over the last ~150 m: an estimate, GPS altitude is noisy by ±5 m.
-Forester держит боковой крен до ~30°, но на мягком грунте опрокидывается раньше. Жёлтый — от 15°, красный — от 25°.	A Forester holds a side roll up to ~30°, but on soft ground tips earlier. Yellow from 15°, red from 25°.
 IAM — множитель, с которым ЭБУ Subaru добавляет опережение зажигания. 1,00 — мотор доверяет бензину, ниже — была детонация.	IAM: the multiplier with which a Subaru ECU adds ignition advance. 1.00: the engine trusts the fuel; lower: there was knock.
 Из базы RomRaider по ROM ID вашей прошивки (стандартный P90 или расширенный адрес). FBKC — мгновенный откат по датчику детонации, FLKC — выученная по режимам коррекция. Если для прошивки адресов нет, показывается «—».	From the RomRaider base by your firmware's ROM ID (standard P90 or extended address). FBKC: instant retard by the knock sensor; FLKC: correction learned by mode. If the firmware has no addresses, “—” shows.
 IAM 1,00 (у 16-битных ЭБУ 16/16). Ниже 0,75 — сильная детонация: другой бензин, свечи, нагар. FLKC до −2,8° постоянно — ищите причину.	IAM 1.00 (on 16-bit ECUs 16/16). Below 0.75: strong knock: other fuel, plugs, carbon. FLKC down to −2.8° all the time: find the cause.
@@ -314,14 +310,9 @@ IAM 1,00 (у 16-битных ЭБУ 16/16). Ниже 0,75 — сильная д�
 Максимумы с начала поездки: наддув, MAF, нагрузка, обороты, скорость, температуры, самая глубокая детонация, самая бедная смесь под наддувом.	Peaks since the start of the trip: boost, MAF, load, rpm, speed, temperatures, deepest knock, leanest mixture under boost.
 Обновляются на каждом опросе, сбрасываются с новой поездкой или кнопкой «сброс».	Updated at each poll, reset with a new trip or the “reset” button.
 Под наддувом AFR около 11–12 у турбо Subaru; беднее 12,5 под нагрузкой — повод для диагностики.	Under boost AFR about 11–12 on a turbo Subaru; leaner than 12.5 under load calls for diagnostics.
-Последний и лучший разгон 0–100 км/ч. Полные результаты — на экране «Замеры».	Last and best 0–100 km/h. Full results are on the “Measure” screen.
-Остановитесь — карточка напишет «готов», время пойдёт с первого движения. Скорость — ЭБУ с поправкой по GPS.	Stop: the card says “ready”, time runs from the first movement. Speed: ECU with GPS correction.
 Турботаймер и прогрев: сколько дать мотору поработать на холостых после нагрузки, и прогрето ли масло.	Turbo timer and warm-up: how long to let the engine idle after load, and whether the oil is warm.
 «Жар» турбины копится от наддува и высоких оборотов и остывает на холостых. Масло — датчик ЭБУ (новые моторы) или оценка: на прогреве оно отстаёт от ОЖ на несколько минут.	Turbine “heat” builds from boost and high rpm and cools at idle. Oil: the ECU sensor (new engines) or an estimate: during warm-up it lags the coolant by several minutes.
 После трассы или активной езды — 30–90 с на холостых. Пока антифриз ниже 80°, не крутите выше 3000 об/мин.	After the highway or spirited driving: 30–90 s at idle. While coolant is under 80°, don't rev above 3000 rpm.
-Давление в шинах от Bluetooth-датчиков TPMS (на ниппель или внутрь колеса).	Tyre pressure from Bluetooth TPMS sensors (on the valve or inside the wheel).
-Включается в «Мониторинг» → «Шины». Предупреждение — при давлении ниже порога и при медленной утечке.	Turned on in “Monitoring” → “Tyres”. A warning comes at pressure below the threshold and on a slow leak.
-Forester SG: обычно 2,2 бар спереди и 2,1 сзади (смотрите табличку на стойке двери).	Forester SG: usually 2.2 bar front and 2.1 rear (see the plate on the door pillar).
 Ближайший пункт обслуживания: что и через сколько километров или дней.	The nearest service item: what and in how many kilometres or days.
 План в «Мониторинг» → «ТО». Пробег — введённый вами по одометру плюс поездки, которые насчитало приложение.	The plan is in “Monitoring” → “Service”. Distance: what you entered from the odometer plus trips the app counted.
 На EJ20/EJ25 главное — ремень ГРМ каждые ~100 тыс. км: на DOHC при обрыве гнёт клапаны.	On EJ20/EJ25 the main item is the timing belt every ~100,000 km: on DOHC a break bends valves.
@@ -336,35 +327,8 @@ IAM и детонация	IAM and knock
 Масло — датчик ЭБУ, если он есть, иначе оценка по ОЖ и времени работы. «Жар» турбины растёт от наддува и оборотов и спадает на холостых. Термостат оценивается по прогреву после холодного пуска.	Oil: the ECU sensor if there is one, otherwise an estimate by coolant and running time. Turbine “heat” rises with boost and rpm and falls at idle. The thermostat is judged by warm-up after a cold start.
 Глушить турбомотор лучше, когда турботаймер показывает «можно глушить». ОЖ на ходу 85–97°.	Better switch off a turbo engine when the turbo timer shows “OK to stop”. Coolant on the move 85–97°.
 Что отслеживается	What is monitored
-Какие опасные ситуации приложение ловит само и о чём предупреждает (баннером и голосом).	Which dangerous situations the app catches on its own and warns about (banner and voice).
 Каждое предупреждение включается и выключается в Настройки → «Функции».	Each warning is turned on and off in Settings → “Features”.
-Замер разгона	Acceleration measure
-Время разгона, как у GPS-измерителя: с места (0–60, 0–100… км/ч, 60 футов, 201 и 402 м со скоростью на финише) и на ходу (60–100, 80–120, 100–150, 100–200 или свои отрезки — кнопка «Отрезки»). Старые замеры пересчитываются на новые отрезки. И торможение 100–0: время и тормозной путь, замер сам, если затормозить со ста до полной остановки быстрее чем за 5,7 с.	Acceleration time, as with a GPS meter: from standstill (0–60, 0–100… km/h, 60 ft, 201 and 402 m with trap speed) and rolling (60–100, 80–120, 100–150, 100–200 or your own segments: “Segments” button). Old runs are recalculated for new segments. And braking 100–0: time and stopping distance, measured by itself if you brake from 100 to a full stop in under 5.7 s.
-0–60, 0–100 с места — от первого движения, как у Dragy. Под замером то же время с roll-out 1 фут (как меряют 0–60 миль американские журналы), оно на 0,2–0,4 с меньше. 60 футов, 201 и 402 м — как на драг-трассе и у Dragy: от фута после старта до отметки плюс фут, скорость на финише — средняя на последних 20 м (66 футов). Финиш между замерами считается по ускорению, а не по скорости. Торможение — от момента, когда скорость упала ниже 100 км/ч, до 0,8 км/ч; путь — интеграл скорости. На ходу замер начинается, когда газ в полу, и идёт до сброса газа (короткий сброс на переключении механики не в счёт). Скорость — GPS, если приёмник даёт 4 замера в секунду и чаще; иначе скорость ЭБУ (до 12 раз в секунду при быстром опросе), подогнанная под GPS этого же замера. Моменты пересечения порогов интерполируются по времени замеров. С GPS от 10 Гц или при быстром опросе ЭБУ точность около ±0,1 с; с GPS 4–5 Гц или обычным опросом ЭБУ (около 4 раз в секунду) около ±0,3 с: на 100–200 км/ч момент пересечения теряется между замерами. Откуда была скорость у замера на графике и какая вышла точность, написано под кнопкой «Отрезки». Каждый замер хранит свою запись скорости, оборотов, наддува и газа.	0–60, 0–100 from standstill: from the first movement, as on a Dragy. Under the run, the same time with a 1 ft roll-out (as US magazines measure 0–60 mph), 0.2–0.4 s less. 60 ft, 201 and 402 m as at a drag strip and on a Dragy: from a foot after the start to the mark plus a foot; trap speed is the average over the last 20 m (66 ft). A finish between samples is calculated by acceleration, not speed. Braking: from when the speed fell below 100 km/h to 0.8 km/h; distance is the integral of speed. Rolling: the run begins when the throttle is floored and goes until lift-off (a short lift on a manual shift doesn't count). Speed: GPS if the receiver gives 4 samples a second or more; otherwise ECU speed (up to 12 a second with fast polling), fitted to GPS of the same run. Threshold crossings are interpolated in time. With GPS from 10 Hz or fast ECU polling, accuracy is about ±0.1 s; with 4–5 Hz GPS or normal ECU polling (about 4 a second) about ±0.3 s: at 100–200 km/h the crossing is lost between samples. Where the charted run's speed came from and its accuracy are written under the “Segments” button. Each run keeps its own record of speed, rpm, boost and throttle.
-Замер помечается ⚠ и не идёт в рекорды и сравнение, если газ был не в полу (меньше 95 % педали), дроссель прикрыт при педали в полу (аварийный режим), время шло на месте, были пропуски данных, уклон больше 1 % или, при замере по GPS, слабый сигнал спутников (как у Dragy: меньше 8 спутников или сигнал четырёх лучших ниже 40 дБ·Гц). Тормозной путь 100–0 на исправных тормозах и летней резине — 38–45 м, на зимней — 45–55 м. Forester SG5 EJ20 турбо с АКПП — около 7–8 с до сотни, атмо EJ25 — 10–11 с (ориентировочно).	A run is marked ⚠ and left out of records and comparison if the throttle wasn't floored (under 95 % pedal), the throttle was closed with the pedal down (limp mode), the time ran at standstill, data had gaps, the grade was above 1 % or, on a GPS run, the satellite signal was weak (as on a Dragy: under 8 satellites or the best four below 40 dB·Hz). Stopping distance 100–0 on healthy brakes and summer tyres: 38–45 m, winter tyres: 45–55 m. Forester SG5 EJ20 turbo with an automatic: about 7–8 s to 100, NA EJ25: 10–11 s (approximate).
 Ускорение	Acceleration
-Ускорение замера в g по времени (или по скорости), под ним скорость. Оранжевые полосы — переключения передач с их длительностью.	Run acceleration in g over time (or speed), speed below it. Orange bars are gear changes with their duration.
-Ускорение — наклон скорости за ±0,3 с. Переключение — от пика оборотов до провала после него. Ниже — пик g, время на 60 футов, условия (IAT, давление, ОЖ, IAM, метка) и время с поправкой на погоду по SAE J1349 (по IAT и давлению, без учёта влажности: в жару и сырость поправка на 1–3 % меньше нужной).	Acceleration: slope of speed over ±0.3 s. A shift: from the rpm peak to the dip after it. Below: peak g, 60 ft time, conditions (IAT, pressure, coolant, IAM, tag) and the time weather-corrected by SAE J1349 (by IAT and pressure, without humidity: in heat and damp the correction is 1–3 % too small).
-На первой передаче g должно расти до отсечки. Переключение АКПП 4EAT — около 0,5–0,8 с: на это время ускорение проваливается. «Поделиться» отправляет картинку замера и CSV с записью.	In first gear g should rise to the limiter. A 4EAT shift takes about 0.5–0.8 s: acceleration dips for that time. “Share” sends a picture of the run and a CSV with the record.
-Серии замеров	Run series
-Замеры одного отрезка, собранные по метке (топливо, присадка, доработка): среднее, разброс и лучший.	Runs of one segment, grouped by tag (fuel, additive, mod): average, spread and best.
-Метка ставится новым замерам на экране «Разгон» («Метка») и меняется у любого замера. Замеры с пометками ⚠ по умолчанию не учитываются.	A tag goes on new runs on the “Acceleration” screen (“Tag”) and can be changed on any run. Runs marked ⚠ are not counted by default.
-Разброс хороших замеров в одинаковых условиях — 0,05–0,15 с.	The spread of good runs in equal conditions is 0.05–0.15 s.
-Сравнение A/B	A/B comparison
-Отличаются ли две серии на самом деле или разница в пределах погрешности.	Whether two series really differ or the difference is within the error.
-t-критерий Уэлча, 95 %: погрешность — насколько могут разойтись средние двух серий просто из-за разброса замеров.	Welch's t-test, 95 %: the error is how far the averages of two series may differ just from the spread of runs.
-Нужно хотя бы по 2 замера в серии, лучше 3–5. Перед новой серией сбросьте ЭБУ, мерьте на одном участке в обе стороны.	At least 2 runs per series are needed, 3–5 is better. Before a new series reset the ECU, measure on one stretch in both directions.
-Тест спула	Spool test
-На каких оборотах приходит наддув: 0 бар, 1 бар и целевой (если прошивка его отдаёт).	At what rpm boost arrives: 0 bar, 1 bar and target (if the firmware gives it).
-Нажмите «Начать тест», на 4-й передаче с 1500–2000 об/мин нажмите газ в пол и держите до ~4500. Тесты сравниваются только на той же передаче (по оборотам на км/ч).	Tap “Start test”, in 4th gear from 1500–2000 rpm floor the throttle and hold until ~4500. Tests compare only in the same gear (by rpm per km/h).
-Если спул ушёл вверх на 300 об/мин и больше по сравнению с первыми тестами — ищите утечку во впуске, проверьте вестгейт и соленоид наддува. Холодный воздух даёт наддув чуть раньше, жара — позже.	If spool moved up by 300 rpm or more compared to the first tests, look for an intake leak, check the wastegate and boost solenoid. Cold air brings boost a little earlier, heat later.
-Мощность на колёсах (оценка)	Wheel power (estimate)
-«Виртуальный диностенд»: мощность на колёсах по оборотам, пока педаль в полу, и момент: та же мощность, делённая на обороты мотора. Это момент на коленвалу без учёта потерь трансмиссии (не момент на колёсах). Заезды хранятся, старый можно наложить на новый и увидеть, куда ушло плато момента и где начинает падать мощность.	A “virtual dyno”: wheel power by rpm while the pedal is down, and torque: the same power divided by engine rpm. This is crankshaft torque without transmission losses (not torque at the wheels). Runs are kept, an old one can be overlaid on a new one to see where the torque plateau went and where power starts to fall.
-Мощность = (масса × ускорение × поправка на раскрутку колёс и трансмиссии + сопротивление воздуха + качения + уклон) × скорость. Поправка зависит от передачи: около 1,2 на 2-й, 1,13 на 3-й, 1,07 на 5-й. Ускорение считается по оборотам: скорость ЭБУ целая и задаёт только передаточное число заезда. Окно ±150 мс от 20 замеров в секунду, иначе ±300 мс. Точки по 100 об/мин, если на них хватает замеров, иначе по 250; точка из одного-двух замеров не считается. Переключение делит заезд на части. Уклон берётся из высоты GPS и учитывается от 3 %: меньше него погрешность высоты. Пока открыт этот экран и газ в полу, ЭБУ опрашивается чаще: обороты, скорость, газ и давление, остальное после первых 6 секунд раз в 2 секунды, и предупреждения в это время проверяются реже. Сопротивление воздуха считается по его плотности в заезде: атмосферное давление и температура впуска. На коленвалу: оценка с потерями трансмиссии около 20 % на механике и 25 % на автомате (полный привод). «По воздуху»: правило владельцев «мощность на маховике ≈ MAF в г/с × 1,25» для турбо-бензина по пику MAF заезда, грубо и без массы машины.	Power = (mass × acceleration × correction for spinning up wheels and drivetrain + air drag + rolling + grade) × speed. The correction depends on the gear: about 1.2 in 2nd, 1.13 in 3rd, 1.07 in 5th. Acceleration is by rpm: ECU speed is whole numbers and only sets the run's gear ratio. Window ±150 ms from 20 samples a second, otherwise ±300 ms. Points every 100 rpm if there are enough samples, otherwise every 250; a point of one or two samples doesn't count. A shift divides the run into parts. Grade comes from GPS altitude and counts from 3 %: below that is the altitude error. While this screen is open and the throttle floored, the ECU is polled more often: rpm, speed, throttle and pressure, the rest after the first 6 seconds once in 2 seconds, and warnings are checked less often at this time. Air drag goes by the air's density on the pull: the atmospheric pressure and intake temperature. At the crankshaft: an estimate with drivetrain losses of about 20 % with a manual and 25 % with an automatic (all-wheel drive). «By airflow»: the owners' rule «flywheel hp ≈ MAF in g/s × 1.25» for a turbo petrol engine, by the pull's peak MAF, rough and with no car mass in it.
-Мерьте на одной и той же передаче, ровной дороге, в безветрие, сравнивайте свои замеры между собой. Плато момента: самый длинный участок от 97 % пика. Спад мощности: первые обороты выше пика, где она ниже 97 % пика.	Measure in the same gear, on a level road, without wind, compare your own runs with each other. Torque plateau: the longest stretch from 97 % of peak. Power fall-off: the first rpm above the peak where it is below 97 % of peak.
-Секундомер кругов	Lap timer
-Время кругов по GPS: поставьте точку старта/финиша и катайтесь.	Lap times by GPS: set a start/finish point and drive.
-Круг засчитывается в момент наибольшего приближения к точке (ближе 25 м) после того, как машина отъехала дальше 60 м. GPS магнитолы обновляется раз в секунду: точность около ±0,5 с.	A lap counts at the moment of closest approach to the point (nearer than 25 m) after the car went farther than 60 m. The head unit's GPS updates once a second: accuracy about ±0.5 s.
 IAM по поездкам	IAM by trip
 IAM в начале каждой поездки с датой и последней заправкой перед ней.	IAM at the start of each trip with the date and the last refill before it.
 Записывается одно значение на поездку, если оно изменилось (или раз в неделю).	One value per trip is recorded if it changed (or once a week).
@@ -376,9 +340,7 @@ IAM в начале каждой поездки с датой и последн�
 Обслуживание	Service
 План ТО с интервалами для моторов EJ: масло, ремень ГРМ, свечи, фильтры, ATF, редукторы, антифриз, тормозная жидкость.	Service plan with intervals for EJ engines: oil, timing belt, plugs, filters, ATF, differentials, antifreeze, brake fluid.
 Для каждого пункта — интервал в км и месяцах, что наступит раньше. Нажмите на пункт, чтобы указать, когда делали, или изменить интервал; «Сделано» ставит сегодняшнюю дату и текущий пробег. Раз в день приложение напоминает о том, что подошло.	For each item an interval in km and months, whichever comes first. Tap an item to enter when it was done or change the interval; “Done” sets today's date and current distance. Once a day the app reminds you what is due.
-Датчики давления (TPMS)	Pressure sensors (TPMS)
 Последние предупреждения	Recent warnings
-Все предупреждения приложения за эту работу: IAM, перегрев, термостат, ТО, шины, разгоны и круги.	All app warnings during this run: IAM, overheating, thermostat, service, tyres, runs and laps.
 Повторяются не чаще, чем раз в несколько минут (у каждого свой интервал).	They repeat no more than once in several minutes (each has its own interval).
 Расчётное наполнение цилиндров (VE): какую часть своего объёма двигатель заполняет воздухом, %.	Calculated cylinder filling (VE): what part of its volume the engine fills with air, %.
 Расход воздуха MAF, обороты, температура впуска и абсолютное давление, объём мотора по прошивке. Показывается от 800 об/мин и при давлении от 20 кПа.	MAF air flow, rpm, intake temperature and absolute pressure, engine size by firmware. Shows from 800 rpm and pressure from 20 kPa.
@@ -415,7 +377,6 @@ IAM в начале каждой поездки с датой и последн�
 Ищу плату на USB…	Looking for the board on USB…
 Поиск платы на USB выключен	USB board search is off
 Выйти	Exit
-Выйти из демо	Exit demo
 искать на USB	search on USB
 Подключена {}, а выбрана {}	{} is connected, but {} is selected
 Прошиваю… {} %	Flashing… {} %
@@ -976,16 +937,11 @@ FBKC (откат)	FBKC (retard)
 FLKC (обучение)	FLKC (learning)
 Атм. давление	Atm. pressure
 кПа	kPa
-Абс. давление впуска	Abs. intake pressure
-Наддув (отн. атмосферы)	Boost (rel. atmosphere)
 Целевой наддув	Target boost
 Двигатель	Engine
 Двигатель / турбина	Engine / turbine
 Зажигание и детонация	Ignition and knock
 Наддув	Boost
-Основные	General
-Авто и адаптер	Car and adapter
-Кнопки быстрого запуска	Quick launch buttons
 Голос	Voice
 Функции	Features
 Доп датчики	Extra sensors
@@ -1033,7 +989,6 @@ FLKC (обучение)	FLKC (learning)
 Установщик открыт: подтвердите обновление. Если он пишет «конфликт пакетов» — у вас версия с другой подписью (0.8 или собранная самостоятельно): сохраните резервную копию (слева), удалите приложение и поставьте заново	The installer is open: confirm the update. If it says “package conflict”, your version has another signature (0.8 or self-built): save a backup (left), remove the app and install again
 Разрешите установку из этого приложения и нажмите «Скачать и установить» ещё раз	Allow installing from this app and press “Download and install” again
 Не скачалось: {}	Download failed: {}
-Данные сохраняются: версии подписаны одним ключом. Приложение раз в день само проверяет, нет ли новой версии.	Data is kept: versions are signed with one key. Once a day the app checks for a new version by itself.
 Копия сохранена	Backup saved
 Резервная копия	Backup
 Поездки, заправки, калибровка, раскладки экранов, свои дизайны и настройки в одном файле.	Trips, refills, calibration, screen layouts, your designs and settings in one file.
@@ -1048,7 +1003,6 @@ FLKC (обучение)	FLKC (learning)
 Восстановить	Restore
 Фон и автозапуск	Background and autostart
 Работать в фоне	Run in background
-Опрос ЭБУ, расход, поездки, логи и голосовой ассистент продолжаются, когда приложение свёрнуто или открыто другое	ECU polling, consumption, trips, logs and the voice assistant continue when the app is minimised or another one is open
 Запускать при включении	Start on power-up
 Служба стартует при включении магнитолы или телефона и после сна (ACC)	The service starts when the head unit or phone powers up and after sleep (ACC)
 Открывать приложение при включении	Open the app on power-up
@@ -1058,15 +1012,7 @@ FLKC (обучение)	FLKC (learning)
 Если после сна магнитолы приложение не запускается само: в настройках магнитолы «Батарея» → «Управление автозапуском» включите для SubiDash Light «автозапуск» и «вторичный запуск», а «Закрыть приложение после блокировки экрана» выключите. Самый надёжный вариант — включить выше «Главный экран магнитолы»: после сна магнитола всегда открывает главный экран.	If the app doesn't start by itself after the head unit sleeps: in the head unit settings, “Battery” → “Autostart management”, turn on “autostart” and “secondary start” for SubiDash Light, and turn off “Close app after screen lock”. Most reliable: turn on “Head unit home screen” above: after sleep the head unit always opens the home screen.
 Система может останавливать приложение в фоне для экономии батареи (актуально для телефонов).	The system may stop the app in the background to save battery (relevant for phones).
 Не ограничивать	Don't restrict
-Картинка номера загружена	Plate picture loaded
-Не удалось открыть картинку	Couldn't open the picture
-Номер на 3D-модели	Plate on the 3D model
 номер	plate
-Текст номера	Plate text
-Номер с флагом или регионом можно загрузить картинкой (фото или скан своего номера).	A plate with a flag or region can be loaded as a picture (a photo or scan of your plate).
-Применить текст	Apply text
-Номер обновлён	Plate updated
-Загрузить картинку	Load picture
 Защита мотора и предупреждения	Engine protection and warnings
 Следить за IAM, FBKC, FLKC (читаются дополнительно, если есть в прошивке) и предупреждать о плохом бензине. После сброса ЭБУ и на малой нагрузке не пугает зря	Watch IAM, FBKC, FLKC (read additionally if the firmware has them) and warn of bad fuel. Doesn't raise false alarms after an ECU reset or at light load
 Турботаймер	Turbo timer
@@ -1089,34 +1035,19 @@ FLKC (обучение)	FLKC (learning)
 Не заряжает (ниже 12,6 В, или с пуска ни разу не было 13,6 В) или перезаряд (выше 15 В). 12,5–13 В на ходу у Subaru 2001–2008 норма: умная зарядка	Not charging (below 12.6 V, or never 13.6 V since the start) or overcharging (above 15 V). 12.5–13 V on the move is normal on a 2001–2008 Subaru: smart charging
 Напоминания о ТО	Service reminders
 Раз в день при поездке, если подошёл срок по пробегу или дате	Once a day on a trip, if an item is due by distance or date
-Голосовые предупреждения	Voice warnings
-Встроенный русский голос: скачивается один раз при включении ({}), дальше работает без интернета. Пока его нет, говорит голос магнитолы или звучит короткий сигнал.	Built-in Russian voice: downloaded once when turned on ({}), then works offline. Until it is there, the head unit's voice speaks or a short beep sounds.
 {} МБ	{} MB
-у голоса Android ничего	nothing for the Android voice
 Голос: {}	Voice: {}
-Громкость:	Volume:
 Обычная	Normal
 Громче	Louder
 Максимум	Maximum
-Так звучат предупреждения	This is how warnings sound
-На максимуме музыка встаёт на паузу, пока голос говорит. Общую громкость голоса задаёт громкость навигации магнитолы.	At maximum, music pauses while the voice speaks. Overall voice volume is set by the head unit's navigation volume.
-Замеры, датчики, экраны	Measures, sensors, screens
-Замеры разгона и круги	Acceleration runs and laps
-Экран «Замеры»: разгон, диностенд, секундомер кругов	“Measure” screen: acceleration, dyno, lap timer
-G-метр и крен	G-meter and roll
-Перегрузки и наклон (акселерометр магнитолы, VDC или GPS)	G-forces and tilt (head unit accelerometer, VDC or GPS)
 Экран «Датчики»	“Sensors” screen
 Все параметры ЭБУ из базы RomRaider	All ECU parameters from the RomRaider base
 Экран «Мониторинг»	“Monitoring” screen
-Мотор, ТО, шины и журнал предупреждений (сами предупреждения настраиваются слева)	Engine, service, tyres and warning log (the warnings themselves are set on the left)
 Экран «Мой экран»	“My screen” screen
 Свой экран из любых карточек; выключите, если хватает главного	Your own screen of any cards; turn off if Home is enough
 Мин/макс за поездку на виджетах	Trip min/max on widgets
 Справа от значения на карточках и метками на полосах и шкалах тахометра/спидометра	To the right of the value on cards and as marks on the bars and rev/speed scales
 Проверять обновления	Check for updates
-Раз в день смотреть, нет ли новой версии на GitHub, и сообщить	Once a day look for a new version on GitHub and tell
-Давление в шинах (TPMS)	Tyre pressure (TPMS)
-Слушать Bluetooth-датчики давления. Разрешение и порог — в «Мониторинг» → «Шины»	Listen to Bluetooth pressure sensors. Permission and threshold are in “Monitoring” → “Tyres”
 Лампа переключения передач	Shift light
 Края экрана мигают, когда обороты выше порога	Screen edges flash when rpm is above the threshold
 Порог, об/мин (EJ20 турбо ~6300, EJ25 атмо ~5800)	Threshold, rpm (EJ20 turbo ~6300, EJ25 NA ~5800)
@@ -1143,11 +1074,6 @@ G-метр и крен	G-meter and roll
 Масло	Oil
 Педаль	Pedal
 Форсунки	Injectors
-AFR ШДК (USB)	Wideband AFR (USB)
-AFR ШДК	Wideband AFR
-ШДК USB	Wideband USB
-λ ШДК (USB)	Wideband λ (USB)
-λ ШДК	Wideband λ
 Наполнение VE (расчётное)	VE filling (calculated)
 Корр. A/F	A/F corr.
 Обуч. A/F	A/F learn.
@@ -1283,86 +1209,24 @@ AFR ШДК	Wideband AFR
 Вчера, {}	Yesterday, {}
   ·  {} # км/ч	  ·  {} # km/h
 до	to
-  ·  торможение	  ·  braking
-  ·  на ходу	  ·  rolling
  · # м	 · # m
 Разгон	Acceleration
-Серии	Series
-Спул	Spool
-Диностенд	Dyno
 Круги	Laps
-На ходу, газ в полу: замер идёт, пока не отпустите газ	Rolling, throttle floored: measuring until you lift off
-Едем! Замер закончится, когда отпустите газ	Go! The run ends when you lift off
-Готов: трогайтесь, время пойдёт с первого движения	Ready: pull away, time runs from the first movement
-Остановитесь полностью, чтобы замерить разгон с места. На ходу замер начинается сам, когда газ в полу	Stop fully to measure from standstill. Rolling, the run starts by itself when the throttle is floored
 # км/ч	# km/h
   ·  # км/ч	  ·  # km/h
-Отрезки	Segments
-Метка	Tag
-Скорость — GPS, если он даёт # замера в секунду и чаще, иначе ЭБУ с поправкой по GPS; моменты пересечения интерполируются по времени замеров. {}	Speed: GPS if it gives # samples a second or more, otherwise ECU with GPS correction; crossings are interpolated in time. {}
-Замер на графике: {}.	Run on the chart: {}.
-С GPS от 10 Гц или быстрым опросом ЭБУ точность около ±0,1 с, иначе около ±0,3 с.	With GPS from 10 Hz or fast ECU polling accuracy is about ±0.1 s, otherwise about ±0.3 s.
 Траектория	Path
 график	chart
 карта	map
 по времени	by time
 по скорости	by speed
-Здесь будет путь разгона по GPS	The GPS path of the run will be here
-У этого замера нет записи GPS	This run has no GPS record
-Идёт замер: график появится, когда он закончится	Measuring: the chart appears when it ends
-Замеров ещё нет	No runs yet
-У этого замера нет записи для графика	This run has no record for a chart
-{} с поправкой на погоду (SAE): {}	{} weather-corrected (SAE): {}
-Графики и карта	Charts and map
 Поделиться	Share
 Удалить	Delete
-Удалить замер?	Delete the run?
-Замер вместе с записью для графиков уйдёт из списка. Вернуть его будет нельзя.	The run and its chart record will leave the list. It can't be brought back.
-Лучшие и последние	Best and recent
-Очистить список	Clear the list
-Удалить все замеры?	Delete all runs?
-Из списка уйдут все замеры ({}) вместе с записями для графиков. Вернуть их будет нельзя. Заезды диностенда останутся.	All runs ({}) and their chart records will leave the list. They can't be brought back. Dyno runs stay.
-Удалить все	Delete all
-% от пика	% of peak
-Идёт заезд: держите газ в полу до отсечки	Run in progress: hold the throttle floored to the limiter
-Заезд не засчитан: слишком короткий или мало замеров. Повторите или выберите заезд в списке	Run not counted: too short or too few samples. Repeat or choose a run from the list
-Нет замера: на ровной дороге на 3-й передаче от ~2000 об/мин нажмите газ в пол до отсечки	No run: on a level road in 3rd gear from ~2000 rpm floor the throttle to the limiter
-Другая передача: обороты на км/ч отличаются больше чем на 8 %, сравнение условное	Different gear: rpm per km/h differs by over 8 %, the comparison is rough
-Здесь будут кривые мощности и момента	Power and torque curves will be here
-мощность{}   	power{}   
-, л.с.	, hp
-момент{}   	torque{}   
 , Н·м	, Nm
-пунктир: {}   	dashed: {}   
-# замеров в секунду	# samples a second
-уклон # % учтён	grade # % included
-уклон меньше 3 % или не измерен, дорога считается ровной	grade under 3 % or not measured, the road counts as level
 # кПа	# kPa
-ОЖ {}°	coolant {}°
-Заезды	Runs
-Заездов ещё нет. Хранятся последние 100, у каждого свой файл замеров	No runs yet. The last 100 are kept, each with its own sample file
-Масса машины с водителем, кг	Car weight with driver, kg
-Мощность = (масса × ускорение + сопротивление воздуха + качения + уклон) × скорость. Ускорение по оборотам, скорость ЭБУ задаёт только передаточное число заезда; уклон по высоте GPS, если он от 3 %. Это оценка: на точность влияют ветер, масса и шины, поэтому сравнивайте свои заезды между собой на одной передаче, в похожих условиях. Пока открыт этот экран и газ в полу, ЭБУ опрашивается чаще, а предупреждения проверяются реже: остальные значения приходят только раз в несколько секунд. В заезд идут только разгоны при открытом экране. Через ELM327 замеры идут слишком редко для диностенда.	Power = (mass × acceleration + air drag + rolling + grade) × speed. Acceleration is by rpm, ECU speed only sets the run's gear ratio; grade by GPS altitude if it is 3 % or more. This is an estimate: wind, mass and tyres affect accuracy, so compare your own runs with each other in one gear, in similar conditions. While this screen is open and the throttle floored, the ECU is polled more often and warnings are checked less often: other values come only once in a few seconds. Only accelerations with the screen open go into a run. Through an ELM327 samples are too rare for a dyno.
-Встаньте на линии старта/финиша и нажмите кнопку. Круг засчитывается, когда машина проезжает в 25 м от этой точки после отъезда дальше 60 м.	Stand on the start/finish line and press the button. A lap counts when the car passes within 25 m of this point after going farther than 60 m.
 // ui/PerfScreen.kt ui/LogViewer.kt ui/CarSetup.kt ui/ExtraCards.kt ui/DtcScreen.kt ui/ClusterNav.kt ui/DriveScreen.kt ui/BatteryScreen.kt
-Линия старта задана. Каждое прохождение рядом с ней — новый круг.	Start line set. Each pass near it is a new lap.
-последний {}	last {}
-лучший {}	best {}
-Старт/финиш здесь	Start/finish here
-Сбросить круги	Reset laps
-Задайте старт/финиш: здесь появится трасса	Set start/finish: the track appears here
-текущий круг   	current lap   
-к линии старта   	to the start line   
 круг {}	lap {}
- (лучший)	 (best)
-Графики и карта круга	Lap charts and map
-Лога этого круга нет	No log of this lap
-Круг {}	Lap {}
-В этом устройстве нет акселерометра: перегрузки считаются по скорости ЭБУ и повороту по GPS (на SH и новее — по датчику VDC, если блок его отдаёт), крена нет, уклон — по высоте GPS.	This device has no accelerometer: G-forces are calculated by ECU speed and GPS turn (on SH and newer by the VDC sensor, if the unit gives it), no roll, grade by GPS altitude.
-Датчик наклона есть. Поставьте машину на ровное место и нажмите «Обнулить»: так приложение узнает, как стоит магнитола.	A tilt sensor exists. Put the car on level ground and press “Zero”: this tells the app how the head unit sits.
 Датчик откалиброван. Если переставили магнитолу или телефон — обнулите снова на ровном месте.	Sensor calibrated. If you moved the head unit or phone, zero it again on level ground.
 Обнулить (машина стоит ровно)	Zero (car on level ground)
-Сбросить максимумы	Reset peaks
 Ом	Ω
 Напряжение покоя	Rest voltage
 Покой	Rest
@@ -1394,7 +1258,6 @@ AFR ШДК	Wideband AFR
 Не удалось удалить	Couldn't delete
 нет доступа	no access
 разрешите доступ к памяти и нажмите ещё раз	allow storage access and press again
-Сохранено: Загрузки/CarPulse/{}	Saved: Downloads/CarPulse/{}
 {} · {} строк · {}	{} · {} rows · {}
 не удалось прочитать: {}	couldn't read: {}
 читаю…	reading…
@@ -1406,8 +1269,6 @@ AFR ШДК	Wideband AFR
 Параметры	Parameters
 на графике {} из #	on chart {} of #
 Нажмите, чтобы показать или убрать. Сразу видно до четырёх графиков; пятый заменит первый.	Tap to show or hide. Up to four charts show at once; a fifth replaces the first.
-показано {} из {}  ·  ведите пальцем	showing {} of {}  ·  drag with a finger
-ведите пальцем по графику	drag a finger along the chart
 Выберите параметры слева.	Choose parameters on the left.
 Все #	All #
 ещё ниже	more below
@@ -1416,7 +1277,6 @@ AFR ШДК	Wideband AFR
 KKL-кабель	KKL cable
 Приложение само найдёт адаптер: USB (KKL, OpenPort 1.3/2.0, ELM327), Wi-Fi ELM327, к сети которого подключена магнитола, или сопряжённый Bluetooth-адаптер. Если ЭБУ не отвечает по протоколу Subaru (SSM), ELM327 и OpenPort 2.0 переходят на стандартный OBD-II: основные параметры и ошибки.	The app finds the adapter itself: USB (KKL, OpenPort 1.3/2.0, ELM327), a Wi-Fi ELM327 whose network the head unit is on, or a paired Bluetooth adapter. If the ECU doesn't answer the Subaru protocol (SSM), ELM327 and OpenPort 2.0 switch to standard OBD-II: main parameters and codes.
 Tactrix OpenPort 2.0 или китайский клон. Умеет K-Line и CAN, а без SSM — стандартный OBD-II по CAN.	Tactrix OpenPort 2.0 or a Chinese clone. Does K-Line and CAN, and without SSM standard OBD-II over CAN.
-Экспериментально. USB-CAN адаптер CANable (прошивка slcan, как для RealDash) на шине для дашбордов спортивного ЭБУ: Link G4+/G4X с потоком Dash2Pro или Generic Dash распознаётся сам, остальное добавляется своими значениями. Ничего не запрашивает, только слушает. Коды ошибок Subaru, IAM и проверки по заводским таблицам при этом недоступны.	Experimental. USB-CAN adapter CANable (slcan firmware, as for RealDash) on a sports ECU's dashboard bus: Link G4+/G4X with a Dash2Pro or Generic Dash stream is recognised by itself, the rest is added by your own values. Requests nothing, only listens. Subaru trouble codes, IAM and checks by factory tables are unavailable then.
 ELM327 с USB-шнуром. SSM по CAN (SH 2009+); K-Line только у оригинальных ELM327 v1.4+. Если SSM не отвечает — стандартный OBD-II.	ELM327 with a USB cord. SSM over CAN (SH 2009+); K-Line only on genuine ELM327 v1.4+. If SSM doesn't answer: standard OBD-II.
 Bluetooth-свисток ELM327. SSM по CAN (SH 2009+); K-Line только у оригинальных ELM327 v1.4+, многие клоны не умеют. Если SSM не отвечает — стандартный OBD-II. Данные обновляются примерно раз в секунду.	Bluetooth ELM327 dongle. SSM over CAN (SH 2009+); K-Line only on genuine ELM327 v1.4+, many clones can't. If SSM doesn't answer: standard OBD-II. Data updates about once a second.
 Экспериментально. Бортовой компьютер Multitronics MPC-800 с Bluetooth: он сам читает машину по своему протоколу, приложение берёт у него скорость, обороты, температуры, напряжение, расход и остальное, что он отдаёт (около 5 раз в секунду). Коды ошибок, IAM и проверки по заводским таблицам при этом недоступны. Его собственное приложение в это время должно быть отключено: Bluetooth-связь у коробки одна. В «Авто» коробка узнаётся сама, если сопряжённое устройство не ответило как ELM327.	Experimental. Multitronics MPC-800 trip computer with Bluetooth: it reads the car by its own protocol, the app takes speed, rpm, temperatures, voltage, consumption and whatever else it gives (about 5 times a second). Trouble codes, IAM and checks by factory tables are unavailable then. Its own app must be off during this: the box has one Bluetooth link. In “Auto” the box is recognised by itself if the paired device didn't answer as an ELM327.
@@ -1434,10 +1294,6 @@ Wi-Fi ELM327: подключите магнитолу к сети адаптер
 Полный привод АКПП (для оценки перед:зад)	Automatic AWD (for the front:rear estimate)
 MP-T (перед, до 50:50)	MP-T (front, up to 50:50)
 MP-T: большинство 4EAT (Forester SG, Impreza). VTD: 5EAT турбо Legacy/Outback и др.	MP-T: most 4EAT (Forester SG, Impreza). VTD: 5EAT turbo Legacy/Outback etc.
-3D-модель на главном экране	3D model on Home
-Цвет кузова	Body colour
- · у этой модели нет белого и серебра — выберите другую 3D-модель	 · this model has no white and silver: choose another 3D model
-Модель {} ещё готовится, пока показывается SG5.	Model {} is still being prepared, SG5 shows for now.
 Масштаб интерфейса	Interface scale
 На телефоне «Авто» помещает весь экран магнитолы. Мелко: выберите больше, вырастут и шрифты. Размер шрифта Android тоже учитывается	On a phone “Auto” fits the whole head unit screen. Too small: choose more, fonts grow too. Android font size also counts
 Весь экран магнитолы всегда помещается сам. Здесь можно сделать всё крупнее или мельче	The whole head unit screen always fits by itself. Here you can make everything larger or smaller
@@ -1447,7 +1303,6 @@ MP-T: большинство 4EAT (Forester SG, Impreza). VTD: 5EAT турбо L
 На слабой реже движутся карта, дорога и графики, меньше полос у музыки и нет размытия на разгоне	On a weak one the map, road and charts move less often, the music has fewer bars and there is no blur during acceleration
 Сейчас: {} ({})	Now: {} ({})
 Цвет интерфейса	Interface colour
-Под подсветку приборов вашей машины, или любой свой. Кнопка с палитрой есть и в верхней строке	To match your car's cluster lighting, or any of your own. The palette button is also in the top bar
 Адаптер	Adapter
 Профиль логгера SSM	SSM logger profile
 Штатный	Stock
@@ -1464,13 +1319,9 @@ KKL-кабель работает только по K-Line.	A KKL cable works ov
 Что идёт по CAN	What is on CAN
 Параметров опрашивается	Parameters polled
 Журнал обмена (для тестов)	Exchange log (for tests)
-Последние минуты обмена с адаптером приложение помнит всегда: если что-то не работает, нажмите «Отправить журнал» (Telegram, почта…) или сохраните его в Загрузки. Переключатель дополнительно пишет всё в файл {}.	The app always remembers the last minutes of exchange with the adapter: if something doesn't work, press “Send log” (Telegram, mail…) or save it to Downloads. The switch also writes everything to the file {}.
 Готовлю журнал…	Preparing the log…
-Отправить не вышло, сохранено: 	Couldn't send, saved: 
 Не удалось	Failed
-Не удалось открыть окно отправки	Couldn't open the send window
 Не удалось подготовить журнал	Couldn't prepare the log
-Отправить журнал	Send log
 Сохранить в Загрузки	Save to Downloads
 Очистить журнал	Clear log
 Демо-данные	Demo data
@@ -1479,8 +1330,6 @@ KKL-кабель работает только по K-Line.	A KKL cable works ov
 Добро пожаловать	Welcome
 Модель, год и мотор приложение узнает само у блока двигателя. Выберите только коробку и адаптер, потом это можно поменять в Настройках → «Машина и адаптер».	The app learns the model, year and engine from the engine unit by itself. Choose only the transmission and adapter; this can be changed later in Settings → “Car and adapter”.
 Не знаете, какой у вас адаптер, — оставьте «Авто».	Don't know your adapter? Leave “Auto”.
-Диагональ экрана	Screen diagonal
-По ней подбирается размер текста и кнопок, чтобы всё читалось с места водителя	Sets the size of text and buttons so that everything reads from the driver's seat
 Не знаю	Don't know
 Разрешить Bluetooth	Allow Bluetooth
 На устройстве нет Bluetooth	The device has no Bluetooth
@@ -1493,23 +1342,16 @@ Bluetooth выключен	Bluetooth is off
 Спорт-дисплей	Sport display
 Приборка с картой	Cluster with map
 G-метр	G-meter
-Крен и уклон	Roll and grade
 Наддув: цель / факт	Boost: target / actual
 Пики поездки	Trip peaks
 Турбина и масло	Turbine and oil
-Давление в шинах	Tyre pressure
 Ближайшее ТО	Next service
 Датчик {}	Sensor {}
 макс: бок # · разгон # · тормоз #	max: side # · accel # · brake #
 бок {} g	side {} g
 разгон {} g	accel {} g
 тормоз {} g	brake {} g
-крен	roll
 тангаж	pitch
-уклон # %	grade # %
-% уклон	% grade
-Датчик есть: обнулите его в «Замеры» → «G-метр» на ровном месте	Sensor exists: zero it in “Measure” → “G-meter” on level ground
-Уклон по GPS. Крена нет: в магнитоле нет датчика наклона	Grade by GPS. No roll: the head unit has no tilt sensor
 ° обуч. УОЗ	° learned timing
 Обученный угол: падает, когда мотор ловит детонацию, после сброса ЭБУ обучается заново{}	Learned angle: falls when the engine catches knock, relearns after an ECU reset{}
  · коррекция сейчас #°	 · correction now #°
@@ -1525,12 +1367,6 @@ IAM нет в определениях этой прошивки: пришлит
 ОЖ	Coolant
 детонация	knock
 AFR под наддувом	AFR under boost
-# км/ч · # м	# km/h · # m
- · #–# # с	 · #–# # s
-с 0–100	s 0–100
-готов: трогайтесь	ready: pull away
-встаньте, чтобы засечь	stop to time it
- · лучший #	 · best #
 жар	heat
 подождите {} с перед выключением	wait {} s before switching off
 после остановки — ~{} с на холостых	after stopping ~{} s at idle
@@ -1538,11 +1374,7 @@ AFR под наддувом	AFR under boost
 масло {}	oil {}
  (оценка)	 (estimate)
  · не выше 3000 об/мин	 · no higher than 3000 rpm
-ищу датчики…	looking for sensors…
-включите в «Мониторинг» → «Шины»	turn on in “Monitoring” → “Tyres”
 Введите пробег и даты в «Мониторинг» → «ТО»	Enter distance and dates in “Monitoring” → “Service”
-просрочено {} км	overdue {} km
-через {} км	in {} km
 просрочено {} м·ч	overdue {} eng.h
 {} м·ч	{} eng.h
 {} дн. назад	{} days ago
@@ -1701,7 +1533,6 @@ MAF, г/с	MAF, g/s
 Привод др.	Thr. motor
 Выше нормы	Above normal
 Откат зажигания	Ignition retard
-Откатов: {} · макс #°	Retards: {} · max #°
 Откатов не было	No retards
 Откаты зажигания за поездку	Ignition retards this trip
 Это не отдельные стуки, а случаи, когда ЭБУ по сигналу датчика детонации убирал угол зажигания. Считаются откаты от {}° и глубже; случай длится, пока коррекция не вернётся к нулю.	These aren't single knocks but cases when the ECU pulled timing by the knock sensor signal. Retards from {}° and deeper count; a case lasts until the correction returns to zero.
@@ -1751,47 +1582,8 @@ MAF, г/с	MAF, g/s
 стояла # ч (мало для точного замера)	stood # h (too short for an accurate reading)
 стояла # ч	stood # h
 стояла # дн.	stood # days
-60 футов (18 м)	60 feet (18 m)
-201 м (1/8 мили)	201 m (1/8 mile)
-402 м (1/4 мили)	402 m (1/4 mile)
-Торможение 100–0 км/ч	Braking 100–0 km/h
-газ не в пол	throttle not floored
-педаль в полу, дроссель прикрыт (аварийный режим?)	pedal down, throttle closed (limp mode?)
-время шло, когда машина стояла	time ran while the car stood
-пропуски данных	data gaps
-уклон	grade
-слабый сигнал GPS	weak GPS signal
-Слишком мало замеров для графика	Too few samples for a chart
-Метка новых замеров	Tag for new runs
-Метка замера	Run tag
-Метка заезда	Dyno run tag
-По метке замеры собираются в серии для сравнения: топливо (95, 98, 100), присадка, доработка.	Tags group runs into series for comparing: fuel (95, 98, 100), additive, mod.
-Метка серии	Series tag
-Заметка: пассажиры, груз, шины	Note: passengers, load, tyres
-Новая серия для A/B-сравнения? Сбросьте ЭБУ (клемму АКБ на 10–15 минут), проедьте одинаково для прогрева, и только потом мерьте: иначе выученные коррекции и IAM смешают результаты.	A new series for A/B comparison? Reset the ECU (battery terminal for 10–15 minutes), drive the same way to warm up, and only then measure: otherwise learned corrections and IAM mix up the results.
-Отрезки замера	Run segments
-От 0 — с места, остальные — на ходу: замер начинается, когда газ в полу. Старые замеры пересчитаются по сохранённой записи.	From 0: from standstill, the others rolling: the run starts when the throttle is floored. Old runs are recalculated from the saved record.
-от, км/ч	from, km/h
-до, км/ч	to, km/h
-без метки	no tag
-С поправкой на погоду	Weather-corrected
-SAE J1349 по IAT и давлению, без учёта влажности; у турбо давление приблизительно	SAE J1349 by IAT and pressure, without humidity; on a turbo the pressure is approximate
-Учитывать замеры с пометками	Count runs with marks
-сейчас не учтено: {}	not counted now: {}
-газ не в пол, уклон, пропуски	throttle not floored, grade, gaps
-Замеров «{}» ещё нет	No “{}” runs yet
-Нажмите на серию, чтобы выбрать её как A или B	Tap a series to choose it as A or B
-# ± # с  ·  лучший #	# ± # s  ·  best #
-Выберите две серии слева: A — как было, B — что проверяете	Choose two series on the left: A as it was, B what you are checking
-Мало замеров: нужно хотя бы по 2 в каждой серии, лучше 3–5	Too few runs: at least 2 in each series, 3–5 is better
-{} на # с: больше погрешности (±# с)	{} by # s: more than the error (±# s)
 быстрее	faster
 медленнее	slower
-Разница # с — в пределах погрешности (±# с): разницы не видно, или нужно больше замеров	Difference # s is within the error (±# s): no visible difference, or more runs are needed
-{}: среднее # с, разброс ±# с (# шт.), #…#	{}: average # s, spread ±# s (# runs), #…#
-Погрешность — 95 % по t-критерию Уэлча: разница меньше неё может быть случайной.	Error is 95 % by Welch's t-test: a difference smaller than it may be chance.
-Как сравнивать	How to compare
-CANable: скорость шины	CANable: bus speed
 1 Мбит	1 Mbit
 {} кбит	{} kbit
 Та же, что у CAN-шины ЭБУ, к которой подключён адаптер (у Link в PCLink: ECU Controls, CAN Setup). Потоки Link Dash2Pro и Generic Dash приложение находит само; другие данные, например ЕГТ в своём потоке, добавляются в «Свои значения»	The same as the ECU's CAN bus the adapter is on (for Link in PCLink: ECU Controls, CAN Setup). The app finds Link Dash2Pro and Generic Dash streams by itself; other data, such as EGT in your own stream, is added in “Your values”
@@ -2004,9 +1796,6 @@ ID на шине	IDs on the bus
 Кадров нет: проверьте скорость, провода и зажигание. Подбор скорости на шаге 5	No frames: check the speed, the wires and the ignition. The speed search is at step 5
 Шина загружена сильно: на медленном USB или Bluetooth часть кадров может теряться	The bus is heavily loaded: over slow USB or Bluetooth some frames may be lost
 Открыть «Что идёт по CAN»	Open «What is on CAN»
-Поток Link {} найден на ID {} (0x{}). 	Link stream {} found on ID {} (0x{}). 
-{}Нажмите на строку, чтобы взять из неё своё значение. Где лежит нужное: меняйте его на машине (газ, прогрев) и смотрите, какие байты меняются	{}Tap a row to take your value from it. Where the one you need is: change it on the car (throttle, warm-up) and watch which bytes change
-Кадров нет. CANable подключён, адаптер в настройках CANable (или Авто), скорость шины верная, зажигание включено?	No frames. Is the CANable connected, adapter set to CANable (or Auto), the bus speed right, ignition on?
 # Гц	# Hz
 Значение из CAN по ID и байтам, как в настройках дашборда: например ЕГТ, которую добавили в свой поток Link, или датчик с отдельной CAN-платы. Появится на «Датчиках», в логе и в выборе виджетов; с ролью (ЕГТ, давление масла или топлива, воздух до и после интеркулера…) работает как такой же датчик на SensorBox: предупреждения, анализ, расчётные значения	A value from CAN by ID and bytes, as in dashboard setups: for example EGT added to your Link stream or a sensor on a separate CAN board. Shows on “Sensors”, in the log and in the widget picker; with a role (EGT, oil or fuel pressure, air before and after the intercooler…) it works like the same sensor on the SensorBox: warnings, analysis, calculated values
 Пока ничего не добавлено.	Nothing added yet.
@@ -2045,54 +1834,11 @@ ID в шестнадцатеричном виде: 3E8 для 1000 (у Link ID �
 Сейчас: кадр {} → x = {} → {}	Now: frame {} → x = {} → {}
 формула не считается	the formula doesn't calculate
 Пример: ЕГТ в своём потоке Link на ID 1004 (3EC), байты 0–1, старший первым, формула x (если в PCLink множитель 1). В компаунд-потоке (как Generic Dash) у каждого кадра свой номер в байте 0: впишите его в «Кадр»	Example: EGT in your Link stream on ID 1004 (3EC), bytes 0–1, high first, formula x (if the multiplier in PCLink is 1). In a compound stream (like Generic Dash) each frame has its number in byte 0: enter it in “Frame”
-Голосовое управление	Voice control
-Голосовой ассистент	Voice assistant
-Офлайн, слушает своё имя. Модель ~45 МБ скачается один раз	Offline, listens for its name. The ~40 MB model downloads once
-Имя ассистента (на что он откликается)	Assistant name (what it answers to)
-Сохранить имя	Save name
-Чувствительность микрофона	Microphone sensitivity
-Чувствительный режим микрофона	Sensitive microphone mode
-Экономить процессор при прослушивании	Save CPU while listening
-Тишина не идёт в распознавание. Если ассистент перестал слышать имя, выключите.	Silence doesn't go to recognition. If the assistant stopped hearing its name, turn this off.
-Статус: {}	Status: {}
 слушаю	listening
-Услышано: {}	Heard: {}
-Проверить команду без голоса	Test a command without voice
-Сказать	Say
-Как будто сказали «{}, …»: шар покажет фразу, ассистент ответит и выполнит	As if you said “{}, …”: the orb shows the phrase, the assistant answers and acts
-Команды	Commands
-«{}» … пауза … «навигатор»	“{}” … pause … “navigator”
-можно и раздельно: после имени есть 6 секунд	can be separate too: there are 6 seconds after the name
-«Алиса» в Яндекс Навигаторе отвечает на «Слушай, Алиса», когда навигатор на экране (в т.ч. в разделённом режиме).	A navigator's own assistant answers to its own name when the navigator is on screen (including split mode), such as Alice in Yandex Navigator.
-Свои команды	Your commands
-Своя фраза и что сделать: любые команды из списка ниже, несколько через точку с запятой. Приложение называйте в самой команде: на ютубе, в яндекс музыке, в спотифай, в вк, в 2гис. Звёздочка ловит любые слова: покажи клип * → включи на ютубе * клип	Your phrase and what to do: any commands from the list below, several separated by a semicolon. Name the app in the command itself: on youtube, in yandex music, on spotify, in vk music, in 2gis. An asterisk catches any words: show clip * → play * clip on youtube
 Проверить	Check
-Удалить команду?	Delete the command?
-Команда «{}, {}» перестанет работать.	Command “{}, {}” will stop working.
-Шаблоны	Templates
-Когда скажу	When I say
-Обычные русские слова: редкие названия распознаватель может не знать, проверьте по строке Услышано слева	Plain English words: the recognizer may not know rare names, check by the Heard line on the left
 Сделать	Do
-Добавить в «Сделать»	Add to “Do”
-Все команды ({})…	All commands ({})…
-✗ {} → не понимаю, переформулируйте как в списке команд	✗ {} → not understood, rephrase as in the command list
-В «Сделать» есть *, а во фразе нет: подставить будет нечего	“Do” has * but the phrase doesn't: nothing to substitute
-Все команды	All commands
-Поиск: заправка, ютуб, громкость…	Search: gas station, youtube, volume…
 Ничего не нашлось	Nothing found
 Управление плеерами: {}	Player control: {}
-Для «перемешай», «повтор», «что играет» в Яндекс Музыке, VK, Spotify нужен доступ к уведомлениям (приложение их не читает, только видит, какой плеер играет).	“Shuffle”, “repeat”, “what's playing” in Yandex Music, VK, Spotify need notification access (the app doesn't read them, only sees which player is playing).
-Голос Android	Android voice
-Прослушать	Listen
-Голосовые предупреждения включены. Турбина горячая, подождите 30 секунд до выключения	Voice warnings are on. The turbine is hot, wait 30 seconds before switching off
-Качество:	Quality:
-Обычное · 20 МБ	Normal · 20 MB
-Высокое · 64 МБ	High · 64 MB
-Высокое: чище звук, без шипения сжатой модели, на ARM обычно и быстрее; скачивается дольше.	High: cleaner sound, no hiss of the compressed model, usually faster on ARM too; takes longer to download.
-Женский	Female
-Мужской	Male
-Новая модель, звучит естественнее. ~123 МБ один раз на все десять голосов, процессор нагружает как обычная Ирина.	A new model, sounds more natural. ~123 MB once for all ten voices, loads the CPU like the normal Irina.
-Синтез речи самой магнитолы (Google, RHVoice и т. п.), если в нём есть русский голос. Ничего не скачивается.	The head unit's own speech synthesis (Google, RHVoice etc.), if it has a Russian voice. Nothing downloads.
 Радио	Radio
 Приложения	Apps
 Играет {}	Playing {}
@@ -2199,7 +1945,6 @@ EL-подсветка	EL backlight
 Жёлтый карбон	Yellow carbon
 Синее пламя	Blue flame
 Зелёная плата	Green board
-Рыжий кот	Ginger cat
 Рокпорт	Rockport
 Экраны	Screens
 ещё не подключали: настройки подхватит первый новый экран	not connected yet: the first new screen picks up the settings
@@ -2261,15 +2006,12 @@ EL-подсветка	EL backlight
 Приборы и карта	Gauges and map
 Динамика и замеры	Dynamics and runs
 Защита мотора	Engine protection
-Шины и ТО	Tyres and service
 Выходы: кнопки и регуляторы	Outputs: buttons and controls
 Свои датчики (Датчик 1–6)	Your sensors (Sensor 1–6)
 Действия: {}	Actions: {}
 Поверх других	Over others
 Место	Place
 Ширина	Width
-Размер машины	Car size
-Вид прибора	Gauge look
 Вид карты	Map look
 Что показывает	What it shows
 Настроить вид	Set up the look
@@ -2462,14 +2204,7 @@ ATF от 100°, 110° и 120°, странный датчик, проскаль�
 разряд на стоянке, слабый пуск, не заряжает ниже 12,6 В, перезаряд выше 15 В, магнитола не выключилась. 12,5–13 В на ходу у Subaru 2001–2008 норма	discharge when parked, weak start, not charging below 12.6 V, overcharge above 15 V, head unit didn't switch off. 12.5–13 V on the move is normal on a 2001–2008 Subaru
 давление топлива к коллектору (около 3 бар) и его пульсации, масло на 3500 горячим, эффективность интеркулера, горячий впуск на полном газу	fuel pressure to manifold (about 3 bar) and its pulsing, hot oil at 3500, intercooler efficiency, hot intake at full throttle
 после долгой стоянки ОЖ и воздух показывают по-разному, нереальное атмосферное давление	after long parking coolant and air read differently, unreal atmospheric pressure
-ТО и шины	Service and tyres
-сроки по пробегу, времени, моточасам; давление в шинах	due by distance, time, engine hours; tyre pressure
-Встроенный русский голос ({})	Built-in Russian voice ({})
-{} МБ, один раз	{} MB, once
-голос магнитолы	head unit voice
 Введите пробег с приборки один раз — дальше приложение прибавляет пройденное по поездкам.	Enter the distance from the cluster once: then the app adds what is driven in trips.
-Сейчас ≈ {} км (введённый пробег + поездки)	Now ≈ {} km (distance entered + trips)
-Пробег по одометру, км	Odometer, km
 Сохранить пробег	Save distance
 Моточасы	Engine hours
 Приложение считает их само, пока работает двигатель. Если знаете точнее (с прошлого ТО), поправьте.	The app counts them itself while the engine runs. If you know better (since the last service), correct it.
@@ -2484,12 +2219,9 @@ ATF от 100°, 110° и 120°, странный датчик, проскаль�
 Охлаждение и тормоза	Cooling and brakes
 Салон	Cabin
 Свои пункты	Your items
-каждые {} км	every {} km
 {} мес.	{} mo.
    ·   было {}	   ·   was {}
- на {} км	 at {} km
 нажмите, чтобы указать, когда делали, или «Сделано», если сегодня	tap to enter when it was done, or “Done” if today
-−{} км	−{} km
 −{} дн.	−{} days
 −{} м·ч	−{} eng.h
 просрочено: 	overdue: 
@@ -2501,56 +2233,18 @@ ATF от 100°, 110° и 120°, странный датчик, проскаль�
 моточасов	engine hours
 Моточасы можно оставить пустыми — тогда только по пробегу и времени.	Engine hours can stay empty: then only by distance and time.
 Когда делали в последний раз	Last done
-пробег, км	distance, km
 моточасы	engine hours
 дата и время (дд.мм.гггг чч:мм)	date and time (dd.mm.yyyy hh:mm)
 Подставлены сегодня и сейчас — поменяйте, если делали раньше. Пустая дата — «не отмечено».	Today and now are filled in: change them if it was done earlier. Empty date: “not marked”.
 Следить за этим пунктом	Watch this item
 Выключенный пункт не напоминает о себе	A disabled item doesn't remind
 Свой пункт	Your item
-Слушать Bluetooth-датчики	Listen to Bluetooth sensors
-Недорогие BLE-датчики на ниппель или внутрь колеса (видны как TPMS1…TPMS4)	Inexpensive BLE sensors on the valve or inside the wheel (seen as TPMS1…TPMS4)
-Предупреждать ниже, бар	Warn below, bar
-Датчик 1 — переднее левое, 2 — переднее правое, 3 — заднее левое, 4 — заднее правое. Если перепутали — нажмите на одно колесо, потом на другое: датчики поменяются местами. Предупреждение придёт и при медленной утечке (минус 0,15 бар за 5–10 минут). Неизвестные датчики с «TPMS» в имени пишутся в журнал обмена — пришлите его, добавлю поддержку.	Sensor 1: front left, 2: front right, 3: rear left, 4: rear right. If mixed up, tap one wheel, then another: the sensors swap. A warning also comes on a slow leak (minus 0.15 bar in 5–10 minutes). Unknown sensors with “TPMS” in the name are written to the exchange log: send it and support can be added.
 Колёса	Wheels
-#° · батарея #%	#° · battery #%
-{} · {} мин назад	{} · {} min ago
 Предупреждений не было	No warnings
-Новые замеры: {}	New runs: {}
-Сменить метку	Change tag
-• Перед новой серией сбросьте ЭБУ (клемма АКБ на 10–15 минут) и прогрейте одинаково: иначе коррекции и IAM смешают результаты.\n• Один и тот же участок, в обе стороны (ветер и уклон), чередуйте A и B.\n• Хотя бы 3–5 замеров в серии; одинаковые бак, пассажиры, давление в шинах.\n• Замеры с пометками (газ не в пол, уклон больше 1 %, пропуски) в сравнение не идут.\n• Поправка на погоду пересчитывает время к 25 °C и 99 кПа по IAT и давлению из ЭБУ; у турбомотора с регулировкой наддува она завышена — сравнивайте в похожую погоду.	• Before a new series reset the ECU (battery terminal for 10–15 minutes) and warm up the same way: otherwise trims and IAM mix up the results.\n• The same stretch, in both directions (wind and grade), alternate A and B.\n• At least 3–5 runs in a series; same tank, passengers, tyre pressure.\n• Runs with marks (throttle not floored, grade over 1 %, gaps) stay out of the comparison.\n• The weather correction recalculates time to 25 °C and 99 kPa by IAT and pressure from the ECU; on a boost-controlled turbo engine it is overstated: compare in similar weather.
-Держите газ в полу до ~4500 об/мин	Hold the throttle floored to ~4500 rpm
-Ровная дорога, 4-я передача, 1500–2000 об/мин — и газ в пол до ~4500	Level road, 4th gear, 1500–2000 rpm, and floor it to ~4500
-Раз в месяц один и тот же тест: на 4-й передаче с 1500–2000 об/мин газ в пол. Приложение запишет, на каких оборотах пришли 0 и 1 бар.	Once a month the same test: in 4th gear from 1500–2000 rpm, floor it. The app records at what rpm 0 and 1 bar arrive.
-Последний: # бар на {} об/мин	Last: # bar at {} rpm
-# бар на {} · пик # бар	# bar at {} · peak # bar
- · цель {} бар на {}	 · target {} bar at {}
-Отменить тест	Cancel test
-Начать тест	Start test
-Наддув по оборотам	Boost by rpm
-Спул сместился вверх на {} об/мин: проверьте впуск на утечки (тест дымом), вестгейт и соленоид наддува	Spool moved up by {} rpm: check the intake for leaks (smoke test), wastegate and boost solenoid
-Спул стабилен: # об/мин к первым тестам	Spool is stable: # rpm to the first tests
-Здесь будет кривая наддува по оборотам	The boost by rpm curve will be here
-— этот тест   	— this test   
-— первый на той же передаче	— first in the same gear
-История спула	Spool history
-Тестов ещё нет	No tests yet
-  ·  # об/км/ч	  ·  # rpm/km/h
-# бар {}  ·  # бар {}	# bar {}  ·  # bar {}
-Удалить тест спула?	Delete the spool test?
-Тест от {} вместе с кривой наддува. Вернуть его будет нельзя.	The test of {} with its boost curve. It can't be brought back.
   ·  {}-я	  ·  gear {}
-# л.с.  ·  # Н·м	# hp  ·  # Nm
-Удалить заезд на диностенде?	Delete the dyno run?
-Заезд от {} уйдёт вместе с кривой. Вернуть его будет нельзя.	The run of {} leaves with its curve. It can't be brought back.
-пик # g	peak # g
-# футов # с	# feet # s
-{} с roll-out # фут # с	{} s roll-out # ft # s
-переключения {} с	shifts {} s
 Давление	Pressure
 Колёса п/з	Wheels f/r
 Температура ATF, °C	ATF temperature, °C
-Блокировка и полный привод, %	Lock-up and AWD, %
 линия	line
 Обороты турбины, об/мин	Turbine rpm
 турбина	turbine
@@ -2565,7 +2259,6 @@ FWD: вставлен предохранитель, задний мост отк
 передние буксуют	fronts slipping
 Тахометр	Tachometer
 Спидометр	Speedometer
-3D-машина	3D car
 Мини-карта	Mini-map
 Настроить главный экран	Set up Home
 нет ШДК	no wideband
@@ -2590,7 +2283,6 @@ FWD: вставлен предохранитель, задний мост отк
 Напряжение бортсети. На работающем моторе 13,5–14,5 В. Ниже 13 генератор не заряжает, выше 15 перезаряд.	Vehicle voltage. With the engine running 13.5–14.5 V. Below 13 the alternator isn't charging, above 15 overcharge.
 Распредвал (AVCS)	Camshaft (AVCS)
 Насколько муфта AVCS повернула впускной распредвал. На холостых около нуля, в нагрузке до 20–35°.	How far the AVCS clutch turned the intake camshaft. About zero at idle, up to 20–35° under load.
-Температура масла. У большинства EJ своего датчика нет, это оценка по ОЖ, времени и нагрузке: прогретое масло обычно на 10–20° горячее антифриза, под нагрузкой больше, но точность у оценки условная. Пока антифриз ниже 80°, не крутите выше 3000–3500 оборотов. Лампа давления масла загорается почти при нуле (0,15 бар, а норма на горячих холостых от 1 бара): если загорелась, глушите сразу. Уровень щупом проверяйте хотя бы раз в пару заправок.	Oil temperature. Most EJs have no sensor of their own, this is an estimate by coolant, time and load: warm oil is usually 10–20° hotter than coolant, more under load, but the estimate's accuracy is rough. While coolant is below 80°, don't rev above 3000–3500 rpm. The oil pressure lamp comes on near zero (0.15 bar, while normal at hot idle is from 1 bar): if it comes on, stop the engine at once. Check the level by the dipstick at least every couple of refills.
 Коленвал	Crankshaft
 Обороты и нагрузка (воздух за оборот, г/об). Прогретые холостые EJ около 650–800 об/мин.	Rpm and load (air per revolution, g/rev). Warm idle of an EJ is about 650–800 rpm.
 ждать {} с	wait {} s
@@ -2611,7 +2303,6 @@ FWD: вставлен предохранитель, задний мост отк
 Ретро FM	Ретро FM
 Авторадио	Авторадио
 Радио Рекорд	Радио Рекорд
-Интернет	Internet
 Радио магнитолы не ответило	The head unit's radio didn't answer
  МГц	 MHz
  кГц	 kHz
@@ -2634,15 +2325,8 @@ FWD: вставлен предохранитель, задний мост отк
 Станции и логотипы: открытый каталог radio-browser.info. Выбор запоминается для этой частоты.	Stations and logos: the open catalogue radio-browser.info. The choice is remembered for this frequency.
 Название станции	Station name
 Очистить	Clear
-Интернет-радио	Internet radio
-Выберите станцию в списке	Choose a station in the list
-Интернет-радио · в эфире	Internet radio · on air
 Станции	Stations
-Популярные	Popular
 Загружаю…	Loading…
-Нажмите ★ у станции, и она будет здесь	Tap ★ on a station and it will be here
-Ничего не нашлось. Нужен интернет.	Nothing found. Internet needed.
-Бесплатные станции из открытого каталога radio-browser.info. Нужен интернет (мобильный или раздача с телефона).	Free stations from the open catalogue radio-browser.info. Internet needed (mobile or phone hotspot).
 Карбон	Carbon
 Пламя	Flame
 Искры	Sparks
@@ -2707,7 +2391,6 @@ Float занимает 4 байта	Float takes 4 bytes
 Адаптер сейчас свободен для другой программы. Закройте её (BTSSM и т. п.) и подключитесь снова.	The adapter is free now for another program. Close it (BTSSM etc.) and connect again.
 Подключено: {}. 	Connected: {}. 
 {}\n\nНужен адаптер для BTSSM или другой программы диагностики? Отпустите его: приложение перестанет опрашивать ЭБУ и освободит кабель или Bluetooth, пока вы не нажмёте «Подключиться» (или до следующего запуска приложения). Это же есть в уведомлении.	{}\n\nNeed the adapter for BTSSM or another diagnostic program? Release it: the app stops polling the ECU and frees the cable or Bluetooth until you press “Connect” (or until the next app start). The same is in the notification.
-разница #	diff #
 #к	#k
 // ui/Components.kt ui/EcuDefsUi.kt ui/SensorsScreen.kt ui/Gauges.kt ui/SoundDialog.kt ui/SportDisplay.kt ui/ShortcutSettings.kt ui/LearningTab.kt ui/SportEditor.kt ui/Overlays.kt ui/PresetLayouts.kt ui/CompactScreen.kt ui/LogUploadUi.kt ui/MiniMap.kt ui/BottomStatusBar.kt ui/BrandLogo.kt ui/ObdbUi.kt ui/WidebandUi.kt ui/ContactUi.kt ui/CarPaint.kt ui/PerfExport.kt ui/CarHeader.kt ui/Info.kt ui/OtherCar.kt ui/Exit.kt ui/ThemePicker.kt ui/EcuCapsUi.kt ui/MyScreen.kt ui/CarTokens.kt ui/AppsScreen.kt ui/CarViewer.kt ui/I18nText.kt ui/VoiceOrb.kt
 Подключиться	Connect
@@ -2757,17 +2440,10 @@ ROM {}: доступно {} (база RomRaider). Отметьте, что см�
 ЭБУ не отдаёт этот параметр	The ECU doesn't give this parameter
 Определения параметров: RomRaider (romraider.com), версия 370.	Parameter definitions: RomRaider (romraider.com), version 370.
 Неон	Neon
-Кислота	Acid
-Белая классика	White classic
 Ретро	Retro
 Минимал	Minimal
 Ночной LCD	Night LCD
 Погоня	Pursuit
-Хром	Chrome
-Бриллиант	Diamond
-Ультрафиолет	Ultraviolet
-Аква	Aqua
-Кобальт	Cobalt
 Дизайн тахометра	Tachometer design
 Дизайн спидометра	Speedometer design
 Цифра в центре	Centre digit
@@ -2815,10 +2491,8 @@ ROM {}: доступно {} (база RomRaider). Отметьте, что см�
 Убрать кнопку «{}»?	Remove button “{}”?
 Кнопка уйдёт из боковой панели и компактного режима. Добавить её можно заново.	The button leaves the side bar and compact mode. It can be added again.
 + Добавить кнопку	+ Add button
-Выберите кнопку слева или добавьте новую	Choose a button on the left or add a new one
 Приложение	App
 Название кнопки	Button name
-Голосовая фраза (необязательно)	Voice phrase (optional)
 Открывать рядом с приборами	Open beside the gauges
 «Рядом» без root: {}	“Beside” without root: {}
 Служба специальных возможностей «SubiDash Light: разделение экрана» только включает и выключает разделение экрана. Приборы встают в одну половину, приложение — в другую.	The “SubiDash Light: split screen” accessibility service only turns split screen on and off. The gauges go in one half, the app in the other.
@@ -2865,7 +2539,6 @@ RPM \ нагрузка г/об	RPM \ load g/rev
 Приложение копит «жар» турбины по наддуву и оборотам за поездку и считает, сколько ему остывать на холостых. Полоса — сколько тепла осталось.	The app builds up turbine “heat” by boost and rpm during the trip and calculates how long it needs to cool at idle. The bar is how much heat is left.
 Если заглушить горячую турбину, масло в её подшипнике закипает и коксуется — главная причина износа турбин. После спокойной езды хватает 20–30 с, после трассы или активной езды — 1–2 минуты. Выключить подсказку: Настройки → «Функции» → «Турботаймер».	If you stop a hot turbine, the oil in its bearing boils and cokes: the main cause of turbo wear. After calm driving 20–30 s are enough, after the highway or spirited driving 1–2 minutes. Turn off the hint: Settings → “Features” → “Turbo timer”.
 Мотор ещё не прогрелся: двигатель лучше не нагружать.	The engine isn't warm yet: better not load it.
-По температуре антифриза из ЭБУ: любой EJ заканчивает прогревное обогащение смеси на 80°. Подсказка пропадает, когда антифриз дойдёт до 80°.	By coolant temperature from the ECU: any EJ ends warm-up enrichment at 80°. The hint goes away when coolant reaches 80°.
 Холодное масло густое и хуже смазывает: до прогрева держите обороты ниже 3000 и не давите в пол.	Cold oil is thick and lubricates worse: until warm, stay below 3000 rpm and don't floor it.
 Приборка	Cluster
 Тахометр и спидометр по краям, температуры и передача между ними, внизу расход и запас хода	Tachometer and speedometer at the edges, temperatures and gear between them, consumption and range below
@@ -2884,11 +2557,8 @@ ID устройства	Device ID
 Скопировано	Copied
 Отправлять журнал разработчику	Send the log to the developer
 Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще раза в час и 5 раз в сутки. Номер машины (VIN), адреса адаптера и датчиков, название машины, место, голос и названия треков из него убираются.	If the ECU link is lost with the engine running, the log goes by itself: no more than once an hour and 5 times a day. The car number (VIN), adapter and sensor addresses, car name, place, voice and track names are removed from it.
-адрес приёма пока не задан	receiving address not set yet
 Назовите этот ID разработчику, и он найдёт ваши журналы. Нажмите на него, чтобы скопировать.	Tell this ID to the developer and he will find your logs. Tap it to copy.
 Показать и отправить разработчику	Show and send to the developer
-Отправка пока не включена: адрес приёма не получен (нет сети или разработчик его ещё не открыл).	Sending isn't on yet: no receiving address (no network or the developer hasn't opened it yet).
-Ищу адрес приёма…	Looking for the receiving address…
 Вот что уйдёт	This is what goes
 Это точный текст, другого не отправляется. ID: {}	This is the exact text, nothing else is sent. ID: {}
 Отправить	Send
@@ -2914,14 +2584,11 @@ ID устройства	Device ID
 Панель заполнена: уберите что-нибудь, чтобы добавить другое	The bar is full: remove something to add another
 Авто по машине	Auto by car
 Без логотипа	No logo
-Неоновый маршрут	Neon route
 Авто: Subaru или логотип марки	Auto: Subaru or the make's logo
-Логотип машины	Car logo
 Только название	Name only
 Логотип в шапке	Logo in the header
 «Авто»: Subaru или логотип марки по VIN. Нет логотипа марки — её название крупными буквами	“Auto”: Subaru or the make's logo by VIN. No logo for the make: its name in big letters
 Экран загрузки	Loading screen
-Что показывать при запуске приложения	What to show when the app starts
 Марка определится по VIN, пока — название приложения или Subaru	The make is identified by VIN, until then the app name or Subaru
 Выбрать картинку	Choose picture
 Другая картинка	Another picture
@@ -2940,43 +2607,9 @@ ID устройства	Device ID
 Готово: отметьте параметры в списке (их названия на английском, как в OBDb)	Done: tick parameters in the list (their names are in English, as in OBDb)
 Не удалось скачать {}	Couldn't download {}
 Данные: OBDb, github.com/OBDb (сообщество Sidecar), лицензия CC BY-SA 4.0. Значения не проверены производителем	Data: OBDb, github.com/OBDb (Sidecar community), license CC BY-SA 4.0. Values aren't verified by the manufacturer
-ШДК по USB	USB wideband
-Цифровой выход контроллера → совместимый USB–serial адаптер → магнитола. Один контроллер, 19200 бод. Аналоговый вход Arduino настраивается в SensorBox.	Controller's digital output → compatible USB–serial adapter → head unit. One controller, 19200 baud. The Arduino analog input is set up in the SensorBox.
-Читать ШДК по USB	Read wideband over USB
-λ настоящая, (L + 500) / 1000, AFR по стехиометрии контроллера. Прогрев, ошибки и отсутствие свежих данных не заменяются числом.	True λ, (L + 500) / 1000, AFR by the controller's stoichiometry. Warm-up, errors and lack of fresh data aren't replaced by a number.
-Остановить тест	Stop test
-Тест статусов	Status test
-Тест циклически показывает измерение, прогрев и ошибки на синтетических данных; на это время чтение USB приостанавливается. Показатели «AFR ШДК» и «λ ШДК» доступны в выборе приборов. В CSV они отдельные от AFR ЭБУ.	The test cycles through measuring, warm-up and errors on synthetic data; USB reading pauses meanwhile. The “Wideband AFR” and “Wideband λ” figures are available in the gauge picker. In CSV they are separate from the ECU AFR.
 USB-адаптер	USB adapter
-Выбрано: #:# · порт #{}	Selected: #:# · port #{}
- · без серийного номера	 · no serial number
-Совместимые USB–serial адаптеры не найдены	No compatible USB–serial adapters found
- · ШДК	 · wideband
- · кабель ЭБУ	 · ECU cable
-Выбрать порт {}	Choose port {}
-Адаптер ШДК узнаётся по серийному номеру, а без него (CH340) по пакетам Innovate: приложение пару секунд слушает адаптер, ничего не отправляя. Только узнанный адаптер исключается из поиска ЭБУ и SensorBox. Два одинаковых адаптера без серийного номера различаются, когда контроллер включён; не получилось — кабель ЭБУ остаётся кабелю ЭБУ, а здесь и в предупреждениях будет сказано.	The wideband adapter is recognised by its serial number, and without one (CH340) by Innovate packets: the app listens to the adapter for a couple of seconds, sending nothing. Only a recognised adapter is excluded from the ECU and SensorBox search. Two identical adapters without serial numbers are told apart when the controller is on; if that fails, the ECU cable stays the ECU cable, and it will be said here and in warnings.
-Забыть адаптер	Forget adapter
-Группа в Telegram	Telegram group
-Вопросы, ошибки, идеи и помощь с подключением: всё в одной группе, там же новости о версиях.	Questions, bugs, ideas and help with connecting: all in one group, plus version news.
-QR-код группы	Group QR code
-Наведите камеру телефона	Point the phone camera
-Открыть группу на магнитоле	Open the group on the head unit
-Если что-то не работает	If something doesn't work
-1. Сразу после проблемы: Настройки, Система, Отправить журнал, и выберите группу или личку.	1. Right after the problem: Settings, System, Send log, and choose the group or a private message.
-2. Фото экрана, где видно, что не так.	2. A photo of the screen showing what is wrong.
-3. Модель магнитолы и машины, версия приложения (Настройки, Система).	3. Head unit and car model, app version (Settings, System).
 Ещё	More
-GitHub: версии и исходники	GitHub: versions and source
-Приложение бесплатное и открытое, лучшая помощь проекту: отзывы, что работает и что нет.	The app is free and open, the best help to the project: feedback on what works and what doesn't.
-Хамелеон	Chameleon
-Серебро	Silver
 Чёрный	Black
-Синий WR	Blue WR
-Свой цвет	Own colour
-Разгон {}.png	Acceleration {}.png
-Разгон {}.csv	Acceleration {}.csv
-Отправить замер	Send run
-— ускорение, g     — скорость, до # км/ч	— acceleration, g     — speed, to # km/h
 демо-данные	demo data
 подключите ЭБУ	connect the ECU
 ЭБУ Link по CAN	Link ECU over CAN
@@ -3001,128 +2634,48 @@ CANable на шине	CANable on the bus
 Под подсветку приборов вашей машины, или любой свой	To match your car's cluster lighting, or any of your own
 Датчики, которые ЭБУ скрывает	Sensors the ECU hides
 ЭБУ {} говорит, что этих датчиков у него нет, и приложение их не читает: без датчика ЭБУ отдаёт по адресу мусор. Старые ЭБУ (JECS) так скрывают и то, что есть: MAF, воздух на впуске, дроссель. Включите то, что у машины точно есть, и проверьте значения на «Датчиках»: если там ерунда, выключите обратно. Связь переподключится сама.	ECU {} says it doesn't have these sensors, and the app doesn't read them: without a sensor the ECU gives garbage at the address. Old ECUs (JECS) hide even what exists this way: MAF, intake air, throttle. Turn on what the car definitely has and check the values on “Sensors”: if they are nonsense, turn it back off. The link reconnects by itself.
-Это ваш экран: удерживайте карточку, чтобы настроить его. Или начните с шаблона	This is your screen: hold a card to set it up. Or start with a template
 Датчик не настроен	Sensor not set up
 Размеры под ваш экран	Sizes for your screen
 Масштаб интерфейса сброшен на 100 %: теперь размеры идут от самой панели, прежний процент значил бы другое. Изменить: Настройки → «Внешний вид» → «Масштаб интерфейса».	Interface scale reset to 100 %: sizes now go from the panel itself, the old percent would mean something else. To change: Settings → “Look” → “Interface scale”.
 Поиск приложения	Search apps
 Штатный лаунчер	Stock launcher
-Forester SG5 (атмо)	Forester SG5 (NA)
-У этой модели своя раскраска, цвет не меняется.	This model keeps its own livery, the colour doesn't change.
-Forester SH (атмо)	Forester SH (NA)
 Язык / Language	Язык / Language
 Русский	Русский
-Слушаю…	Listening…
 Светлая	Light
 Студия	Studio
 Полночь	Midnight
 Тема	Theme
 // service/Voice.kt service/IdleRef.kt service/Analyzer.kt
-модель повреждена, скачаю её заново	model damaged, will download it again
-форестер	форестер
-слушаю «{}»	listening for “{}”
-скачиваю модель распознавания (45 МБ)…	downloading the recognition model (45 MB)…
-скачиваю модель распознавания ({} МБ)…	downloading the recognition model ({} MB)…
-не удалось скачать модель ({}), попробую ещё раз через полминуты	couldn't download the model ({}), will retry in half a minute
 нет связи	no connection
-распаковываю модель…	unpacking the model…
-не удалось распаковать модель	couldn't unpack the model
-скачиваю модель распознавания: {} %	downloading the recognition model: {} %
-скачиваю модель распознавания: {} МБ	downloading the recognition model: {} MB
-модель скачалась не до конца	the model didn't download fully
-микрофон молчит: его занял другой ассистент или он выключен, жду…	the microphone is silent: another assistant took it or it is off, waiting…
-идёт звонок: микрофон отдан телефону	a call is on: the microphone is left to the phone
-микрофон занят другим приложением, жду…	another app is using the microphone, waiting…
-микрофон недоступен, пробую снова…	microphone unavailable, trying again…
-ошибка микрофона: {}	microphone error: {}
 Хорошо	OK
-Не понял: {}	Didn't understand: {}
-кнопка «{}»	button “{}”
 Следующий	Next
 Предыдущий	Previous
 Пауза	Pause
-Играю	Playing
 Сначала	From the start
-Вперёд	Forward
 Назад	Back
-Перемешиваю	Shuffling
 По порядку	In order
-Без повтора	No repeat
 Повтор	Repeat
 Нравится	Liked
 Ничего не играет	Nothing is playing
-Не нашёл приложение	App not found
-Следующая станция	Next station
-Предыдущая станция	Previous station
-Ищу станцию	Looking for a station
 Диапазон	Band
-Не удалось настроить радио	Couldn't tune the radio
-Станция {}	Station {}
-Такой станции нет в ваших: сохраните её в Медиа, Радио	No such station among yours: save it in Media, Radio
-Не нашёл такую станцию	Station not found
-Куда едем?	Where to?
- (через {} — добавьте в навигаторе)	 (via {}: add it in the navigator)
-Что найти?	What to find?
-Едем домой	Going home
-Едем на работу	Going to work
-Сначала скажите «запомни это место как {}», когда будете там	First say “remember this place as {}” when you are there
 дом	home
 работу	work
-Нет координат GPS	No GPS coordinates
-Запомнил дом	Home remembered
-Запомнил работу	Work remembered
-Пробки	Traffic
 Навигатор	Navigator
-Скажите навигатору: «Слушай, Алиса, {}	Ask the navigator's own assistant: “{}
-отмени маршрут»	cancel the route”
-сколько ехать»	how long to go”
-выключи звук»	turn off the sound”
-включи звук»	turn on the sound”
-Не нашёл приложение «{}»	App “{}” not found
-Например: поехали домой, громче, следующая, найди заправку, какая температура	For example: go home, louder, next track, find a gas station, what's the coolant temperature
-Это я пока не умею	I can't do that yet
 Главная	Home
 Динамика	Dynamics
 Ошибки	Codes
 Медиа	Media
-Разрешите приложению доступ к уведомлениям: Настройки → Звук и голос	Allow the app notification access: Settings → Sound and voice
-Приложение не установлено	App not installed
-Ищу на ютубе: {}	Searching YouTube: {}
-Не нашёл ютуб на магнитоле	YouTube not found on the head unit
-Не нашёл, чем включить «{}»	Nothing to play “{}” with
-Не знаю текущую громкость, скажите громче или тише	Current volume unknown, say louder or quieter
-Без звука	Muted
-Звук включён	Sound on
 градус	degree
-градуса	degrees
 градусов	degrees
 примерно 	about 
-Нет данных о масле	No oil data
-Давление масла {} бар	Oil pressure {} bar
-Датчика давления масла нет	No oil pressure sensor
-Напряжение {} вольт	Voltage {} volts
-километр в час	kilometre per hour
-километра в час	kilometres per hour
-километров в час	kilometres per hour
-Наддув {} бар	Boost {} bar
 литр	litre
 литра	litres
 процент	percent
 процента	percent
 процентов	percent
-Нет данных о топливе: отметьте заправку	No fuel data: mark a refill
-Хватит на {}	Enough for {}
 километр	kilometre
 километра	kilometres
 километров	kilometres
-Расход {} литров на сотню	Consumption {} litres per hundred
-Проехали {}	Driven {}
-Открываю ошибки	Opening codes
-Тише	Quieter
-Магнитола ещё не готова, попробуйте через минуту	The head unit isn't ready yet, try in a minute
-Радио магнитолы недоступно, включите интернет-радио в Медиа	The head unit's radio is unavailable, turn on internet radio in Media
-Уже играет	Already playing
-Выберите, что включить	Choose what to play
 Температура ОЖ	Coolant temperature
 Коррекция смеси	Mixture trim
 Обучение смеси	Mixture learning
@@ -3219,7 +2772,6 @@ IAM #, ниже максимума: ЭБУ раньше слышал детон�
 Смесь резко ушла из нормы прямо сейчас (коррекция #%). Если мотор троит или глохнет, проверьте, не слетела ли гофра воздушного фильтра	The mixture left the normal range sharply right now (trim #%). If the engine misfires or stalls, check whether the air filter boot came off
 ЭБУ не использует датчик состава смеси и работает вслепую. Обычно это неисправность датчика или его подогрева, проверьте ошибки. Расход может вырасти	The ECU isn't using the mixture sensor and runs blind. Usually a fault of the sensor or its heater, check the codes. Consumption may rise
 Форсунки работают почти без пауз (#%). Запаса по топливу больше нет, это опасно на полном газу	The injectors work almost without pauses (#%). No fuel headroom left, dangerous at full throttle
-После сброса ЭБУ коррекция смеси включается не сразу, от пары минут до 20 минут езды, а обучение набирается первые 50 км. Пока ЭБУ держит смесь по своим таблицам, это нормально	After an ECU reset the mixture trim doesn't start at once, from a couple of minutes to 20 minutes of driving, and learning builds over the first 50 km. While the ECU holds the mixture by its tables, this is normal
 На ровном газу коррекция смеси качается от упора до упора. Так умирает датчик состава смеси, или выхлоп подсасывает воздух до него (прокладка приёмной трубы, повело фланец). Обороты при этом могут плавать	At steady throttle the mixture trim swings stop to stop. This is how a mixture sensor dies, or the exhaust draws air before it (downpipe gasket, warped flange). Rpm may hunt too
 ЭБУ постоянно убирает около #% топлива, а расход за поездку # л/#. Так бывает, когда датчик расхода воздуха завышает: 	The ECU constantly removes about #% fuel, and trip consumption is # l/#. This happens when the MAF reads high: 
 {}не тот датчик или трубка, грязный датчик, неверная калибровка в прошивке. Почистите датчик и сравните расход	{}wrong sensor or tube, dirty sensor, wrong calibration in the firmware. Clean the sensor and compare consumption
@@ -3242,7 +2794,6 @@ IAM #, ниже максимума: ЭБУ раньше слышал детон�
 Наддув на разгоне плавает, от # до # бар. Обычно это управление наддувом: соленоид и его шланги, слабая пружина актуатора. 	Boost hunts during acceleration, from # to # bar. Usually it is boost control: the solenoid and its hoses, a weak actuator spring. 
 {}Или турбина не держит наддув на верхах	{}Or the turbine doesn't hold boost up high
 Турбина стала выходить на наддув позже: на {}-й передаче # бар теперь на {} об/мин, обычно было на {}. 	The turbine comes on boost later: in gear {}, # bar now at {} rpm, it was usually at {}. 
-{}Так бывает при износе втулки вестгейта (калитка неплотно закрывается), утечке во впуске или прорыве выхлопа до турбины. Проверьте впуск опрессовкой и прокладки выпускного коллектора	{}This happens with a worn wastegate bushing (flap doesn't seal), intake leak or exhaust leak before the turbine. Pressure-test the intake and check the exhaust manifold gaskets
 Интеркулер снимает мало тепла: на разгоне его эффективность около #% (воздух до него #°, после #°, на входе в турбину #°). 	The intercooler removes little heat: its efficiency under acceleration is about #% (air before it #°, after #°, at turbine inlet #°). 
 {}У исправного воздушного кулера около #%. Проверьте, не забиты ли соты грязью и листвой	{}A healthy air cooler has about #%. Check whether the core is clogged with dirt and leaves
 Наддув на разгоне ниже обычного: # бар вместо #. Проверьте впуск на утечки, шланги соленоида и буст-контроль в настройке Link	Boost during acceleration is below usual: # bar instead of #. Check the intake for leaks, solenoid hoses and boost control in the Link setup
@@ -3313,11 +2864,6 @@ IAM #, ниже максимума: ЭБУ раньше слышал детон�
 Перегрузка боковая	Lateral G
 Перегрузка продольная	Longitudinal G
 P23: поправка УОЗ по детонации (сумма)	P23: knock timing correction (sum)
-AFR ШДК USB	USB wideband AFR
-λ ШДК USB	USB wideband λ
-Статус ШДК USB	USB wideband status
-Возраст данных ШДК, мс	Wideband data age, ms
-ШДК: тестовые данные	Wideband: test data
 Адаптер свободен для другой программы (BTSSM и т. п.). Подключиться снова: нажмите значок связи вверху	The adapter is free for another program (BTSSM etc.). To connect again: tap the link icon at the top
 Демо Link: CANable не нужен	Link demo: no CANable needed
 Адаптер не найден: подключите USB-кабель или Wi-Fi/Bluetooth-адаптер (Bluetooth сначала сопрягите в настройках Android)	Adapter not found: connect a USB cable or a Wi-Fi/Bluetooth adapter (pair Bluetooth first in Android settings)
@@ -3325,9 +2871,7 @@ AFR ШДК USB	USB wideband AFR
 Найден OpenPort 2.0: выберите его в Настройках → Адаптер (или «Авто»)	OpenPort 2.0 found: choose it in Settings → Adapter (or “Auto”)
 OpenPort 2.0 не найден	OpenPort 2.0 not found
 CANable с прошивкой candleLight: приложение работает с прошивкой slcan (как RealDash). Перепрошейте адаптер на slcan	CANable with candleLight firmware: the app works with slcan firmware (as RealDash). Reflash the adapter to slcan
-CANable не найден: подключите его к USB магнитолы	CANable not found: connect it to the head unit's USB
 USB-адаптер ELM327 не найден	USB ELM327 adapter not found
-Кабель KKL не найден (если он подключён — «Отправить журнал»: в журнале коды всех USB-устройств)	KKL cable not found (if it is connected, “Send log”: the log has the codes of all USB devices)
 Нет разрешения на USB: нажмите «OK» в окне Android (лучше с галочкой «по умолчанию»). Окна нет — отключите и снова подключите кабель	No USB permission: press “OK” in the Android window (better with the “by default” tick). No window: disconnect and reconnect the cable
 USB {} → ELM327 ({} бод)	USB {} → ELM327 ({} baud)
 На USB не ELM327 (не отвечает на AT-команды). Это KKL-кабель? Выберите «Авто» или «KKL»	Not an ELM327 on USB (doesn't answer AT commands). Is it a KKL cable? Choose “Auto” or “KKL”
@@ -3358,11 +2902,7 @@ SSM молчит, пробую стандартный OBD-II…	SSM silent, tryi
 Тихий режим: на K-линии второй диагност (ноутбук). Не мешаю ему, читаю то, что он спрашивает	Quiet mode: a second diagnostic tool on K-line (laptop). Not disturbing it, reading what it asks
 Связи с ЭБУ нет уже {} мин, а магнитола работает. Если зажигание выключено, она разряжает аккумулятор: за ночь он может сесть так, что машина не заведётся. Проверьте, что провод ACC отключается вместе с ключом	No ECU link for {} min, and the head unit is running. If the ignition is off, it drains the battery: overnight it may go so flat the car won't start. Check that the ACC wire switches off with the key
 АКПП: нет (спортивный ЭБУ по CAN)	Transmission: none (sports ECU over CAN)
-CANable: шина {} кбит открыта, жду кадры	CANable: bus {} kbit open, waiting for frames
-CANable на связи, но шина молчит. Зажигание включено? Скорость {} кбит та же, что в настройках CAN у ЭБУ?{}	CANable connected but the bus is silent. Ignition on? Is speed {} kbit the same as in the ECU's CAN settings?{}
  Адаптер отвечает ошибкой ({})	 The adapter answers with an error ({})
-Link ({}, ID #) · CANable # кбит	Link ({}, ID #) · CANable # kbit
-CANable: на шине {} ID, поток Link (Dash2Pro или Generic Dash) не найден. Что идёт по CAN: Настройки, Машина и адаптер	CANable: {} IDs on the bus, no Link stream (Dash2Pro or Generic Dash) found. What is on CAN: Settings, Car and adapter
 АКПП: недоступна в режиме OBD-II	Transmission: unavailable in OBD-II mode
 OBD-II · {}: основные параметры (SSM не ответил)	OBD-II · {}: main parameters (SSM didn't answer)
 SSM молчит, пробую OBD-II по K-line (KWP2000, ISO 9141-2)…	SSM silent, trying OBD-II on K-line (KWP2000, ISO 9141-2)…
@@ -3418,10 +2958,8 @@ ATF в АКПП (частичная замена)	Automatic ATF (partial change)
 Тормозная жидкость	Brake fluid
 Приводные ремни навесного	Accessory drive belts
 Тормозные колодки и диски (осмотр)	Brake pads and discs (inspection)
-просрочено на {} км	overdue by {} km
 просрочено на {} дн.	overdue by {} days
 просрочено на {} моточасов	overdue by {} engine hours
-осталось {} км	{} km left
 осталось {} моточасов	{} engine hours left
 осталось {} дн.	{} days left
 Пора на обслуживание: {}, {}	Service due: {}, {}
@@ -3434,40 +2972,6 @@ ATF в АКПП (частичная замена)	Automatic ATF (partial change)
 Включено: нет данных о {}, по правилу «если связи нет» включаю	On: no data on {}, turned on by the “if no link” rule
 Условие выполнено, жду {} с	Condition met, waiting {} s
 Выключено: {}, включится {}	Off: {}, will turn on {}
-Ирина	Irina
-Дмитрий	Dmitri
-Денис	Denis
-Руслан	Ruslan
-женский {}	female {}
-мужской {}	male {}
-голос Android	Android voice
-{}, высокое качество	{}, high quality
-готов ({})	ready ({})
-не удалось: {}	failed: {}
-подключаю голос Android…	connecting the Android voice…
-на магнитоле нет синтеза речи Android	the head unit has no Android speech synthesis
-в голосе Android нет русского: установите Google TTS или RHVoice	the Android voice has no Russian: install Google TTS or RHVoice
-готов (голос Android{})	ready (Android voice{})
-скачиваю голос…	downloading the voice…
-скачиваю голос: {} %	downloading the voice: {} %
-распаковываю голос…	unpacking the voice…
-ШДК: не понял, какой из двух одинаковых адаптеров ШДК, а какой кабель ЭБУ, и кабель ЭБУ не трогаю. Включите зажигание, чтобы контроллер слал данные, или подключите ШДК через адаптер с другим чипом	Wideband: can't tell which of two identical adapters is the wideband and which the ECU cable, and the ECU cable isn't touched. Turn on the ignition so the controller sends data, or connect the wideband through an adapter with another chip
-Выберите USB-адаптер ШДК ниже	Choose the wideband USB adapter below
-В деморежиме USB ШДК не открывается. Можно включить тест статусов.	In demo mode the USB wideband doesn't open. The status test can be turned on.
-Освобождаю USB-адаптер ШДК	Releasing the wideband USB adapter
-Ошибка USB ШДК	USB wideband error
-Разрешите доступ к USB-адаптеру ШДК в окне Android	Allow access to the wideband USB adapter in the Android window
-Подключите выбранный USB-адаптер ШДК	Connect the chosen wideband USB adapter
-Адаптер на месте, но данных Innovate нет: контроллер включён (зажигание)? Проверяю снова	The adapter is in place, but no Innovate data: is the controller on (ignition)? Checking again
-USB-адаптер ШДК сейчас открыт другой частью приложения: жду	The wideband USB adapter is open by another part of the app: waiting
-Сервис остановлен	Service stopped
-Ищу ШДК: слушаю адаптер {}	Looking for the wideband: listening to adapter {}
-Подключение LC/MTXL · 19200 8N1	Connecting LC/MTXL · 19200 8N1
-Не удалось открыть USB-адаптер ШДК	Couldn't open the wideband USB adapter
-Ожидание пакетов Innovate	Waiting for Innovate packets
-Нет свежих пакетов Innovate	No fresh Innovate packets
-Соединение ШДК закрыто	Wideband connection closed
-Тест · 	Test · 
 Дорога	Road
 Рок	Rock
 Поп	Pop
@@ -3521,53 +3025,23 @@ USB-адаптер ШДК сейчас открыт другой частью п
 Память	Memory
 Флешка	Flash drive
 Флешка {}	Flash drive {}
-Станция не отвечает, попробуйте другую	The station doesn't answer, try another
 Этот файл не играет ({})	This file doesn't play ({})
-Разгон до сотни	To a hundred
-{}: # секунды	{}: # seconds
-Торможение	Braking
-Торможение со ста: # секунды, # метров	Braking from a hundred: # seconds, # metres
-, лучший!	, best!
 Камера скорости	Speed camera
 Камера на полосу	Lane camera
 Камера на перекрёстке	Junction camera
 Камера разметки	Marking camera
 Камера парковки	Parking camera
 Камера	Camera
-Плато момента {}–{}	Torque plateau {}–{}
-{}, было {}–{} ({})	{}, was {}–{} ({})
-Мощность падает после {}, было {} ({})	Power falls after {}, was {} ({})
-Мощность падает после {}, в прошлом заезде спада не видно	Power falls after {}, no fall visible in the last run
-Мощность падает после {}	Power falls after {}
-Мощность не упала до конца заезда, было {}	Power didn't fall to the end of the run, was {}
-Мощность не упала до конца заезда	Power didn't fall to the end of the run
 Плата не найдена: подключите её к USB магнитолы	Board not found: connect it to the head unit's USB
 Плата не отвечает: залита ли прошивка SensorBox?	The board doesn't answer: is SensorBox firmware flashed?
 Разрешите доступ к USB-устройству в окне Android	Allow access to the USB device in the Android window
 Плата перестала отвечать	The board stopped answering
-GPS # Гц	GPS # Hz
-ЭБУ ~# Гц	ECU ~# Hz
-{}, точность около ±{} с	{}, accuracy about ±{} s
-ЭБУ ~# Гц ×#	ECU ~# Hz ×#
- по GPS замера	 by the run's GPS
-Переднее левое	Front left
-Переднее правое	Front right
-Заднее левое	Rear left
-Заднее правое	Rear right
-Низкое давление: {} колесо # бар	Low pressure: {} wheel # bar
-{} колесо теряет давление: # бар	{} wheel is losing pressure: # bar
-Тест — на ходу, на 4-й передаче	Test: on the move, in 4th gear
-Обороты уже высокие: начните с 1500–2000 об/мин	Rpm already high: start from 1500–2000 rpm
-Наддув уже есть: сбросьте газ и начните с меньших оборотов	Boost is already there: lift off and start from lower rpm
-Наддув не пришёл: держите газ в полу до ~4500 об/мин	Boost didn't come: hold the throttle floored to ~4500 rpm
-Спул: # бар на {} оборотах	Spool: # bar at {} rpm
 датчик магнитолы	head unit sensor
 VDC и скорость	VDC and speed
 GPS и скорость	GPS and speed
 Экран не найден на USB	Screen not found on USB
 Разрешите доступ к экрану в окне Android	Allow access to the screen in the Android window
 Плата ESP32 на USB не отвечает как экран: прошейте её	The ESP32 board on USB doesn't answer as a screen: flash it
-# в #	# at #
 // ssm/ObdPids.kt data/SensorBox.kt data/Displays.kt ssm/Multitronics.kt data/Relays.kt ssm/RomRaider.kt ssm/LinkDash.kt ssm/Obdb.kt flash/FirmwareFlasher.kt
 Б1 Д1	B1 S1
 Б1 Д2	B1 S2
@@ -3739,7 +3213,6 @@ AFR (ШДК)	AFR (wideband)
 Напряжение на бензонасосе	Fuel pump voltage
 Уровень топлива (провод бака)	Fuel level (tank wire)
 Заменит расчётную температуру масла везде: прогрев, турботаймер, 3D мотор, карточка масла	Replaces the calculated oil temperature everywhere: warm-up, turbo timer, 3D engine, oil card
-Предупредит голосом, если давление ниже заводской нормы для этих оборотов, и сразу, если оно упало почти до нуля	Warns by voice if pressure is below the factory norm for this rpm, and at once if it fell almost to zero
 Будет в логах и на плитках рядом с AFR от ЭБУ. Если у ЭБУ своего ШДК нет, заменит его везде: плитка AFR, расход, предупреждения о смеси	Shows in logs and on tiles next to the ECU's AFR. If the ECU has no wideband of its own, replaces it everywhere: AFR tile, consumption, mixture warnings
 Предупредит, если выхлоп горячее порога. Термопар можно до четырёх, по одной на цилиндр: тревога по самой горячей	Warns if the exhaust is hotter than the threshold. Up to four thermocouples, one per cylinder: the alarm goes by the hottest
 Посчитает перепад относительно давления в коллекторе (сколько держит регулятор) и предупредит, если под наддувом он проваливается	Calculates the differential against manifold pressure (what the regulator holds) and warns if it sags under boost
@@ -4021,9 +3494,7 @@ ATmega328P (Nano или Uno)	ATmega328P (Nano or Uno)
 Записано и проверено (MD5): {} КБ за {} с.	Written and verified (MD5): {} KB in {} s.
 Жду, что ответит плата с новой прошивкой	Waiting for the board's answer with the new firmware
 {}. Если плата не отвечает: зажмите на ней BOOT, нажмите и отпустите RST (или вставьте USB с зажатой BOOT), отпустите BOOT и прошейте ещё раз	{}. If the board doesn't answer: hold BOOT on it, press and release RST (or plug in USB with BOOT held), release BOOT and flash again
-Плата ESP32-S3 не найдена на USB. Подключите её к магнитоле разъёмом USB (не UART/COM, если на плате их два)	ESP32-S3 board not found on USB. Connect it to the head unit by the USB connector (not UART/COM, if the board has two)
 На USB только цветные экраны: плату датчиков не видно. Подключите её к магнитоле	Only colour screens on USB: the sensor board isn't visible. Connect it to the head unit
-На USB несколько плат ESP32-S3: подключите для прошивки одну	Several ESP32-S3 boards on USB: connect one for flashing
 Записано и проверено чтением: {} байт за {} с.	Written and verified by reading: {} bytes in {} s.
 {} Включите «искать на USB» вверху слева: приложение спросит плату, ответит ли она как SensorBox	{} Turn on “search on USB” at top left: the app asks the board whether it answers as a SensorBox
 , нашла OLED	, found an OLED
@@ -4087,12 +3558,9 @@ ATmega328P (Nano или Uno)	ATmega328P (Nano or Uno)
 Образ ESP32 для адреса #: загрузчик, таблица разделов и программа, {} КБ	ESP32 image for address #: bootloader, partition table and program, {} KB
 Это прошивка цветного экрана, а не SensorBox: плата станет экраном. Экран прошивается в «Цветном экране»	This is colour screen firmware, not SensorBox: the board becomes a screen. A screen is flashed in “Colour screen”
 Это не прошивка SensorBox: приложение не сможет читать с платы датчики и управлять выходами. Стандартная прошивка возвращается кнопкой «Прошить» выше	This isn't SensorBox firmware: the app won't be able to read sensors from the board and control outputs. The “Flash” button above brings back the standard firmware
-Это прошивка SensorBox для {}, на ESP32-S3 она работать не будет	This is SensorBox firmware for {}, it won't work on an ESP32-S3
-Прошивка SensorBox для ESP32-S3{}	SensorBox firmware for ESP32-S3{}
 , версия {}	, version {}
 Версия {} старее той, что в приложении ({}): часть настроек (выходы, дисплеи) может не работать	Version {} is older than the one in the app ({}): some settings (outputs, displays) may not work
 После записи приложение сверит записанное по MD5	After writing the app checks what was written by MD5
-Для ESP32-S3 нужен образ .bin, а не .hex	An ESP32-S3 needs a .bin image, not a .hex
 загрузчик	bootloader
 Не помещается в {}: {}. Возможно, файл собран для другой платы	Doesn't fit {}: {}. Maybe the file is built for another board
 Это не прошивка в формате Intel HEX или файл испорчен: {}	Not Intel HEX firmware or a damaged file: {}
@@ -4151,15 +3619,7 @@ ecuparam без id, строка {}	ecuparam without id, line {}
 Файл не подходит: {}	File doesn't fit: {}
 Файл не разобрался: {}	File couldn't be parsed: {}
 Файл не подходит: ни одной формулы, которую приложение понимает	File doesn't fit: not one formula the app understands
-Измерение	Measuring
-Кислород в воздухе	Oxygen in air
-Калибровка на воздухе	Free-air calibration
-Нужна калибровка на воздухе	Free-air calibration needed
-Калибровка нагревателя	Heater calibration
 Ошибка датчика	Sensor error
-Неизвестное состояние	Unknown state
-{}: ещё {}	{}: {} more
-{}, код {}	{}, code {}
 Таблицу FLKC прочитать не удалось: чтение заняло слишком много времени, остальное не прочитано	Couldn't read the FLKC table: reading took too long, the rest wasn't read
 ЭБУ не ответил	The ECU didn't answer
 Для прошивки {} в базе RomRaider нет адресов обучения, прочитать таблицу не получится	Firmware {} has no learning addresses in the RomRaider base, the table can't be read
@@ -4180,8 +3640,6 @@ KWP быстрый	KWP fast
 Автомобиль (OBD-II)	Car (OBD-II)
 подключите адаптер	connect the adapter
 стандартный OBD-II	standard OBD-II
-Чтобы открывать «рядом» без root, включите службу «SubiDash Light: разделение экрана» в Настройки → Кнопки запуска	To open “beside” without root, turn on the “SubiDash Light: split screen” service in Settings → Launch buttons
-Ожидание подключения	Waiting for connection
 ELM327: связь потеряна	ELM327: link lost
 ELM327: нет ответа на «{}»	ELM327: no answer to “{}”
 OpenPort: нет ответа на «{}»	OpenPort: no answer to “{}”
@@ -4362,8 +3820,6 @@ ABS: реле клапанов — разъём блока, предохрани
 ABS: мотор или реле мотора насоса — предохранитель мотора ABS, разъём, блок.	ABS: pump motor or motor relay: ABS motor fuse, connector, unit.
 ABS: выключатель стоп-сигнала — регулировка/контакт выключателя, лампы стоп-сигнала.	ABS: brake light switch: switch adjustment/contact, brake lamps.
 ABS: датчик ускорения (G-сенсор) — разъём, крепление, датчик.	ABS: acceleration sensor (G sensor): connector, mounting, sensor.
-Пропуски зажигания в цилиндре #: свеча (износ, недокручена, масло в колодце), катушка/провод (поменяйте местами с соседним цилиндром — ошибка переедет?), форсунка, компрессия. На EJ25 SOHC при уходе антифриза проверьте прокладку ГБЦ.	Misfire in cylinder #: plug (worn, loose, oil in the well), coil/lead (swap with a neighbouring cylinder: does the code move?), injector, compression. On an EJ25 SOHC losing coolant, check the head gasket.
-Неверное передаточное отношение на #-й передаче (проскальзывание). Сначала уровень и состояние ATF (низкий уровень, запах гари, тёмная жидкость), затем датчики оборотов турбины и выходного вала, соленоиды и давление в магистрали; в худшем случае износ фрикционов. В приложении сравните обороты турбины с расчётными.	Wrong gear ratio in gear # (slip). First ATF level and condition (low level, burnt smell, dark fluid), then turbine and output shaft speed sensors, solenoids and line pressure; at worst worn clutch packs. In the app compare turbine rpm with the calculated one.
 // small words, units, patterns
 В	V
  В	 V
@@ -4380,7 +3836,6 @@ ABS: датчик ускорения (G-сенсор) — разъём, креп
 бит {}.{}	bit {}.{}
 ЭБУ {}	ECU {}
 Не удалось сохранить	Couldn't save
-Выбрано: #:# · порт #	Selected: #:# · port #
 #…# В	#…# V
 # с	# s
 {} с	{} s
@@ -4416,7 +3871,6 @@ ABS: датчик ускорения (G-сенсор) — разъём, креп
 Ищу экран на USB	Looking for a screen on USB
 {} м	{} m
 Ищу: {}	Searching: {}
-Громкость {}	Volume {}
 Двигатель {}	Engine {}
 Воздух на впуске {}	Intake air {}
 Коробка {}	Transmission {}
@@ -4424,7 +3878,6 @@ ABS: датчик ускорения (G-сенсор) — разъём, креп
 Скорость {}	Speed {}
 Обороты {}	Rpm {}
 В баке {}	In the tank {}
-Разгон {}	Acceleration {}
 ищу	searching
 {}, байт {}	{}, bytes {}
 со знаком 8	signed 8
@@ -4439,163 +3892,42 @@ ABS: датчик ускорения (G-сенсор) — разъём, креп
 {} Ом	{} Ω
 {} В	{} V
 {} л	{} l
-Wi-Fi адаптер {} не отвечает	Wi-Fi adapter {} doesn't answer
 Подключение к Wi-Fi адаптеру {}…	Connecting to Wi-Fi adapter {}…
 бит {}	bit {}
-Выбрано: {} · порт {}	Selected: {} · port {}
-с # км/ч	from # km/h
-до # км/ч	to # km/h
-пик -# g	peak -# g
-Ночной город	Night city
 # мс	# ms
 // service/Commands.kt: labels and descriptions shown on screen (English phrases are in service/CommandsEn.kt)
-Клип на YouTube	YouTube clip
-Песня в Яндекс Музыке	Song in Yandex Music
-Домой с музыкой	Home with music
 Заправка	Fuel station
-Тихо	Quiet
-Маршрут по адресу	Route to an address
 Маршрут	Route
 Домой	Home
-маршрут по адресу	route to an address
-дом и работа	home and work
 навигатор	navigator
-громкость	volume
 музыка	music
-поиск музыки	music search
-радио магнитолы	head unit radio
-кнопки быстрого запуска и приложения	quick launch buttons and apps
-чтобы потом «поехали домой»	so that “go home” works later
 значения	values
 экраны	screens
-АЗС, шиномонтаж, парковка, кафе, аптека…	Fuel, tyre shop, parking, cafe, pharmacy…
 Рядом	Nearby
 Громкость	Volume
 Значения	Values
-Маршрут куда скажу	Route where I say
 Через	Via
-На работу	To work
-Спросить куда	Ask where
-Найти на карте	Find on the map
-Сколько ехать	Time to go
-Отменить маршрут	Cancel route
-Где я	Where am I
-Запомнить дом	Remember home
-Запомнить работу	Remember work
-Голос навигатора выкл	Navigator voice off
-Голос навигатора вкл	Navigator voice on
-Навигатор на весь экран	Navigator full screen
-В 2ГИС	In 2GIS
-В Яндекс Картах	In Yandex Maps
-В Google Картах	In Google Maps
 АЗС	Fuel
-Газ	LPG
-Электрозарядка	EV charging
-Шиномонтаж	Tyre shop
-Мойка	Car wash
-Автосервис	Car service
-Дилер Subaru	Subaru dealer
-Парковка	Parking
-Запчасти	Parts
-Кофе	Coffee
-Фастфуд	Fast food
-Ресторан	Restaurant
-Кафе	Cafe
-Аптека	Pharmacy
-Больница	Hospital
-Банкомат	ATM
-Банк	Bank
-Продукты	Groceries
-Торговый центр	Shopping centre
-Рынок	Market
-Туалет	Toilet
-Гостиница	Hotel
-Полиция	Police
-Почта	Post office
-Мечеть	Mosque
-Храм	Church
-Кинотеатр	Cinema
 Играть	Play
-Трек сначала	Track from the start
-Назад 30 с	Back 30 s
-Вперёд 30 с	Forward 30 s
 Перемешать	Shuffle
 Не нравится	Dislike
 Что играет	What's playing
 Песня	Song
-Исполнитель	Artist
 Альбом	Album
 Плейлист	Playlist
-Подкаст	Podcast
 Яндекс Музыка	Yandex Music
-Открыть плеер	Open player
-Громкость 15	Volume 15
-Громкость 50%	Volume 50%
-Вернуть звук	Unmute
-Станция №	Station No.
-Станция по имени	Station by name
-Следующая	Next
-Предыдущая	Previous
-Поиск станции	Station search
-На улице	Outside
-Бензин	Petrol
 Главный	Home
-На весь экран	Full screen
-Открыть приложение	Open app
-Какое скажу	Which I say
-YouTube: поиск {}	YouTube: search {}
-включить музыку {}	play music {}
 открыть {}	open {}
 играть	play
-следующий трек	next track
-предыдущий трек	previous track
-трек сначала	track from the start
-назад на {} с	back {} s
-вперёд на {} с	forward {} s
-перемешать	shuffle
 по порядку	in order
 повтор	repeat
-без повтора	no repeat
 нравится	like
-сказать, что играет	say what's playing
-музыка по Bluetooth	music over Bluetooth
-музыка с флешки	music from a flash drive
-громче	louder
 тише	quieter
-громкость {}	volume {}
-без звука	mute
-вернуть звук	unmute
 радио	radio
-радио {} МГц	radio {} MHz
-радио, станция {}	radio, station {}
-радио {}	radio {}
-следующая станция	next station
-предыдущая станция	previous station
-поиск станции	station search
 диапазон {}	band {}
-маршрут, спросит куда	route, will ask where
-маршрут: {}	route: {}
-найти на карте {}	find on the map {}
-ближайшее: {}	nearest: {}
-маршрут домой	route home
-маршрут на работу	route to work
-запомнить {}	remember {}
-отменить маршрут	cancel route
-показать пробки	show traffic
-сколько ехать	time to go
-где я	where am I
-выключить голос навигатора	navigator voice off
-включить голос навигатора	navigator voice on
 экран: {}	screen: {}
-навигатор на весь экран	navigator full screen
-на весь экран	full screen
-сказать: {}	say: {}
-открыть приложение {}	open app {}
-отмена	cancel
-список команд	command list
 так не умеет	can't do this
 1 сут	1 day
-#м #⚠	# m #⚠
 #м #	# m #
 #м	# m
 Моя Главная	My Home
@@ -4631,7 +3963,6 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 Ночная дорога	Night road
 Тема и цвет	Theme and colour
 В этой теме свой цвет. Выбранный оттенок вернётся в темах Неон и Светлая	This theme has its own colour. The chosen hue comes back in the Neon and Light themes
-Наддув выше обычного для этой машины: # кПа абсолютного давления при обычных #. Если машину не перенастраивали, проверьте управление наддувом: это нагружает мотор	Boost above normal for this car: # kPa absolute against the usual #. If the car hasn't been retuned, check the boost control: this strains the engine
 Наддув выше обычного для этой машины: # кПа абсолютного давления при обычных #.	Boost above normal for this car: # kPa absolute against the usual #. 
 {}Если машину не перенастраивали, проверьте управление наддувом: это нагружает мотор	{}If the car hasn't been retuned, check the boost control: this strains the engine
 // round 2 merge
@@ -4641,7 +3972,6 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 Выключен	Off
 Что играет и кнопки на всех экранах, кроме «Медиа» и тех, где включена карточка «Плеер»	What plays, with buttons, on every screen but Media and those with the Player card on
 Внешний вид	Look
-Звук и голос	Sound and voice
 Машина и адаптер	Car and adapter
 Кнопки запуска	Launch buttons
 Датчики и экраны	Sensors and screens
@@ -4651,7 +3981,6 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 Меню и панели	Menu and bars
 Порядок экранов, что скрыть. Это же открывает долгое нажатие на меню	Order of screens, what to hide. A long press on the menu opens this too
 Настроить меню	Edit menu
-Порядок и видимость экранов. Скрытый открывается голосом и по ссылкам. На боковой панели «Настройки» всегда внизу	Order and visibility of screens. A hidden one still opens by voice and links. On the side rail Settings is always at the foot
 Перетащить	Drag
 Звук плеера (эквалайзер)	Player sound (equalizer)
 Журнал обмена	Exchange log
@@ -4663,8 +3992,6 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 Так бывает при утечке во впуске или прорыве выхлопа до турбины. 	This happens with an intake leak or an exhaust leak before the turbine. 
 {}Проверьте впуск опрессовкой и прокладки выпускного коллектора	{}Pressure-test the intake and check the exhaust manifold gaskets
 // ui/LogSettingsScreens.kt ui/CarSetup.kt ui/DriveScreen.kt ui/Engine3D.kt ui/GaugeDesigner.kt ui/Gauges.kt ui/LearningTab.kt service/PerfCalc.kt
-Показывать результаты замеров	Show measured run results
-Сообщение и голос после разгона и торможения, пойманных сами собой. Выключено: они только на экране «Замеры»	A message and voice after acceleration and braking runs caught automatically. Off: they are only on the Performance screen
 Поправка оценки масла	Oil estimate correction
 Если оценка расходится с настоящим датчиком: сдвигает только оценку, в сторону показаний датчика	If the estimate differs from a real sensor: moves only the estimate, towards the sensor's reading
 Размер текста	Text size
@@ -4677,12 +4004,6 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 Свои отметки на шкале, например 40, 60, 90, 110	Own marks on the scale, e.g. 40, 60, 90, 110
 Как в дизайне	As in the design
 ЭБУ не ответил на часть значений ({}), они остались пустыми	The ECU didn't answer some values ({}), they stay empty
-Торможение со ста: # секунды, 	Braking from a hundred: # seconds, 
-{} метр	{} metre
-{} метра	{} metres
-{} метров	{} metres
-Торможение со ста: # секунды, # метр	Braking from a hundred: # seconds, # metre
-Торможение со ста: # секунды, # метра	Braking from a hundred: # seconds, # metres
 Наполнение VE (из ЭБУ)	Volumetric efficiency (from the ECU)
 Мята	Mint
 Нуар	Noir
@@ -4694,7 +4015,6 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 Голос не запустился	The voice didn't start
 модель	model
 голос	voice
-занят или недоступен	busy or unavailable
 Прошить не вышло	Flashing failed
 файл не читается	the file can't be read
 Не получилось	Didn't work
@@ -4724,19 +4044,10 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 {} миль/ч	{} mph
 {} миль	{} mi
 {} миль/гал	{} mpg
-#–# миль/ч	#–# mph
 — миль/гал	— mpg
  миль/гал	 mpg
 {} футов	{} ft
 # футов	# ft
-−{} миль	−{} mi
-Расход, миль/гал	Consumption, mpg
-Пробег, миль	Distance, mi
-Запас хода, миль	Range, mi
-Скорость колёс, миль/ч	Wheel speed, mph
-Передачи (обороты на 1 миль/ч)	Gears (rpm per 1 mph)
-  ·  # об/миль/ч	  ·  # rpm/mph
-Другая передача: обороты на миль/ч отличаются больше чем на # %, сравнение условное	Different gear: rpm per mph differs by more than # %, the comparison is rough
 Сейчас ≈ {} (введённый пробег + поездки)	Now ≈ {} (distance entered + trips)
 Пробег по одометру, {}	Odometer, {}
 каждые {}	every {}
@@ -4746,28 +4057,7 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 просрочено {}	overdue {}
 просрочено на {}	overdue by {}
 осталось {}	{} left
-миля в час	mile per hour
-мили в час	miles per hour
-миль в час	miles per hour
-милю	mile
-Расход {} миль на галлон	Consumption {} miles per gallon
-Торможение со ста: 	Braking from a hundred: 
-Торможение с {} миль/ч: 	Braking from {} mph: 
-Торможение с # миль/ч: # секунды, # метр	Braking from # mph: # seconds, # metre
-Торможение с # миль/ч: # секунды, # метра	Braking from # mph: # seconds, # metres
-Торможение с # миль/ч: # секунды, # метров	Braking from # mph: # seconds, # metres
-Торможение #–# миль/ч	Braking #–# mph
-— ускорение, g     — скорость, до {}	— acceleration, g     — speed, to {}
-Разгон до 60 миль/ч	Acceleration to 60 mph
-Разгон до # миль/ч	Acceleration to # mph
-с # миль/ч	from # mph
-до # миль/ч	to # mph
-# миль/ч · # м	# mph · # m
-{}Первые #–# миль поездите спокойно, без полного газа на холодном моторе	{}For the first #–# mi drive calmly, no full throttle on a cold engine
-Первые #–# миль поездите спокойно, без полного газа на холодном моторе	For the first #–# mi drive calmly, no full throttle on a cold engine
-Громче на трассе, тише в пробке: до +# дБ к # миль/ч{}	Louder on the highway, quieter in a jam: up to +# dB at # mph{}
 После сброса ЭБУ коррекция смеси включается не сразу, от пары минут до # минут езды, а обучение набирается первые {}. Пока ЭБУ держит смесь по своим таблицам, это нормально	After an ECU reset the mixture trim doesn't start at once, from a couple of minutes to # minutes of driving, and learning builds over the first {}. While the ECU holds the mixture by its tables, this is normal
-ЭБУ постоянно убирает около #% топлива, а расход за поездку # миль/гал. Так бывает, когда датчик расхода воздуха завышает: 	The ECU constantly removes about #% fuel, and trip consumption is # mpg. This happens when the MAF reads high: 
 Километров	Kilometres
 Миль	Miles
 километры	kilometres
@@ -4787,8 +4077,6 @@ G-сила	G-force
 G-радар	G-radar
 Паутина	Web
 Параметры: список	Parameters: list
-Разгон: график	Acceleration: chart
-Торможение: график	Braking: chart
 Арка оборотов с красным концом, скорость крупно, по краям ОЖ и топливо, внизу расход и пробег	Rev arc with a red end, big speed, coolant and fuel at the edges, consumption and trip below
 Та же раскладка, тёплая оранжевая арка	The same layout with a warm orange arc
 Та же раскладка, градиент и точка на конце арки	The same layout with a gradient and a dot at the arc's tip
@@ -4797,34 +4085,13 @@ G-радар	G-radar
 Сектор по направлению перегрузки, в центре G и скорость (нужен обнулённый акселерометр)	A sector in the force's direction, G and speed in the centre (needs a zeroed accelerometer)
 Точка по перегрузке и максимумы по четырём сторонам (нужен обнулённый акселерометр)	A dot moved by the force, maxima on four sides (needs a zeroed accelerometer)
 Скорость в центре, вокруг шесть значений: что есть из ОЖ, напряжения, оборотов, наддува, времени, высоты	Speed in the centre with six values round it: whichever exist of coolant, voltage, rpm, boost, time, altitude
-Кривая последнего разгона 0–100: время и путь	Curve of the last 0–100 run: time and distance
-Кривая последнего торможения 100–0: время и путь	Curve of the last 100–0 stop: time and distance
 Покажется, когда турбина будет известна: на этой машине наддува пока нет	Appears once a turbo is known: this car has shown no boost so far
-Нужен обнулённый акселерометр: включите «G-метр и крен» в функциях и обнулите датчик в «Замеры» → «G-метр». Во многих магнитолах FYT датчика нет	Needs a zeroed accelerometer: turn on «G-meter and tilt» in the features and zero the sensor in Measurements → G-meter. Many FYT units have no such sensor
 Сбросить MAX	Reset MAX
 Открыть экран «Датчики»	Open the Sensors screen
-Торможение 100–0	Braking 100–0
-Разгон 0–100	Acceleration 0–100
-Ожидание: разгонитесь до 100 и затормозите до остановки, замер поймается сам	Waiting: get up to 100 and brake to a stop, it is caught by itself
-Идёт замер	Measuring
-Ожидание старта: трогайтесь	Waiting for the start: pull away
-Встаньте, чтобы засечь разгон	Stop to time an acceleration
-Точность ограничена частотой данных скорости: {}	Accuracy is limited by the speed data's rate: {}
 время	time
-Время и путь считаются по скорости: точность ограничена частотой её данных	Time and distance come from the speed: their accuracy is limited by its data rate
-ЭБУ ~# Гц ×# по GPS замера	ECU ~# Hz ×# fitted to the run's GPS
-Разгон 0–60 миль/ч	Acceleration 0–60 mph
-Ожидание: разгонитесь до # миль/ч и затормозите до остановки, замер поймается сам	Waiting: speed up to # mph and brake to a stop, the run is caught by itself
-Загрузка…	Loading…
-Автоматически	Automatic
-3D-модель, цвет и номер: Внешний вид	3D model, colour and plate: Appearance
-Машина на экране	Car on the screen
-, самый глубокий -#°	, deepest -#°
-Темп. масла ≈	Oil temp ≈
 Блокировка, %	Lock-up and AWD, %
 Муфта привода	AWD clutch
 Включите музыку	Start the music
-Откатов: {} · -#°	Retards: {} · -#°
 Откатов: {} · #°	Retards: {} · #°
 Осталось	Fuel left
 с заправки	since refill
@@ -4895,25 +4162,13 @@ K-линия занята другим прибором: только слуша
 С другим корпусом датчика на впуске (отмечен в доработках) так и бывает: перекалибруйте ДМРВ в прошивке. Кондиционер и обогревы тоже добавляют	With another MAF housing on the intake (ticked in the mods) this is expected: rescale the MAF in the tune. A/C and heaters add some too
 С другим корпусом датчика на впуске (отмечен в доработках) перекалибруйте ДМРВ в прошивке. Иначе ищите подсос воздуха после датчика или грязный датчик	With another MAF housing on the intake (ticked in the mods), rescale the MAF in the tune. Otherwise look for an air leak after the sensor or a dirty sensor
 Доработки машины	Car mods
-Подсказки и ошибки учитывают доработки: снятый катализатор, даунпайп на стоковой прошивке, другой впуск. После смены выпуска, турбины или прошивки обычный наддув и выход на наддув выучиваются заново.	Hints and trouble codes take the mods into account: a removed catalyst, a downpipe on the stock tune, another intake. After a change of the exhaust, turbo or tune the usual boost and spool point are learned again.
 Катализатор снят	Catalyst removed
-в апайпе	in the up-pipe
 передний	front
 задний	rear
-Даунпайп	Downpipe
-Впуск с другим корпусом ДМРВ	Intake with another MAF housing
-Турбина больше штатной	Turbo bigger than stock
-Прошивка ЭБУ	ECU tune
-Форсунки, cc/мин («Машина и адаптер» → расход)	Injectors, cc/min («Car and adapter» → consumption)
 штатные	stock
-Масса машины («Замеры» → «Диностенд»)	Car mass («Measure» → «Dyno»)
-{} кг	{} kg
 Лог для настройщика	Log for a tuner
 Как снять полезный лог: прогретый мотор, минута на холостых. Затем разгон в пол на 3-й или 4-й передаче от 2500 об/мин до отсечки (около 10 с) и разгон на половине газа 6–7 с. AFR пишется в единицах AFR, наддув в барах.	How to record a useful log: warm engine, a minute at idle. Then a full-throttle pull in 3rd or 4th gear from 2500 rpm to the limiter (about 10 s) and a half-throttle pull of 6–7 s. AFR is written in AFR units, boost in bar.
 // ui/PerfScreen.kt
-# л.с. при # об/мин · # Н·м при # об/мин · на коленвалу ≈ # л.с. (оценка: потери трансмиссии около # %)	# hp at # rpm · # Nm at # rpm · at the crank ≈ # hp (estimate: drivetrain losses about # %)
-по воздуху ≈ # л.с. на маховике (MAF × #, грубо), пик MAF # г/с	by airflow ≈ # hp at the flywheel (MAF × #, rough), peak MAF # g/s
-Мощность по разгону считается на колёсах и зависит от введённой массы, поэтому две цифры расходятся	The power from acceleration is at the wheels and depends on the entered mass, so the two figures differ
 // data/CarMods.kt
 сток	stock
 своя настройка	own tune
@@ -4980,8 +4235,6 @@ K-линия занята другим прибором: только слуша
 Заглушите двигатель, зажигание оставьте включённым	Switch the engine off, keep the ignition on
 Поставьте селектор в P	Put the selector in P
 // ui/DtcScreen.kt, ui/ObdexUi.kt, ui/CarSetup.kt, ssm/SsmP1Defs.kt, service/EcuService.kt, ui/GaugePresets.kt (2026-11-16)
-Для этого старого ЭБУ (SSM1) адреса кодов ошибок пока неизвестны, показания при этом читаются. Коды можно прочитать по миганию лампы Check Engine (кнопка «Без сканера»)	The trouble code addresses of this old ECU (SSM1) are not known yet; its live values are read. The codes can be read from the Check Engine lamp's flashes (the «No scanner» button)
-У старых ЭБУ (SSM1) сброс отсюда пока не делается. Обычно коды стирают, отключив минусовую клемму АКБ на пару минут (сбросятся и адаптации)	Old ECUs (SSM1) can't be cleared from here yet. The usual way is to disconnect the battery's negative terminal for a couple of minutes (the adaptations are reset too)
 Скрыть подробности	Hide details
 Причины, симптомы и примерная цена ремонта из открытой базы obdex. Базу нужно скачать один раз, около {} МБ. Тексты в ней на английском.	Causes, symptoms and a rough repair cost from the open obdex base. It is downloaded once, about {} MB. Its texts are in English.
 Скачать базу	Download the base
@@ -5009,46 +4262,10 @@ K-линия занята другим прибором: только слуша
 Скачиваю базу obdex…	Downloading the obdex base…
 Скачиваю базу obdex: {} из {} МБ	Downloading the obdex base: {} of {} MB
 Скачиваю базу obdex: {} МБ	Downloading the obdex base: {} MB
-Subaru до 1999 года (SSM1)	Subaru up to 1999 (SSM1)
-Impreza GC/GF и Forester SF5 по 1998 год, ранние Legacy, SVX: старый протокол SSM1, приложение узнаёт его само. Он идёт по контактам 12 и 13 разъёма OBD сигналом 5 В, а линия K у таких машин не подключена, поэтому обычный KKL-кабель (и VAG KKL с переключателем) их не видит. Нужен USB-UART на FT232R или CH340 с уровнем 5 В: TX адаптера на контакт 12, RX на контакт 13, масса на 4 и 5. VAG KKL 409.1 на FT232RL можно переделать, схема у Нориясу Мори: grove-design-service.com/ssm	Impreza GC/GF and Forester SF5 up to 1998, early Legacy, SVX: the old SSM1 protocol, which the app finds by itself. It runs on pins 12 and 13 of the OBD socket at 5 V, and the K-line of these cars is not connected, so a plain KKL cable (and a VAG KKL with a switch) can't see them. You need a 5 V USB-UART on an FT232R or CH340: the adapter's TX to pin 12, RX to pin 13, ground to 4 and 5. A VAG KKL 409.1 on an FT232RL can be rewired, the diagram is by Noriyasu Mori: grove-design-service.com/ssm
-Найден старый ЭБУ, ROM {}	Old ECU found, ROM {}
-Старый ЭБУ (SSM1) не отвечает. Зажигание включено?	The old ECU (SSM1) does not answer. Is the ignition on?
-АКПП: у старых ЭБУ (SSM1) не читается	Gearbox: not read on old ECUs (SSM1)
-Связь со старым ЭБУ (SSM1) потеряна	Connection to the old ECU (SSM1) lost
-. Адреса взяты у похожего ЭБУ этого семейства, проверьте показания	. The addresses are those of a similar ECU of this family, check the readings
 Напряжение АКБ	Battery voltage
-Датчик расхода воздуха (напряжение)	Airflow sensor (voltage)
-Нагрузка (данные ЭБУ)	Load (ECU data)
-Датчик дросселя (напряжение)	Throttle sensor (voltage)
 Длительность впрыска	Injection pulse width
-Клапан холостого хода (ISC)	Idle control valve (ISC)
-Лямбда-зонд (напряжение)	O2 sensor (voltage)
-Лямбда-зонд, максимум	O2 sensor, maximum
-Лямбда-зонд, минимум	O2 sensor, minimum
-Лямбда-зонд правый (напряжение)	O2 sensor right (voltage)
-Лямбда-зонд правый, максимум	O2 sensor right, maximum
-Лямбда-зонд правый, минимум	O2 sensor right, minimum
-Лямбда-зонд левый (напряжение)	O2 sensor left (voltage)
-Лямбда-зонд левый, максимум	O2 sensor left, maximum
-Лямбда-зонд левый, минимум	O2 sensor left, minimum
-Коррекция смеси по лямбде	O2 mixture correction
-Коррекция смеси, правый ряд	Mixture correction, right bank
-Коррекция смеси, левый ряд	Mixture correction, left bank
 Коррекция по детонации	Knock correction
-Клапан управления наддувом	Boost control valve
-Производительность бензонасоса	Fuel pump duty
 Клапан продувки адсорбера	Canister purge valve
-Подстройка CO	CO adjustment
-Отключение генератора	Alternator cut
-Луна над Фудзи	Moon over Fuji
-Восходящее солнце	Rising sun
-Ночной Токио	Tokyo night
-Дрифт у Фудзи	Drift at Fuji
-Манэки-нэко	Maneki-neko
-Большая волна	Great wave
-Ретро-закат	Retro sunset
-Неко	Neko
-Тории у Фудзи	Torii at Fuji
 Они	Oni
 JDM цифровой синий	JDM digital blue
 JDM цифровой белый	JDM digital white
@@ -5114,7 +4331,6 @@ CAN FD (до 64)	CAN FD (up to 64)
 // ui/CanUi.kt
 CAN: скорость шины	CAN: bus speed
 Кадров нет. CAN-адаптер подключён, выбран в настройках (или Авто для CANable), скорость шины верная, зажигание включено?	No frames. Is the CAN adapter connected, picked in the settings (or Auto for a CANable), the bus speed right, the ignition on?
-Значение выходит за 64 байта кадра CAN FD	The value goes past the 64 bytes of a CAN FD frame
 CAN-адаптер	CAN adapter
 Экспериментально. CAN-адаптер на шине для дашбордов спортивного ЭБУ или своих датчиков: CANable (slcan), платы с протоколом RealDash CAN или GVRET (ESP32RET) по USB, Bluetooth или Wi-Fi. Link G4+/G4X с потоком Dash2Pro или Generic Dash распознаётся сам, остальное добавляется своими значениями. Ничего не запрашивает, только слушает; передача выключена и возможна лишь вручную через шлюз с ограничениями. Вместо CANable подойдёт SensorBox на ESP32-S3 с трансивером CAN («Датчики и экраны», шаг «CAN-шина»). Коды ошибок Subaru, IAM и проверки по заводским таблицам при этом недоступны.	Experimental. A CAN adapter on a sports ECU's dash bus or your own sensors' bus: CANable (slcan), boards with the RealDash CAN or GVRET (ESP32RET) protocol over USB, Bluetooth or Wi-Fi. A Link G4+/G4X with a Dash2Pro or Generic Dash stream is recognised by itself, anything else is added as your own values. Asks nothing, only listens; transmitting is off and possible only by hand through a gate with limits. Instead of a CANable, a SensorBox on an ESP32-S3 with a CAN transceiver will do («Sensors and screens», the «CAN bus» step). Subaru trouble codes, IAM and checks against the factory tables are not available then.
 // service/EcuService.kt
@@ -5309,7 +4525,6 @@ Subaru по SSM: положение селектора и передача из 
 Незнакомое	Unfamiliar
 Популярное	Popular
 Войдите в Яндекс	Sign in to Yandex
-Моя волна, «Мне нравится», плейлисты и поиск: в списке справа	My Wave, Liked, playlists and search: in the list on the right
 Загружаю Мою волну…	Loading My Wave…
 Моя волна	My Wave
 Нажмите ▶ или выберите музыку в списке	Press ▶ or pick music in the list
@@ -5374,68 +4589,17 @@ Subaru по SSM: положение селектора и передача из 
 Убрано из «Мне нравится»	Removed from Liked
 // service/yandex/YaMusic.kt
 Не получилось: сервис недоступен	Didn't work: the service is unavailable
-Не нашёл в Яндекс Музыке: {}	Not found in Yandex Music: {}
-Включаю: {}	Playing: {}
 В «Мне нравится» пока пусто	Liked is empty so far
 // ui/MediaScreen.kt
 Яндекс	Yandex
 // service/Voice.kt
 // ui/VideoScreen.kt ui/VideoPlayer.kt video/*.kt: the «Видео» screen (2026-11-16)
-Определяем, откуда смотреть видео…	Finding out where to watch video from…
-Если долго нет ответа, проверьте интернет или выберите регион сами.	If there is no answer for long, check the internet or pick the region yourself.
-Проверить снова	Check again
-Выбрать регион	Pick the region
-Название фильма или сериала	Film or series title
-Продолжить просмотр	Continue watching
-Убрать из «Продолжить»	Remove from «Continue»
-Приложения кинотеатров	Online cinema apps
-Повторить	Retry
 Продолжить{} · {}	Continue{} · {}
-Смотреть · {}	Watch · {}
-Смотреть	Watch
 С начала	From the start
-Нет серий для просмотра	No episodes to watch
-КП {}	KP {}
-Сезоны и части	Seasons and parts
-Сезон {}	Season {}
-Похожие	Similar
-Серия {}	Episode {}
-просмотрено	watched
-Поиск на Rutube	Search Rutube
-Поиск на Rutube и YouTube	Search Rutube and YouTube
-VK Видео	VK Video
-Другая страна	Another country
-ключ API не подходит или кончилась дневная квота	the API key is wrong or the daily quota is used up
-Регион видео	Video region
-Проверить сейчас	Check now
-Кыргызстан: ts.kg и oc.kg	Kyrgyzstan: ts.kg and oc.kg
-другая страна: Rutube и приложения кинотеатров	another country: Rutube and the cinema apps
-ещё не определён	not known yet
-{}ts.kg и oc.kg открываются только из Кыргызстана. «Авто» спрашивает их сервер раз в # часов: отказ значит другую страну, и тогда вместо них Rutube и приложения онлайн-кинотеатров.	{}ts.kg and oc.kg open only from Kyrgyzstan. «Auto» asks their server once every # hours: a refusal means another country, and then Rutube and the online cinemas' apps take their place.
-Ключ YouTube Data API (необязательно)	YouTube Data API key (optional)
 Сохранён	Saved
-С ключом поиск YouTube работает прямо здесь и видео играет во встроенном плеере YouTube. Ключ бесплатный: Google Cloud Console → YouTube Data API v3 → «Создать учётные данные». Хранится только на этом устройстве. Без ключа кнопка YouTube открывает поиск в приложении YouTube.	With a key YouTube search works right here and videos play in YouTube's embedded player. The key is free: Google Cloud Console → YouTube Data API v3 → «Create credentials». It is kept on this device only. Without a key the YouTube button opens the search in the YouTube app.
-{} открывается только из Кыргызстана	{} opens only from Kyrgyzstan
-Видео не воспроизводится. Попробуйте ещё раз или другую серию	The video doesn't play. Try again or another episode
-Предыдущая серия	Previous episode
-Следующая серия	Next episode
-Открыть в {}	Open in {}
-С{} Э{}	S{} E{}
-{} открывается только из Кыргызстана. В других странах смотрите YouTube и приложения кинотеатров: Настройки → Функции → «Регион видео».	{} opens only from Kyrgyzstan. Elsewhere watch YouTube and the cinema apps: Settings → Features → «Video region».
-{} не отвечает. Попробуйте позже	{} doesn't answer. Try later
-{}: не удалось загрузить	{}: could not load
 Не удалось загрузить	Could not load
-Новые серии	New episodes
 Новое	New
-В тренде	Trending
-Топ фильмов	Top films
-Новинки кино	New films
-Топ сериалов	Top series
-Мультфильмы	Cartoons
-Кинопоиск	Kinopoisk
 Видео	Video
-Экран «Видео»	«Video» screen
-Фильмы и сериалы: в Кыргызстане ts.kg и oc.kg, в других странах YouTube и приложения кинотеатров	Films and series: ts.kg and oc.kg in Kyrgyzstan, YouTube and the cinema apps elsewhere
 Справа код для входа с телефона, или войдите на этой магнитоле	The sign-in code for the phone is on the right, or sign in on this head unit
 Справа: вход через страницу Яндекса или токен	On the right: sign in on Yandex's page or with a token
 Или войдите на этой магнитоле:	Or sign in on this head unit:
@@ -5449,7 +4613,6 @@ CAN-шина	CAN bus
 CAN-H шины	bus CAN-H
 CAN-L шины	bus CAN-L
 CAN-трансивер	CAN transceiver
-Старый ЭБУ (SSM1): {}	Old ECU (SSM1): {}
 Вместо CANable может быть SensorBox на ESP32-S3 с трансивером CAN (прошивка 6): включите «CAN-шина» в «Датчики и экраны», скорость там своя. Если CANable на USB нет, приложение берёт кадры с SensorBox	Instead of a CANable it can be a SensorBox on an ESP32-S3 with a CAN transceiver (firmware 6): turn on «CAN bus» in «Sensors and screens», its speed is set there. With no CANable on USB the app takes the frames from the SensorBox
 TXD модуля	module TXD
 RXD модуля	module RXD
@@ -5464,8 +4627,6 @@ VIO модуля	module VIO
 bus off: проверьте проводку и скорость	bus off: check the wiring and the speed
 {} · {} · {} кадр/с	{} · {} · {} frames/s
 слушает	listening
-ESP32-S3 читает CAN своим контроллером через модуль-трансивер, отдельный CANable не нужен. Кадры идут туда же, что и от CANable: «Что идёт по CAN», свои значения из CAN, поток Link. Датчики и выходы платы работают как прежде	The ESP32-S3 reads CAN with its own controller through a transceiver module, no separate CANable needed. The frames go where a CANable's do: «What is on CAN», own CAN values, the Link stream. The board's sensors and outputs work as before
-CAN есть только у ESP32-S3: у неё свой контроллер CAN (TWAI). У Arduino Nano, Uno, Pro Micro и Mega его нет. Выберите ESP32-S3 на шаге «Плата», если она у вас	Only the ESP32-S3 has CAN: it has its own CAN controller (TWAI). The Arduino Nano, Uno, Pro Micro and Mega have none. Pick the ESP32-S3 at the «Board» step if you have one
 На плате прошивка {}: CAN появился в прошивке #. Обновите её на шаге «Прошивка», датчики и выходы останутся как были	The board has firmware {}: CAN came in firmware #. Update it at the «Firmware» step, the sensors and outputs stay as they were
 Читать CAN-шину	Read the CAN bus
 SensorBox вместо CANable: в «Машина и адаптер» выберите «CAN-адаптер», и если CANable на USB нет, приложение берёт кадры с SensorBox. С другим адаптером кадры видны в «Что идёт по CAN» и в своих значениях	The SensorBox instead of a CANable: in «Car and adapter» pick «CAN adapter», and with no CANable on USB the app takes the frames from the SensorBox. With another adapter the frames show in «What is on CAN» and in own values
@@ -5503,17 +4664,12 @@ CAN выключен	CAN off
 Где подключиться к машине. OBD-II пины 6 и 14: проще всего, но на многих машинах там только диагностика за шлюзом (gateway), и по шине почти ничего не идёт. Больше данных за разъёмом магнитолы (комфортная или мультимедийная шина), у блока кузова (BCM) или климата. Врезка пайкой с термоусадкой или T-разветвитель OBD, не скрутка	Where to connect to the car. OBD-II pins 6 and 14: the easiest, but on many cars only diagnostics behind a gateway are there, and next to nothing runs on the bus. More data behind the head unit's connector (comfort or infotainment bus), at the body module (BCM) or the climate unit. Tap in by soldering with heat shrink or with an OBD T-splitter, not a twist
 Защита: TVS-сборка для CAN (PESD1CAN, NUP2105L) между CAN-H, CAN-L и массой у самого разъёма. Если своя шина питается от машины: предохранитель 1 А и автомобильный DC-DC, не напрямую от 12 В. Шина машины только на прослушивание: передача в неё может вызвать ошибки ABS, SRS, иммобилайзера	Protection: a CAN TVS array (PESD1CAN, NUP2105L) between CAN-H, CAN-L and ground right at the connector. If your own bus is powered from the car: a 1 A fuse and an automotive DC-DC, not straight from 12 V. The car's bus is for listening only: sending into it can set ABS, SRS and immobiliser faults
 Не подойдут без другого трансивера: K-CAN BMW (отказоустойчивая шина 100 кбит, нужен TJA1055), однопроводная GMLAN 33,3 кбит (TH8056). CAN FD плата не читает: такие кадры для неё ошибки	Won't do without another transceiver: BMW K-CAN (a fault-tolerant 100 kbit bus, needs a TJA1055), single-wire GMLAN 33.3 kbit (TH8056). The board doesn't read CAN FD: such frames are errors to it
-Найден старый ЭБУ (SSM1), ROM {}: подключаюсь…	Old ECU (SSM1) found, ROM {}: connecting…
-Старый ЭБУ (SSM1), ROM {}: такого ЭБУ пока нет в базе приложения. Отправьте журнал (Настройки, Машина и адаптер), его добавят	Old ECU (SSM1), ROM {}: the app has no such ECU in its base yet. Send the log (Settings, Car and adapter) and it will be added
-Старый ЭБУ (SSM1) · {} · ROM {}. Опрос медленный, пара обновлений в секунду	Old ECU (SSM1) · {} · ROM {}. Polling is slow, a couple of updates a second
-SSM1, адрес 0x#	SSM1, address 0x#
 слушает шину	listening to the bus
 на шине (обычный режим)	on the bus (normal mode)
 шина отключена (bus off): проводка или скорость	bus disconnected (bus off): wiring or speed
 восстанавливается после bus off	recovering after bus off
 остановлена	stopped
 // data/CsvRead.kt ssm/SsmP1Client.kt
-SSM1: кабель не берёт скорость 1953 бод	SSM1: the cable does not take the speed of 1953 baud
 // left by I18nCoverageTest (ui/VideoScreen.kt, ui/CanSnifferUi.kt, ui/BoxCanUi.kt, ui/CanUi.kt)
 Найдено	Found
 байт {}	byte {}
@@ -5521,30 +4677,7 @@ SSM1: кабель не берёт скорость 1953 бод	SSM1: the cable 
 Нужна прошивка 6: обновите	Firmware 6 needed: update
 Значение выходит за {} байт кадра	The value goes past the frame's {} bytes
 
-Поиск фильма	Search for a film
-Поиск на YouTube	Search YouTube
-Заполнить экран	Fill the screen
-Вписать	Fit
-Открыть в Rutube	Open in Rutube
-Rutube не отдаёт это видео. Попробуйте ещё раз или другое	Rutube does not give this video. Try again or another one
-Rutube не отдаёт это видео (платное, удалено или закрыто в вашей стране)	Rutube does not give this video (paid, removed or closed in your country)
 Включите «Неизвестные источники» в настройках безопасности и нажмите «Скачать и установить» ещё раз	Turn on «Unknown sources» in the security settings and press «Download and install» again
-Зайцев	Zaycev
-Зайцев.нет	Zaycev.net
-Новинки	New
-За день	Today
-За неделю	This week
-За месяц	This month
-Песня или исполнитель	Song or artist
-Недоступен для прослушивания	Not available for listening
-Популярное, новинки и поиск, без регистрации	Popular, new and search, no account needed
-Найдётся всё, что есть на zaycev.net	Finds anything zaycev.net has
-Этот трек недоступен для прослушивания	This track is not available for listening
-Трек не найден на zaycev.net	Track not found on zaycev.net
-zaycev.net не пускает: возможно, недоступен в этой стране	zaycev.net refuses: it may be unavailable in this country
-zaycev.net не отвечает, попробуйте позже	zaycev.net does not answer, try later
-Нет связи с zaycev.net: проверьте интернет	No connection to zaycev.net: check the internet
-Не получилось, попробуйте ещё раз	Did not work, try again
 // ui/PresetsUi.kt, data/BuiltInPresets.kt, data/Presets.kt
 Пресеты	Presets
 Пресет	Preset
@@ -5612,16 +4745,12 @@ zaycev.net не отвечает, попробуйте позже	zaycev.net doe
 Наддув и обороты крупно, масло, смесь, откат и IAM, ниже ошибка наддува и форсунки	Boost and rpm large, oil, mixture, knock correction and IAM, boost error and injectors below
 Давление и температура масла, температура выхлопа и смесь с ваших датчиков	Oil pressure and temperature, exhaust temperature and mixture from your sensors
 Бездорожье и прицеп	Off-road and trailer
-ATF, ОЖ и масло с тревогой, крен и уклон, муфта полного привода и блокировка	ATF, coolant and oil with alarms, roll and pitch, AWD clutch and lock-up
 На стоянке: шестнадцать чисел, температуры, смесь и коррекции, зажигание, нагрузка	Parked: sixteen numbers, temperatures, mixture and trims, ignition, load
-Большой блок с машиной и приборами, пять главных чисел	A big block with the car and gauges, five main numbers
-Машина и приборы, температуры, напряжение, расход, запас хода и смесь	The car and gauges, temperatures, voltage, consumption, range and mixture
 Большие приборы, расход, средний, запас хода и топливо в баке	Big gauges, consumption, average, range and fuel in the tank
 ОЖ, масло, напряжение, впуск и подсказка про прогрев и охлаждение турбины	Coolant, oil, voltage, intake and a hint on warm-up and turbo cool-down
 Карта с маршрутом на две трети, спидометр и четыре числа	The route map on two thirds, the speedometer and four numbers
 Турбо-контроль	Turbo watch
 Наддув, смесь, детонация, IAM и масло, ниже цель наддува и форсунки	Boost, mixture, knock, IAM and oil, boost target and injectors below
-ATF, ОЖ, масло, крен и уклон, муфта полного привода и блокировка	ATF, coolant, oil, roll and pitch, AWD clutch and lock-up
 Ночь	Night
 Мягкие ЖК-приборы и три числа	Soft LCD gauges and three numbers
 На стоянке: пятнадцать чисел без машины, температуры, смесь, коррекции, зажигание, давление	Parked: fifteen numbers without the car, temperatures, mixture, trims, ignition, pressure
@@ -5629,7 +4758,6 @@ ATF, ОЖ, масло, крен и уклон, муфта полного при�
 Педаль и дроссель, нагрузка и детонация, графики педали и зажигания, внизу AVCS, MAF и форсунки	Pedal and throttle, load and knock, pedal and ignition charts, AVCS, MAF and injectors below
 Трек	Track
 Спорт-дисплей и G-метр, графики оборотов и зажигания	Sport display and G-meter, rpm and ignition charts
-Разгон, пики поездки и перегрузки, графики последнего разгона и торможения	Acceleration, trip peaks and G-forces, charts of the last acceleration and braking
 Наддув, дроссель и детонация, графики наддува и смеси, форсунки и wastegate	Boost, throttle and knock, boost and mixture charts, injectors and wastegate
 Цель и факт наддува, IAM, график наддува, wastegate и форсунки	Boost target and actual, IAM, boost chart, wastegate and injectors
 Откат и IAM крупно, график зажигания во всю ширину, внизу нагрузка, наддув и дроссель	Knock correction and IAM large, full-width ignition chart, load, boost and throttle below
@@ -5651,7 +4779,6 @@ ATF крупно со стрелкой и тревогой, селектор, г
 Бак и последние поездки, график расхода во всю ширину	Tank and recent trips, the full-width consumption chart
 Не гасить экран	Keep the screen on
 Пока приложение на экране, телефон или планшет не засыпает и не блокируется, как с навигатором	While the app is on the screen, the phone or tablet doesn't go to sleep or lock, like with a navigator
-Не удалось открыть каталог станций	Couldn't open the station catalogue
 // 0.32–0.35 (Material 3 1.5.0)
 Поиск назад	Seek back
 Поиск вперёд	Seek forward
@@ -5668,7 +4795,6 @@ ATF крупно со стрелкой и тревогой, селектор, г
 Заменить: {}	Replace: {}
 Новая кнопка	New button
 Кнопка «{}»	Button “{}”
-Только для дисплеев: OLED, LCD, TM1637 и цветной ST7735. Датчиков и выходов нет. Свой USB, прошивается с магнитолы. Пины 3,3 В	Displays only: OLED, LCD, TM1637 and a colour ST7735. No sensors or outputs. Its own USB, flashed from the head unit. 3.3 V pins
 ESP32C3 Dev Module (пакет esp32 от Espressif), затем USB CDC On Boot: Enabled	ESP32C3 Dev Module (esp32 package by Espressif), then USB CDC On Boot: Enabled
 Предупредит, если давление ниже заводской нормы для этих оборотов, и сразу, если оно упало почти до нуля	It warns if the pressure is below the factory norm for these revs, and at once if it has dropped almost to zero
 Цветной TFT 1,8" 128×160	Colour TFT 1.8" 128×160
@@ -5695,7 +4821,6 @@ ESP32-C3 SuperMini прошивается через свой USB, разъём 
 «Без подписей» оставляет одни значки. «Автоскрытие» убирает панель и кнопку: тап по центру края показывает кнопку на 10 секунд, тап по ней открывает панель поверх экрана (она прячется сама), тап по левому верхнему углу, где модель и логотип, открывает панель сразу	“No labels” keeps only the icons. “Auto-hide” removes the bar and its button: a tap in the middle of the edge shows the button for 10 seconds, a tap on it opens the bar over the screen (it hides by itself), a tap on the top left corner, where the model and the logo are, opens the bar at once
 Без подписей	No labels
 Автоскрытие	Auto-hide
-Версия приложения	App version
 В этом устройстве нет акселерометра: перегрузки считаются по скорости ЭБУ и повороту по GPS (на SH и новее — по датчику VDC, если блок его отдаёт).	This device has no accelerometer: G-forces are calculated from ECU speed and GPS turning (on SH and newer, from the VDC sensor, if the unit gives it).
 Датчик есть. Поставьте машину на ровное место и нажмите «Обнулить»: так приложение узнает, как стоит магнитола.	The sensor is there. Park the car on level ground and tap “Zero”: that is how the app learns how the head unit is mounted.
 ATF, ОЖ и масло с тревогой, муфта полного привода и блокировка	ATF, coolant and oil with an alarm, the AWD clutch and the lock-up
@@ -5727,7 +4852,6 @@ ATF, ОЖ, масло, муфта полного привода и блокир�
 Чтобы мини-плеер видел, что играет в Яндекс Музыке, VK, Spotify, и управлял ими, нужен доступ к уведомлениям (приложение их не читает, только видит, какой плеер играет).	For the mini player to see what plays in Yandex Music, VK, Spotify and to control them, it needs access to notifications (the app does not read them, it only sees which player is playing).
 Машина: «{}», коробка {}; адаптер {}, шина {}; найден: {}; связь: {}; ROM {}	Car: “{}”, gearbox {}; adapter {}, bus {}; found: {}; link: {}; ROM {}
 Двигатель работает (обороты выше 400)	Engine running (revs above 400)
-ОЖ не ниже 80°	Coolant at least 80°
 Мотор работает 5 минут	Engine running for 5 minutes
 Обороты ниже 1200	Revs below 1200
 Скорость не выше 2 км/ч	Speed 2 km/h or less
@@ -5752,13 +4876,8 @@ ATF, ОЖ, масло, муфта полного привода и блокир�
 Приложение само посмотрит, нет ли новой версии, и скажет баннером. Без этого — только кнопкой выше	The app looks for a new version by itself and says so in a banner. Off: only with the button above
 Данные сохраняются: версии подписаны одним ключом. Обновление ставится, только если у релиза указана контрольная сумма SHA-256.	Your data is kept: the versions are signed with one key. An update is installed only if the release states its SHA-256 checksum.
 По температуре антифриза из ЭБУ: любой EJ заканчивает прогревное обогащение смеси на 80°. Подсказка пропадает, когда антифриз дойдёт до 80° или прогреется масло. Если антифриз потом опустится на трассе, мотор в этой поездке уже считается прогретым. С холодным термостатом выберите его в Настройки → Функции → Термостат: порог станет ниже.	By the coolant temperature from the ECU: every EJ ends its warm-up enrichment at 80°. The hint goes away when the coolant reaches 80° or the oil warms up. If the coolant then drops on the highway, the engine counts as warm for this trip. With a colder thermostat, pick it in Settings → Features → Thermostat: the limit becomes lower.
-Свой эквалайзер и эффекты	Own equalizer and effects
-Выключите, чтобы звук обрабатывал штатный эквалайзер магнитолы, а не приложение	Turn off to let the head unit's own equalizer shape the sound instead of the app
-Свой эквалайзер выключен: приложение ничего не добавляет к звуку, им управляет штатный эквалайзер магнитолы.	The own equalizer is off: the app adds nothing to the sound, the head unit's own equalizer is in charge.
 Эквалайзер	Equalizer
 Включён: эквалайзер приложения. Выключен: системный	On: the app's equalizer. Off: the system one
-Фон: цвет схемы	Background: palette colour
-Фон: по умолчанию	Background: default
 Свой USB, прошивается с магнитолы. CAN (приём), 1 аналоговый вход, частотный вход, 3 выхода, экраны по I2C, с модулем ADS1115 ещё 4 точных входа. Пины 3,3 В: датчики 5 В через делитель 100k/150k	Own USB, flashed from the head unit. CAN (receive), 1 analog input, a frequency input, 3 outputs, screens on I2C, and with an ADS1115 module 4 more precise inputs. 3.3 V pins: 5 V sensors go through a 100k/150k divider
 Отправить разработчику	Send to the developer
 Отправить лог разработчику?	Send the log to the developer?
@@ -5771,7 +4890,6 @@ ESP32-S3 и ESP32-C3 читают CAN своим контроллером чер
 CAN есть только у ESP32-S3 и ESP32-C3: у них свой контроллер CAN (TWAI). У Arduino Nano, Uno, Pro Micro и Mega его нет. Выберите ESP32-S3 или ESP32-C3 на шаге «Плата», если она у вас	Only the ESP32-S3 and ESP32-C3 have CAN: they have their own CAN controller (TWAI). The Arduino Nano, Uno, Pro Micro and Mega have none. Choose the ESP32-S3 or ESP32-C3 at the «Board» step if you have one
 файл {} МБ в base64, больше лимита {} МБ	file {} MB in base64, over the {} MB limit
 Без машины и общие журналы	No car, and shared journals
-Папка: Android/data/com.o2z.subidash.light/files/logs, в ней папка на каждую машину по ROM ID её блока двигателя	Folder: Android/data/com.o2z.subidash.light/files/logs, with a folder for each car named by the ROM ID of its engine ECU
 Двигатель не работает: запись начнётся сама, когда он заведётся.	The engine is not running: recording starts by itself when it does.
 Запись на паузе: строки не пишутся, файл остаётся открытым.	Recording is paused: no rows are written, the file stays open.
 Запись остановлена. Новый файл начнётся по кнопке «Начать запись» или в следующей поездке.	Recording is stopped. A new file starts with «Start recording» or on the next drive.

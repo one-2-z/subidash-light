@@ -114,18 +114,6 @@ data class DialStyle(
      * They are live: the first fills with the engine speed, the second with the fuel left in the tank.
      */
     val rings: List<Triple<Float, Float, Color>> = emptyList(),
-    /** Not a scale with a needle but the gauge «Линза» (LensDial.kt); the colours below say what each is there. */
-    val lens: Boolean = false,
-    /** One of the designs with built-in indicators (GaugeDesigns.kt); the colours above say what each is there. */
-    val design: GaugeDesign? = null,
-    /**
-     * A round digital meter (LcdDial.kt): big segment digits on a black face in a bezel, the value's name and [caption]
-     * under them, no needle. [value] is the digits' light, [tickMinor] their unlit «8»s, [unit] the units' line, [rim]
-     * the bezel. Where only needle dials are drawn (the USB display) it is one in the same colours.
-     */
-    val lcd: Boolean = false,
-    /** The small line at the bottom of a digital meter. */
-    val caption: String? = null,
     /** A dark halo under the scale's numbers, so they read over a busy picture (the art faces); null: the [glow] one. */
     val numShadow: Color? = null,
     /** The driver's «Эффект стекла»: a pane of glass laid over the whole dial (see [glassOver]). */
@@ -134,17 +122,7 @@ data class DialStyle(
     val alert: Boolean = false,
 )
 
-/** How a design with built-in indicators shows its number; the other dials go by [DialStyle.readout] as they always did. */
-internal fun DialStyle.numberMode(): NumberMode = when {
-    numberOnly -> NumberMode.PLAIN
-    readout == null -> NumberMode.DESIGN
-    readout.segments -> NumberMode.LCD
-    else -> NumberMode.FRAME
-}
-
-private val WarmLcd = Readout(Color(0xFFB9A46A), Color(0xFF1B1608), Color(0x2A1B1608), Color(0xFF6B5A2A))
-
-/** All gauge designs: the original ones, then the preset collection (GaugePresets.kt). */
+/** All gauge designs offered in this build. */
 // EXPERIMENTAL (0.57-ui.6): one design left, our arc («Неон» in the theme's colours); the others are removed
 val DialStyles: List<DialStyle> by lazy { CoreDialStyles.filter { it.id == "neon" } }
 
@@ -156,15 +134,6 @@ private val CoreDialStyles = listOf(
         tickMajor = Color(0xFFCBD5E1), tickMinor = Color(0xFF475069), numbers = Color(0xFFAAB2C8),
         value = Color.White, unit = Palette.NEON.sub, needle = Color(0xFFFF4D6D),
     ),
-    DialStyle(
-        "minimal", "Минимал",
-        face = listOf(Color.Transparent, Color.Transparent), rim = Color.Transparent, track = Color(0x33FFFFFF),
-        arc = listOf(Color.White, Color.White), red = Color(0xFFEF4444),
-        tickMajor = Color(0x99FFFFFF), tickMinor = Color.Transparent, numbers = Color(0x99FFFFFF),
-        value = Color.White, unit = Color(0x99FFFFFF), needle = Color.Transparent, minimal = true,
-    ),
-    // --- NFS Most Wanted: light textured face, orange/green outer ring, LCD read-out
-
 )
 
 /** Look for a user picture: the picture shows through a dark vignette, neon pink/cyan scale for contrast. */
@@ -205,54 +174,6 @@ private fun designStyle(id: String): DialStyle = when {
 private fun themedDial(st: DialStyle): DialStyle {
     val arc = listOf(C.theme.second, C.Violet, C.Purple, C.theme.second)
     return when (C.palette.id) {
-        Palette.LIGHT.id -> st.copy(
-            arc = arc, face = listOf(Color(0xFFFFFFFF), Color(0xFFF7F9FC), Color(0xFFEDF1F6)), rim = C.Border, track = Color(0xFFDDE3EC), red = C.Red,
-            tickMajor = Color(0xFF334155), tickMinor = Color(0xFF94A3B8), numbers = Color(0xFF334155), value = C.Ink, unit = C.Sub, needle = C.Red,
-        )
-        Palette.STUDIO.id -> st.copy(
-            arc = listOf(Color(0xFFA9CBE6), Color.White, Color(0xFFDCEAF5), Color(0xFFA9CBE6)), face = listOf(Color(0x4014232B), Color(0x2614232B), Color(0x0D14232B)),
-            rim = C.Border, track = Color(0x2EFFFFFF), red = C.Red, tickMajor = Color(0xE6FFFFFF), tickMinor = Color(0x66FFFFFF), numbers = C.Sub, value = C.Ink, unit = C.Sub, needle = Color.White,
-        )
-        Palette.MIDNIGHT.id -> st.copy(
-            arc = arc, face = listOf(Color(0xFF0B1530), Color(0xF00E1A3A), Color(0xB316264F)), rim = C.Border, track = Color(0xFF1A2A55), red = C.Red,
-            tickMajor = Color(0xFFD5DEF2), tickMinor = Color(0xFF4A5B82), numbers = C.Sub, value = C.Ink, unit = C.Sub, needle = Color(0xFF86ABFF),
-        )
-        Palette.NIGHT_RACE.id -> st.copy(
-            arc = listOf(Color(0xFF1E9AA8), Color(0xFF5CCBDD), Color(0xFF1E9AA8), Color(0xFF1E9AA8)), face = listOf(Color(0xE6071C26), Color(0xCC0B2A38), Color(0x800F4A63)), rim = C.Border, track = Color(0xFF0D3A4E), red = C.Red,
-            tickMajor = Color(0xFFD7EEF6), tickMinor = Color(0xFF3F7D96), numbers = C.Sub, value = C.Ink, unit = C.Sub, needle = Color(0xFFE8D21E),
-        )
-        Palette.MINT.id -> st.copy(
-            arc = listOf(Color(0xFF2E8B6B), Color(0xFF1F6F54), Color(0xFF1E4D3F), Color(0xFF2E8B6B)), face = listOf(Color(0xFFFFFFFF), Color(0xFFF6FAF8), Color(0xFFEAF2EE)), rim = C.Border, track = Color(0xFFD9E7E0), red = C.Red,
-            tickMajor = Color(0xFF2B4A41), tickMinor = Color(0xFF8AA399), numbers = Color(0xFF2B4A41), value = C.Ink, unit = C.Sub, needle = Color(0xFF1E4D3F),
-        )
-        Palette.NOIR.id -> st.copy(
-            arc = listOf(Color(0xFFBDBDBD), Color.White, Color(0xFFE6E6E6), Color(0xFFBDBDBD)), face = listOf(Color(0xFF0E0E10), Color(0xFF0A0A0C), Color(0xFF000000)), rim = C.Border, track = Color(0xFF1E1E20), red = C.Red,
-            tickMajor = Color(0xFFD8D8D8), tickMinor = Color(0xFF4A4A4C), numbers = C.Sub, value = C.Ink, unit = C.Sub, needle = Color.White,
-        )
-        Palette.LAGOON.id -> st.copy(
-            arc = listOf(Color(0xFF2FD6C3), Color(0xFF2FE0A8), Color(0xFF2FD6C3), Color(0xFF2FD6C3)), face = listOf(Color(0x8C082A2E), Color(0x66082A2E), Color(0x26082A2E)), rim = C.Border, track = Color(0x332FD6C3), red = C.Red,
-            tickMajor = Color(0xFFE2F5F2), tickMinor = Color(0xFF5FA7A1), numbers = C.Sub, value = C.Ink, unit = C.Sub, needle = Color(0xFF2FE0A8),
-        )
-        Palette.SHOWROOM.id -> st.copy(
-            arc = listOf(Color(0xFF138A52), Color(0xFF0F7D48), Color(0xFF138A52), Color(0xFF138A52)), face = listOf(Color(0xFFFFFFFF), Color(0xFFFBFBFC), Color(0xFFF1F1F3)), rim = C.Border, track = Color(0xFFE5E6E8), red = C.Red,
-            tickMajor = Color(0xFF2A2D32), tickMinor = Color(0xFF9A9DA3), numbers = Color(0xFF2A2D32), value = C.Ink, unit = C.Sub, needle = Color(0xFF16181B),
-        )
-        Palette.PURSUIT.id -> st.copy(
-            arc = listOf(Color(0xFFD9AA12), Color(0xFFF2C21A), Color(0xFFF2C21A), Color(0xFFD9AA12)), face = listOf(Color(0xF0000000), Color(0xE60A0B07), Color(0xB3000000)), rim = C.Border, track = Color(0xFF26261E), red = C.Red,
-            tickMajor = Color(0xFFEDEBD8), tickMinor = Color(0xFF6E6C57), numbers = C.Sub, value = C.Ink, unit = C.Sub, needle = Color(0xFFF2C21A),
-        )
-        Palette.CANYON.id -> st.copy(
-            arc = listOf(Color(0xFF25BFAE), Color(0xFF39E6D2), Color(0xFF39E6D2), Color(0xFF25BFAE)), face = listOf(Color(0xB30A1216), Color(0x800A1216), Color(0x330A1216)), rim = C.Border, track = Color(0x332FB8AA), red = C.Red,
-            tickMajor = Color(0xFFD5E5EA), tickMinor = Color(0xFF55696F), numbers = C.Sub, value = C.Ink, unit = C.Sub, needle = Color(0xFF39E6D2),
-        )
-        Palette.RALLY.id -> st.copy(
-            arc = listOf(Color(0xFF0C8385), Color(0xFF0A5658), Color(0xFF0A5658), Color(0xFF0C8385)), face = listOf(Color(0xE6FFFFFF), Color(0xB3FFFFFF), Color(0x66FFFFFF)), rim = C.Border, track = Color(0x4D0A5658), red = C.Red,
-            tickMajor = Color(0xFF0F2E2E), tickMinor = Color(0xFF3D6462), numbers = Color(0xFF0F2E2E), value = C.Ink, unit = C.Sub, needle = Color(0xFF0F2E2E),
-        )
-        Palette.WANTED.id -> st.copy(
-            arc = listOf(Color(0xFFC8141E), Color(0xFFE01A24), Color(0xFFE01A24), Color(0xFFC8141E)), face = listOf(Color(0xFF1A1B1D), Color(0xFF141517), Color(0xFF0E0E0F)), rim = C.Border, track = Color(0xFF2C2D30), red = C.Orange,
-            tickMajor = Color(0xFFE6E6E6), tickMinor = Color(0xFF5C5D61), numbers = Color(0xFFE6E6E6), value = C.Ink, unit = Color(0xFFB9BABD), needle = Color(0xFFE01A24),
-        )
         // EXPERIMENTAL (0.57-ui.1): one flat minimal arc, no plate, no scale marks, coloured by the chosen accent
         // EXPERIMENTAL (0.57-ui.1): no needle, thicker arc (see the stroke calc below), bigger centered number
         Palette.MINIMAL_DARK.id, Palette.MINIMAL_LIGHT.id -> st.copy(
@@ -294,8 +215,8 @@ fun Dial(
     redFrom: Float?, modifier: Modifier, style: DialStyle = DialStyles.first(),
     min: Float = 0f, format: String = "%.0f",
     range: () -> Pair<Float, Float>? = { null }, minMark: Boolean = true,
-    /** For the design «Линза»: the value's name, its warning line, its gear when it is the speed. Others don't show them. */
-    name: String? = null, warn: WarnRule? = null, gear: (() -> String?)? = null,
+    /** The value's name and its warning line, where a design shows them. */
+    name: String? = null, warn: WarnRule? = null,
 ) {
     // a dial's text goes by its own size, also on a parked screen and as a small picture in a picker
     // the glass goes over everything the dial draws, its number and needle included
@@ -303,10 +224,7 @@ fun Dial(
         // over the warning line: a ring round the dial itself (a card passes its rule), alive with «Мигать при превышении»
         .then(if (style.alert || warn != null) Modifier.warnRing(value, style, warn, redFrom, style.alert) else Modifier)
     androidx.compose.runtime.CompositionLocalProvider(LocalTextFloor provides null) {
-        if (style.lcd && style.image == null) LcdDial(value, min, max, unit, redFrom, modifier, style, format, name, warn)
-        else if (style.lens && style.image == null) LensDial(value, max, step, labelDiv, unit, redFrom, modifier, style, min, format, name, warn, gear)
-        else if (style.design != null && style.image == null) DesignDial(style.design, value, max, step, labelDiv, unit, redFrom, modifier, style, min, format, warn)
-        else DialBody(value, max, step, labelDiv, unit, scaleNote, redFrom, modifier, style, min, format, range, minMark)
+        DialBody(value, max, step, labelDiv, unit, scaleNote, redFrom, modifier, style, min, format, range, minMark)
     }
 }
 
@@ -957,7 +875,7 @@ fun StylePicker(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 when {
-                                    st != null -> androidx.compose.runtime.CompositionLocalProvider(LocalDialPreview provides true) { preview(st, Modifier.fillMaxSize().padding(4.dp)) }
+                                    st != null -> preview(st, Modifier.fillMaxSize().padding(4.dp))
                                     id == PICK -> Icon(
                                         com.composables.icons.lucide.Lucide.ImagePlus, null, tint = C.Violet, modifier = Modifier.size(40.dp),
                                     )
@@ -998,7 +916,7 @@ private const val STYLE_PICKER_DP = 5 * STYLE_CELL_DP + 4 * 10 + 2 * 14
  */
 internal fun Modifier.glassOver(st: DialStyle): Modifier = this.drawWithCache {
     val full = size.minDimension / 2f * (if (st.outer != null || st.rings.isNotEmpty()) 0.9f else 1f)
-    val r = if (st.lcd && st.image == null) full * 0.86f else full
+    val r = full
     val c = Offset(size.width / 2f, size.height / 2f)
     val clip = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }
     val top = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.02f)), c.y - r, c.y + r * 0.02f)

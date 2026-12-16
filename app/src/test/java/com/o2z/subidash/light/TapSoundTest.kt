@@ -153,6 +153,6 @@ class TapSoundTest {
     }
 
     @Test fun slidersAndGaugesStaySilent() {
-        for (f in listOf("Gauges.kt", "LensDial.kt", "CardValue.kt")) assertFalse(f, "TapSound" in File(ui, f).readText())
+        for (f in listOf("Gauges.kt", "CardValue.kt")) assertFalse(f, "TapSound" in File(ui, f).readText())
     }
 }

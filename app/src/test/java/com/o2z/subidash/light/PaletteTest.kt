@@ -1,7 +1,6 @@
 package com.o2z.subidash.light
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
 import com.o2z.subidash.light.ui.AccentTheme
 import com.o2z.subidash.light.ui.Palette
 import com.o2z.subidash.light.ui.contrast
@@ -83,7 +82,7 @@ class PaletteTest {
         assertEquals(14f, p.cornerSmall.value, 0f)
         assertEquals(Palette.Backdrop.PLAIN, p.backdrop)
         assertFalse(p.race)
-        assertNull(p.font); assertNull(p.cornerCap); assertNull(p.navBar); assertNull(p.highlight)
+        assertNull(p.cornerCap); assertNull(p.navBar); assertNull(p.highlight)
         assertFalse(p.solidSmall || p.shortCaps || p.subItalic || p.boldText || p.navSlant)
         assertEquals(Palette.PanelMark.NONE, p.panelMark)
         assertEquals(Palette.TitleCase.AS_IS, p.titleCase)
@@ -131,100 +130,6 @@ class PaletteTest {
         }
     }
 
-    @Test fun lightKeepsEveryAccentReadableOnWhite() {
-        val p = Palette.LIGHT
-        for (t in AccentTheme.entries) {
-            val a = p.accentFor(t.theme)
-            for (panel in listOf(p.card, p.cardHi, p.bg)) {
-                assertTrue("${t.id} main ${ratio(a.main, panel)}", ratio(a.main, panel) >= 4.5f)
-                assertTrue("${t.id} deep is a chart line and a needle", ratio(a.deep, panel) >= 3f)
-                assertTrue("${t.id} second", ratio(a.second, panel) >= 3f)
-            }
-            assertTrue("white on a filled button", ratio(p.onAccent, a.main) >= 4.5f)
-        }
-        // a pale own colour too
-        val pale = com.o2z.subidash.light.ui.UiTheme(Color(0xFFFFFF88), Color(0xFFFFFFAA), Color(0xFFEEEEFF))
-        assertTrue(ratio(p.accentFor(pale).main, p.card) >= 4.5f)
-    }
-
-    @Test fun chartLinesAndNeedlesOnLight() {
-        val p = Palette.LIGHT
-        for (c in listOf(p.blue, p.green, p.orange, p.red, p.gray)) assertTrue("$c", ratio(c, p.card) >= 3f)
-        assertTrue("grid is visible", ratio(p.border, p.card) >= 1.3f)
-    }
-
-    @Test fun studioAndMidnightHaveTheirOwnAccent() {
-        val own = AccentTheme.GREEN.theme
-        for (p in listOf(Palette.STUDIO, Palette.MIDNIGHT, Palette.NIGHT_RACE)) {
-            assertFalse(p.id, p.hueFollows)
-            assertEquals(p.id, p.accentFor(AccentTheme.RED.theme), p.accentFor(own))
-            val a = p.accentFor(own)
-            for (panel in listOf(p.card, p.cardHi)) for (under in listOf(p.bg, p.lightest)) assertTrue("${p.id} ${ratio(a.main, panel, under)}", ratio(a.main, panel, under) >= 4.5f)
-            assertTrue(p.id, ratio(p.onAccent, p.accentFill?.last() ?: a.main) >= 4.5f)
-        }
-        assertEquals(Color(0xFF2F6BFF), Palette.MIDNIGHT.accentFor(own).deep)
-        assertTrue(Palette.NEON.hueFollows && Palette.LIGHT.hueFollows)
-    }
-
-    @Test fun theFourLooksFromTheBrief() {
-        assertEquals(Color(0xFF05070D), Palette.MIDNIGHT.bg)
-        assertEquals(listOf(Color(0xFF0B1530), Color(0xFF16264F)), Palette.MIDNIGHT.cardGradient)
-        assertEquals(Palette.Backdrop.STUDIO, Palette.STUDIO.backdrop)
-        assertEquals(24f, Palette.STUDIO.corner.value, 0f)
-        assertTrue(Palette.STUDIO.cornerSmall < Palette.STUDIO.corner)
-        assertTrue("translucent, over a cached background", Palette.STUDIO.card.alpha < 1f)
-        assertTrue(Palette.STUDIO.thin && Palette.MIDNIGHT.thin)
-        val studio = Palette.STUDIO.weight(androidx.compose.ui.text.font.FontWeight.Bold, 60f)
-        assertEquals(androidx.compose.ui.text.font.FontWeight.Light, studio)
-    }
-
-    @Test fun nightRaceFromTheBrief() {
-        val p = Palette.NIGHT_RACE
-        assertTrue(p.race)
-        assertEquals(Palette.Backdrop.NIGHT_RACE, p.backdrop)
-        // petrol blue at 60 to 80 %, flat, no glow
-        assertEquals(Color(0xFF0F4A63).copy(alpha = p.card.alpha), p.card)
-        assertTrue(p.card.alpha in 0.6f..0.8f)
-        assertEquals(null, p.cardGradient)
-        assertEquals(null, p.activeGlow)
-        assertEquals(Color(0xFF7FC4DC), p.sub)
-        assertEquals(Color.White, p.ink)
-        assertEquals("the stars' yellow marks what is active", Color(0xFFE8D21E), p.yellow)
-        assertEquals("teal bars", Color(0xFF1E9AA8), p.accentFor(AccentTheme.GREEN.theme).deep)
-        assertEquals("a filled button writes white, as a selected chip does", Color.White, p.onAccent)
-        assertEquals(Color.White, p.activeText)
-    }
-
-    @Test fun onlyNightRaceSlantsTheText() {
-        val base = androidx.compose.ui.text.TextStyle(fontSize = 15.sp)
-        for (p in Palette.all - Palette.NIGHT_RACE) {
-            if (p.font == null) assertSame("${p.id} keeps the very style", base, p.textStyle(base, "Настройки"))
-            assertFalse(p.id, p.race)
-            assertNull(p.id, p.textStyle(base, "Настройки").fontStyle)
-        }
-        val label = Palette.NIGHT_RACE.textStyle(base, "Настройки")
-        assertEquals(androidx.compose.ui.text.font.FontStyle.Italic, label.fontStyle)
-        assertTrue("tracking on a word", label.letterSpacing.value >= 0.015f)
-    }
-
-    @Test fun numbersGetNoTrackingAndKeepTheirTabularFigures() {
-        val base = androidx.compose.ui.text.TextStyle(fontSize = 40.sp, fontFeatureSettings = "tnum")
-        for (t in listOf("88.8", "—", "12 В", "105°C", "14:05")) {
-            val v = Palette.NIGHT_RACE.textStyle(base, t)
-            assertEquals(t, androidx.compose.ui.text.font.FontStyle.Italic, v.fontStyle)
-            assertEquals(t, 0f, v.letterSpacing.value, 0f)
-            assertEquals("tnum", v.fontFeatureSettings)
-        }
-    }
-
-    @Test fun smallTextIsTrackedLess() {
-        val small = Palette.NIGHT_RACE.textStyle(androidx.compose.ui.text.TextStyle(fontSize = 11.sp), "подпись")
-        val big = Palette.NIGHT_RACE.textStyle(androidx.compose.ui.text.TextStyle(fontSize = 17.sp), "подпись")
-        assertTrue(small.letterSpacing.value < big.letterSpacing.value)
-    }
-
-    // ---- the rules of the look, by source
-
     @Test fun chamferedShapesStayOutOfTheConstantsThatOutliveASwitch() {
         // a shape kept in a top-level val would stay as the theme was at its first read, also after going back to Неон
         val offenders = ui.listFiles()!!.filter { it.extension == "kt" }.flatMap { f ->
@@ -240,6 +145,7 @@ class PaletteTest {
     }
 
     private val ui = File("src/main/java/com/o2z/subidash/light/ui")
+
     private fun text(n: String) = File(ui, n).readText()
 
     @Test fun noBlurAndNoPerFrameGlowOnTheThemePath() {
@@ -275,64 +181,12 @@ class PaletteTest {
 
     // ---------------------------------------------------------------- the four more themes
 
-    private val newOnes = listOf(Palette.MINT, Palette.NOIR, Palette.LAGOON, Palette.SHOWROOM)
-
     @Test fun twoThemesInTheChooserAndInEnglish() {
         assertEquals(2, Palette.all.size)
         assertEquals(2, Palette.all.map { it.id }.toSet().size)
         val en = java.io.File("src/main/assets/i18n/en.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
         assertEquals(listOf("Dark", "Light"), Palette.all.map { en[it.title] })
         for (p in Palette.all) assertTrue(p.id, p.hueFollows)
-    }
-
-    @Test fun onlyTheNewThemesHaveASolidActiveItemOrAShadow() {
-        for (p in Palette.all - newOnes.toSet() - gameOnes.toSet() - Palette.NIGHT_RACE) {
-            assertNull(p.id, p.activeFill); assertNull(p.id, p.activeText); assertNull(p.id, p.panelShadow)
-        }
-        assertNull(Palette.NIGHT_RACE.panelShadow)
-    }
-
-    @Test fun activeItemsAndButtonsRead() {
-        for (p in listOf(Palette.MINT, Palette.NOIR, Palette.SHOWROOM)) {
-            assertTrue(p.id, ratio(p.activeText!!, p.activeFill!!) >= 4.5f)
-        }
-        for (p in newOnes) for (c in p.accentFill!!) assertTrue("${p.id} on a filled button", ratio(p.onAccent, c) >= 4.5f)
-    }
-
-    @Test fun theLightOnesKeepDaylightContrast() {
-        for (p in listOf(Palette.MINT, Palette.SHOWROOM, Palette.RALLY)) {
-            val a = p.accentFor(AccentTheme.RED.theme)
-            for (panel in listOf(p.card, p.cardHi, p.bg)) {
-                assertTrue("${p.id} accent text on $panel", ratio(a.main, panel) >= 4.5f)
-                assertTrue("${p.id} deep is a chart line and a needle", ratio(a.deep, panel) >= 3f)
-                assertTrue("${p.id} second", ratio(a.second, panel) >= 3f)
-            }
-            for (c in listOf(p.blue, p.green, p.orange, p.red, p.gray)) assertTrue("${p.id} line $c", ratio(c, p.card) >= 3f)
-            assertTrue("${p.id} separators show", ratio(p.border, p.card) >= 1.2f)
-            assertTrue(p.id + " dark text", ratio(p.text, p.bg) >= 4.5f && ratio(p.sub, p.bg) >= 4.5f)
-        }
-    }
-
-    @Test fun noirHasNoColourExceptStatus() {
-        val p = Palette.NOIR
-        assertEquals(Color(0xFF000000), p.bg)
-        val a = p.accentFor(AccentTheme.GREEN.theme)
-        for (c in listOf(a.main, a.deep, a.second, p.text, p.sub, p.blue, p.card, p.border)) {
-            assertEquals(c.red, c.green, 0.02f); assertEquals(c.green, c.blue, 0.02f)
-        }
-        assertEquals(Color.White, p.activeFill)
-        assertEquals(Color.Black, p.activeText)
-        // warnings stand out sharply
-        assertTrue(p.red.red > 0.9f && p.red.green < 0.5f)
-        assertTrue(p.orange.red > 0.9f && p.orange.blue < 0.4f)
-    }
-
-    @Test fun lagoonIsTranslucentOverItsDiagonal() {
-        val p = Palette.LAGOON
-        assertEquals(Palette.Backdrop.LAGOON, p.backdrop)
-        assertTrue(p.card.alpha in 0.7f..0.85f && p.cardHi.alpha in 0.7f..0.85f)
-        assertEquals(0.25f, p.border.alpha, 0.01f)
-        for (c in p.accentFor(AccentTheme.RED.theme).let { listOf(it.main, it.second) }) assertTrue(ratio(c, p.card, p.lightest) >= 3f)
     }
 
     @Test fun aSheetOfNineChoicesStaysOneScroller() {
@@ -348,8 +202,6 @@ class PaletteTest {
         assertTrue("activeFill(C.Purple.copy(alpha = 0.3f))" in java.io.File("src/main/java/com/o2z/subidash/light/MainActivity.kt").readText())
     }
 
-    // ---- selected against unselected, in all the themes ----
-
     private fun over(top: Color, base: Color) = Color(
         top.red * top.alpha + base.red * (1 - top.alpha), top.green * top.alpha + base.green * (1 - top.alpha),
         top.blue * top.alpha + base.blue * (1 - top.alpha), 1f,
@@ -361,22 +213,10 @@ class PaletteTest {
     private fun accent(p: Palette) = p.accentFor(AccentTheme.values().first().theme)
 
     private fun chipSelected(p: Palette) = over(p.activeFill ?: accent(p).deep.copy(alpha = 0.28f), panel(p))
+
     private fun chipIdle(p: Palette) = over(p.idleFill ?: p.cardHi, panel(p))
 
     private fun strong(a: Color, b: Color) = contrast(rgb(a), rgb(b))
-
-    @Test fun nightRaceChipsAreSolidTealWithWhiteTextAndAPaleEdge() {
-        val p = Palette.NIGHT_RACE
-        assertEquals(Color(0xFF1E9AA8), p.activeFill)
-        assertEquals(Color.White, p.activeText)
-        assertEquals(p.sub, p.activeEdge)
-        // dark glass: darker than the panel, its thin edge keeps it seen
-        assertTrue(chipIdle(p).luminanceOf() < panel(p).luminanceOf())
-        assertTrue(strong(chipSelected(p), chipIdle(p)) >= 3f)
-        assertTrue("white on teal, the owner's colours", ratio(p.activeText!!, p.activeFill!!) >= 3f)
-        assertTrue("pale text on the unselected", ratio(p.sub, chipIdle(p)) >= 4.5f)
-        assertTrue("the unselected's edge shows", strong(p.border, chipIdle(p)) >= 1.5f)
-    }
 
     /** Fill 3:1, or an edge in the accent at 3:1 against the unselected together with another text colour. */
     @Test fun selectedDiffersFromUnselectedInEveryTheme() {
@@ -398,127 +238,9 @@ class PaletteTest {
         }
     }
 
-    // ---- the four racing-game looks and the type ----
-
-    private val gameOnes = listOf(Palette.PURSUIT, Palette.CANYON, Palette.RALLY, Palette.WANTED)
-
-    @Test fun theGameThemesFromTheBrief() {
-        val en = java.io.File("src/main/assets/i18n/en.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
-        assertEquals(listOf("Pursuit", "Canyon", "Rally", "Wanted"), gameOnes.map { en[it.title] })
-        assertEquals("Night Race", en[Palette.NIGHT_RACE.title])
-        for (p in gameOnes) {
-            assertFalse(p.id, p.hueFollows)
-            assertTrue(p.id, p.solidSmall)
-            assertTrue(p.id, p.backdrop != Palette.Backdrop.PLAIN)
-            assertEquals("no real glow", null, p.activeGlow)
-        }
-        val pursuit = Palette.PURSUIT
-        assertEquals(Color(0xFF0D0E0A), pursuit.bg)
-        assertEquals(Color(0xFFB9B48E), pursuit.sub)
-        assertEquals(Color(0xFFF2C21A), pursuit.activeFill)
-        assertEquals(Color.Black, pursuit.activeText)
-        assertEquals(0f, pursuit.corner.value, 0f)
-        assertEquals(Palette.PanelMark.CORNERS, pursuit.panelMark)
-        val canyon = Palette.CANYON
-        assertEquals(Color(0xFF39E6D2), canyon.activeFill)
-        assertEquals(Color(0xFFE8601C), canyon.highlight)
-        assertEquals(Palette.TitleCase.UPPER, canyon.titleCase)
-        assertTrue("warnings stay more saturated than the highlight, and apart from it", canyon.orange != canyon.highlight)
-        val rally = Palette.RALLY
-        assertEquals(Palette.TitleCase.LOWER, rally.titleCase)
-        assertEquals(Color(0xFF0F2E2E), rally.text)
-        assertEquals(rally.titleBand, rally.activeFill)
-        assertTrue("white on the band", ratio(Color.White, rally.titleBand!!) >= 4.5f)
-        val wanted = Palette.WANTED
-        assertEquals(Color(0xFFE01A24), wanted.activeFill)
-        assertEquals(Color(0xFFE01A24), wanted.titleColor)
-        assertTrue(wanted.navSlant)
-        assertEquals(Palette.PanelMark.STRIPE, wanted.panelMark)
-    }
-
-    @Test fun theMenuOnItsOwnBarReads() {
-        val p = Palette.WANTED
-        assertTrue(ratio(p.navText!!, p.navItem!!) >= 4.5f)
-        assertEquals("no strip behind the rail: its buttons stand on the background", null, p.navBar)
-        assertEquals(Color(0xFFB8B9BC), p.sub)
-        assertTrue(ratio(p.sub, p.card) >= 4.5f)
-        assertTrue(ratio(p.activeText!!, p.activeFill!!) >= 4.5f)
-        assertTrue(strong(p.activeFill!!, p.navItem!!) >= 3f)
-    }
-
-    @Test fun warningsStayApartFromTheRedOfWanted() {
-        val p = Palette.WANTED
-        val accent = p.activeFill!!
-        for (c in listOf(p.red, p.orange)) assertTrue("$c", strong(c, accent) >= 1.8f)
-        assertTrue("orange is orange", p.orange.green > 0.5f && p.orange.blue < 0.3f)
-    }
-
-    @Test fun solidActiveItemsRead() {
-        for (p in gameOnes) {
-            assertTrue(p.id, ratio(p.activeText!!, p.activeFill!!) >= 4.5f)
-            for (c in p.accentFill!!) assertTrue("${p.id} on a filled button", ratio(p.onAccent, c) >= 4.5f)
-        }
-    }
-
-    @Test fun noThemeHasItsOwnType() {
-        // the two minimal palettes read on the system's type: no display faces in this build
-        assertEquals(emptySet<String>(), Palette.all.filter { it.font != null }.map { it.id }.toSet())
-    }
-
-    @Test fun aThemesTypeIsSetAndItsNumbersKeepStill() {
-        val base = androidx.compose.ui.text.TextStyle(fontSize = 20.sp)
-        for (p in gameOnes + Palette.NIGHT_RACE) {
-            assertEquals(p.id, p.font, p.textStyle(base, "Настройки").fontFamily)
-            assertNull(p.id, p.textStyle(base, "Настройки").fontFeatureSettings)
-            assertTrue(p.id, "tnum" in p.textStyle(base, "88.8").fontFeatureSettings!!)
-            // what asked for a face of its own keeps it
-            val mono = base.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-            assertEquals(p.id, androidx.compose.ui.text.font.FontFamily.Monospace, p.textStyle(mono, "Настройки").fontFamily)
-        }
-        // a display face stops being used where it is poor
-        val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
-        assertNull(Palette.PURSUIT.textStyle(small, "подпись").fontFamily)
-    }
-
-    @Test fun theFontsAreSteadyByTheirFiles() {
-        // no font tool here: the licences and files at least are all in, and the total stays under what was allowed
-        val dir = java.io.File("src/main/res/font")
-        val names = listOf("exo2_italic_regular", "exo2_italic_bold", "exo2_regular", "exo2_bold", "pursuit_sans", "roboto_condensed_regular", "roboto_condensed_bold", "jura_regular", "jura_bold")
-        var total = 0L
-        for (n in names) { val f = java.io.File(dir, "$n.ttf"); assertTrue(n, f.exists()); total += f.length() }
-        assertTrue("under 1 MB: $total", total < 1_000_000)
-        for (n in listOf("Exo2", "RussoOne", "RobotoCondensed", "Jura")) {
-            assertTrue(n, "SIL OPEN FONT LICENSE" in java.io.File("src/main/assets/licenses/OFL-$n.txt").readText())
-        }
-        val readme = java.io.File("../README.md").readText()
-        for (n in listOf("Exo 2", "Russo One", "Roboto Condensed", "Jura")) assertTrue(n, n in readme)
-    }
-
-    @Test fun wantedWritesLabelsInCapitalsAndSecondaryTextOnTheSlant() {
-        val p = Palette.WANTED
-        assertEquals("НАСТРОЙКИ", p.cased("Настройки"))
-        assertEquals("ТЕМП. ОЖ", p.cased("Темп. ОЖ"))
-        for (keep in listOf("км/ч", "кПа", "88.8", "Топливо 12", "бар", "100%", "л/100 км")) assertSame(keep, keep.let { p.cased(it) })
-        val sentence = "Под подсветку приборов вашей машины, или любой свой"
-        assertSame(sentence, sentence.let { p.cased(it) })
-        val base = androidx.compose.ui.text.TextStyle(fontSize = 14.sp)
-        assertEquals(androidx.compose.ui.text.font.FontStyle.Italic, p.textStyle(base, "подпись", p.sub).fontStyle)
-        assertNull(p.textStyle(base, "подпись", p.text).fontStyle)
-        // a settled text is the same when cased twice: FitText cases what it measures, Text again
-        assertEquals("НАСТРОЙКИ", p.cased(p.cased("Настройки")))
-    }
-
-    @Test fun titlesAreWrittenAsTheThemeWants() {
-        assertEquals("ТОПЛИВО", Palette.CANYON.titled("Топливо"))
-        assertEquals("топливо", Palette.RALLY.titled("Топливо"))
-        assertSame("Топливо", "Топливо".let { Palette.NEON.titled(it) })
-    }
-
     @Test fun noThemeHasACapThatBreaksThePanelCorner() {
         for (p in Palette.all) p.cornerCap?.let { assertTrue(p.id, p.corner <= it) }
     }
-
-    private fun Color.luminanceOf() = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
     @Test fun noChevronsNoBracketAnywhere() {
         val ui = java.io.File("src/main/java/com/o2z/subidash/light")
@@ -526,16 +248,19 @@ class PaletteTest {
         assertEquals(emptyList<String>(), hits)
     }
 
-    @Test fun aDangerButtonReadsInTheRacingThemeAndStaysAsItWasElsewhere() {
-        val race = Palette.NIGHT_RACE
-        assertTrue(ratio(race.dangerText!!, race.red, race.bg) >= 4.5f)
-        assertEquals(1f, race.red.alpha)
-        Palette.all.filter { it !== race }.forEach { assertNull(it.id, it.dangerText) }
-    }
-
     @Test fun noDashedLineUnderPanelHeaders() {
         val hits = java.io.File("src/main/java/com/o2z/subidash/light").walkTopDown().filter { it.extension == "kt" }
             .filter { "segmentedLine" in it.readText() }.map { it.name }.toList()
         assertEquals(emptyList<String>(), hits)
+    }
+
+    @Test fun onlyTheSegmentFontIsLeft() {
+        // the racing themes' faces went with those themes; the LCD digits of the dials stay
+        val names = java.io.File("src/main/res/font").listFiles()!!.map { it.name }.sorted()
+        assertEquals(listOf("dseg7_bold_italic.ttf"), names)
+        val licences = java.io.File("src/main/assets/licenses").list()!!.filter { it.startsWith("OFL-") }
+        assertEquals(emptyList<String>(), licences)
+        val readme = java.io.File("../README.md").readText()
+        for (n in listOf("Exo 2", "Russo One", "Roboto Condensed", "Jura")) assertFalse(n, n in readme)
     }
 }

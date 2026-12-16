@@ -448,10 +448,9 @@ private fun NavGauge(
         val (lo, hi, step) = niceScale(ind.min, ind.max)
         val div = if (hi >= 1000f) 1000f else 1f
         val st = dialStyle(cfg.gauge)
-        val gear = if (st.lens && ind.id == "speed") rememberLensGear() else null
         Box(m.clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6070A12))) {
             Dial(value, hi, step, div, ind.unit, if (div > 1f) "x1000" else null, ind.warnAbove, Modifier.fillMaxSize(), st,
-                min = lo, format = ind.format, name = ind.short, warn = WarnRule(ind.warnAbove, ind.warnBelow, ind.warnAbs), gear = gear)
+                min = lo, format = ind.format, name = ind.short, warn = WarnRule(ind.warnAbove, ind.warnBelow, ind.warnAbs))
         }
         return
     }

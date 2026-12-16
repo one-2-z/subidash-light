@@ -16,7 +16,7 @@ import java.io.File
 
 /** The ready-made layouts use real cards and designs, fill their rows and fit the screens they are meant for. */
 class BuiltInPresetsTest {
-    private val styleIds = listOf("src/main/java/com/o2z/subidash/light/ui/GaugePresets.kt", "src/main/java/com/o2z/subidash/light/ui/Gauges.kt")
+    private val styleIds = listOf("src/main/java/com/o2z/subidash/light/ui/Gauges.kt")
         .joinToString("\n") { File(it).readText() }
         .let { src -> Regex("""(?:DialStyle\(\s*|artDial\(|lcdDial\()"([a-z0-9_]+)"""").findAll(src).map { it.groupValues[1] }.toSet() }
 

@@ -43,14 +43,8 @@ class ScreenLook(
 ) {
     companion object {
         /** The drawn backdrop of Студия as a simple gradient for a panel; the other themes are flat there. */
-        private val STUDIO_GRADIENT = listOf(Color(0xFF16262F), Color(0xFF263E4B), Color(0xFF3B5866))
-
         private fun from(p: Palette, id: String, name: String, accent: Color, bg: Color = p.bg) = ScreenLook(
             id, name, bg, p.card, p.border, p.text, p.sub, accent, p.red,
-            gradient = if (p.backdrop == Palette.Backdrop.STUDIO) STUDIO_GRADIENT else null,
-            cardRadius = if (p.backdrop == Palette.Backdrop.STUDIO) 0.16f else 0.1f,
-            // Полночь's border is bright blue: as a bar's track it would look lit
-            track = if (p.backdrop == Palette.Backdrop.MIDNIGHT) p.cardHi else p.border,
         )
 
         /** As the app is drawn now, on the theme's own background. */
@@ -309,23 +303,6 @@ object ScreenRenderer {
         val div = if (hi >= 1000f) 1000f else 1f
         val photo = st.image?.let { name -> com.o2z.subidash.light.data.GaugeImages.bitmap(ctx, name)?.asImageBitmap() }
         inset(l, t, size.width - l - side, size.height - t - side) {
-            if (st.lens && st.image == null) {
-                // no drum on a screen fed frame by frame; the name goes under the number, there is no rotated text here
-                val lay = LensMath.layout(side / density)
-                drawLensBase(lay, st, LensMath.endLabel(lo, step, div), LensMath.endLabel(hi, step, div), marks = lensMarks(st, lo, hi, div))
-                val live = LensLive(lay, st, side / 2f, center, low = true)
-                val warnAt = LensMath.warnShare(v, lo, hi, WarnRule(ind.warnAbove, ind.warnBelow, ind.warnAbs), null)
-                if (v != null) with(live) { crescent(LensMath.arcFrom(lo, hi), LensMath.share(v, lo, hi), warnAt > 0f && !lay.outer) }
-                if (warnAt > 0f && lay.outer) with(live) { warnArc(warnAt) }
-                if (!st.hideValue) {
-                    val disk = side / 2f * lay.disk
-                    val p = paint(LensMath.digitSize(disk, LensMath.widest(ind.format, lo, hi).length, st.numberScale), st.value, false, Paint.Align.CENTER)
-                    text(shrink(ind.text(v), p, disk * 1.7f), center.x, center.y + p.textSize * 0.2f, p)
-                    val np = paint(disk * 0.17f, st.unit, false, Paint.Align.CENTER)
-                    text(fit("${ind.short} ${ind.unit}", np, disk * 1.5f), center.x, center.y + p.textSize * 0.2f + np.textSize * 1.4f, np)
-                }
-                return@inset
-            }
             val ro = st.readout
             val at = (v ?: lo).coerceIn(lo, hi)
             drawDial(at, lo, hi, step, div, ind.warnAbove, st, photo, layer = if (ro != null && !st.hideValue) DialLayer.FACE else DialLayer.ALL)

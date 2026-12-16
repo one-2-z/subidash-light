@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -104,10 +103,6 @@ data class Palette(
     val panelShadow: Color? = null,
     /** A danger button's text on a solid [red], where [red] is too pale for white; null = white on it at 80%. */
     val dangerText: Color? = null,
-    /** The theme's own type; null = the system's, and [textStyle] hands back the very style. Loaded at its first use, once. */
-    val font: FontFamily? = null,
-    /** Below this size the system's sans after all: a display face that is poor when small. 0 = at any size. */
-    val fontFromSp: Float = 0f,
     /** Chips, tabs and period buttons solid as well, with [activeText] on them, not only the menu and the plain [Chip]. */
     val solidSmall: Boolean = race,
     /** Medium and heavier text set bold. */
@@ -136,7 +131,7 @@ data class Palette(
     val digitEm: Float = 0.62f,
     private val ownAccent: UiTheme? = null,
 ) {
-    enum class Backdrop { PLAIN, STUDIO, MIDNIGHT, NIGHT_RACE, MINT, NOIR, LAGOON, PURSUIT, CANYON, RALLY, WANTED }
+    enum class Backdrop { PLAIN }
     enum class TitleCase { AS_IS, UPPER, LOWER }
     enum class PanelMark { NONE, CORNERS, STRIPE }
 
@@ -153,9 +148,8 @@ data class Palette(
         if (!race && font == null) return style
         val number = text.isEmpty() || text.any { it in '0'..'9' || it == '—' }
         val small = style.fontSize.isSp && style.fontSize.value < SMALL_TRACK_SP
-        val big = !style.fontSize.isSp || style.fontSize.value >= fontFromSp
         return style.copy(
-            fontFamily = style.fontFamily ?: font.takeIf { big },
+            fontFamily = style.fontFamily,
             fontStyle = if (race || (subItalic && color == sub)) FontStyle.Italic else style.fontStyle,
             // the wide-set face brings most of the width by itself
             letterSpacing = if (race) (if (number || small) 0f else 0.015f).em else style.letterSpacing,
@@ -236,16 +230,6 @@ data class Palette(
             stageTop = Color(0xFF1C2233), stageFoot = Color(0xFF080A12),
         )
 
-        val LIGHT = Palette(
-            "light", "Светлая",
-            bg = Color(0xFFEDF1F6), bgTop = Color(0xFFF4F6FA), card = Color.White, cardHi = Color(0xFFF7F9FC),
-            sheet = Color.White, border = Color(0xFFD3D9E3), text = Color(0xFF0F172A), sub = Color(0xFF475569),
-            gray = Color(0xFF64748B), blue = Color(0xFF1D4ED8), green = Color(0xFF15803D), orange = Color(0xFFB45309),
-            red = Color(0xFFC81E1E), yellow = Color(0xFF7A6200), ink = Color(0xFF0F172A), hair = Color(0xFF0F172A), onAccent = Color.White,
-            overlay = Color(0xF7FFFFFF), veil = Color(0xEEF4F6FA), railTop = Color(0xFFF2F4F9), railFoot = Color(0xFFEDF1F6),
-            // the engine's model is drawn for a dark stage
-            stageTop = Color(0xFF1C2233), stageFoot = Color(0xFF080A12),
-        )
 
         // EXPERIMENTAL (0.57-ui.1): the only two palettes offered in this build, replacing Неон/Светлая and the rest.
         val MINIMAL_DARK = Palette(
@@ -271,186 +255,16 @@ data class Palette(
             thin = true, corner = 16.dp, cornerSmall = 16.dp, hueFollows = true,
         )
 
-        val STUDIO = Palette(
-            "studio", "Студия",
-            bg = Color(0xFF223946), bgTop = Color(0xFF16262F),
-            // frosted: dark enough that white reads wherever the light falls, over a backdrop drawn once
-            card = Color(0x5914232B), cardHi = Color(0x731A2C36), sheet = Color(0xFF1E3340),
-            border = Color(0x3DFFFFFF), text = Color.White, sub = Color(0xFFD3DDE3),
-            gray = Color(0xFF9FB2BD), blue = Color(0xFFA8D1FF), green = Color(0xFF8BEBB2), orange = Color(0xFFFFCB7D),
-            red = Color(0xFFFFA9A0), yellow = Color(0xFFF2E08E), ink = Color.White, hair = Color.White, onAccent = Color(0xFF14232B),
-            overlay = Color(0xF4192B35), veil = Color(0xEE172731), railTop = Color(0xB3192B35), railFoot = Color(0xB3192B35),
-            stageTop = Color(0xFF2A4250), stageFoot = Color(0xFF16262F),
-            lightest = Color(0xFF4A6A78), backdrop = Backdrop.STUDIO,
-            iconFill = Color(0x1FFFFFFF), thin = true, corner = 24.dp, cornerSmall = 16.dp, hueFollows = false,
-            ownAccent = UiTheme(Color.White, Color(0xFFDCEAF5), Color(0xFFA9CBE6)),
-        )
 
-        val MIDNIGHT = Palette(
-            "midnight", "Полночь",
-            bg = Color(0xFF05070D), bgTop = Color(0xFF0A1020), card = Color(0xFF0F1C3C), cardHi = Color(0xFF16264F),
-            sheet = Color(0xFF0F1C3C), border = Color(0x804D86FF), text = Color(0xFFF4F7FF), sub = Color(0xFFAAB5CC),
-            gray = Color(0xFF6F7E9E), blue = Color(0xFF7FB0FF), green = Color(0xFF4ADE9A), orange = Color(0xFFFBBF24),
-            red = Color(0xFFFF8080), yellow = Color(0xFFEAD568), ink = Color.White, hair = Color.White, onAccent = Color.White,
-            overlay = Color(0xF20A1228), veil = Color(0xF005070D), railTop = Color(0xFF070B16), railFoot = Color(0xFF05070D),
-            stageTop = Color(0xFF101B38), stageFoot = Color(0xFF05070D),
-            backdrop = Backdrop.MIDNIGHT, cardGradient = listOf(Color(0xFF0B1530), Color(0xFF16264F)),
-            accentFill = listOf(Color(0xFF1E4FD8), Color(0xFF2A64F5)), iconFill = Color(0x1F7FB0FF), iconRound = true,
-            activeGlow = Color(0xFF2F6BFF), thin = true, corner = 18.dp, cornerSmall = 14.dp, hueFollows = false,
-            ownAccent = UiTheme(Color(0xFF86ABFF), Color(0xFF2F6BFF), Color(0xFF1E4FD8)),
-        )
 
-        val NIGHT_RACE = Palette(
-            "nightrace", "Ночная гонка",
-            bg = Color(0xFF070C0F), bgTop = Color(0xFF0A1519),
-            // petrol blue, flat, over wet asphalt drawn once
-            card = Color(0xB30F4A63), cardHi = Color(0xCC11536F), sheet = Color(0xFF0D3A4E),
-            border = Color(0xFF1B6285), text = Color.White, sub = Color(0xFF7FC4DC),
-            gray = Color(0xFF5F8C9E), blue = Color(0xFF7CC6F5), green = Color(0xFF5EE6A0), orange = Color(0xFFFFB84D),
-            red = Color(0xFFFF9A90), yellow = Color(0xFFE8D21E), ink = Color.White, hair = Color.White, onAccent = Color.White,
-            overlay = Color(0xF20C2C3B), veil = Color(0xF0070C0F), railTop = Color(0xFF070C0F), railFoot = Color(0xFF070C0F),
-            stageTop = Color(0xFF12303E), stageFoot = Color(0xFF070C0F),
-            lightest = Color(0xFF14242A), backdrop = Backdrop.NIGHT_RACE,
-            // white as on a selected chip; a shade deeper than the chip's teal so that it reads at 4.5:1
-            accentFill = listOf(Color(0xFF157A87), Color(0xFF157A87)), corner = 16.dp, cornerSmall = 12.dp, hueFollows = false, race = true,
-            ownAccent = UiTheme(Color(0xFF5CCBDD), Color(0xFF1E9AA8), Color(0xFF1E9AA8)),
-            // the selected item is a solid teal chamfered panel with a pale outline, the others dark glass over the panel
-            activeFill = Color(0xFF1E9AA8), activeText = Color.White, activeEdge = Color(0xFF7FC4DC), idleFill = Color(0x73061C26),
-            dangerText = Color(0xFF04141A), font = ThemeFonts.exoItalic,
-        )
 
-        val MINT = Palette(
-            "mint", "Мята",
-            bg = Color(0xFFE4EFEA), bgTop = Color(0xFFF6FAF8), card = Color.White, cardHi = Color(0xFFF2F7F4),
-            sheet = Color.White, border = Color(0xFFCFE0D8), text = Color(0xFF15312A), sub = Color(0xFF546B62),
-            gray = Color(0xFF6B8279), blue = Color(0xFF1B5FAA), green = Color(0xFF15803D), orange = Color(0xFFB45309),
-            red = Color(0xFFC81E1E), yellow = Color(0xFF735C00), ink = Color(0xFF15312A), hair = Color(0xFF15312A), onAccent = Color.White,
-            overlay = Color(0xF7FFFFFF), veil = Color(0xEEF4F8F6), railTop = Color(0xFFF0F6F3), railFoot = Color(0xFFE4EFEA),
-            // the engine's model is drawn for a dark stage
-            stageTop = Color(0xFF1C2B27), stageFoot = Color(0xFF0A1410),
-            backdrop = Backdrop.MINT, accentFill = listOf(Color(0xFF1E4D3F), Color(0xFF1E4D3F)),
-            corner = 22.dp, cornerSmall = 14.dp, hueFollows = false,
-            activeFill = Color(0xFF1E4D3F), activeText = Color.White, panelShadow = Color(0xFF15312A),
-            ownAccent = UiTheme(Color(0xFF1F6F54), Color(0xFF1E4D3F), Color(0xFF2E8B6B)),
-        )
 
-        val NOIR = Palette(
-            "noir", "Нуар",
-            bg = Color(0xFF000000), bgTop = Color(0xFF000000), card = Color(0xFF0E0E10), cardHi = Color(0xFF17171A),
-            sheet = Color(0xFF101012), border = Color(0xFF242426), text = Color.White, sub = Color(0xFF8E8E92),
-            gray = Color(0xFF6A6A6E), blue = Color(0xFFD0D0D2), green = Color(0xFF5FD38D), orange = Color(0xFFFFA030),
-            red = Color(0xFFFF5A50), yellow = Color(0xFFE6C84A), ink = Color.White, hair = Color.White, onAccent = Color.Black,
-            overlay = Color(0xF20A0A0C), veil = Color(0xF0000000), railTop = Color(0xFF000000), railFoot = Color(0xFF000000),
-            stageTop = Color(0xFF141416), stageFoot = Color(0xFF000000),
-            backdrop = Backdrop.NOIR, accentFill = listOf(Color.White, Color.White), iconRound = true,
-            activeGlow = Color.White, thin = true, corner = 16.dp, cornerSmall = 12.dp, hueFollows = false,
-            activeFill = Color.White, activeText = Color.Black,
-            ownAccent = UiTheme(Color.White, Color(0xFFE6E6E6), Color(0xFFBDBDBD)),
-        )
 
-        val LAGOON = Palette(
-            "lagoon", "Лагуна",
-            bg = Color(0xFF0F5A5C), bgTop = Color(0xFF0B3C40),
-            // translucent over a diagonal drawn once
-            card = Color(0xC7082A2E), cardHi = Color(0xD8082F33), sheet = Color(0xFF0A3236),
-            border = Color(0x402FD6C3), text = Color.White, sub = Color(0xFFA9D5D1),
-            gray = Color(0xFF7FB3AE), blue = Color(0xFF9BDDFF), green = Color(0xFF7CF2C0), orange = Color(0xFFFFC56B),
-            red = Color(0xFFFFA094), yellow = Color(0xFFF0E08A), ink = Color.White, hair = Color.White, onAccent = Color(0xFF04231F),
-            overlay = Color(0xF00A3236), veil = Color(0xF00B3C40), railTop = Color(0xB30A3236), railFoot = Color(0xB30A3236),
-            stageTop = Color(0xFF135053), stageFoot = Color(0xFF0B3C40),
-            lightest = Color(0xFF1A8A87), backdrop = Backdrop.LAGOON,
-            accentFill = listOf(Color(0xFF2FD6C3), Color(0xFF2FE0A8)), activeGlow = Color(0xFF2FE0A8),
-            corner = 16.dp, cornerSmall = 12.dp, hueFollows = false,
-            ownAccent = UiTheme(Color(0xFF2FE0A8), Color(0xFF19B88C), Color(0xFF2FD6C3)),
-        )
 
-        val SHOWROOM = Palette(
-            "showroom", "Шоурум",
-            bg = Color(0xFFE3E4E6), bgTop = Color(0xFFE3E4E6), card = Color.White, cardHi = Color(0xFFF6F6F7),
-            // on white only the thin separators show it; against the grey round a card, next to nothing
-            sheet = Color.White, border = Color(0xFFD9DADD), text = Color(0xFF16181B), sub = Color(0xFF5C6067),
-            gray = Color(0xFF7E828A), blue = Color(0xFF24272C), green = Color(0xFF0F7D48), orange = Color(0xFFB45309),
-            red = Color(0xFFC81E1E), yellow = Color(0xFF6E5900), ink = Color(0xFF16181B), hair = Color(0xFF16181B), onAccent = Color.White,
-            overlay = Color(0xF7FFFFFF), veil = Color(0xEEF0F1F2), railTop = Color(0xFFE3E4E6), railFoot = Color(0xFFE3E4E6),
-            stageTop = Color(0xFF1F2226), stageFoot = Color(0xFF0C0D0F),
-            accentFill = listOf(Color(0xFF16181B), Color(0xFF16181B)),
-            corner = 20.dp, cornerSmall = 14.dp, hueFollows = false,
-            activeFill = Color(0xFF16181B), activeText = Color.White, panelShadow = Color(0xFF16181B),
-            ownAccent = UiTheme(Color(0xFF0C7040), Color(0xFF16181B), Color(0xFF138A52)),
-        )
 
-        val PURSUIT = Palette(
-            "pursuit", "Погоня",
-            bg = Color(0xFF0D0E0A), bgTop = Color(0xFF12130E),
-            // near black, over a grimy vignette drawn once
-            card = Color(0xE6000000), cardHi = Color(0xEB14150F), sheet = Color(0xFF0B0C08),
-            border = Color(0xFF3B3B34), text = Color.White, sub = Color(0xFFB9B48E),
-            gray = Color(0xFF7D7A63), blue = Color(0xFF8FC7FF), green = Color(0xFF62DC8E), orange = Color(0xFFFF8F2E),
-            red = Color(0xFFFF6A5C), yellow = Color(0xFFE6D36A), ink = Color.White, hair = Color.White, onAccent = Color.Black,
-            overlay = Color(0xF20D0E0A), veil = Color(0xF00D0E0A), railTop = Color(0xFF0D0E0A), railFoot = Color(0xFF0D0E0A),
-            stageTop = Color(0xFF1D1E16), stageFoot = Color(0xFF0D0E0A),
-            backdrop = Backdrop.PURSUIT, accentFill = listOf(Color(0xFFF2C21A), Color(0xFFF2C21A)),
-            corner = 0.dp, cornerSmall = 0.dp, cornerCap = 0.dp, hueFollows = false,
-            activeFill = Color(0xFFF2C21A), activeText = Color.Black, activeEdge = Color(0xFFF2C21A), idleFill = Color(0xFF16170F),
-            solidSmall = true, boldText = true, panelMark = PanelMark.CORNERS,
-            font = ThemeFonts.pursuit, fontFromSp = 15f, charEm = 0.72f, digitEm = 0.7f,
-            ownAccent = UiTheme(Color(0xFFF2C21A), Color(0xFFF2C21A), Color(0xFFD9AA12)),
-        )
 
-        val CANYON = Palette(
-            "canyon", "Каньон",
-            bg = Color(0xFF0F191E), bgTop = Color(0xFF0B1317),
-            card = Color(0xBF0A1216), cardHi = Color(0xCC101B21), sheet = Color(0xFF0E181D),
-            border = Color(0x38C5E8EC), text = Color.White, sub = Color(0xFFA3B3BA),
-            gray = Color(0xFF6F8088), blue = Color(0xFF8CC8F5), green = Color(0xFF86E88C), orange = Color(0xFFFFA62B),
-            red = Color(0xFFFF6257), yellow = Color(0xFFF0D860), ink = Color.White, hair = Color.White, onAccent = Color(0xFF04201C),
-            overlay = Color(0xF20E181D), veil = Color(0xF00B1317), railTop = Color(0xFF0B1317), railFoot = Color(0xFF0F191E),
-            stageTop = Color(0xFF16242B), stageFoot = Color(0xFF0B1317),
-            lightest = Color(0xFF141E24), backdrop = Backdrop.CANYON, accentFill = listOf(Color(0xFF39E6D2), Color(0xFF39E6D2)),
-            corner = 8.dp, cornerSmall = 6.dp, cornerCap = 8.dp, hueFollows = false,
-            activeFill = Color(0xFF39E6D2), activeText = Color(0xFF04201C), activeEdge = Color(0xFF39E6D2), idleFill = Color(0xFF16232A),
-            solidSmall = true, titleCase = TitleCase.UPPER, titleTracking = 0.06f,
-            font = ThemeFonts.condensed, charEm = 0.5f, highlight = Color(0xFFE8601C),
-            ownAccent = UiTheme(Color(0xFF39E6D2), Color(0xFF39E6D2), Color(0xFF25BFAE)),
-        )
 
-        val RALLY = Palette(
-            "rally", "Ралли",
-            bg = Color(0xFF9AB9AF), bgTop = Color(0xFF8FB1A7),
-            // lighter than the sage, the dark text reads on it in daylight
-            card = Color(0x99FFFFFF), cardHi = Color(0xB3FFFFFF), sheet = Color(0xFFE6F0EC),
-            border = Color(0x800A5E60), text = Color(0xFF0F2E2E), sub = Color(0xFF1F4644),
-            gray = Color(0xFF3D6462), blue = Color(0xFF0B4A86), green = Color(0xFF075A2E), orange = Color(0xFF8A4300),
-            red = Color(0xFFA30F12), yellow = Color(0xFF5A4800), ink = Color(0xFF0F2E2E), hair = Color(0xFF0F2E2E), onAccent = Color.White,
-            overlay = Color(0xF7EDF4F1), veil = Color(0xEEE6F0EC), railTop = Color(0xFF8FB1A7), railFoot = Color(0xFF9AB9AF),
-            stageTop = Color(0xFF1B3331), stageFoot = Color(0xFF0B1A19),
-            lightest = Color(0xFF9AB9AF), backdrop = Backdrop.RALLY, accentFill = listOf(Color(0xFF0C8385), Color(0xFF0C8385)),
-            corner = 4.dp, cornerSmall = 4.dp, cornerCap = 4.dp, hueFollows = false,
-            // the owner's teal a shade deeper: 4.5:1 for white on it
-            activeFill = Color(0xFF0C8385), activeText = Color.White, solidSmall = true,
-            titleCase = TitleCase.LOWER, titleBand = Color(0xFF0C8385),
-            font = ThemeFonts.jura, fontFromSp = 14f, charEm = 0.64f, digitEm = 0.7f,
-            ownAccent = UiTheme(Color(0xFF0A4A4C), Color(0xFF0A5658), Color(0xFF0B6668)),
-        )
 
-        val WANTED = Palette(
-            "wanted", "Розыск",
-            bg = Color(0xFF0B0B0C), bgTop = Color(0xFF0B0B0C), card = Color(0xFF1A1B1D), cardHi = Color(0xFF232427),
-            sheet = Color(0xFF17181A), border = Color(0xFF2C2D30), text = Color.White, sub = Color(0xFFB8B9BC),
-            gray = Color(0xFF7D7E83), blue = Color(0xFF9CC7F0), green = Color(0xFF5FD38D), orange = Color(0xFFFFA726),
-            red = Color(0xFFFF9180), yellow = Color(0xFFE6C84A), ink = Color.White, hair = Color.White, onAccent = Color.White,
-            overlay = Color(0xF2141517), veil = Color(0xF00B0B0C), railTop = Color(0xFF0B0B0C), railFoot = Color(0xFF0B0B0C),
-            stageTop = Color(0xFF1D1E20), stageFoot = Color(0xFF0B0B0C),
-            backdrop = Backdrop.WANTED, cardGradient = listOf(Color(0xFF1A1B1D), Color(0xFF111111)),
-            accentFill = listOf(Color(0xFFE01A24), Color(0xFFE01A24)),
-            corner = 4.dp, cornerSmall = 3.dp, cornerCap = 4.dp, hueFollows = false,
-            activeFill = Color(0xFFE01A24), activeText = Color.White, activeEdge = Color(0xFFE01A24), idleFill = Color(0xFF1A1B1D),
-            solidSmall = true, boldText = true, shortCaps = true, subItalic = true,
-            titleColor = Color(0xFFE01A24), panelMark = PanelMark.STRIPE,
-            navItem = Color(0xFFF7F7F7), navText = Color(0xFF1A1B1D), navSlant = true,
-            font = ThemeFonts.exo, charEm = 0.74f,
-            ownAccent = UiTheme(Color(0xFFFF6066), Color(0xFFE01A24), Color(0xFFC8141E)),
-        )
 
         // EXPERIMENTAL (0.57-ui.1): only the two minimal palettes are offered
         val all = listOf(MINIMAL_DARK, MINIMAL_LIGHT)
@@ -483,11 +297,7 @@ fun Modifier.themeBackdrop(p: Palette, flat: Boolean, glass: Boolean = false): M
             drawImage(strip, dstSize = androidx.compose.ui.unit.IntSize(w, h), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
         }
     }
-    flat -> background(p.bg)
-    else -> drawWithCache {
-        val image = renderBackdrop(p, size, this)
-        onDrawBehind { drawImage(image) }
-    }
+    else -> background(p.bg)
 }
 
 private fun renderGlassBackdrop(p: Palette, size: Size, density: Density): ImageBitmap {
@@ -505,101 +315,6 @@ private fun renderGlassBackdrop(p: Palette, size: Size, density: Density): Image
     return image
 }
 
-private fun renderBackdrop(p: Palette, size: Size, density: Density): ImageBitmap {
-    val w = size.width.toInt().coerceAtLeast(1)
-    val h = size.height.toInt().coerceAtLeast(1)
-    val image = ImageBitmap(w, h)
-    val canvas = androidx.compose.ui.graphics.Canvas(image)
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, canvas, Size(w.toFloat(), h.toFloat())) {
-        val width = this.size.width
-        val height = this.size.height
-        when (p.backdrop) {
-            Palette.Backdrop.STUDIO -> {
-                // steel blue to slate teal
-                drawRect(Brush.linearGradient(listOf(Color(0xFF16262F), Color(0xFF263E4B), Color(0xFF3B5866)), Offset.Zero, Offset(width, height)))
-                // the soft light falling across it
-                drawRect(Brush.linearGradient(
-                    0f to Color.Transparent, 0.42f to Color(0x24CFE4EE), 0.62f to Color(0x0FCFE4EE), 1f to Color.Transparent,
-                    start = Offset(width * 0.1f, 0f), end = Offset(width * 0.75f, height),
-                ))
-                // the slightly lighter floor
-                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0x264A6A78), startY = height * 0.72f, endY = height), Offset(0f, height * 0.72f), Size(width, height * 0.28f))
-            }
-            Palette.Backdrop.MIDNIGHT -> {
-                drawRect(Color(0xFF05070D))
-                // deep navy from above, like a calm night map
-                drawRect(Brush.radialGradient(listOf(Color(0xFF0D1A3A), Color(0x660A1228), Color.Transparent), Offset(width * 0.55f, -height * 0.1f), maxOf(width, height) * 0.75f))
-                drawRect(Brush.radialGradient(listOf(Color(0x400A1A40), Color.Transparent), Offset(width * 0.05f, height * 1.05f), maxOf(width, height) * 0.5f))
-            }
-            Palette.Backdrop.NIGHT_RACE -> {
-                // wet asphalt: near black with a faint teal cast, lighter where the street lights reach it
-                drawRect(Brush.verticalGradient(0f to Color(0xFF070C0F), 0.42f to Color(0xFF0B171C), 1f to Color(0xFF060A0C)))
-                val vanish = Offset(width * 0.42f, height * 0.36f)
-                drawRect(Brush.radialGradient(listOf(Color(0x3320606E), Color.Transparent), vanish, maxOf(width, height) * 0.5f))
-                // the lights' streaks on the wet road, running to one point
-                for (i in 0..6) {
-                    val x = width * (-0.25f + i * 0.25f)
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(vanish.x, vanish.y); lineTo(x, height); lineTo(x + width * 0.05f, height); close()
-                    }
-                    drawPath(path, Brush.verticalGradient(listOf(Color.Transparent, Color(0x1A5FB4C8)), vanish.y, height))
-                }
-                // the grain of the asphalt, from a fixed seed so the picture is the same each time
-                val rnd = java.util.Random(47)
-                val grain = List(3000) { Offset(rnd.nextFloat() * width, height * 0.36f + rnd.nextFloat() * height * 0.64f) }
-                drawPoints(grain, androidx.compose.ui.graphics.PointMode.Points, Color(0x14BFE4EE), strokeWidth = 1f)
-            }
-            Palette.Backdrop.MINT -> {
-                // white down to mint, across the screen
-                drawRect(Brush.linearGradient(listOf(Color(0xFFFBFDFC), Color(0xFFEEF5F1), Color(0xFFDDEAE4)), Offset.Zero, Offset(width, height)))
-            }
-            Palette.Backdrop.NOIR -> {
-                drawRect(Color.Black)
-                // the faintest vignette: black in the middle, a touch lighter at the edges
-                drawRect(Brush.radialGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color(0xFF0B0B0D), center = Offset(width / 2, height / 2), radius = maxOf(width, height) * 0.72f))
-            }
-            Palette.Backdrop.LAGOON -> {
-                drawRect(Brush.linearGradient(listOf(Color(0xFF0B3C40), Color(0xFF0F5A5C), Color(0xFF137A78)), Offset.Zero, Offset(width, height)))
-                // slightly lighter at one corner
-                drawRect(Brush.radialGradient(listOf(Color(0x401A8A87), Color.Transparent), Offset(width, height), maxOf(width, height) * 0.45f))
-            }
-            Palette.Backdrop.PURSUIT -> {
-                drawRect(Color(0xFF0D0E0A))
-                // a grimy vignette: a little olive light in the middle, and grit from a fixed seed
-                drawRect(Brush.radialGradient(0f to Color(0xFF1A1C12), 0.6f to Color(0xFF10110C), 1f to Color(0xFF070806), center = Offset(width * 0.5f, height * 0.45f), radius = maxOf(width, height) * 0.7f))
-                val rnd = java.util.Random(11)
-                drawPoints(List(2400) { Offset(rnd.nextFloat() * width, rnd.nextFloat() * height) }, androidx.compose.ui.graphics.PointMode.Points, Color(0x12D8D2A8), strokeWidth = 1f)
-            }
-            Palette.Backdrop.CANYON -> {
-                drawRect(Brush.linearGradient(listOf(Color(0xFF0B1317), Color(0xFF141E24)), Offset.Zero, Offset(width, height)))
-                // the rock walls, darker, closing in from both sides
-                for ((a, b) in listOf(0.34f to 0.16f, 0.66f to 0.84f)) {
-                    drawPath(androidx.compose.ui.graphics.Path().apply {
-                        moveTo(width * a, 0f); lineTo(width * b, height)
-                        lineTo(if (a < 0.5f) 0f else width, height); lineTo(if (a < 0.5f) 0f else width, 0f); close()
-                    }, Color(0x22050A0D))
-                }
-            }
-            Palette.Backdrop.RALLY -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF8FB1A7), Color(0xFFA6C3BA))))
-                // the soft band across it
-                drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.5f to Color(0x24FFFFFF), 1f to Color.Transparent, startY = height * 0.18f, endY = height * 0.62f), Offset(0f, height * 0.18f), Size(width, height * 0.44f))
-            }
-            Palette.Backdrop.WANTED -> {
-                drawRect(Color(0xFF0B0B0C))
-                // faint dark grey facets, on the slant
-                fun facet(x0: Float, x1: Float, x2: Float, x3: Float, c: Color) = drawPath(androidx.compose.ui.graphics.Path().apply {
-                    moveTo(width * x0, 0f); lineTo(width * x1, 0f); lineTo(width * x2, height); lineTo(width * x3, height); close()
-                }, c)
-                facet(0.08f, 0.34f, 0.12f, -0.14f, Color(0xFF131315))
-                facet(0.34f, 0.52f, 0.30f, 0.12f, Color(0xFF0F0F11))
-                facet(0.72f, 1.05f, 0.83f, 0.50f, Color(0xFF151517))
-            }
-            Palette.Backdrop.PLAIN -> drawRect(p.bg)
-        }
-    }
-    return image
-}
 
 /** A corner cut at an angle: two opposite corners deep, the other two barely, as the menus of a street-racing game. */
 fun chamferShape(size: Dp): androidx.compose.ui.graphics.Shape {

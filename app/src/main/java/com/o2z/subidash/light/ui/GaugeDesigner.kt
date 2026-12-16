@@ -137,9 +137,7 @@ fun GaugeDesigner(start: CustomGauge, onSaved: (CustomGauge) -> Unit, onClose: (
                 Box(Modifier.weight(1f).fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         val d = minOf(maxWidth, maxHeight)
-                        androidx.compose.runtime.CompositionLocalProvider(LocalDialPreview provides true) {
-                            Dial(sweep, 7000f, 1000f, 1000f, "об/мин", "x1000", 6000f, Modifier.size(d), g.toStyle())
-                        }
+                        Dial(sweep, 7000f, 1000f, 1000f, "об/мин", "x1000", 6000f, Modifier.size(d), g.toStyle())
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,9 +157,7 @@ fun GaugeDesigner(start: CustomGauge, onSaved: (CustomGauge) -> Unit, onClose: (
                                 .clickable { g = g.copy(base = st.id) }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            androidx.compose.runtime.CompositionLocalProvider(LocalDialPreview provides true) {
-                                Dial(5200f, 7000f, 1000f, 1000f, "", null, 6000f, Modifier.size(64.dp), st)
-                            }
+                            Dial(5200f, 7000f, 1000f, 1000f, "", null, 6000f, Modifier.size(64.dp), st)
                             T(st.name, 10.sp, if (on) C.Text else C.Sub, maxLines = 1, modifier = Modifier.width(64.dp))
                         }
                     }

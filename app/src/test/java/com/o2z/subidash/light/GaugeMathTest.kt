@@ -1,11 +1,6 @@
 package com.o2z.subidash.light
 
-import com.o2z.subidash.light.service.CheckEngine
-import com.o2z.subidash.light.ui.GaugeDesign
-import com.o2z.subidash.light.ui.ClassicWindow
 import com.o2z.subidash.light.ui.GaugeMath
-import com.o2z.subidash.light.ui.NumberMode
-import com.o2z.subidash.light.ui.IndInputs
 import com.o2z.subidash.light.ui.Warn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,19 +11,6 @@ import org.junit.Test
 import java.io.File
 
 class GaugeMathTest {
-    private fun inds(i: IndInputs) = GaugeMath.indicators(i, Warn.of("battery"), Warn.of("coolant"), Warn.of("range"))
-
-    // ---- what drops at small sizes ----
-
-    @Test fun indicatorsDropFirstThenTheWindowThenNumbers() {
-        val big = GaugeMath.parts(320f)
-        assertTrue(big.indicators && big.window && big.side && big.allLabels)
-        val mid = GaugeMath.parts(150f)
-        assertFalse(mid.indicators); assertFalse(mid.side)
-        assertTrue(mid.window && mid.allLabels)
-        val small = GaugeMath.parts(90f)
-        assertFalse(small.indicators || small.window || small.side || small.allLabels)
-    }
 
     // ---- geometry ----
 
@@ -47,12 +29,6 @@ class GaugeMathTest {
         assertEquals(0, GaugeMath.lit(-1f, 72))
     }
 
-    @Test fun labelsFollowTheScaleAndThinOutOnSmallDials() {
-        assertEquals(listOf(0f, 1000f, 2000f, 3000f), GaugeMath.labelSteps(0f, 3000f, 1000f, true))
-        assertEquals(listOf(0f, 2000f), GaugeMath.labelSteps(0f, 3000f, 1000f, false))
-        assertEquals(11, GaugeMath.labelSteps(0f, 200f, 20f, true).size)
-        assertTrue(GaugeMath.labelSteps(0f, 0f, 20f, true).isEmpty())
-    }
 
     @Test fun twoNeedlesEachKeepToTheirHalf() {
         assertEquals(205f, GaugeMath.fuelNeedleDeg(0f), 1e-4f)
@@ -65,39 +41,10 @@ class GaugeMathTest {
 
     // ---- indicators: real values or nothing ----
 
-    @Test fun whatIsNotKnownIsAbsentNotZero() {
-        val i = inds(IndInputs())
-        assertNull(i.fuel); assertNull(i.battery); assertNull(i.coolant); assertNull(i.gear)
-        assertNull(i.trip); assertNull(i.odo); assertNull(i.check); assertNull(i.clock); assertNull(i.selector)
-    }
 
-    @Test fun warningsComeFromTheSharedLines() {
-        assertTrue(inds(IndInputs(volts = 11.5f)).battery!!.warn)
-        assertFalse(inds(IndInputs(volts = 13.9f)).battery!!.warn)
-        assertTrue(inds(IndInputs(coolantC = 110)).coolant!!.warn)
-        assertFalse(inds(IndInputs(coolantC = 90)).coolant!!.warn)
-        assertTrue(inds(IndInputs(fuelLeftL = 3.0, tankL = 60.0, rangeKm = 30.0)).fuel!!.warn)
-        assertFalse(inds(IndInputs(fuelLeftL = 30.0, tankL = 60.0, rangeKm = 300.0)).fuel!!.warn)
-    }
 
-    @Test fun aTankOfUnknownSizeHasNoFuelNeedle() {
-        val f = inds(IndInputs(fuelLeftL = 20.0, tankL = 0.0)).fuel
-        assertNotNull(f)
-        assertNull(f!!.share)
-        assertEquals(0.5f, inds(IndInputs(fuelLeftL = 30.0, tankL = 60.0)).fuel!!.share!!, 1e-4f)
-    }
 
-    @Test fun checkEngineFollowsTheHeadersRule() {
-        assertNull(inds(IndInputs(codes = CheckEngine(), connected = true)).check)
-        assertNull(inds(IndInputs(codes = CheckEngine(engine = 2), connected = false)).check)
-        assertEquals("2", inds(IndInputs(codes = CheckEngine(engine = 2), connected = true)).check!!.text)
-        assertEquals("", inds(IndInputs(codes = CheckEngine(mil = true), connected = true)).check!!.text)
-    }
 
-    @Test fun odometerOnlyWhenTheAppKnowsIt() {
-        assertNull(inds(IndInputs(odoKm = null, tripKm = 10.0)).odo)
-        assertEquals("123457", inds(IndInputs(odoKm = 123456.7)).odo!!.text)
-    }
 
     @Test fun theSelectorLightsItsLetters() {
         assertTrue(GaugeMath.selectorLit("D", "D"))
@@ -192,18 +139,7 @@ class GaugeMathTest {
 
     // ---- the styles (Gauges.kt needs Android's Typeface: read as source, as LensMathTest does) ----
 
-    @Test fun everyDesignIsOfferedAndNoDefaultChanges() {
-        val src = File("src/main/java/com/o2z/subidash/light/ui/GaugePresets.kt").readText()
-        GaugeDesign.values().forEach { assertTrue(it.name, "design = GaugeDesign.${it.name}" in src) }
-        val repo = File("src/main/java/com/o2z/subidash/light/data/Repo.kt").readText()
-        assertTrue("getString(\"tachStyle\", \"neon\")" in repo)
-        assertTrue("getString(\"speedoStyle\", \"neon\")" in repo)
-    }
 
-    @Test fun theDialTakesTheDesignBranchAndAPictureStaysAPlainDial() {
-        val g = File("src/main/java/com/o2z/subidash/light/ui/Gauges.kt").readText()
-        assertTrue("style.design != null && style.image == null) DesignDial(" in g)
-    }
 
     @Test fun thePanelsAreOffOnEveryBoardByDefault() {
         val h = File("src/main/java/com/o2z/subidash/light/data/HomeLayout.kt").readText()
@@ -213,32 +149,7 @@ class GaugeMathTest {
 
     // ---- the hooks filled after the merge: miles, own marks, numbers scale ----
 
-    @Test fun indicatorsFollowTheChosenDistanceUnit() {
-        val locale = java.util.Locale.getDefault()
-        java.util.Locale.setDefault(java.util.Locale.US)
-        try {
-            val i = IndInputs(rangeKm = 161.0, tripKm = 16.1, odoKm = 1609.3)
-            assertEquals("161 км", inds(i).fuel?.text)
-            com.o2z.subidash.light.data.DistanceUnits.miles = true
-            val mi = inds(IndInputs(rangeKm = 161.0, tripKm = 16.1, odoKm = 1609.3))
-            assertEquals("100 миль", mi.fuel?.text)
-            assertEquals("10.0 миль", mi.trip?.text)
-            assertEquals("1000", mi.odo?.text)
-        } finally {
-            com.o2z.subidash.light.data.DistanceUnits.miles = false
-            java.util.Locale.setDefault(locale)
-        }
-    }
 
-    @Test fun designsDrawTheDriversOwnMarksAndSize() {
-        val st = com.o2z.subidash.light.ui.PresetDialStyles.first().copy(marks = listOf(40f, 60f, 90f, 110f, 900f), numberScale = 1.25f)
-        val labels = com.o2z.subidash.light.ui.designLabels(st, 0f, 200f, 20f, 1f, true)
-        assertEquals(listOf("40", "60", "90", "110"), labels.map { it.second })
-        assertEquals(1.25f, com.o2z.subidash.light.ui.designNumeralScale(st), 0f)
-        val plain = com.o2z.subidash.light.ui.designLabels(com.o2z.subidash.light.ui.PresetDialStyles.first(), 0f, 200f, 20f, 1f, true)
-        assertTrue(plain.size > 4)
-        assertEquals(1f, com.o2z.subidash.light.ui.designNumeralScale(com.o2z.subidash.light.ui.PresetDialStyles.first()), 0f)
-    }
 
     @Test fun theRunSourceLineIsInTheDictionary() {
         val hit = File("src/main/assets/i18n/en.tsv").readLines().filter { it.startsWith("ЭБУ ~# Гц ×#") }
@@ -256,33 +167,8 @@ class GaugeMathTest {
 
     // ---- previews and the classic's window ----
 
-    @Test fun samplesFillEveryIndicatorAPreviewDraws() {
-        val i = GaugeMath.sampleInds("км", "В", "л")
-        assertTrue(i.fuel?.share != null && i.coolant?.share != null && i.battery != null && i.gear != null)
-        assertTrue(i.selector != null && i.trip != null && i.odo != null && i.clock != null)
-        assertTrue("a sample shows no fault", i.check == null)
-    }
 
-    @Test fun classicWindowHoldsSomethingOrIsNotThere() {
-        fun win(mode: NumberMode = NumberMode.DESIGN, room: Boolean = true, value: Boolean = true, speed: Boolean = false, other: Boolean = false) =
-            GaugeMath.chromeWindow(mode, room, value, speed, other)
-        assertEquals(ClassicWindow.VALUE, win())
-        assertEquals(ClassicWindow.OTHER, win(speed = true, other = true))
-        assertEquals("no odometer or trip: the speed itself", ClassicWindow.VALUE, win(speed = true))
-        assertEquals("a card that isn't speed keeps its own value there", ClassicWindow.VALUE, win(other = true))
-        assertEquals("no room", ClassicWindow.NONE, win(room = false))
-        assertEquals("number hidden, nothing else", ClassicWindow.NONE, win(value = false))
-        assertEquals(ClassicWindow.OTHER, win(value = false, speed = true, other = true))
-    }
 
-    @Test fun classicNumberOptionsReallyMoveTheNumber() {
-        fun win(mode: NumberMode, other: Boolean = false) = GaugeMath.chromeWindow(mode, true, true, other, other)
-        assertEquals(ClassicWindow.NONE, win(NumberMode.PLAIN))
-        assertEquals(ClassicWindow.VALUE, win(NumberMode.LCD))
-        assertEquals(ClassicWindow.NONE, win(NumberMode.FRAME))
-        assertEquals("LCD: the number takes the window from the odometer", ClassicWindow.VALUE, win(NumberMode.LCD, other = true))
-        assertEquals(ClassicWindow.OTHER, win(NumberMode.PLAIN, other = true))
-    }
 
     @Test fun aNeedleWithNoDataRestsAtItsStart() {
         assertEquals(GaugeMath.FUEL_E_DEG, GaugeMath.fuelNeedleDeg(GaugeMath.needleRest(null)), 1e-4f)

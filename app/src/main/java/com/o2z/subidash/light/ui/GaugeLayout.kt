@@ -19,7 +19,6 @@ data class DialSplit(val cx: Float, val cy: Float, val r: Float, val side: Layou
 }
 
 /** A design on its card: the dial and its neighbour; [plate] when a dark plate fills the card for text meant for the dark. */
-data class DesignLayout(val split: DialSplit, val plate: Boolean, val rows: Int, val rowH: Float, val rowText: Float, val readoutH: Float)
 
 /** Tachometer arc: its circle, the line under the digits and the row of values. */
 data class TachoLayout(val cx: Float, val cy: Float, val r: Float, val rule: Float, val caption: Float, val values: Float, val detail: Boolean)
@@ -76,24 +75,6 @@ object GaugeLayout {
         }
         return DialSplit(w / 2f, h / 2f, (minOf(w, h) - 2 * m) / 2f)
     }
-
-    /** A design's place: those with a column split the card, the others are one dial in its middle. */
-    fun design(d: GaugeDesign, w: Float, h: Float, dp: Float): DesignLayout {
-        if (d != GaugeDesign.RED_LINE && d != GaugeDesign.BLUE_GLOW) {
-            return DesignLayout(DialSplit(w / 2f, h / 2f, minOf(w, h) / 2f * 0.98f), plate = false, rows = 0, rowH = 0f, rowText = 0f, readoutH = 0f)
-        }
-        val s = split(w, h, dp)
-        val col = s.side
-        if (col == null) return DesignLayout(s, plate = s.line != null, rows = 0, rowH = 0f, rowText = 0f, readoutH = 0f)
-        val readout = minOf(col.w, col.h * 0.5f) * (if (d == GaugeDesign.RED_LINE) 1f else 0.8f)
-        val rowText = minOf(col.h * 0.085f, col.w * 0.17f).coerceAtLeast(MIN_TEXT_DP * dp)
-        val rowH = rowText * 1.7f
-        val rows = ((col.h - readout - rowText * 0.5f) / rowH).toInt().coerceIn(0, 5)
-        return DesignLayout(s, plate = true, rows = rows, rowH = rowH, rowText = rowText, readoutH = readout)
-    }
-
-    /** Top of a block of a readout and [rows] rows centred on [cy]: stays on the dial's centre line however many are known. */
-    fun stackTop(cy: Float, readoutH: Float, rowH: Float, rows: Int): Float = cy - (readoutH + rows * rowH) / 2f
 
     /** Arc over the digits and a row of two values, the whole block in the middle of the card. */
     fun tacho(w: Float, h: Float, dp: Float): TachoLayout {

@@ -1000,7 +1000,7 @@ private fun TopBar(screen: Screen, logo: Boolean) {
     // in a wider face the same name takes more of the row
     // a theme's own wider type needs the room for the caption under the name too, at its smaller size
     val carHeader = com.o2z.subidash.light.ui.rememberCarHeader()
-    val titleChars = kotlin.math.ceil(maxOf(carHeader.first.length.toFloat(), if (C.palette.font != null) carHeader.second.length * 0.72f else 0f) * maxOf(C.palette.charEm, 0.62f) / 0.62f).toInt()
+    val titleChars = kotlin.math.ceil(carHeader.first.length.toFloat() * maxOf(C.palette.charEm, 0.62f) / 0.62f).toInt()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(headerHeight(car)).chromeLayer()) {
         // the room is given out by priority (see headerPlan): the buttons, the clock and the exit keep theirs, «нет связи»
         // is read whole, and what gives way when it runs out is the top values first, then the car's title

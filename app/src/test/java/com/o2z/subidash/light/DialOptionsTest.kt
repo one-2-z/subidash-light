@@ -63,12 +63,6 @@ class DialOptionsTest {
         assertEquals(70, DialOptions.parse("a|z10").numberPct)
     }
 
-    @Test fun lensDigitsGrowButStayInTheDisk() {
-        val at1 = LensMath.digitSize(100f, 2)
-        assertTrue(LensMath.digitSize(100f, 2, 1.2f) > at1)
-        // four digits already fill the width: no bigger
-        assertEquals(LensMath.digitSize(100f, 4), LensMath.digitSize(100f, 4, 1.5f), 0f)
-    }
 
     @Test fun everyStyleReaderGoesThroughTheOptions() {
         val ui = File("src/main/java/com/o2z/subidash/light/ui")

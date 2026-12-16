@@ -258,8 +258,7 @@ private fun LiveDial(live: State<com.o2z.subidash.light.ssm.EcuSnapshot>, tach: 
     } else {
         val speed = live.slot { it.speedKmh?.toFloat()?.let { v -> com.o2z.subidash.light.data.DistanceUnits.speed(v) } }
         val range = tripRangeState("speed", speed)
-        val gear = if (st.lens) rememberLensGear() else null
-        Dial(speed, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.SPEED, 200f), com.o2z.subidash.light.data.DistanceUnits.speedStep(), 1f, com.o2z.subidash.light.data.DistanceUnits.speedUnit, null, redFrom = null, modifier, st, range = { range.value }, minMark = false, name = "Скорость", gear = gear)
+        Dial(speed, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.SPEED, 200f), com.o2z.subidash.light.data.DistanceUnits.speedStep(), 1f, com.o2z.subidash.light.data.DistanceUnits.speedUnit, null, redFrom = null, modifier, st, range = { range.value }, minMark = false, name = "Скорость")
     }
 }
 

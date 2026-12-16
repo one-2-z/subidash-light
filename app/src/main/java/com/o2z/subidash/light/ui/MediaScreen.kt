@@ -465,8 +465,7 @@ internal fun GlowCover(art: Bitmap?, placeholder: ImageVector, playing: Boolean,
 internal fun ColumnScope.TrackInfo(kicker: String, title: String, artist: String, album: String = "", next: String = "") {
     T(kicker.uppercase(), 12.sp, C.Violet, FontWeight.SemiBold, maxLines = 1)
     Spacer(Modifier.height(8.dp))
-    // a theme's own wider type shrinks a long title to fit; the system's cuts it as it always did
-    else T(title, 30.sp, weight = FontWeight.Bold, maxLines = 2)
+    T(title, 30.sp, weight = FontWeight.Bold, maxLines = 2)
     if (artist.isNotBlank()) { Spacer(Modifier.height(6.dp)); T(artist, 19.sp, C.Text.copy(alpha = 0.75f), maxLines = 1) }
     if (album.isNotBlank()) { Spacer(Modifier.height(2.dp)); T(album, 14.sp, C.Sub, maxLines = 1) }
     if (next.isNotBlank()) {

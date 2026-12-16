@@ -141,11 +141,10 @@ data class Palette(
     /**
      * The style as this theme sets [text]: the very same object outside the racing theme. There: italic, and tracked as a
      * word, less so when small; anything with a digit or a dash gets none, so numbers keep their widths and don't jitter.
-     * A theme with its own [font] sets it unless the text asked for a face of its own, and its numbers in steady figures.
      * [color]: what the text is written in, when not in the style.
      */
     fun textStyle(style: TextStyle, text: String, color: Color = style.color): TextStyle {
-        if (!race && font == null) return style
+        if (!race) return style
         val number = text.isEmpty() || text.any { it in '0'..'9' || it == '—' }
         val small = style.fontSize.isSp && style.fontSize.value < SMALL_TRACK_SP
         return style.copy(
@@ -153,14 +152,11 @@ data class Palette(
             fontStyle = if (race || (subItalic && color == sub)) FontStyle.Italic else style.fontStyle,
             // the wide-set face brings most of the width by itself
             letterSpacing = if (race) (if (number || small) 0f else 0.015f).em else style.letterSpacing,
-            fontFeatureSettings = style.fontFeatureSettings ?: STEADY_FIGURES.takeIf { number && font != null },
         )
     }
 
     /** What the input fields draw with: the theme's type here, the very same object elsewhere. */
-    fun fieldStyle(style: TextStyle): TextStyle = if (!race && font == null) style else style.copy(
-        fontStyle = if (race) FontStyle.Italic else style.fontStyle, fontFamily = style.fontFamily ?: font,
-    )
+    fun fieldStyle(style: TextStyle): TextStyle = if (!race) style else style.copy(fontStyle = FontStyle.Italic)
 
     /** [shown], already translated, as this theme writes it: short labels in capitals where it has them, the same string elsewhere. */
     fun cased(shown: String): String =
@@ -215,7 +211,6 @@ data class Palette(
         const val SMALL_TRACK_SP = 13f
 
         /** Each digit as wide as the others and no kerning between them, in the faces that have it; a number doesn't shift. */
-        private const val STEADY_FIGURES = "'tnum', 'kern' 0"
 
         /** The longest label set in capitals: longer than this it is a sentence, or won't fit. */
         const val CAPS_UP_TO = 26

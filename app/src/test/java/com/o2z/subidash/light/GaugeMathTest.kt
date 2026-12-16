@@ -14,30 +14,6 @@ class GaugeMathTest {
 
     // ---- geometry ----
 
-    @Test fun scaleIsCentredOnTheBottom() {
-        assertEquals(135f, GaugeMath.startDeg(270f), 1e-4f)
-        assertEquals(135f, GaugeMath.deg(0f, 270f), 1e-4f)
-        assertEquals(405f, GaugeMath.deg(1f, 270f), 1e-4f)
-        assertEquals(270f, GaugeMath.deg(0.5f, 270f), 1e-4f)
-        assertEquals(405f, GaugeMath.deg(5f, 270f), 1e-4f)
-    }
-
-    @Test fun segmentsLightWithTheValue() {
-        assertEquals(0, GaugeMath.lit(0f, 72))
-        assertEquals(36, GaugeMath.lit(0.5f, 72))
-        assertEquals(72, GaugeMath.lit(1f, 72))
-        assertEquals(0, GaugeMath.lit(-1f, 72))
-    }
-
-
-    @Test fun twoNeedlesEachKeepToTheirHalf() {
-        assertEquals(205f, GaugeMath.fuelNeedleDeg(0f), 1e-4f)
-        assertEquals(335f, GaugeMath.fuelNeedleDeg(1f), 1e-4f)
-        assertEquals(155f, GaugeMath.coolNeedleDeg(0f), 1e-4f)
-        assertEquals(25f, GaugeMath.coolNeedleDeg(1f), 1e-4f)
-        assertTrue(GaugeMath.fuelNeedleDeg(0.5f) > 180f)
-        assertTrue(GaugeMath.coolNeedleDeg(0.5f) < 180f)
-    }
 
     // ---- indicators: real values or nothing ----
 
@@ -45,14 +21,6 @@ class GaugeMathTest {
 
 
 
-
-    @Test fun theSelectorLightsItsLetters() {
-        assertTrue(GaugeMath.selectorLit("D", "D"))
-        assertFalse(GaugeMath.selectorLit("R", "D"))
-        assertTrue(GaugeMath.selectorLit("N", "P/N"))
-        assertTrue(GaugeMath.selectorLit("P", "P/N"))
-        assertFalse(GaugeMath.selectorLit("D", null))
-    }
 
     // ---- G ----
 
@@ -85,11 +53,6 @@ class GaugeMathTest {
         assertTrue(GaugeMath.motionOffered(true, true, true))
     }
 
-    @Test fun tiltStopsAtTheScaleEnds() {
-        assertEquals(0.5f, GaugeMath.tiltShare(20f), 1e-4f)
-        assertEquals(-1f, GaugeMath.tiltShare(-55f), 0f)
-    }
-
     // ---- boost ----
 
     @Test fun theBoostScaleHasVacuumBelowZero() {
@@ -106,36 +69,6 @@ class GaugeMathTest {
         assertEquals(540f, GaugeMath.spokeDeg(5, 6), 1e-4f)
     }
 
-    // ---- run charts ----
-
-    @Test fun aCurveFitsThePlot() {
-        val t = doubleArrayOf(0.0, 1.0, 2.0, 3.0, 4.0)
-        val v = doubleArrayOf(100.0, 75.0, 50.0, 25.0, 0.0)
-        val c = GaugeMath.chart(t, v, 0.0, 4.0, 100.0)
-        assertEquals(10, c.size)
-        assertEquals(0f, c[0], 0f); assertEquals(1f, c[1], 0f)
-        assertEquals(1f, c[8], 0f); assertEquals(0f, c[9], 0f)
-    }
-
-    @Test fun nothingToDrawIsEmpty() {
-        assertEquals(0, GaugeMath.chart(DoubleArray(0), DoubleArray(0), 0.0, 1.0, 100.0).size)
-        assertEquals(0, GaugeMath.chart(doubleArrayOf(0.0, 1.0), doubleArrayOf(0.0, 1.0), 2.0, 1.0, 100.0).size)
-        assertEquals(0, GaugeMath.chart(doubleArrayOf(0.0, 1.0), doubleArrayOf(0.0, 1.0), 5.0, 6.0, 100.0).size)
-    }
-
-    @Test fun theDistanceIsTheSpeedOverTime() {
-        // 36 km/h = 10 m/s for 4 s
-        val t = doubleArrayOf(0.0, 2.0, 4.0)
-        val v = doubleArrayOf(36.0, 36.0, 36.0)
-        assertEquals(40.0, GaugeMath.distanceM(t, v, 0.0, 4.0), 1e-6)
-        assertEquals(20.0, GaugeMath.distanceM(t, v, 1.0, 3.0), 1e-6)
-    }
-
-    @Test fun aLongRunIsThinnedOut() {
-        val t = DoubleArray(5000) { it * 0.01 }
-        val v = DoubleArray(5000) { 50.0 }
-        assertTrue(GaugeMath.chart(t, v, 0.0, 50.0, 100.0, 240).size <= 2 * 260)
-    }
 
     // ---- the styles (Gauges.kt needs Android's Typeface: read as source, as LensMathTest does) ----
 
@@ -169,10 +102,4 @@ class GaugeMathTest {
 
 
 
-
-    @Test fun aNeedleWithNoDataRestsAtItsStart() {
-        assertEquals(GaugeMath.FUEL_E_DEG, GaugeMath.fuelNeedleDeg(GaugeMath.needleRest(null)), 1e-4f)
-        assertEquals(GaugeMath.COOL_C_DEG, GaugeMath.coolNeedleDeg(GaugeMath.needleRest(null)), 1e-4f)
-        assertEquals(0.5f, GaugeMath.needleRest(0.5f), 1e-4f)
-    }
 }

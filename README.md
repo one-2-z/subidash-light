@@ -50,7 +50,7 @@ Use the app with the car stationary or with a passenger. Warnings are advisory a
 
 ## Build
 
-- Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.4.1, JDK 17.
+- Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.9.4, JDK 17.
 - `./gradlew assembleRelease` builds the APK, `./gradlew test` runs the unit tests. A Docker recipe is in [BUILD_DOCKER_AGP9.md](BUILD_DOCKER_AGP9.md).
 
 ## Credits

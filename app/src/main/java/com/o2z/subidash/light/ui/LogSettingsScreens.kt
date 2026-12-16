@@ -321,8 +321,6 @@ private fun LiveGroup(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 @Composable
 fun SettingsScreen() {
     var tab by remember { mutableStateOf(0) }
-    // the fine tuning («Тонкая настройка») is always there, folded under a row
-    val expert = true
     // Back from a tab goes to the first one, then out; it was out to Home at once
     androidx.activity.compose.BackHandler(enabled = tab != 0) { tab = 0 }
     val tabsScroll = androidx.compose.foundation.rememberScrollState()
@@ -339,7 +337,7 @@ fun SettingsScreen() {
             when (SETTINGS_TABS[tab].id) {
                 "look" -> AppearanceSettings()
                 "car" -> CarAdapterSettings()
-                "features" -> FeatureSettings(expert)
+                "features" -> FeatureSettings()
                 "sensors" -> ExtraSensorSettings()
                 else -> SystemSettings()
             }
@@ -633,7 +631,7 @@ private fun BackupSettings() {
         Chip("Восстановить из файла…", false, { open.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) })
     }
     if (msg.isNotEmpty()) T(msg, 12.sp, if (failed) C.Orange else C.Green)
-    SegSwitch(0, 1, "Автокопия раз в сутки", "В папку Download/CarPulse, хранятся последние 7", auto, status = "Последняя: ${com.o2z.subidash.light.data.Backup.lastAutoText()}") {
+    SegSwitch(0, 1, "Автокопия раз в сутки", "В папку Download/SubiDash Light, хранятся последние 7", auto, status = "Последняя: ${com.o2z.subidash.light.data.Backup.lastAutoText()}") {
         auto = it; s.autoBackup = it
     }
     restoreUri?.let { uri ->
@@ -755,7 +753,7 @@ private fun String.toD(): Double? = replace(',', '.').trim().toDoubleOrNull()
 
 /** Every optional feature can be switched off by whoever does not need it. */
 @Composable
-private fun FeatureSettings(expert: Boolean) {
+private fun FeatureSettings() {
     val s = Repo.settings
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Repo.featureVersion.collectAsStateWithLifecycle().value
@@ -801,8 +799,6 @@ private fun FeatureSettings(expert: Boolean) {
                     F("mine", "Экран «Мой экран»", "Свой экран из любых карточек; выключите, если хватает главного", o + 2, n)
                 }
                 F("minmax", "Мин/макс за поездку на виджетах", "Справа от значения на карточках и метками на полосах и шкалах тахометра/спидометра")
-                // the fine tuning folded under one row (a nested menu), shut until opened
-                if (true) {
                     var fine by remember { mutableStateOf(false) }
                     FoldRow("Тонкая настройка", "Опрос ЭБУ и АКПП, легенда мин/макс, цвет предупреждений", fine) { fine = !fine }
                     if (fine) Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -811,7 +807,6 @@ private fun FeatureSettings(expert: Boolean) {
                         if (s.feature("minmax")) Box(Modifier.fillMaxWidth().clip(Rounded).background(C.CardHi).padding(10.dp)) { MinMaxLegend() }
                         WarnColorSetting()
                     }
-                }
                 SegSwitch(0, 1, "Лампа переключения передач", "Края экрана мигают, когда обороты выше порога", shift) { shift = it; s.shiftLight = it }
                 if (shift) NumberField("Порог, об/мин (EJ20 турбо ~6300, EJ25 атмо ~5800)", rpm) {
                     rpm = it; it.toIntOrNull()?.takeIf { v -> v in 2000..9000 }?.let { v -> s.shiftRpm = v }

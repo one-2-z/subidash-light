@@ -105,10 +105,4 @@ class GaugeLayoutTest {
         }
     }
 
-    @Test
-    fun aDialIsDroppedOnlyOnALowWideCard() {
-        org.junit.Assert.assertTrue(com.o2z.subidash.light.ui.GaugeLayout.tooShortForDial(300f, 40f))
-        org.junit.Assert.assertFalse(com.o2z.subidash.light.ui.GaugeLayout.tooShortForDial(300f, 110f))
-        org.junit.Assert.assertFalse(com.o2z.subidash.light.ui.GaugeLayout.tooShortForDial(70f, 50f))
-    }
 }

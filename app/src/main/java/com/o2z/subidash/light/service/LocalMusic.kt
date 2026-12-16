@@ -294,10 +294,6 @@ object LocalMusic {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) state.value = state.value.copy(error = "") }
 
-            // another app took the sound for a while (a head unit's Bluetooth app for a call)
-            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
-                CallGuard.playerHeld(playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
-            }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 YaMusic.onTransition(p, item)
@@ -563,7 +559,6 @@ object LocalMusic {
         AudioFx.release()
         exo?.release()
         exo = null
-        CallGuard.playerHeld(false)
         state.value = State()
     }
 }

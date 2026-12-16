@@ -67,6 +67,7 @@ object DgisDashboard {
     private val io = Executors.newSingleThreadExecutor()
     private var app: Context? = null
     @Volatile private var binder: IBinder? = null
+    private var bound = false
     private var users = 0
     /** The map frames asked: width, height, dpi; null for none. */
     private var wantFrames: Triple<Int, Int, Int>? = null
@@ -151,8 +152,10 @@ object DgisDashboard {
             val c = ctx.applicationContext
             app = c
             if (!installed(c)) return@execute
-            val ok = runCatching { c.bindService(Intent(ACTION).setPackage(PKG), conn, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
-            if (!ok) SsmTrace.log("2GIS dashboard service not bound")
+            // the bind is remembered by its own flag: if the composable goes away before onServiceConnected,
+            // stop() still unbinds (binder alone would still be null there)
+            bound = runCatching { c.bindService(Intent(ACTION).setPackage(PKG), conn, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
+            if (!bound) SsmTrace.log("2GIS dashboard service not bound")
         }
     }
 
@@ -166,7 +169,8 @@ object DgisDashboard {
             }
             framesOn = false
             wantFrames = null
-            if (binder != null) runCatching { app?.unbindService(conn) }
+            if (bound) runCatching { app?.unbindService(conn) }
+            bound = false
             binder = null
             info.value = null; frame.value = null
         }

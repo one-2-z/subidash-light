@@ -84,14 +84,11 @@ data class DialStyle(
     val unit: Color,
     val needle: Color,
     val glow: Color? = null,           // backlight halo around numbers / needle
-    val carbon: Boolean = false,
     val minimal: Boolean = false,
     val sweep: Float = 240f,           // scale angle; smaller = open "C" gauge (0.59.2: 240 as SubieScope, open at the bottom)
     val ticks: TickShape = TickShape.LINE,
-    val italic: Boolean = false,       // slanted numbers
     val band: List<Color>? = null,     // wide ring carrying the numbers (chrome / ultraviolet)
     val bandText: Color = Color.Black,
-    val outer: Pair<Color, Color>? = null, // two-tone ring outside the scale, left half / right half (Most Wanted)
     val readout: Readout? = null,
     /** The driver asked for a plain number, not the design's own way of showing it. */
     val numberOnly: Boolean = false,
@@ -101,21 +98,9 @@ data class DialStyle(
     val marks: List<Float> = emptyList(),
     /** The size of the numbers against the design's. */
     val numberScale: Float = 1f,
-    val pattern: FacePattern = if (carbon) FacePattern.CARBON else FacePattern.NONE,
+    val pattern: FacePattern = FacePattern.NONE,
     val patternColor: Color = Color(0x22FFFFFF),
-    val hub: Color? = null,            // needle cap; null = rim colour
-    val needleWidth: Float = 0.022f,   // of the radius
-    val shortNeedle: Boolean = false,  // only the tip near the scale (Hot Pursuit)
     val image: String? = null,         // user picture under the face (see GaugeImages)
-    val tickLow: Color? = null,        // ticks and numbers fade from this colour at the start to tickMajor at the end
-    val segments: Boolean = false,     // LED blocks lit up to the value instead of an arc (coloured along [arc])
-    /**
-     * Bars outside the face at fixed places: start angle (0 = 3 o'clock, clockwise), sweep, colour (Most Wanted).
-     * They are live: the first fills with the engine speed, the second with the fuel left in the tank.
-     */
-    val rings: List<Triple<Float, Float, Color>> = emptyList(),
-    /** A dark halo under the scale's numbers, so they read over a busy picture (the art faces); null: the [glow] one. */
-    val numShadow: Color? = null,
     /** The driver's «Эффект стекла»: a pane of glass laid over the whole dial (see [glassOver]). */
     val glass: Boolean = false,
     /** The driver's «Мигать при превышении»: a ring of light pulsing round the dial over the warning line (see [warnRing]). */
@@ -215,8 +200,8 @@ fun Dial(
     redFrom: Float?, modifier: Modifier, style: DialStyle = DialStyles.first(),
     min: Float = 0f, format: String = "%.0f",
     range: () -> Pair<Float, Float>? = { null }, minMark: Boolean = true,
-    /** The value's name and its warning line, where a design shows them. */
-    name: String? = null, warn: WarnRule? = null,
+    /** The value's warning line, where a design shows it. */
+    warn: WarnRule? = null,
 ) {
     // a dial's text goes by its own size, also on a parked screen and as a small picture in a picker
     // the glass goes over everything the dial draws, its number and needle included
@@ -241,14 +226,13 @@ private fun DialBody(
     val text by rememberDigits { value.value?.let { format.format(it) } ?: "—" }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val photo = remember(style.image) { style.image?.let { com.o2z.subidash.light.data.GaugeImages.bitmap(ctx, it)?.asImageBitmap() } }
-    val rings = if (style.rings.isEmpty()) NoRings else rememberRingFill()
     val peaks = androidx.compose.runtime.rememberUpdatedState(range)
     val ro = style.readout
     // The face and the scale with its numbers stay the same while the needle moves: they are drawn once into two
     // offscreen layers (again only for a new size or design) and every frame of the needle puts those two pictures
     // down, drawing anew only the lit arc, the outer bars and the needle. Before, the gradients, the face artwork,
     // ~30 ticks and the numbers were all drawn again on each of the 15 frames a reading takes.
-    val dial = remember(style, photo, min, max, step, labelDiv, redFrom, minMark, rings, reading, anim) {
+    val dial = remember(style, photo, min, max, step, labelDiv, redFrom, minMark, reading, anim) {
         Modifier.drawWithCache {
             fun cached(layer: DialLayer) = obtainGraphicsLayer().apply {
                 compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
@@ -270,7 +254,7 @@ private fun DialBody(
                 drawLayer(face)
                 // red by the reading itself: a warning does not wait for the needle to get there
                 val hot = redFrom != null && reading.value >= redFrom
-                drawDial(at, min, max, step, labelDiv, redFrom, style, photo, rings(), DialLayer.LIVE, arcBrush, hotBrush, hot)
+                drawDial(at, min, max, step, labelDiv, redFrom, style, photo, layer = DialLayer.LIVE, arcBrush, hotBrush, hot)
                 drawLayer(scale)
                 // a read-out sits below the hub, where the needle passes at the bottom of the scale: the needle goes over it
                 if (ro == null) drawDial(at, min, max, step, labelDiv, redFrom, style, photo, layer = DialLayer.NEEDLE)
@@ -320,22 +304,6 @@ private fun DialBody(
     }
 }
 
-private val NoRings: () -> List<Float?> = { emptyList() }
-
-/** Live values for the outer bars of a design, called while drawing: engine speed of this engine's rev scale (smoothed like the needle), fuel left of the tank (null = unknown). */
-@Composable
-private fun rememberRingFill(): () -> List<Float?> {
-    val e = com.o2z.subidash.light.data.Repo.live.collectAsStateWithLifecycle()
-    val ts = com.o2z.subidash.light.data.Repo.trip.collectAsStateWithLifecycle()
-    val tank = com.o2z.subidash.light.data.Repo.settings.tankL
-    val profile = com.o2z.subidash.light.data.Repo.engineProfile.collectAsStateWithLifecycle()
-    val rpmShare = remember { androidx.compose.runtime.derivedStateOf { ((e.value.rpm ?: 0) / profile.value.rpmTop).coerceIn(0f, 1f) } }
-    val rpm = rememberSmooth(rpmShare, 1f) { e.value.rpm != null }
-    return remember(tank) {
-        { listOf(e.value.rpm?.let { rpm.value.floatValue }, ts.value.fuelLeftL?.takeIf { tank > 0 }?.let { (it / tank).toFloat() }) }
-    }
-}
-
 /**
  * LCD / framed digital number of [width]; unlit "8"s sit behind a segment read-out. Sized for [widest] (the longest
  * number of the scale), not for the text now, so the digits keep their size as the number grows or shrinks.
@@ -374,7 +342,7 @@ val MaxMarkColor: Color get() = C.Orange
  * end pointing at the scale (same geometry as [drawDial]).
  */
 private fun DrawScope.drawPeakMarks(range: Pair<Float, Float>, min: Float, max: Float, st: DialStyle, minMark: Boolean) {
-    val r = size.minDimension / 2f * (if (st.outer != null || st.rings.isNotEmpty()) 0.9f else 1f)
+    val r = size.minDimension / 2f
     val c = center
     val start = 90f + (360f - st.sweep) / 2f
     fun ang(x: Float) = start + st.sweep * ((x.coerceIn(min, max) - min) / (max - min))
@@ -403,13 +371,12 @@ private fun DrawScope.drawPeakMarks(range: Pair<Float, Float>, min: Float, max: 
 internal fun DrawScope.drawDial(
     v: Float, min: Float, max: Float, step: Float, labelDiv: Float, redFrom: Float?, st: DialStyle,
     photo: androidx.compose.ui.graphics.ImageBitmap? = null,
-    ringFill: List<Float?> = emptyList(),
     /** [DialLayer.FACE] without the needle, [DialLayer.NEEDLE] the needle alone: a read-out goes between them. */
     layer: DialLayer = DialLayer.ALL,
     /** The lit arc's brushes and whether it is in the red, when the caller keeps them; else made here from [v]. */
     arcBrush: Brush? = null, hotBrush: Brush? = null, hotNow: Boolean? = null,
 ) {
-    val r = size.minDimension / 2f * (if (st.outer != null || st.rings.isNotEmpty()) 0.9f else 1f)
+    val r = size.minDimension / 2f
     val c = center
     val sweep = st.sweep
     val start = 90f + (360f - sweep) / 2f
@@ -426,42 +393,22 @@ internal fun DrawScope.drawDial(
     val stroke = r * (if (C.palette.id == Palette.MINIMAL_DARK.id || C.palette.id == Palette.MINIMAL_LIGHT.id) 0.14f
         else if (st.minimal) 0.035f else 0.07f)
     fun needle() {
-        if (st.needle.alpha <= 0f || st.segments) return
+        if (st.needle.alpha <= 0f) return
         val na = ang(v)
-        val w = r * st.needleWidth
-        val inner = if (st.shortNeedle) arcR - stroke * 4.5f else r * 0.10f
+        val w = r * 0.022f
+        val inner = r * 0.10f
         val tip = if (band != null) arcR + r * 0.08f else arcR - stroke * 0.3f
         drawLine(st.needle.copy(alpha = 0.35f), pt(na, inner), pt(na, tip), w * 2.2f, cap = StrokeCap.Round)
         drawLine(st.needle, pt(na, inner), pt(na, tip), w, cap = StrokeCap.Round)
         if (st.pattern == FacePattern.SPARKLES) sparkle(pt(na, tip), r * 0.09f, Color.White)
-        if (!st.shortNeedle) {
-            val hub = st.hub ?: st.rim.takeIf { it.alpha > 0f } ?: Color(0xFF2A3150)
-            drawCircle(hub, r * 0.075f, c)
-            drawCircle(Color.White.copy(alpha = 0.18f), r * 0.03f, Offset(c.x - r * 0.02f, c.y - r * 0.02f))
-        }
+        val hub = st.rim.takeIf { it.alpha > 0f } ?: Color(0xFF2A3150)
+        drawCircle(hub, r * 0.075f, c)
+        drawCircle(Color.White.copy(alpha = 0.18f), r * 0.03f, Offset(c.x - r * 0.02f, c.y - r * 0.02f))
     }
     if (layer == DialLayer.NEEDLE) { needle(); return }
     val whole = layer == DialLayer.ALL || layer == DialLayer.FACE
     val base = whole || layer == DialLayer.BASE // what stays under the value: the outer ring, face, track, red zone
     val live = whole || layer == DialLayer.LIVE // what follows the value: the outer bars, the lit arc or LED blocks
-    // outer two-tone ring (Most Wanted: nitrous / speedbreaker bars)
-    if (base) st.outer?.let { (left, right) ->
-        val or = r * 1.06f
-        val w = r * 0.07f
-        val tl = Offset(c.x - or, c.y - or)
-        val sz = Size(or * 2, or * 2)
-        val mid = start + sweep / 2f
-        drawArc(left, start + 4f, mid - start - 6f, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
-        drawArc(right, mid + 2f, start + sweep - mid - 6f, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
-    }
-    if (live) st.rings.forEachIndexed { i, (a0, sw, col) ->
-        val or = r * 1.06f
-        val tl = Offset(c.x - or, c.y - or)
-        val sz = Size(or * 2, or * 2)
-        val f = ringFill.getOrNull(i)?.coerceIn(0f, 1f)
-        drawArc(col.copy(alpha = if (f == null) 0.35f else 0.22f), a0, sw, false, tl, sz, style = Stroke(r * 0.07f, cap = StrokeCap.Round))
-        if (f != null && f > 0.005f) drawArc(col, a0, sw * f, false, tl, sz, style = Stroke(r * 0.07f, cap = StrokeCap.Round))
-    }
     // face
     if (base && !st.minimal) {
         st.glow?.let { drawCircle(Brush.radialGradient(listOf(it.copy(alpha = 0.22f), Color.Transparent), c, r * 1.08f), r * 1.08f, c) }
@@ -498,20 +445,7 @@ internal fun DrawScope.drawDial(
         }
     }
     val arc = st.arc
-    if (live && st.segments) {
-        // LED bar: 24 blocks, lit up to the value, coloured along the arc colours (green → orange → red etc.)
-        val n = 24
-        val cols = arc ?: listOf(st.tickMajor, st.tickMajor)
-        val gap = sweep / n * 0.28f
-        repeat(n) { k ->
-            val f = (k + 0.5f) / n
-            val lit = min + (max - min) * f <= v + 1e-3f
-            val col = lerpColors(cols, f)
-            val a0 = start + sweep * k / n + gap / 2
-            drawArc(if (lit) col else col.copy(alpha = 0.12f), a0, sweep / n - gap, false, tl, sz, style = Stroke(stroke * 2.2f))
-            if (lit) st.glow?.let { drawArc(it.copy(alpha = 0.18f), a0, sweep / n - gap, false, tl, sz, style = Stroke(stroke * 3.4f)) }
-        }
-    } else if (live && !st.segments && arc != null && v != from) {
+    if (live && arc != null && v != from) {
         val hot = hotNow ?: (redFrom != null && v >= redFrom)
         val brush = if (hot) hotBrush ?: Brush.sweepGradient(listOf(C.Orange, C.Red), c) else arcBrush ?: Brush.sweepGradient(arc, c)
         val a0 = ang(minOf(from, v))
@@ -528,9 +462,7 @@ internal fun DrawScope.drawDial(
         textSize = r * (if (band != null) 0.15f else 0.13f) * st.numberScale
         color = (if (band != null) st.bandText else st.numbers).toArgb()
         typeface = DialFace
-        if (st.italic) textSkewX = -0.2f
-        st.numShadow?.let { setShadowLayer(r * 0.06f, 0f, 0f, it.toArgb()) }
-            ?: st.glow?.let { if (band == null) setShadowLayer(r * 0.05f, 0f, 0f, it.toArgb()) }
+        st.glow?.let { if (band == null) setShadowLayer(r * 0.05f, 0f, 0f, it.toArgb()) }
     }
     val minor = step / 2f
     val decimals = step / labelDiv < 1f
@@ -543,9 +475,7 @@ internal fun DrawScope.drawDial(
         val major = i % 2 == 1 // ticks alternate major/minor from [min], which is a multiple of [step]
         val a = ang(x)
         val red = redFrom != null && x >= redFrom && !C.palette.isMinimal
-        val low = st.tickLow
         val col = if (red && band == null) st.red
-            else if (low != null) lerp(low, st.tickMajor, (x - min) / (max - min)).let { if (major) it else it.copy(alpha = it.alpha * 0.7f) }
             else if (major) st.tickMajor else st.tickMinor
         val tickR = if (band != null) arcR - r * 0.13f else arcR
         if (col.alpha > 0f) when (st.ticks) {
@@ -560,8 +490,7 @@ internal fun DrawScope.drawDial(
         }
         if (ownMarks.isEmpty() && major && (step * 2 > (max - min) / 8 || (i / 2) % 2 == 0)) {
             val p = pt(a, if (band != null) arcR else arcR - stroke * (if (st.minimal) 5.5f else 3.9f))
-            val label = if (decimals) "%.1f".format(x / labelDiv) else kotlin.math.round(x / labelDiv).toInt().toString()
-            if (low != null && band == null) paint.color = (if (red) st.red else lerp(low, st.numbers, (x - min) / (max - min))).toArgb()
+            val label = LensMath.endLabel(x, step, labelDiv)
             drawContext.canvas.nativeCanvas.drawText(com.o2z.subidash.light.data.tr(label), p.x, p.y + paint.textSize * 0.35f, paint)
         }
     }
@@ -772,27 +701,6 @@ private fun DrawScope.carbonWeave(c: Offset, r: Float) {
     drawContext.canvas.restore()
 }
 
-/** Pop-up with live previews of every design for the tachometer ([which] = "tach") or the speedometer. */
-@Composable
-fun DialStylePicker(which: String, modifier: Modifier, onClose: () -> Unit) {
-    val s = com.o2z.subidash.light.data.Repo.settings
-    // the dial's own options (the glass, its numbers) ride along with whatever design is picked
-    var o by remember { mutableStateOf(DialOptions.parse(if (which == "tach") s.tachStyle else s.speedoStyle)) }
-    fun save(n: DialOptions) { o = n; if (which == "tach") s.tachStyle = n.format() else s.speedoStyle = n.format() }
-    StylePicker(
-        if (which == "tach") "Дизайн тахометра" else "Дизайн спидометра",
-        o.base, plain = null, modifier, target = which,
-        preview = { st0, m ->
-            val st = st0.copy(glass = o.glass, marks = o.marks, numberScale = o.numberPct?.let { it / 100f } ?: st0.numberScale)
-            if (which == "tach") Dial(3600f, 7000f, 1000f, 1000f, "об/мин", null, 6000f, m, st)
-            else Dial(com.o2z.subidash.light.data.DistanceUnits.speed(96f), com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.SPEED, 200f), com.o2z.subidash.light.data.DistanceUnits.speedStep(), 1f, com.o2z.subidash.light.data.DistanceUnits.speedUnit, null, null, m, st)
-        },
-        onPick = { save(o.copy(base = it)) },
-        onClose = onClose,
-        options = o, onOptions = { save(it) },
-    )
-}
-
 private const val PICK = "pick"
 private const val CREATE = "create"
 
@@ -915,7 +823,7 @@ private const val STYLE_PICKER_DP = 5 * STYLE_CELL_DP + 4 * 10 + 2 * 14
  * sits inside its bezel). Light enough that every number reads through it.
  */
 internal fun Modifier.glassOver(st: DialStyle): Modifier = this.drawWithCache {
-    val full = size.minDimension / 2f * (if (st.outer != null || st.rings.isNotEmpty()) 0.9f else 1f)
+    val full = size.minDimension / 2f
     val r = full
     val c = Offset(size.width / 2f, size.height / 2f)
     val clip = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }
@@ -969,7 +877,7 @@ internal fun Modifier.warnRing(
     if (!hot) return this
     val col = C.Warn
     if (!animate) return this.drawWithCache {
-        val r = size.minDimension / 2f * (if (st.outer != null || st.rings.isNotEmpty()) 0.9f else 1f)
+        val r = size.minDimension / 2f
         val c = Offset(size.width / 2f, size.height / 2f)
         val halo = warnHalo(col, c, r)
         onDrawWithContent {
@@ -987,7 +895,7 @@ internal fun Modifier.warnRing(
     val wave = t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(
         androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearOutSlowInEasing)), label = "wave")
     return this.drawWithCache {
-        val r = size.minDimension / 2f * (if (st.outer != null || st.rings.isNotEmpty()) 0.9f else 1f)
+        val r = size.minDimension / 2f
         val c = Offset(size.width / 2f, size.height / 2f)
         val halo = warnHalo(col, c, r)
         // a comet: dark for most of the circle, the warning colour rising to a white head

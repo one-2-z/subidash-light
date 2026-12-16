@@ -72,11 +72,7 @@ import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.EcuService
 import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ui.C
-import com.o2z.subidash.light.ui.activeGlow
 import com.o2z.subidash.light.ui.chromeLayer
-import com.o2z.subidash.light.ui.activeHalo
-import com.o2z.subidash.light.ui.navBarFill
-import com.o2z.subidash.light.ui.fadeEnds
 import com.o2z.subidash.light.ui.themeBackdrop
 import com.o2z.subidash.light.ui.asDp
 import com.o2z.subidash.light.ui.LinkIcon
@@ -592,8 +588,7 @@ fun App() {
                 if (!freeEditing) { Spacer(Modifier.height(8.dp)); BottomBar() }
                 if (navPos == "bottom" && !autoNav) { Spacer(Modifier.height(8.dp)); NavBar(screen) { screen = it } }
             }
-            // a slanted rail's straight edge lies against the screen's side, so on that side there's no margin
-            else -> Row(Modifier.fillMaxSize().padding(start = if (C.palette.navSlant && navPos != "right" && !autoNav) 0.dp else 10.dp, top = 10.dp, end = if (C.palette.navSlant && navPos == "right" && !autoNav) 0.dp else 10.dp, bottom = 10.dp)) {
+            else -> Row(Modifier.fillMaxSize().padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)) {
                 if (navPos != "right" && !autoNav) { NavRail(screen) { screen = it }; Spacer(Modifier.width(10.dp)) }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     TopBar(screen, logo = navPos == "right" || autoNav)
@@ -802,7 +797,6 @@ private fun NavRail(current: Screen, onHide: (() -> Unit)? = null, onSelect: (Sc
     if (editor) com.o2z.subidash.light.ui.MenuEditorDialog { editor = false }
     val openEditor = { editor = true }
     val navPos by Repo.navPosition.collectAsState()
-    val side = if (navPos == "right") com.o2z.subidash.light.ui.SlantSide.RIGHT else com.o2z.subidash.light.ui.SlantSide.LEFT
     // the rail folded to its icons (the choice is kept)
     val navStyle by Repo.navStyle.collectAsState()
     val compact = navStyle == "icons"
@@ -818,57 +812,49 @@ private fun NavRail(current: Screen, onHide: (() -> Unit)? = null, onSelect: (Sc
                 if (!compact) com.o2z.subidash.light.ui.BrandLogo(Modifier.size(width = 86.dp, height = 46.dp))
             }
             Spacer(Modifier.height(10.dp))
-            // over a drawn backdrop the ends fade out by mask, no colour would match it; on a plain one as they always did
-            val masked = C.palette.backdrop != com.o2z.subidash.light.ui.Palette.Backdrop.PLAIN && !C.flat
             val density = androidx.compose.ui.platform.LocalDensity.current
-            Box(Modifier.fillMaxWidth().weight(1f).navBarFill().then(
-                if (masked) with(density) { Modifier.fadeEnds(scroll.value > 0, scroll.value < scroll.maxValue, 28.dp.toPx(), 36.dp.toPx()) } else Modifier,
-            )) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(RAIL_GAP.dp),
                 ) {
                     scrolled.forEach { s ->
-                        RailItem(s.icon, s.title, s == current, minHeight = itemH, onLong = openEditor, inScroll = true, side = side,
+                        RailItem(s.icon, s.title, s == current, minHeight = itemH, onLong = openEditor, inScroll = true,
                             showTitle = !compact) { onSelect(s) }
                     }
                     if (shortcuts.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).height(1.dp).background(C.Border))
                         shortcuts.forEach { sc ->
-                            RailItem(com.o2z.subidash.light.data.Shortcuts.icon(sc.icon), sc.label, false, accent = true, minHeight = itemH, side = side, showTitle = !compact) {
+                            RailItem(com.o2z.subidash.light.data.Shortcuts.icon(sc.icon), sc.label, false, accent = true, minHeight = itemH, showTitle = !compact) {
                                 com.o2z.subidash.light.data.Shortcuts.launch(ctx, sc)
                             }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                if (!masked && scroll.value > 0) {
+                if (scroll.value > 0) {
                     Box(Modifier.fillMaxWidth().height(28.dp).align(Alignment.TopCenter)
                         .background(Brush.verticalGradient(listOf(C.palette.railTop, Color.Transparent))))
                 }
-                if (!masked && scroll.value < scroll.maxValue) {
+                if (scroll.value < scroll.maxValue) {
                     Box(Modifier.fillMaxWidth().height(36.dp).align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, C.palette.railFoot))))
                 }
             }
-            Column(Modifier.navBarFill()) {
+            Column {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp).height(1.dp).background(C.Border))
                 // the hidden panel's own way back: the arrow points to the edge it goes to
                 if (onHide != null) RailItem(if (navPos == "right") Lucide.ChevronsRight else Lucide.ChevronsLeft, "Скрыть", false,
-                    minHeight = itemH, side = side, showTitle = !compact) { onHide() }
-                if (pinned != null) RailItem(pinned.icon, pinned.title, pinned == current, minHeight = itemH, onLong = openEditor, side = side,
+                    minHeight = itemH, showTitle = !compact) { onHide() }
+                if (pinned != null) RailItem(pinned.icon, pinned.title, pinned == current, minHeight = itemH, onLong = openEditor,
                     showTitle = !compact) { onSelect(pinned) }
             }
         }
     }
 }
 
-private fun railShape(side: com.o2z.subidash.light.ui.SlantSide) = if (C.palette.navSlant) com.o2z.subidash.light.ui.slantShape(RAIL_LEAN, side) else RoundedCornerShape(14.dp)
+private fun railShape(): androidx.compose.ui.graphics.Shape = RoundedCornerShape(14.dp)
 
-/** How far a slanted item leans: its text stays inside. */
-private val RAIL_LEAN = 6.dp
-
-/** The air a slanted item leaves between its label and its edges. */
 private val SLANT_AIR = 3.dp
 
 /** The gap between the rail's buttons. */
@@ -889,7 +875,7 @@ private fun NavBar(current: Screen, onSelect: (Screen) -> Unit) {
     var editor by remember { mutableStateOf(false) }
     if (editor) com.o2z.subidash.light.ui.MenuEditorDialog { editor = false }
     Box(
-        Modifier.fillMaxWidth().height(maxOf(62.dp, car.tap)).clip(com.o2z.subidash.light.ui.Rounded).background(C.palette.navBar ?: C.Card)
+        Modifier.fillMaxWidth().height(maxOf(62.dp, car.tap)).clip(com.o2z.subidash.light.ui.Rounded).background(C.Card)
             .border(1.dp, C.Border, com.o2z.subidash.light.ui.Rounded)
     ) {
         Row(
@@ -916,11 +902,11 @@ private fun NavBar(current: Screen, onSelect: (Screen) -> Unit) {
         }
         if (scroll.value > 0) {
             Box(Modifier.fillMaxHeight().width(28.dp).align(Alignment.CenterStart)
-                .background(Brush.horizontalGradient(listOf(C.palette.navBar ?: C.Card, Color.Transparent))))
+                .background(Brush.horizontalGradient(listOf(C.Card, Color.Transparent))))
         }
         if (scroll.value < scroll.maxValue) {
             Box(Modifier.fillMaxHeight().width(36.dp).align(Alignment.CenterEnd)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, C.palette.navBar ?: C.Card))))
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, C.Card))))
         }
     }
 }
@@ -928,8 +914,7 @@ private fun NavBar(current: Screen, onSelect: (Screen) -> Unit) {
 /** The side rail: as wide as the longest screen's name («Приложения») in the secondary size. */
 private fun railWidth(car: com.o2z.subidash.light.ui.CarTokens) =
     // a slanted item's face is wider and its shape takes more of the room: the longest name must not reach the least size and go to «…»
-    if (C.palette.navSlant) maxOf(96.dp, car.secondary.value.dp * 6.1f * Repo.textScale.value / 100f) + 22.dp
-    else maxOf(96.dp, car.secondary.value.dp * 5.6f * Repo.textScale.value / 100f) + if (C.palette.race) 12.dp else 0.dp
+    maxOf(96.dp, car.secondary.value.dp * 5.6f * Repo.textScale.value / 100f) + if (C.palette.race) 12.dp else 0.dp
 
 /** The top bar: the car's name in the label size over its line in the secondary one; 60 dp was enough on 10". */
 private fun headerHeight(car: com.o2z.subidash.light.ui.CarTokens) = maxOf(60.dp, car.tap, (car.label.value + car.secondary.value).dp * 1.2f + 4.dp)
@@ -943,19 +928,15 @@ private fun headerHeight(car: com.o2z.subidash.light.ui.CarTokens) = maxOf(60.dp
 private fun RailItem(
     icon: ImageVector, title: String, selected: Boolean, accent: Boolean = false,
     minHeight: androidx.compose.ui.unit.Dp = com.o2z.subidash.light.ui.LocalCar.current.tap, onLong: (() -> Unit)? = null, inScroll: Boolean = false,
-    side: com.o2z.subidash.light.ui.SlantSide = com.o2z.subidash.light.ui.SlantSide.BAR, showTitle: Boolean = true, onClick: () -> Unit,
+    showTitle: Boolean = true, onClick: () -> Unit,
 ) {
     val car = com.o2z.subidash.light.ui.LocalCar.current
-    val shape = railShape(side)
-    val slant = C.palette.navSlant
-    val lean = RAIL_LEAN.value * 2f
+    val shape = railShape()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(
         (if (inScroll) Modifier.keepInView(selected, RAIL_FADE) else Modifier).fillMaxWidth().heightIn(min = minHeight)
-            .then(if (selected) Modifier.activeHalo(12.dp) else Modifier)
             .clip(shape)
-            .then(if (selected) Modifier.activeGlow() else Modifier)
-            .background(if (selected) C.activeFill(C.Purple.copy(alpha = 0.3f)) else C.palette.navItem ?: Color.Transparent)
+            .background(if (selected) C.activeFill(C.Purple.copy(alpha = 0.3f)) else Color.Transparent)
             .then(if (selected) Modifier.border(1.dp, C.activeEdge(C.Purple), shape) else Modifier)
             .then(
                 if (onLong == null) Modifier.tapClickable(onClick = onClick)
@@ -969,15 +950,13 @@ private fun RailItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, null, tint = if (selected) C.activeText(C.Violet) else C.navText(if (accent) C.Blue else C.Sub),
-            modifier = (if (slant) Modifier.offset(x = com.o2z.subidash.light.ui.slantIconShift(side, lean).dp) else Modifier).size(24.dp))
+        Icon(icon, null, tint = if (selected) C.activeText(C.Violet) else (if (accent) C.Blue else C.Sub),
+            modifier = Modifier.size(24.dp))
         if (showTitle) Spacer(Modifier.height(2.dp))
         if (showTitle) com.o2z.subidash.light.ui.FitText(
             title, car.secondary,
-            // the label sits low in the item, where the slant has moved it sideways: its room is what the shape leaves there
-            if (slant) com.o2z.subidash.light.ui.slantLabelInsets(side, lean).let { (start, end) -> Modifier.fillMaxWidth().padding(start = start.dp + SLANT_AIR, end = end.dp + SLANT_AIR) }
-            else Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            if (selected) C.activeText(C.Text) else C.navText(C.Sub),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            if (selected) C.activeText(C.Text) else C.Sub,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }

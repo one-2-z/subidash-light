@@ -995,7 +995,7 @@ FLKC (обучение)	FLKC (learning)
 Сохранить копию…	Save backup…
 Восстановить из файла…	Restore from file…
 Автокопия раз в сутки	Auto backup once a day
-В папку Download/CarPulse, хранятся последние 7	To the folder Download/CarPulse, the last 7 are kept
+В папку Download/SubiDash Light, хранятся последние 7	To the folder Download/SubiDash Light, the last 7 are kept
 Последняя: {}	Last: {}
 Восстановить из копии?	Restore from backup?
 Текущие поездки, заправки и настройки заменятся данными из файла. Приложение перезапустится.	Current trips, refills and settings will be replaced by data from the file. The app will restart.
@@ -3962,7 +3962,7 @@ Waveshare ESP32-S3 LCD 1,28" круглая (IPS)	Waveshare ESP32-S3 LCD 1.28" r
 Оформление всего приложения. Кнопка с палитрой есть и в верхней строке	The look of the whole app. There is a palette button in the top bar too
 Ночная дорога	Night road
 Тема и цвет	Theme and colour
-В этой теме свой цвет. Выбранный оттенок вернётся в темах Неон и Светлая	This theme has its own colour. The chosen hue comes back in the Neon and Light themes
+В этой теме свой цвет. Выбранный оттенок вернётся в других темах	This theme has its own colour. The chosen hue comes back in the other themes
 Наддув выше обычного для этой машины: # кПа абсолютного давления при обычных #.	Boost above normal for this car: # kPa absolute against the usual #. 
 {}Если машину не перенастраивали, проверьте управление наддувом: это нагружает мотор	{}If the car hasn't been retuned, check the boost control: this strains the engine
 // round 2 merge

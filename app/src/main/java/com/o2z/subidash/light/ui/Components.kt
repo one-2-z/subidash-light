@@ -189,8 +189,6 @@ object C {
     fun titleColor(usual: Color): Color = palette.titleBand?.let { Color.White } ?: palette.titleColor ?: usual
     /** Peaks and timers. */
     fun highlight(usual: Color): Color = palette.highlight ?: usual
-    /** The menu's idle items where it has a bar of its own. */
-    fun navText(usual: Color): Color = palette.navText ?: usual
     /** A selected item's outline. */
     fun activeEdge(usual: Color): Color = palette.activeEdge ?: usual
     /** An unselected chip's fill. */
@@ -245,7 +243,6 @@ fun Panel(
             .panelShadow()
             .clip(Rounded)
             .panelFill()
-            .panelMarks()
             .border(if (warn) BorderStroke(3.dp, C.Warn) else BorderStroke(1.dp, C.Border), Rounded)
             .padding(padding),
         content = content,
@@ -1099,8 +1096,8 @@ fun ShrinkToFit(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 
 // ---- the common kit of buttons, rows and dialogs
 //
-// Buttons: [Chip] (a word, wrapping choice), [ActionButton] (the full-width main action of a panel), [SmallAction] (a small
-// word with an icon in a panel's corner), [IconTap] (an icon alone), [Pill] (the player's rounded button).
+// Buttons: [Chip] (a word, wrapping choice), [ActionButton] (the full-width main action of a panel), [IconTap] (an icon
+// alone), [Pill] (the player's rounded button).
 // Rows: [SwitchRow]. Dialogs: [CarSheet] for a form, [ConfirmDialog] for a question.
 
 @Composable
@@ -1118,21 +1115,6 @@ fun ActionButton(text: String, enabled: Boolean, danger: Boolean = false, onClic
         // one line, whatever the language or the theme's font: smaller first, down to the secondary size
         val floor = LocalTextFloor.current
         FitText(text, if (floor != null) parkedSp(15f, floor).sp else 15.sp, Modifier, if (!enabled) (if (C.palette.idleFill != null) C.Sub else C.Hair) else if (danger) C.palette.dangerText ?: Color.White else C.OnAccent, FontWeight.SemiBold, min = LocalCar.current.secondary)
-    }
-}
-
-/** A small tappable word with an icon, for the corners of the panels. */
-@Composable
-fun SmallAction(
-    text: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, color: Color = C.Violet, modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier.heightIn(min = parkedTap()).clip(RoundedCornerShape(8.dp)).background(C.CardHi).tapClickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) { Icon(icon, null, tint = color, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
-        T(text, 13.sp, C.Text, maxLines = 1)
     }
 }
 

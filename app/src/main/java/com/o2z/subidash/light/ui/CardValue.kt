@@ -64,7 +64,7 @@ fun NeedleCard(m: CardValue, style: DialStyle, modifier: Modifier) {
             Box(Modifier.padding(2.dp).aspectRatio(1f, matchHeightConstraintsFirst = maxHeight < maxWidth)) {
                 val range = tripRangeState(id, value)
                 Dial(value, hi, step, div, m.unit, if (div > 1f) "x1000" else null, m.redFrom, Modifier.fillMaxSize(), style, min = lo,
-                    format = m.format, range = { range.value }, name = m.title, warn = m.warnRule)
+                    format = m.format, range = { range.value }, warn = m.warnRule)
             }
         }
     }

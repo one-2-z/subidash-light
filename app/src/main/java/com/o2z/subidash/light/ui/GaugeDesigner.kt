@@ -56,7 +56,7 @@ fun CustomGauge.toStyle(): DialStyle {
     }
     scale?.let { v ->
         val k = c(v)
-        s = s.copy(tickMajor = k, tickMinor = k.copy(alpha = 0.55f), numbers = k, value = k, unit = k.copy(alpha = 0.75f), tickLow = null, bandText = k)
+        s = s.copy(tickMajor = k, tickMinor = k.copy(alpha = 0.55f), numbers = k, value = k, unit = k.copy(alpha = 0.75f), bandText = k)
     }
     accent?.let { v ->
         val a = c(v)
@@ -250,6 +250,3 @@ private fun Swatches(current: Long?, onPick: (Long?) -> Unit) {
         }
     }
 }
-
-/** ARGB of a Compose colour as stored in a [CustomGauge]. */
-fun Color.toArgbLong() = toArgb().toLong() and 0xFFFFFFFFL

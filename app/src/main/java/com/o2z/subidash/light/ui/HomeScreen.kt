@@ -254,11 +254,11 @@ private fun LiveDial(live: State<com.o2z.subidash.light.ssm.EcuSnapshot>, tach: 
     if (tach) {
         val rpm = live.slot { it.rpm?.toFloat() }
         val range = tripRangeState("rpm", rpm)
-        Dial(rpm, engine.rpmTop, 1000f, 1000f, "об/мин", "x1000", redFrom = engine.rpmRedFrom, modifier, st, range = { range.value }, name = "Обороты")
+        Dial(rpm, engine.rpmTop, 1000f, 1000f, "об/мин", "x1000", redFrom = engine.rpmRedFrom, modifier, st, range = { range.value })
     } else {
         val speed = live.slot { it.speedKmh?.toFloat()?.let { v -> com.o2z.subidash.light.data.DistanceUnits.speed(v) } }
         val range = tripRangeState("speed", speed)
-        Dial(speed, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.SPEED, 200f), com.o2z.subidash.light.data.DistanceUnits.speedStep(), 1f, com.o2z.subidash.light.data.DistanceUnits.speedUnit, null, redFrom = null, modifier, st, range = { range.value }, minMark = false, name = "Скорость")
+        Dial(speed, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.SPEED, 200f), com.o2z.subidash.light.data.DistanceUnits.speedStep(), 1f, com.o2z.subidash.light.data.DistanceUnits.speedUnit, null, redFrom = null, modifier, st, range = { range.value }, minMark = false)
     }
 }
 
@@ -320,22 +320,6 @@ private fun HomeTile(
             BarCard(st, "home.$id", icon, title, v, ind.min, ind.max, ind.unit, ind.format, m,
                 rule = ind.warnRule)
         }
-    }
-}
-
-@Composable
-private fun BigGauge(
-    title: String, value: Float?, max: Float, unit: String, format: String, modifier: Modifier, min: Float = 0f,
-) {
-    Panel(modifier, padding = 10.dp) {
-        Row(Modifier.fillMaxWidth().height(LocalCar.current.label.lineDp()), verticalAlignment = Alignment.CenterVertically) {
-            FitText(title, LocalCar.current.label, Modifier.weight(1f), C.Sub)
-            InfoButton(title)
-        }
-        RingGauge(
-            ((value ?: min) - min) / (max - min), value?.let { format.format(it) } ?: "—", unit,
-            Modifier.fillMaxSize(),
-        )
     }
 }
 

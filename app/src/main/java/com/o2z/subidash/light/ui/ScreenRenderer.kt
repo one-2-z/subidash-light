@@ -32,12 +32,11 @@ import com.o2z.subidash.light.data.SensorBox
 import com.o2z.subidash.light.data.UsbScreen
 
 /**
- * How a big panel looks, its own choice or as in the app. [gradient] is drawn once and kept ([ScreenRenderer]); the
- * status colours stay recognisable in each. Small boards always get [classic].
+ * How a big panel looks, its own choice or as in the app. Small boards always get [classic].
  */
 class ScreenLook(
     val id: String, val name: String, val bg: Color, val card: Color, val border: Color, val text: Color, val sub: Color,
-    val accent: Color, val danger: Color, val gradient: List<Color>? = null, val cardRadius: Float = 0.1f,
+    val accent: Color, val danger: Color, val cardRadius: Float = 0.1f,
     /** The unlit part of a bar: never a colour that could read as a lit one. */
     val track: Color = border,
 ) {
@@ -112,25 +111,6 @@ object ScreenRenderer {
     private fun sportStyle(): String = listOf(ScreenLayout.HOME, ScreenLayout.DRIVE, ScreenLayout.MY)
         .firstNotNullOfOrNull { l -> ownCards(l).firstOrNull { it.tile.id == "defi" }?.tile?.style } ?: ""
 
-    /** The gradient of a look, drawn once for a size (one bitmap of the screen's size, none on a weak unit). */
-    private var backdrop: Triple<String, Long, Bitmap>? = null
-
-    @Synchronized private fun backdropOf(look: ScreenLook, w: Int, h: Int): Bitmap? {
-        val g = look.gradient ?: return null
-        if (com.o2z.subidash.light.data.DeviceTier.current.value == com.o2z.subidash.light.data.Tier.LOW) return null
-        val size = (w.toLong() shl 32) or h.toLong()
-        backdrop?.takeIf { it.first == look.id && it.second == size }?.let { return it.third }
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(b)
-        val colors = g.map { it.toArgb() }.toIntArray()
-        c.drawPaint(Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), colors, null, android.graphics.Shader.TileMode.CLAMP) })
-        // a slightly lighter floor
-        c.drawRect(0f, h * 0.78f, w.toFloat(), h.toFloat(), Paint().apply {
-            shader = android.graphics.LinearGradient(0f, h * 0.78f, 0f, h.toFloat(), 0x00FFFFFF, 0x22FFFFFF, android.graphics.Shader.TileMode.CLAMP)
-        })
-        backdrop = Triple(look.id, size, b)
-        return b
-    }
 
     /**
      * [page] upright, [w] x [h] (the panel turned as set); [round] masks it to the circle. [into]: a bitmap of that size to
@@ -142,7 +122,6 @@ object ScreenRenderer {
         val canvas = androidx.compose.ui.graphics.Canvas(bmp.asImageBitmap())
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(w.toFloat(), h.toFloat())) {
             drawRect(look.bg)
-            backdropOf(look, w, h)?.let { drawImage(it.asImageBitmap()) }
             if (page.layout.own) {
                 own(ctx, page, m, Rect(0f, 0f, w.toFloat(), h.toFloat()), look)
                 return@draw

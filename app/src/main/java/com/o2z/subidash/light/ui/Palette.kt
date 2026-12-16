@@ -73,7 +73,6 @@ data class Palette(
     val stageFoot: Color,
     /** The lightest thing a translucent panel can lie over, for the contrast tests. */
     val lightest: Color = bg,
-    val backdrop: Backdrop = Backdrop.PLAIN,
     /** A diagonal fill for the panels; null = flat [card]. Dropped on the Low tier. */
     val cardGradient: List<Color>? = null,
     /** The fill of a filled button when the accent itself won't carry [onAccent]; null = the accent. */
@@ -81,8 +80,6 @@ data class Palette(
     /** The small icon buttons: their fill and whether they are round; null = no fill, as in Неон. */
     val iconFill: Color? = null,
     val iconRound: Boolean = false,
-    /** Soft light behind the active item; off on the Low tier. Never redrawn per frame. */
-    val activeGlow: Color? = null,
     /** Thin sans: thin weights, and very light big numerals. */
     val thin: Boolean = false,
     /** The panels' corners, and on a 7" screen. */
@@ -117,13 +114,6 @@ data class Palette(
     val titleBand: Color? = null,
     /** The largest corner a panel or a button may have here; null = what each asks for. */
     val cornerCap: Dp? = null,
-    /** A static mark on the larger panels. */
-    val panelMark: PanelMark = PanelMark.NONE,
-    /** The menu on its own bar, with its idle items on [navItem], written in [navText], slanted where [navSlant]. */
-    val navBar: Color? = null,
-    val navItem: Color? = null,
-    val navText: Color? = null,
-    val navSlant: Boolean = false,
     /** Peaks and timers, where the theme sets them apart from the accent. */
     val highlight: Color? = null,
     /** How wide a letter and a digit run here, for sizing text without measuring it. */
@@ -131,9 +121,7 @@ data class Palette(
     val digitEm: Float = 0.62f,
     private val ownAccent: UiTheme? = null,
 ) {
-    enum class Backdrop { PLAIN }
     enum class TitleCase { AS_IS, UPPER, LOWER }
-    enum class PanelMark { NONE, CORNERS, STRIPE }
 
     val shape: androidx.compose.ui.graphics.Shape = if (race) chamferShape(corner) else androidx.compose.foundation.shape.RoundedCornerShape(corner)
     val shapeSmall: androidx.compose.ui.graphics.Shape = if (race) chamferShape(cornerSmall) else androidx.compose.foundation.shape.RoundedCornerShape(cornerSmall)
@@ -141,7 +129,7 @@ data class Palette(
     /**
      * The style as this theme sets [text]: the very same object outside the racing theme. There: italic, and tracked as a
      * word, less so when small; anything with a digit or a dash gets none, so numbers keep their widths and don't jitter.
-     * [color]: what the text is written in, when not in the style.
+         * [color]: what the text is written in, when not in the style.
      */
     fun textStyle(style: TextStyle, text: String, color: Color = style.color): TextStyle {
         if (!race) return style
@@ -152,11 +140,14 @@ data class Palette(
             fontStyle = if (race || (subItalic && color == sub)) FontStyle.Italic else style.fontStyle,
             // the wide-set face brings most of the width by itself
             letterSpacing = if (race) (if (number || small) 0f else 0.015f).em else style.letterSpacing,
+            fontFeatureSettings = style.fontFeatureSettings ,
         )
     }
 
     /** What the input fields draw with: the theme's type here, the very same object elsewhere. */
-    fun fieldStyle(style: TextStyle): TextStyle = if (!race) style else style.copy(fontStyle = FontStyle.Italic)
+    fun fieldStyle(style: TextStyle): TextStyle = if (!race) style else style.copy(
+        fontStyle = if (race) FontStyle.Italic else style.fontStyle,
+    )
 
     /** [shown], already translated, as this theme writes it: short labels in capitals where it has them, the same string elsewhere. */
     fun cased(shown: String): String =
@@ -211,6 +202,7 @@ data class Palette(
         const val SMALL_TRACK_SP = 13f
 
         /** Each digit as wide as the others and no kerning between them, in the faces that have it; a number doesn't shift. */
+        private const val STEADY_FIGURES = "'tnum', 'kern' 0"
 
         /** The longest label set in capitals: longer than this it is a sentence, or won't fit. */
         const val CAPS_UP_TO = 26
@@ -281,7 +273,7 @@ fun Modifier.themeBackdrop(p: Palette, flat: Boolean, glass: Boolean = false): M
     }
     // one column of the gradient, stretched sideways: a gradient worked out per pixel for the whole window on every frame was
     // the costliest thing on a screen with nothing else to draw (1920x1080 on a software GPU: 36 ms a frame against 20)
-    p.backdrop == Palette.Backdrop.PLAIN -> drawWithCache {
+    else -> drawWithCache {
         val h = size.height.toInt().coerceAtLeast(1)
         val w = size.width.toInt().coerceAtLeast(1)
         val strip = ImageBitmap(1, h)
@@ -292,7 +284,6 @@ fun Modifier.themeBackdrop(p: Palette, flat: Boolean, glass: Boolean = false): M
             drawImage(strip, dstSize = androidx.compose.ui.unit.IntSize(w, h), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
         }
     }
-    else -> background(p.bg)
 }
 
 private fun renderGlassBackdrop(p: Palette, size: Size, density: Density): ImageBitmap {
@@ -331,82 +322,8 @@ fun RoundedCornerShape(size: Dp): androidx.compose.ui.graphics.Shape = when {
     else -> androidx.compose.foundation.shape.RoundedCornerShape(C.palette.cornerCap?.let { minOf(size, it) } ?: size)
 }
 
-/** Where a slanted menu item sits: on a bar it leans both ways, in a side rail its edge against the screen is straight. */
-enum class SlantSide { BAR, LEFT, RIGHT }
-
-/** A menu item on the slant, in px of [lean]: on a bar its top edge moved right and its foot left; beside the screen's edge only the inner edge leans. */
-fun slantShape(lean: Dp, side: SlantSide = SlantSide.BAR): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.GenericShape { size, _ ->
-    val d = (lean.value * 2f).coerceAtMost(size.width / 4f)
-    val top = slantSpan(side, size.width, d, 0f)
-    val foot = slantSpan(side, size.width, d, 1f)
-    moveTo(top.first, 0f); lineTo(top.second, 0f); lineTo(foot.second, size.height); lineTo(foot.first, size.height); close()
-}
-
-/** From where to where a slanted item of width [w] reaches at height [y], 0 at its top and 1 at its foot, [d] being its whole lean. */
-fun slantSpan(side: SlantSide, w: Float, d: Float, y: Float): Pair<Float, Float> = when (side) {
-    SlantSide.BAR -> d * (1f - y) to w - d * y
-    SlantSide.LEFT -> 0f to w - d * y
-    SlantSide.RIGHT -> d * y to w
-}
-
-/** The heights a slanted item's label takes, as parts of the item: its room is what the shape leaves it over all of them. */
-private const val SLANT_LABEL_TOP = 0.55f
-private const val SLANT_LABEL_FOOT = 0.85f
-
-/** What the shape takes from a label's room, start and end, in the units of [d]. */
-fun slantLabelInsets(side: SlantSide, d: Float): Pair<Float, Float> {
-    val top = slantSpan(side, 0f, d, SLANT_LABEL_TOP)
-    val foot = slantSpan(side, 0f, d, SLANT_LABEL_FOOT)
-    return maxOf(top.first, foot.first) to maxOf(-top.second, -foot.second)
-}
-
-/** How far an icon moves from the item's middle to stand in the middle of the shape at its own height, a third of the way down. */
-fun slantIconShift(side: SlantSide, d: Float): Float = slantSpan(side, 0f, d, 0.3f).let { (it.first + it.second) / 2f }
-
-/** The menu's own bar, where the theme has one. */
-fun Modifier.navBarFill(): Modifier = C.palette.navBar?.let { background(it) } ?: this
-
-/**
- * The theme's static mark on a larger panel, drawn behind its content, once per size: white corner brackets, or a red stripe
- * down its side. Nothing at all in the other themes, and none on what is too small to carry it, chips above all.
- */
-fun Modifier.panelMarks(): Modifier {
-    val mark = C.palette.panelMark
-    if (mark == Palette.PanelMark.NONE) return this
-    return drawWithCache {
-        val big = size.minDimension >= PANEL_MARK_FROM.toPx()
-        val len = 12.dp.toPx()
-        val w = 1.5.dp.toPx()
-        val inset = 4.dp.toPx()
-        val stripe = 3.dp.toPx()
-        onDrawBehind {
-            if (big && mark == Palette.PanelMark.STRIPE) drawRect(Color(0xFFC8141E), Offset.Zero, Size(stripe, size.height))
-            if (big && mark == Palette.PanelMark.CORNERS) for (right in listOf(false, true)) for (foot in listOf(false, true)) {
-                val x = if (right) size.width - inset else inset
-                val y = if (foot) size.height - inset else inset
-                val dx = if (right) -len else len
-                val dy = if (foot) -len else len
-                drawLine(Color.White, Offset(x, y), Offset(x + dx, y), w)
-                drawLine(Color.White, Offset(x, y), Offset(x, y + dy), w)
-            }
-        }
-    }
-}
-
-private val PANEL_MARK_FROM = 72.dp
-
 fun RoundedCornerShape(topStart: Dp = 0.dp, topEnd: Dp = 0.dp, bottomEnd: Dp = 0.dp, bottomStart: Dp = 0.dp): androidx.compose.ui.graphics.Shape =
     androidx.compose.foundation.shape.RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)
-
-/** Soft light behind the active item, where the theme has it: drawn once for its size, only while it is the active one. */
-fun Modifier.activeGlow(): Modifier {
-    val g = C.palette.activeGlow
-    if (g == null || C.flat) return this
-    return drawWithCache {
-        val b = Brush.radialGradient(listOf(g.copy(alpha = 0.42f), g.copy(alpha = 0.12f), Color.Transparent), Offset(size.width / 2, size.height / 2), size.maxDimension * 0.7f)
-        onDrawBehind { drawRect(b) }
-    }
-}
 
 /** A soft rim round a shape, where there's room outside it: no blur, a few faint outlines growing outwards. Off on the Low tier. */
 private fun Modifier.softRim(color: Color, reach: Dp, strength: Float, down: Dp, corner: Dp): Modifier = drawWithCache {
@@ -434,32 +351,13 @@ fun Modifier.panelShadow(): Modifier {
     return softRim(c, 6.dp, 0.022f, 2.dp, if (C.smallCorners) p.cornerSmall else p.corner)
 }
 
-/** The soft light round a solid active item (the white disk of Нуар), put before its clip. */
-fun Modifier.activeHalo(corner: Dp): Modifier {
-    val p = C.palette
-    val g = p.activeGlow
-    if (g == null || p.activeFill == null || C.flat) return this
-    return softRim(g, 7.dp, 0.07f, 0.dp, corner)
-}
-
-/**
- * The ends of a scrolling rail fade out into whatever is behind it: for a backdrop no fade colour can match. Draws in a layer
- * of the rail's own size, only for these themes, and only when something is scrolled past that end.
- */
-fun Modifier.fadeEnds(top: Boolean, bottom: Boolean, topPx: Float, bottomPx: Float): Modifier =
-    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        if (top) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, topPx), size = Size(size.width, topPx), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
-        if (bottom) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), size.height - bottomPx, size.height), Offset(0f, size.height - bottomPx), Size(size.width, bottomPx), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
-    }
-
 /**
  * Chrome that changes a few times a second at most, in a texture of its own: the frames of a needle elsewhere copy it instead of
  * drawing every icon and text of it again. Not where the theme draws outside its bounds (a soft shadow or halo): a texture would cut that.
  */
 fun Modifier.chromeLayer(): Modifier {
     val p = C.palette
-    return if (p.panelShadow != null || p.activeGlow != null) this
+    return if (p.panelShadow != null) this
     else graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
 }
 

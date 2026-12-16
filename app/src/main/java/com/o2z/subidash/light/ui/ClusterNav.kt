@@ -450,7 +450,7 @@ private fun NavGauge(
         val st = dialStyle(cfg.gauge)
         Box(m.clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6070A12))) {
             Dial(value, hi, step, div, ind.unit, if (div > 1f) "x1000" else null, ind.warnAbove, Modifier.fillMaxSize(), st,
-                min = lo, format = ind.format, name = ind.short, warn = WarnRule(ind.warnAbove, ind.warnBelow, ind.warnAbs))
+                min = lo, format = ind.format, warn = WarnRule(ind.warnAbove, ind.warnBelow, ind.warnAbs))
         }
         return
     }

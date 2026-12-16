@@ -1667,8 +1667,8 @@ class EcuService : Service() {
     }
 
     /** Engine guard and G-meter: everything that only reads the samples. */
-    private fun extras(snap: EcuSnapshot, now: Long, rules: Boolean = true) {
-        runCatching { guard.process(snap, Repo.tcu.value, now, rules) }.onFailure { SsmTrace.log("guard: $it") }
+    private fun extras(snap: EcuSnapshot, now: Long) {
+        runCatching { guard.process(snap, Repo.tcu.value, now) }.onFailure { SsmTrace.log("guard: $it") }
         val s = Repo.settings
         if (s.feature("motion")) runCatching { Motion.process(snap, Repo.gps.value, now) }
     }
@@ -2157,19 +2157,6 @@ class EcuService : Service() {
         fun take(read: IntArray, raw: ByteArray) {
             if (params.isEmpty()) return
             Repo.rrValues.value = Repo.rrValues.value + RomRaider.decode(params, read, raw, all)
-        }
-
-        /** The addresses of [list], if all of it is watched and has answered in a read: safe for a stream or a short list. */
-        fun proven(list: List<RrParam>): IntArray {
-            if (!answers) return IntArray(0)
-            val out = RomRaider.readList(list.filter { it in params }, all)
-            return if (out.all { it in addrs }) out else IntArray(0)
-        }
-
-        /** Only the values of [list] out of a read that has their addresses. */
-        fun takeOnly(list: List<RrParam>, read: IntArray, raw: ByteArray) {
-            if (list.isEmpty()) return
-            Repo.rrValues.value = Repo.rrValues.value + RomRaider.decode(list, read, raw, all)
         }
 
         /** The unit keeps refusing the request: keep only the parameters that answer on their own. */

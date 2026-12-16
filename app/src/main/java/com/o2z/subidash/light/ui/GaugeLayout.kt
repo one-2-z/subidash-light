@@ -41,15 +41,10 @@ data class RadarLayout(val cx: Float, val cy: Float, val rx: Float, val ry: Floa
  */
 object GaugeLayout {
     private const val EDGE = 0.03f
-    /** Text below this isn't read in a car: what would need it goes first. */
-    const val MIN_TEXT_DP = 10f
     private const val COLUMN_MIN_DP = 76f
     private const val LINE_MIN_DP = 22f
 
     private fun margin(w: Float, h: Float) = minOf(w, h) * EDGE
-
-    /** A dial can't be read on a card this low and wide (sizes in dp), a row of about 40 dp: numbers smaller than [MIN_TEXT_DP]. */
-    fun tooShortForDial(wDp: Float, hDp: Float): Boolean = hDp < 64f && wDp >= hDp * 2f
 
     /**
      * Wide (from [wideAt] times the height): dial left, column right. Tall (from [tallAt] times the width): line under the

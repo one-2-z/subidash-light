@@ -220,8 +220,7 @@ class BigScreenTest {
 
     @Test fun chosenLooksAreReadableAndAnEmptyBarLooksEmpty() {
         for (l in com.o2z.subidash.light.ui.ScreenLook.chosen) {
-            // the lightest place the card lands on (the studio's gradient ends lighter)
-            val under = l.gradient?.last() ?: l.bg
+            val under = l.bg
             val card = over(l.card, under)
             assertTrue("${l.id} text", contrast(l.text, card) >= 4.5)
             assertTrue("${l.id} sub", contrast(l.sub, card) >= 3.0)

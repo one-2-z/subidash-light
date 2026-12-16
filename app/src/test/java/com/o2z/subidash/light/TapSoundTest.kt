@@ -96,7 +96,7 @@ class TapSoundTest {
     }
 
     @Test fun everySharedButtonTapsThroughTheSound() {
-        for (head in listOf("fun Chip(", "fun ActionButton(", "fun SmallAction(", "internal fun Pill(", "fun IconTap(", "fun SwitchRow(")) {
+        for (head in listOf("fun Chip(", "fun ActionButton(", "internal fun Pill(", "fun IconTap(", "fun SwitchRow(")) {
             val b = body(components, head)
             assertTrue("$head has no sound", ".tapClickable(" in b)
             assertFalse("$head has a silent click left", ".clickable(" in b)

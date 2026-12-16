@@ -50,7 +50,7 @@
 
 ## Сборка
 
-- Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.4.1, JDK 17.
+- Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.9.4, JDK 17.
 - `./gradlew assembleRelease` собирает APK, `./gradlew test` запускает модульные тесты. Рецепт для Docker — в [BUILD_DOCKER_AGP9.md](BUILD_DOCKER_AGP9.md).
 
 ## Благодарности

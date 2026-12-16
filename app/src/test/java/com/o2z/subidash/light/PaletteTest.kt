@@ -15,24 +15,6 @@ import java.io.File
 class PaletteTest {
     private fun rgb(c: Color) = (((c.red * 255 + 0.5f).toInt()) shl 16) or (((c.green * 255 + 0.5f).toInt()) shl 8) or (c.blue * 255 + 0.5f).toInt()
 
-    @Test fun aSlantedItemsSideEdgeIsStraightAndItsLabelStaysInside() {
-        val w = 134f
-        val d = 12f
-        // beside the screen: the outer edge doesn't lean, and left and right mirror each other
-        for (y in listOf(0f, 0.5f, 1f)) {
-            assertEquals(0f, com.o2z.subidash.light.ui.slantSpan(com.o2z.subidash.light.ui.SlantSide.LEFT, w, d, y).first, 0f)
-            assertEquals(w, com.o2z.subidash.light.ui.slantSpan(com.o2z.subidash.light.ui.SlantSide.RIGHT, w, d, y).second, 0f)
-            assertEquals(w - com.o2z.subidash.light.ui.slantSpan(com.o2z.subidash.light.ui.SlantSide.LEFT, w, d, y).second, com.o2z.subidash.light.ui.slantSpan(com.o2z.subidash.light.ui.SlantSide.RIGHT, w, d, y).first, 0.001f)
-        }
-        for (side in com.o2z.subidash.light.ui.SlantSide.entries) {
-            val (start, end) = com.o2z.subidash.light.ui.slantLabelInsets(side, d)
-            for (y in listOf(0.55f, 0.7f, 0.85f)) {
-                val (from, to) = com.o2z.subidash.light.ui.slantSpan(side, w, d, y)
-                assertTrue("$side at $y", start >= from - 0.001f && w - end <= to + 0.001f)
-            }
-        }
-    }
-
     /** [fg] over [bg] (which may itself be translucent, over [under]): the ratio a reader gets. */
     private fun ratio(fg: Color, bg: Color, under: Color = Color.White): Float {
         fun over(top: Color, base: Color) = Color(
@@ -80,11 +62,9 @@ class PaletteTest {
         assertFalse(p.thin)
         assertEquals(14f, p.corner.value, 0f)
         assertEquals(14f, p.cornerSmall.value, 0f)
-        assertEquals(Palette.Backdrop.PLAIN, p.backdrop)
         assertFalse(p.race)
-        assertNull(p.cornerCap); assertNull(p.navBar); assertNull(p.highlight)
-        assertFalse(p.solidSmall || p.shortCaps || p.subItalic || p.boldText || p.navSlant)
-        assertEquals(Palette.PanelMark.NONE, p.panelMark)
+        assertNull(p.cornerCap); assertNull(p.highlight)
+        assertFalse(p.solidSmall || p.shortCaps || p.subItalic || p.boldText)
         assertEquals(Palette.TitleCase.AS_IS, p.titleCase)
         assertSame("Настройки", "Настройки".let { p.cased(it) })
         assertEquals(0.62f, p.charEm, 0f); assertEquals(0.62f, p.digitEm, 0f)

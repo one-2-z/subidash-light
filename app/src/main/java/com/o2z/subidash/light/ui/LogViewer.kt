@@ -685,7 +685,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.OverlayLane(
 
 /**
  * Saves the rows from [w0] to [w1] s (the zoomed window) as a file of their own with the same header, in
- * «Загрузки/CarPulse»: half a minute of a pull is easier to send than the whole drive.
+ * «Загрузки/SubiDash Light»: half a minute of a pull is easier to send than the whole drive.
  */
 private fun saveWindow(ctx: Context, f: File, d: LogData, w0: Double, w1: Double) {
     val name = runCatching {

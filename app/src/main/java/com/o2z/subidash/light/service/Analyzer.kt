@@ -40,8 +40,6 @@ data class RuleInput(
     val e: EcuSnapshot,
     val t: TcuSnapshot? = null,
     val now: Long = e.timeMs,
-    /** Merged frames of the dyno's fast poll were left out before this one (see [DynoPoll]): a pull around them has holes. */
-    val skippedMerged: Boolean = false,
     /** IAM 0…1, knock corrections in degrees (negative = timing pulled), from the guard's roles. */
     val iam: Float? = null,
     val fbkc: Float? = null,
@@ -308,7 +306,6 @@ class Analyzer(
     private var pullStartRpm = 0; private var pullStartGauge = 0f
     private var pullGear: Int? = null; private var pullGearMixed = false
     private var pullSpoolRpm: Int? = null
-    private var pullHoles = false
     private var pullTargetAtPeak: Float? = null
     private var pullMaxErr: Float? = null
     private var prevBoost: Pair<Int, Float>? = null
@@ -975,14 +972,9 @@ class Analyzer(
             say("springBoost", "После перенаддува ЭБУ отключил управление наддувом, и машина едет на одной пружине вестгейта (%.2f бар). ".format((gauge ?: 0f) / 100f) +
                 "Управление вернётся после сброса газа. Причина в самом перенаддуве: проверьте вестгейт, его актуатор и шланги соленоида", Alerts.Level.WARN, 30 * 60_000L)
         }
-        // underboost: each full-throttle pull compared with this car's usual peak; its target, spool point and wobble.
-        // A pull with merged frames left out (the dyno's fast poll takes a full read only now and then) says nothing of
-        // its peak or spool point: it isn't judged, nor kept. By that cause, not by the time between samples: a slow
-        // cable's pull is judged as ever
-        if (pullStart != 0L && x.skippedMerged) pullHoles = true
+        // underboost: each full-throttle pull compared with this car's usual peak; its target, spool point and wobble
         if (wot) {
             if (pullStart == 0L) {
-                pullHoles = x.skippedMerged
                 pullStart = now; pullPeak = 0f; pullMaxRpm = 0; pullMaxWgdc = 0f
                 pullStartRpm = rpm; pullStartGauge = gauge ?: 0f; pullGear = gear; pullGearMixed = false; pullSpoolRpm = null
                 pullTargetAtPeak = null; pullMaxErr = null; prevBoost = null
@@ -1012,8 +1004,8 @@ class Analyzer(
         } else if (pullStart != 0L && (thr ?: 0f) < 80f) {
             val long = now - pullStart >= 1500L
             pullStart = 0L
-            if (long && !pullHoles) endPull(x, now, c)
-            if (long && !pullHoles && pullMaxRpm >= 4000 && (c ?: 0) >= 70) judgePull(x)
+            if (long) endPull(x, now, c)
+            if (long && pullMaxRpm >= 4000 && (c ?: 0) >= 70) judgePull(x)
         }
         // short of the target with the solenoid near its top: the turbo, a leak or the wastegate (B09)
         val short = pullStart != 0L && now - pullStart >= 1500L && rpm in 3500..6000 && target != null && target >= 30f &&

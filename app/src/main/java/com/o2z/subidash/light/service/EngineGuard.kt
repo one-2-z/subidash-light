@@ -85,7 +85,6 @@ class EngineGuard {
     private var avail: List<RrParam>? = null
     private var roles = emptyMap<String, RrParam>()
     /** Merged frames were left out since the rules last saw a frame: told to them with the next one. */
-    private var skippedMerged = false
     /**
      * Another make whose unit has no PID 5C (VW and others keep the oil in their own mode 22 ids): the oil temperature
      * signals of its OBDb set, all asked, the first that answers wins (which id a car has depends on the engine).
@@ -361,9 +360,7 @@ class EngineGuard {
         iamLogged = false
     }
 
-    /** [rules] false: a merged frame of the dyno's fast poll (see [DynoPoll]), for the live state only, not the rules or the peaks. */
-    fun process(e: EcuSnapshot, t: TcuSnapshot?, now: Long, rules: Boolean = true) {
-        if (!rules) skippedMerged = true
+    fun process(e: EcuSnapshot, t: TcuSnapshot?, now: Long) {
         val list = Repo.rrAvailable.value
         if (list !== avail || features != Repo.featureVersion.value || custom != Repo.customVersion.value) {
             avail = list; features = Repo.featureVersion.value; custom = Repo.customVersion.value; chooseRoles(list)
@@ -519,8 +516,8 @@ class EngineGuard {
         // the transmission's sample only while fresh: a TCU that stopped answering must not feed a gear frozen at 3
         val tFresh = t?.takeIf { now - it.timeMs in 0L..2500L }
         // a rule failing must not cost the guard's own update below
-        if (rules) runCatching {
-            analyzer?.process(RuleInput(e, tFresh, now, skippedMerged, iam = if (fKnock) iam else null, fbkc = if (fKnock) fbkc else null, flkc = if (fKnock) flkc else null,
+        runCatching {
+            analyzer?.process(RuleInput(e, tFresh, now, iam = if (fKnock) iam else null, fbkc = if (fKnock) fbkc else null, flkc = if (fKnock) flkc else null,
                 iamInitial = romIam.initial, iamBoostCut = romIam.boostCut, oilC = oil, turbo = turboCar, targetBoostKpa = target, sportEcu = sport, box = boxInput(), cold = cold,
                 targetAfr = roles["afrTarget"]?.let { p -> v("afrTarget")?.let { afrOf(it, p.units) } }, mods = s.carMods,
                 boostNormCar = if (otherState == com.o2z.subidash.light.data.TurboState.TURBO) s.otherTurbo.car else null,
@@ -554,20 +551,8 @@ class EngineGuard {
             coolantMax = maxOf(g.coolantMax ?: Int.MIN_VALUE, c ?: Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             atfMax = maxOf(g.atfMax ?: Int.MIN_VALUE, atf ?: Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
         )
-        if (rules) {
-            skippedMerged = false
-            updatePeaks(e, t)
-            updateRange(e, t)
-        }
-    }
-
-    /**
-     * What of this ROM's own values the dyno's short list can carry: the FBKC (one borrowed from a sibling ROM doesn't
-     * count, its live pull needs the stale P23 too) and the direct manifold pressure.
-     */
-    fun fastRoles(): Pair<RrParam?, RrParam?> {
-        val fbkc = roles["fbkc"]?.takeIf { !it.desc.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE) }
-        return fbkc to fastMap(roles)
+        updatePeaks(e, t)
+        updateRange(e, t)
     }
 
     /**

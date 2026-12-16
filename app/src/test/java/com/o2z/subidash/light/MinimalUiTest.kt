@@ -13,8 +13,6 @@ class MinimalUiTest {
     @Test fun bothAreFlatThinAndSixteenDp() {
         for (p in listOf(Palette.MINIMAL_DARK, Palette.MINIMAL_LIGHT)) {
             assertTrue(p.id, p.thin)
-            assertNull(p.id, p.cardGradient)
-            assertNull(p.id, p.activeGlow)
             assertNull(p.id, p.iconFill)
             assertEquals(p.id, 16f, p.corner.value, 0.01f)
             assertEquals(p.id, 0f, p.border.alpha, 0.001f) // no visible border: flat cards

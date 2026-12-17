@@ -401,7 +401,7 @@ object LocalMusic {
         startService(ctx)
         state.value = state.value.copy(folder = folder.path, art = null)
         // after Yandex's wave (no repeat) the files get their own repeat back
-        if (state.value.yandex) p.repeatMode = prefs()?.getInt("repeat", Player.REPEAT_MODE_ALL) ?: Player.REPEAT_MODE_ALL
+        if (state.value.yandex || state.value.zaycev) p.repeatMode = prefs()?.getInt("repeat", Player.REPEAT_MODE_ALL) ?: Player.REPEAT_MODE_ALL
         p.setMediaItems(tracks.map { MediaItem.Builder().setUri(Uri.fromFile(it)).setMediaId(it.path).build() },
             if (shuffle) tracks.indices.random() else start.coerceIn(tracks.indices), 0L)
         p.shuffleModeEnabled = shuffle
@@ -498,7 +498,10 @@ object LocalMusic {
             .firstNotNullOfOrNull { d -> list(d).tracks.takeIf { it.isNotEmpty() }?.let { d to it } }
 
     /** ⏭; at the last of «Моя волна» it waits for the wave's next tracks. */
-    fun next(ctx: Context) = player(ctx).let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() else YaMusic.nextAtEnd() }
+    fun next(ctx: Context) = player(ctx).let {
+        if (it.hasNextMediaItem()) it.seekToNextMediaItem()
+        else if (YaMusic.isYa(it.currentMediaItem?.mediaId)) YaMusic.nextAtEnd()
+    }
     /** Back to the start of the track after the first seconds, to the one before right at its start, like a CD. */
     fun prev(ctx: Context) = player(ctx).seekToPrevious()
     fun seek(ctx: Context, ms: Long) = player(ctx).seekTo(ms)

@@ -271,7 +271,7 @@ object LocalMusic {
         val zy = Zaycev.resolver(app)
         val both = ResolvingDataSource.Resolver { spec ->
             when (spec.uri.scheme) {
-                YaMusic.SCHEME -> ya.resolveDataSpec(spec)
+                "yandex" -> ya.resolveDataSpec(spec)
                 Zaycev.SCHEME -> zy.resolveDataSpec(spec)
                 else -> spec
             }

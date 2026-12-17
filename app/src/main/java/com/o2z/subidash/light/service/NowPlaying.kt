@@ -3,7 +3,7 @@ package com.o2z.subidash.light.service
 import android.graphics.Bitmap
 
 /**
- * What plays now, for the mini player. [source]: "files", "yandex" (both the own player), "fm" (the tuner), "bt", "app"
+ * What plays now, for the mini player. [source]: "files", "yandex", "zaycev" (the own player), "fm" (the tuner), "bt", "app"
  * (another player's session, [pkg]; "fyt" is the head unit's stock player).
  */
 data class NowPlaying(
@@ -21,6 +21,7 @@ fun pickNow(mode: String, own: NowPlaying?, fm: NowPlaying?, bt: NowPlaying?, ap
         "apps" -> app
         "radio" -> fm
         "yandex" -> own?.takeIf { it.source == "yandex" }
+        "zaycev" -> own?.takeIf { it.source == "zaycev" }
         else -> own?.takeIf { it.source == "files" }
     }
     if (chosen?.playing == true) return chosen

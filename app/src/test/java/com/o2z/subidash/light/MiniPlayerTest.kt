@@ -45,11 +45,19 @@ class MiniPlayerTest {
         // one state for the strip and the «Плеер» card, and the same buttons: Yandex is the own player's (LocalMusic) there
         val root = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
         val mini = File(root, "com/o2z/subidash/light/ui/MiniPlayer.kt").readText()
-        assertTrue(mini.contains("NowPlaying(if (st.yandex) \"yandex\" else \"files\""))
+        assertTrue(mini.contains("st.zaycev -> \"zaycev\""))
         assertTrue(mini.contains("val shared by lazy { MiniPlayerState() }"))
         val card = File(root, "com/o2z/subidash/light/ui/HomeWidgets.kt").readText()
         assertTrue(card.contains("MiniPlayerState.shared") && card.contains("miniStep(") && card.contains("miniPress("))
-        assertTrue(card.contains("n.source == \"yandex\""))
+        assertTrue(card.contains("n.source == \"yandex\"") && card.contains("n.source == \"zaycev\""))
+    }
+
+    @Test fun zaycevMusicOnTheStripAndThePlayerCard() {
+        val zy = now("zaycev")
+        assertEquals(zy, pickNow("zaycev", zy, null, null, null))
+        val paused = now("zaycev", playing = false)
+        assertEquals(paused, pickNow("zaycev", paused, null, null, null))
+        assertNull("files aren't Zaycev", pickNow("zaycev", now("files", playing = false), null, null, null))
     }
 
     @Test fun whatReallyPlaysBeatsAPausedChoice() {

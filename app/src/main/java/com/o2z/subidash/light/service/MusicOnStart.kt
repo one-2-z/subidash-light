@@ -29,7 +29,7 @@ object MusicOnStart {
     fun plan(on: Boolean, playing: Boolean, source: String, musicApp: String): String? = when {
         !on || playing -> null
         source == "apps" && musicApp.isEmpty() -> null
-        source in setOf("files", "bt", "radio", "apps", "yandex", "zaycev") -> source
+        source in setOf("files", "bt", "radio", "apps", "yandex", "zaycev", "internet") -> source
         else -> null
     }
 
@@ -80,6 +80,7 @@ object MusicOnStart {
         when (what) {
             "files" -> resumeFiles(ctx)
             "yandex" -> onPlayer { com.o2z.subidash.light.service.yandex.YaMusic.resume(ctx) }
+            "internet" -> onPlayer { InternetRadio.resume(ctx) }
             "bt" -> { audio.bt.enter(byUser = true); audio.bt.send(Transport.PLAY) }
             "radio" -> if (com.o2z.subidash.light.service.audio.RadioCap.TUNE in audio.radio.caps || audio.radio.tryable) audio.radio.on()
             "apps" -> {

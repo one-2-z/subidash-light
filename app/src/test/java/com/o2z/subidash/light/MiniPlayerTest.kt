@@ -60,6 +60,19 @@ class MiniPlayerTest {
         assertNull("files aren't Zaycev", pickNow("zaycev", now("files", playing = false), null, null, null))
     }
 
+    @Test fun internetRadioOnTheStripAndThePlayerCard() {
+        val internet = now("internet")
+        assertEquals(internet, pickNow("internet", internet, null, null, null))
+        val paused = now("internet", playing = false)
+        assertEquals(paused, pickNow("internet", paused, null, null, null))
+        assertNull("files aren't Internet Radio", pickNow("internet", now("files", playing = false), null, null, null))
+        val root = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        val mini = File(root, "com/o2z/subidash/light/ui/MiniPlayer.kt").readText()
+        assertTrue(mini.contains("st.internetRadio -> \"internet\""))
+        val card = File(root, "com/o2z/subidash/light/ui/HomeWidgets.kt").readText()
+        assertTrue(card.contains("n.source == \"internet\""))
+    }
+
     @Test fun whatReallyPlaysBeatsAPausedChoice() {
         val app = now("app")
         assertEquals(app, pickNow("files", now("files", playing = false), null, null, app))

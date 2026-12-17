@@ -23,8 +23,8 @@ android {
         // no longer supported; the owner's head unit is Android 9. The way back for API 23 would be tools:overrideLibrary for that one library.
         minSdk = 24
         targetSdk = 34
-        versionCode = 67
-        versionName = "0.67"
+        versionCode = 68
+        versionName = "0.68"
         // Yandex Music's code sign-in («Войти с телефона») needs the official app's OAuth client secret. It is not in this
         // public repo: put yandexClientSecret=… into ~/.gradle/gradle.properties; without it that way in isn't offered
         // (the sign-in on Yandex's page and a pasted token need no secret)
@@ -167,6 +167,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     // the Media screen's own player: files from a USB stick, SD card or memory, with a media session
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1") // Internet Radio stations may use HLS playlists
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     // the QR code of the Telegram group in Настройки, Связь (encoder only, no camera)

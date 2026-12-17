@@ -129,12 +129,14 @@ fun MediaScreen() {
     val modes = listOfNotNull(
         Triple("files", "USB", Lucide.Usb), Triple("bt", "Bluetooth", Lucide.Bluetooth),
         Triple("radio", "Радио", Lucide.Radio).takeIf { radio.hasFm }, Triple("yandex", "Яндекс", Lucide.Waves),
-        Triple("zaycev", "Зайцев", Lucide.Music), Triple("apps", "Приложения", Lucide.LayoutGrid),
+        Triple("zaycev", "Зайцев", Lucide.Music), Triple("internet", "Интернет", Lucide.RadioTower), Triple("apps", "Приложения", Lucide.LayoutGrid),
     )
     var mode by remember { mutableStateOf(Repo.settings.mediaSource.takeIf { s -> modes.any { it.first == s } } ?: "files") }
     // the tuner gone while «Радио» was open (or remembered from another unit): back to the own player
     LaunchedEffect(radio.hasFm) { if (mode == "radio" && !radio.hasFm) { mode = "files"; Repo.settings.mediaSource = "files" } }
-    var panel by remember { mutableStateOf(false) }
+    val mediaUiPrefs = remember { ctx.getSharedPreferences("media_ui", Context.MODE_PRIVATE) }
+    // The list is expanded on first use; thereafter the driver's last choice is remembered.
+    var panel by remember { mutableStateOf(mediaUiPrefs.getBoolean("panel_expanded", true)) }
     var appsKey by remember { mutableStateOf(0) }
     val appsVer by appsRefresh.collectAsStateWithLifecycle()
     fun pick(s: String) {
@@ -144,11 +146,12 @@ fun MediaScreen() {
         mode = s; Repo.settings.mediaSource = s
         // one source at a time, like the head unit's own: the own player pauses when another source takes over. Files
         // and Yandex share it: each pauses what the other played
-        val ownRemote = LocalMusic.state.value.let { it.yandex || it.zaycev }
+        val ownRemote = LocalMusic.state.value.let { it.yandex || it.zaycev || it.internetRadio }
         val keeps = when (s) {
             "files" -> !ownRemote
             "yandex" -> LocalMusic.state.value.yandex
             "zaycev" -> LocalMusic.state.value.zaycev
+            "internet" -> LocalMusic.state.value.internetRadio
             else -> false
         }
         if (!keeps) LocalMusic.pause()
@@ -177,6 +180,7 @@ fun MediaScreen() {
         "radio" -> radio.coverBitmap()
         "yandex" -> st.art.takeIf { st.yandex }
         "zaycev" -> st.art.takeIf { st.zaycev }
+        "internet" -> st.art.takeIf { st.internetRadio }
         else -> null
     }
     val shape = RoundedCornerShape(20.dp)
@@ -200,13 +204,17 @@ fun MediaScreen() {
                         }
                     }
                 }
-                if (mode == "files" || mode == "yandex" || mode == "zaycev") {
+                if (mode == "files" || mode == "yandex" || mode == "zaycev" || mode == "internet") {
                     var sound by remember { mutableStateOf(false) }
                     RoundIcon(Lucide.SlidersHorizontal, "Звук") { sound = true }
                     if (sound) SoundDialog { sound = false }
                     Spacer(Modifier.width(8.dp))
                 }
-                RoundIcon(if (panel) Lucide.PanelRightClose else Lucide.PanelRightOpen, if (panel) "Скрыть список" else "Список", panel) { panel = !panel }
+                RoundIcon(if (panel) Lucide.PanelRightClose else Lucide.PanelRightOpen, if (panel) "Скрыть список" else "Список", panel) {
+                    val expanded = !panel
+                    panel = expanded
+                    mediaUiPrefs.edit().putBoolean("panel_expanded", expanded).apply()
+                }
             } }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -217,6 +225,7 @@ fun MediaScreen() {
                             "radio" -> RadioHero(radio)
                             "yandex" -> YandexHero()
                             "zaycev" -> ZaycevHero()
+                            "internet" -> InternetRadioHero()
                             "apps" -> androidx.compose.runtime.key(appsKey, appsVer) { AppsHero() }
                             else -> FilesHero()
                         }
@@ -239,6 +248,7 @@ fun MediaScreen() {
                                 "radio" -> RadioPanel(radio)
                                 "yandex" -> YandexPanel()
                                 "zaycev" -> ZaycevPanel()
+                                "internet" -> InternetRadioPanel()
                                 "apps" -> androidx.compose.runtime.key(appsKey) { AppsPanel(audio.ownSources) }
                                 else -> FilesPanel()
                             }

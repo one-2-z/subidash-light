@@ -1,6 +1,5 @@
 package com.o2z.subidash.light.ui
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,15 +42,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 // --- Zaycev.net: popular, new, search — no registration (service/Zaycev) ----------------------------------------
 
-/** A cover of the track being played, loaded once; kept for as long as it is shown. */
-@Composable
-private fun rememberCover(id: Long?, url: String?): Bitmap? {
-    val ctx = LocalContext.current
-    var bmp by remember(id, url) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(id, url) { if (!url.isNullOrEmpty()) bmp = withContext(Dispatchers.IO) { Zaycev.coverTrack(ctx, id, url, 400) } }
-    return bmp
-}
-
 private val PERIODS = listOf("day" to "За день", "week" to "За неделю", "month" to "За месяц")
 
 @Composable
@@ -63,8 +53,8 @@ internal fun ZaycevHero() {
     var pos by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) { pos = LocalMusic.position(); delay(500) } }
     val on = Zaycev.isZy(st.current)
-    val t = if (on) Zaycev.trackOf(st.current) else null
-    val cover = rememberCover(t?.id, t?.cover)
+    // The same in-memory bitmap is shared with the mini-player and home widget via LocalMusic.state.
+    val cover = if (on) st.art else null
     Hero(
         cover = { GlowCover(if (on) cover else null, Lucide.Music, on && st.playing, it) },
         onNext = { if (on) LocalMusic.next(ctx) }, onPrev = { if (on) LocalMusic.prev(ctx) },

@@ -15,7 +15,7 @@ A lightweight Android dashboard for Subaru cars. It reads live data from the eng
 - **Warm idle check:** half a minute of idle against the factory values of the engine, with a list of what is still missing when the check does not start.
 - **Dashboards:** a home screen with gauges in several designs, a free layout, your own screen, and a presets mechanism. «Replace» a card in one tap.
 - **Trips and fuel:** trip log, consumption, refills, maintenance reminders.
-- **Media:** own player with an equalizer (or the head unit's own one), Bluetooth audio, Yandex Music, FM radio and a mini map.
+- **Media:** own player with an equalizer (or the head unit's own one), Bluetooth audio, Yandex Music, Zaycev streaming, FM radio, Internet Radio and a mini map.
 - **Extra sensors and displays:** SensorBox on an Arduino or ESP32 (ESP32-S3, ESP32-C3 SuperMini) with OLED, LCD, TM1637 and ST7735 displays, and USB colour screens.
 - **Head unit friendly:** it can be the unit's home screen, starts together with it, adapts to 1024×600 and 1280×720 screens and works on a phone in landscape.
 - **Optional log sending to the developer** (off by default, you see exactly what is sent) and **updates from GitHub releases** with a SHA-256 check.
@@ -24,7 +24,7 @@ A lightweight Android dashboard for Subaru cars. It reads live data from the eng
 
 ### What is not in Light
 
-Compared with CarPulse, Light has no 3D car and 3D engine, voice control, built-in video, torrents, tyre pressure sensors, performance measurements (dyno, laps), internet radio and the pre-1999 SSM1 protocol. They were left out on purpose to keep the app small and calm.
+Compared with CarPulse, Light has no 3D car and 3D engine, voice control, built-in video, torrents, tyre pressure sensors, performance measurements (dyno, laps), the pre-1999 SSM1 protocol. They were left out on purpose to keep the app small and calm.
 
 ## Requirements
 

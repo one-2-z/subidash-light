@@ -60,6 +60,8 @@ object LocalMusic {
         val yandex: Boolean = false,
         /** A Zaycev queue plays (see [Zaycev]): [current] is «zy:» + the track's id. */
         val zaycev: Boolean = false,
+        /** An Internet Radio Browser station queue: [current] is «ir:» + the station UUID. */
+        val internetRadio: Boolean = false,
     ) {
         val long: Boolean get() = durMs > LONG_MS
         val current: String? get() = queue.getOrNull(index)
@@ -297,10 +299,18 @@ object LocalMusic {
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) { AudioFx.attach(audioSessionId) }
 
+            override fun onMetadata(metadata: androidx.media3.common.Metadata) {
+                InternetRadio.onMetadata(metadata)
+            }
+
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 SsmTrace.log("player: ${error.errorCodeName} ${p.currentMediaItem?.mediaId}")
                 if (YaMusic.onError(p, error)) return
                 if (Zaycev.onError(p, error)) return
+                if (InternetRadio.isRadio(p.currentMediaItem?.mediaId)) {
+                    state.value = state.value.copy(error = "Не удалось подключиться к радиостанции. Проверьте интернет.")
+                    return
+                }
                 state.value = state.value.copy(error = "Этот файл не играет (${error.errorCodeName})")
             }
 
@@ -346,7 +356,10 @@ object LocalMusic {
         val old = state.value
         val ya = YaMusic.isYa(path)
         val zy = Zaycev.isZy(path)
-        val art = if (path == old.current && old.art != null) old.art else if (ya || zy) null else artFor(md.artworkData, path)
+        val ir = InternetRadio.isRadio(path)
+        Zaycev.onPlayerTrack(path)
+        InternetRadio.onPlayerTrack(path)
+        val art = if (path == old.current && old.art != null) old.art else if (ya || zy || ir) null else artFor(md.artworkData, path)
         val dur = p.duration.takeIf { it != C.TIME_UNSET } ?: 0
         // music always at its own speed, a long file at the speed chosen for books
         val want = if (dur > LONG_MS) bookSpeed() else 1f
@@ -365,7 +378,7 @@ object LocalMusic {
                 durMs = dur.takeIf { it > 0 } ?: t?.durationMs ?: 0, shuffle = p.shuffleModeEnabled, repeat = p.repeatMode,
                 nextTitle = if (ni == C.INDEX_UNSET) "" else p.getMediaItemAt(ni).mediaMetadata.title?.toString().orEmpty(),
                 speed = 1f, audioSession = (p as? ExoPlayer)?.audioSessionId ?: 0,
-                yandex = true, zaycev = false,
+                yandex = true, zaycev = false, internetRadio = false,
             )
             // the cover comes from the network: shown when it's there, if this track still plays
             if (state.value.art == null && t != null) YaMusic.loadArt(path, t.cover)
@@ -379,18 +392,38 @@ object LocalMusic {
                 index = p.currentMediaItemIndex, playing = p.isPlaying,
                 title = md.title?.toString()?.takeIf { it.isNotBlank() } ?: t?.title.orEmpty(),
                 artist = md.artist?.toString().orEmpty(), album = md.albumTitle?.toString().orEmpty(),
-                art = if (same) old.art else t?.let { Zaycev.cachedCover(appCtx ?: return, it.cover) },
+                art = if (same) old.art else null,
                 durMs = dur.takeIf { it > 0 } ?: t?.durationMs ?: 0, shuffle = p.shuffleModeEnabled, repeat = p.repeatMode,
                 nextTitle = if (ni == C.INDEX_UNSET) "" else p.getMediaItemAt(ni).mediaMetadata.title?.toString().orEmpty(),
                 speed = 1f, audioSession = (p as? ExoPlayer)?.audioSessionId ?: 0,
-                yandex = false, zaycev = true,
+                yandex = false, zaycev = true, internetRadio = false,
             )
             // the cover comes from the network: shown when it's there, if this track still plays
             if (state.value.art == null && t != null) Zaycev.loadArt(path, t.cover)
             return
         }
+        if (ir) {
+            val same = path == old.current && old.internetRadio
+            val logo = md.artworkUri?.toString().orEmpty()
+            val live = InternetRadio.liveTrack(path)
+            state.value = old.copy(
+                queue = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId },
+                index = p.currentMediaItemIndex, playing = p.isPlaying,
+                title = live?.first ?: md.title?.toString()?.takeIf { it.isNotBlank() } ?: "Интернет-радио",
+                artist = live?.second ?: md.artist?.toString().orEmpty(), album = md.albumTitle?.toString().orEmpty(),
+                art = if (same) old.art else null,
+                durMs = 0, shuffle = p.shuffleModeEnabled, repeat = p.repeatMode,
+                nextTitle = if (ni == C.INDEX_UNSET) "" else p.getMediaItemAt(ni).mediaMetadata.title?.toString().orEmpty(),
+                speed = 1f, audioSession = (p as? ExoPlayer)?.audioSessionId ?: 0,
+                yandex = false, zaycev = false, internetRadio = true,
+            )
+            if (state.value.art == null && logo.startsWith("http")) {
+                InternetRadio.loadArt(appCtx ?: return, path, logo)
+            }
+            return
+        }
         state.value = old.copy(
-            yandex = false, zaycev = false,
+            yandex = false, zaycev = false, internetRadio = false,
             nextTitle = if (ni == C.INDEX_UNSET) "" else pretty(File(p.getMediaItemAt(ni).mediaId)),
             speed = want,
             audioSession = (p as? ExoPlayer)?.audioSessionId ?: 0,
@@ -432,7 +465,7 @@ object LocalMusic {
         startService(ctx)
         state.value = state.value.copy(folder = folder.path, art = null)
         // after Yandex's wave (no repeat) the files get their own repeat back
-        if (state.value.yandex || state.value.zaycev) p.repeatMode = prefs()?.getInt("repeat", Player.REPEAT_MODE_ALL) ?: Player.REPEAT_MODE_ALL
+        if (state.value.yandex || state.value.zaycev || state.value.internetRadio) p.repeatMode = prefs()?.getInt("repeat", Player.REPEAT_MODE_ALL) ?: Player.REPEAT_MODE_ALL
         p.setMediaItems(tracks.map { MediaItem.Builder().setUri(Uri.fromFile(it)).setMediaId(it.path).build() },
             if (shuffle) tracks.indices.random() else start.coerceIn(tracks.indices), 0L)
         p.shuffleModeEnabled = shuffle
@@ -562,6 +595,7 @@ object LocalMusic {
         // a Yandex queue keeps its own place; the files' one stays for when they play again
         if (YaMusic.isYa(path)) { YaMusic.save(p); return }
         if (Zaycev.isZy(path)) { Zaycev.save(p); return }
+        if (InternetRadio.isRadio(path)) { InternetRadio.save(appCtx ?: return, p); return }
         if (p.duration > LONG_MS && p.currentPosition > 30_000) prefs()?.edit()?.putLong("book:$path", p.currentPosition)?.apply()
         prefs()?.edit()
             ?.putString("folder", state.value.folder.ifEmpty { File(path).parent.orEmpty() })
@@ -573,6 +607,7 @@ object LocalMusic {
     }
 
     private fun restore(ctx: Context, p: ExoPlayer) {
+        if (com.o2z.subidash.light.data.Repo.settings.mediaSource == "internet" && InternetRadio.restore(ctx, p)) return
         val sp = ctx.getSharedPreferences("music", Context.MODE_PRIVATE)
         p.repeatMode = sp.getInt("repeat", Player.REPEAT_MODE_ALL)
         p.shuffleModeEnabled = sp.getBoolean("shuffle", false)

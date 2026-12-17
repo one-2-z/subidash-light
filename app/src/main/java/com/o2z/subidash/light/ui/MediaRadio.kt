@@ -94,7 +94,7 @@ private fun fmText(f: Int) = String.format(Locale.US, "%.2f", f / 100.0)
 
 /** The logo of a station, loaded once and kept in the app's files. */
 @Composable
-private fun rememberLogo(url: String?): Bitmap? {
+internal fun rememberLogo(url: String?): Bitmap? {
     val ctx = LocalContext.current
     var bmp by remember(url) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(url) { if (!url.isNullOrBlank()) bmp = withContext(Dispatchers.IO) { RadioLogos.bitmap(ctx, url) } }

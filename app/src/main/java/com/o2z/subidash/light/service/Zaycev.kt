@@ -20,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -245,43 +244,48 @@ object Zaycev {
         return url.takeIf { it.startsWith("http") }?.also { bigCovers[id] = it }
     }
 
-    /** Download a cover once and decode it at a bounded size, keeping memory use small on head units. */
+    /**
+     * Download and decode a cover entirely in memory. Only the currently playing track is requested;
+     * the decoded bitmap is bounded to [size] pixels on its longest side.
+     */
     fun cover(ctx: Context, url: String, size: Int): Bitmap? {
-        if (url.isEmpty()) return null
-        val f = File(ctx.filesDir, "zaycev/cover_${url.hashCode().toUInt().toString(16)}")
-        if (!f.exists()) runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            try {
-                c.connectTimeout = 8000
-                c.readTimeout = 15_000
-                c.setRequestProperty("User-Agent", UA)
-                val bytes = c.inputStream.use { it.readBytes() }
-                if (bytes.size in 200..2_000_000) { f.parentFile?.mkdirs(); f.writeBytes(bytes) }
-            } finally { c.disconnect() }
+        if (url.isBlank()) return null
+        val c = URL(url).openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 8000
+            c.readTimeout = 15_000
+            c.setRequestProperty("User-Agent", UA)
+            val bytes = c.inputStream.use { it.readBytes() }
+            if (bytes.size !in 200..5_000_000) return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val limit = size.coerceIn(128, 512)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= limit) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            })
+        } finally {
+            c.disconnect()
         }
-        return decodeCover(f, size)
     }
-
-    private fun decodeCover(file: File, size: Int): Bitmap? = runCatching {
-        if (!file.isFile) return@runCatching null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        var sample = 1
-        val limit = size.coerceAtLeast(64)
-        while (bounds.outWidth / (sample * 2) >= limit && bounds.outHeight / (sample * 2) >= limit) sample *= 2
-        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
-    }.getOrNull()
 
     fun coverTrack(ctx: Context, id: Long?, fallback: String, size: Int): Bitmap? {
         val best = id?.let { runCatching { bigCover(it) }.getOrNull() }?.takeIf { it.isNotBlank() } ?: fallback
-        return cover(ctx, best, size)
+        return runCatching { cover(ctx, best, size) }.getOrNull()
     }
 
-    /** The cover only if it is already on the phone: safe to use during a player refresh. */
-    fun cachedCover(ctx: Context, url: String): Bitmap? {
-        if (url.isEmpty()) return null
-        val f = File(ctx.filesDir, "zaycev/cover_${url.hashCode().toUInt().toString(16)}")
-        return decodeCover(f, 400)
+    /** Remove cover files written by older versions. Called once; no new cover files are created. */
+    private var legacyCoversCleaned = false
+    private fun cleanupLegacyCovers(ctx: Context) {
+        if (legacyCoversCleaned) return
+        synchronized(this) {
+            if (legacyCoversCleaned) return
+            runCatching { File(ctx.filesDir, "zaycev").deleteRecursively() }
+            legacyCoversCleaned = true
+        }
     }
 
     // ---- the state / the queue ----------------------------------------------------------------------------
@@ -307,16 +311,32 @@ object Zaycev {
     private fun idOf(mediaId: String?): Long? = mediaId?.takeIf(::isZy)?.removePrefix(PREFIX)?.toLongOrNull()
 
     /** The cover of the track being played, loaded in the background and shown when it's there (as YaMusic.loadArt). */
-    fun loadArt(mediaId: String, cover: String) {
-        val c = app ?: return
-        if (cover.isEmpty() || !artLoading.add(mediaId)) return
-        scope.launch {
-            val b = withContext(Dispatchers.IO) { coverTrack(c, idOf(mediaId), cover, 400) }
-            artLoading.remove(mediaId)
-            if (b != null && LocalMusic.state.value.current == mediaId) LocalMusic.state.value = LocalMusic.state.value.copy(art = b)
+    private var artJob: kotlinx.coroutines.Job? = null
+    private var requestedArtId: String? = null
+
+    fun onPlayerTrack(mediaId: String?) {
+        if (!isZy(mediaId)) {
+            artJob?.cancel()
+            artJob = null
+            requestedArtId = null
         }
     }
-    private val artLoading = HashSet<String>()
+
+    fun loadArt(mediaId: String, cover: String) {
+        val c = app ?: return
+        if (cover.isBlank() || requestedArtId == mediaId) return
+        requestedArtId = mediaId
+        artJob?.cancel()
+        artJob = scope.launch {
+            val b = withContext(Dispatchers.IO) {
+                cleanupLegacyCovers(c)
+                coverTrack(c, idOf(mediaId), cover, 512)
+            }
+            if (b != null && LocalMusic.state.value.current == mediaId) {
+                LocalMusic.state.value = LocalMusic.state.value.copy(art = b)
+            }
+        }
+    }
 
     fun item(t: Track): MediaItem {
         known[t.id] = t

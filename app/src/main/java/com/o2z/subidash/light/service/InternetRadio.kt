@@ -196,6 +196,12 @@ object InternetRadio {
             if (!p.isPlaying) LocalMusic.toggle(ctx)
             return true
         }
+        // The player may already exist because another source was used earlier in this session.
+        // In that case LocalMusic's one-time startup restore has already passed; restore this queue here.
+        if (restore(ctx, p)) {
+            LocalMusic.play(p)
+            return true
+        }
         scope.launch {
             val list = favorites(ctx).ifEmpty {
                 withContext(Dispatchers.IO) { runCatching { popular(ctx) }.getOrDefault(emptyList()) }

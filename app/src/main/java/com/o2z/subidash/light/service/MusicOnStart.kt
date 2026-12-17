@@ -29,7 +29,7 @@ object MusicOnStart {
     fun plan(on: Boolean, playing: Boolean, source: String, musicApp: String): String? = when {
         !on || playing -> null
         source == "apps" && musicApp.isEmpty() -> null
-        source in setOf("files", "bt", "radio", "apps", "yandex") -> source
+        source in setOf("files", "bt", "radio", "apps", "yandex", "zaycev") -> source
         else -> null
     }
 

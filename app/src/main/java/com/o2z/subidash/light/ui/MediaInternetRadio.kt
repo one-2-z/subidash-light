@@ -120,7 +120,6 @@ internal fun InternetRadioPanel() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill("Популярное", Lucide.TrendingUp, tab == "popular", 38.dp) { tab = "popular" }
             Pill("Поиск", Lucide.Search, tab == "search", 38.dp) { tab = "search" }
-            Pill("Избранное", Lucide.Star, tab == "favorites", 38.dp) { tab = "favorites" }
             Pill("Недавние", Lucide.Clock, tab == "recent", 38.dp) { tab = "recent" }
         }
         if (tab == "search") {
@@ -161,7 +160,7 @@ internal fun InternetRadioPanel() {
                                 }
                             },
                             trail = {
-                                Pill(if (favorite) "★" else "+", if (favorite) Lucide.Star else Lucide.Plus, favorite, 34.dp) {
+                                Pill("", Lucide.Star, favorite, 34.dp) {
                                     InternetRadio.toggleFavorite(ctx, station)
                                     if (tab == "favorites") stations = InternetRadio.favorites(ctx)
                                 }

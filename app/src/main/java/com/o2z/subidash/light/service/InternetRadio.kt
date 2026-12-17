@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.util.concurrent.ConcurrentHashMap
-import java.util.Locale
 
 /**
  * Internet radio stations from Radio Browser, played by the same ExoPlayer and media session as local music,
@@ -60,15 +59,8 @@ object InternetRadio {
         LocalMusic.state.value = LocalMusic.state.value.copy(title = title, artist = artist)
     }
 
-    /** Prefer the actual network / device country, including countries outside the FM station-name picker. */
-    fun country(ctx: Context): String {
-        val network = runCatching {
-            (ctx.getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager).networkCountryIso.uppercase()
-        }.getOrNull()
-        if (!network.isNullOrBlank() && network.length == 2) return network
-        val locale = Locale.getDefault().country.uppercase()
-        return locale.takeIf { it.length == 2 } ?: "RU"
-    }
+    /** Internet Radio is intentionally fixed to Russia; the country selector is not exposed in the UI. */
+    fun country(ctx: Context): String = "RU"
 
     fun popular(ctx: Context, country: String = country(ctx)): List<RadioLogos.Station> =
         RadioLogos.popularStreams(ctx, country)

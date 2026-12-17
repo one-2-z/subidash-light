@@ -145,7 +145,11 @@ internal fun InternetRadioPanel() {
                 val list = visibleStations
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(list, key = { it.id.ifBlank { it.url } }) { station ->
-                        val favorite = InternetRadio.isFavorite(ctx, station)
+                        // SharedPreferences is persistent storage, not Compose state. Keep the
+                        // row's favorite flag observable so the star updates on the same tap.
+                        var favorite by remember(station.id, station.url) {
+                            mutableStateOf(InternetRadio.isFavorite(ctx, station))
+                        }
                         val current = st.current == InternetRadio.mediaId(station)
                         val logo = rememberLogo(station.logo)
                         ListRow(
@@ -162,6 +166,7 @@ internal fun InternetRadioPanel() {
                             trail = {
                                 Pill("", Lucide.Star, favorite, 34.dp) {
                                     InternetRadio.toggleFavorite(ctx, station)
+                                    favorite = InternetRadio.isFavorite(ctx, station)
                                     if (tab == "favorites") stations = InternetRadio.favorites(ctx)
                                 }
                             },

@@ -524,7 +524,6 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
     val scope = rememberCoroutineScope()
     val state = MiniPlayerState.shared
     val now = state.track
-    val own by LocalMusic.state.collectAsStateWithLifecycle()
     val files = now?.source == "files"
     // the position: the own player (files, Yandex Music) asked twice a second, the others as the strip has it (its share of the length)
     var posMs by remember { mutableLongStateOf(0L) }

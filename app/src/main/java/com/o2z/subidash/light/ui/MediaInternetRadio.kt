@@ -2,6 +2,8 @@ package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,6 +40,7 @@ import com.o2z.subidash.light.service.LocalMusic
 import com.o2z.subidash.light.service.RadioLogos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 internal fun InternetRadioHero() {
@@ -91,9 +94,9 @@ internal fun InternetRadioPanel() {
     var query by remember { mutableStateOf("") }
     var stations by remember { mutableStateOf<List<RadioLogos.Station>?>(null) }
     var error by remember { mutableStateOf("") }
-    val country = remember { InternetRadio.country(ctx) }
+    var country by remember { mutableStateOf(InternetRadio.country(ctx)) }
 
-    LaunchedEffect(tab, query) {
+    LaunchedEffect(tab, query, country) {
         stations = null
         error = ""
         val q = query.trim()
@@ -124,9 +127,17 @@ internal fun InternetRadioPanel() {
             Pill("Избранное", Lucide.Star, tab == "favorites", 38.dp) { tab = "favorites" }
             Pill("Недавние", Lucide.Clock, tab == "recent", 38.dp) { tab = "recent" }
         }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val countries = linkedMapOf("" to "Весь мир")
+            RadioLogos.COUNTRIES.forEach { (code, name) -> countries[code] = name }
+            if (country !in countries) countries[country] = Locale("", country).displayCountry
+            countries.forEach { (code, name) ->
+                Pill(name, null, country == code, 34.dp) { country = code }
+            }
+        }
         if (tab == "search") {
             Spacer(Modifier.height(8.dp))
-            SearchLine(query, hint = "Название станции") { query = it }
+            SearchLine(query, hint = "Название станции или жанр") { query = it }
         }
         Spacer(Modifier.height(8.dp))
         when {

@@ -42,5 +42,6 @@ class FuelLevelFilterTest {
         assertNull(MusicOnStart.plan(true, false, "apps", ""))
         assertEquals("bt", MusicOnStart.plan(true, false, "bt", ""))
         assertEquals("apps", MusicOnStart.plan(true, false, "apps", "ru.yandex.music"))
+        assertEquals("zaycev", MusicOnStart.plan(true, false, "zaycev", ""))
     }
 }

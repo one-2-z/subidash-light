@@ -163,6 +163,45 @@ object RadioLogos {
         return parse(text)
     }
 
+    /**
+     * Internet-radio catalogue: unlike the FM name picker, streams without a logo are retained.
+     * Results are cached for a day; stream URLs are refreshed from Radio Browser periodically.
+     */
+    fun popularStreams(ctx: Context, cc: String): List<Station> {
+        val f = File(ctx.filesDir, "radio/internet_$cc.json")
+        if (f.exists() && System.currentTimeMillis() - f.lastModified() < 86_400_000L) {
+            runCatching { return parse(f.readText(), needLogo = false) }
+        }
+        val localText = get("/json/stations/bycountrycodeexact/$cc?order=votes&reverse=true&limit=200&hidebroken=true")
+        val localStations = localText?.let { runCatching { parse(it, needLogo = false) }.getOrDefault(emptyList()) }.orEmpty()
+        val text = if (localStations.isNotEmpty()) localText!! else get("/json/stations/topvote/200?hidebroken=true")
+            ?: return runCatching { parse(f.readText(), needLogo = false) }.getOrDefault(emptyList())
+        val stations = if (localStations.isNotEmpty()) localStations else runCatching { parse(text, needLogo = false) }.getOrDefault(emptyList())
+        if (stations.isNotEmpty()) runCatching { f.parentFile?.mkdirs(); f.writeText(text) }
+        return stations
+    }
+
+    /** Search by station name OR tag/genre, in the selected country first and globally as a fallback. */
+    fun searchStreams(ctx: Context, cc: String, query: String): List<Station> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        val encoded = URLEncoder.encode(q, "UTF-8")
+        val filters = if (cc.isBlank()) listOf("") else listOf("&countrycode=$cc", "")
+        val results = LinkedHashMap<String, Station>()
+        for (countryFilter in filters) {
+            for (field in listOf("name", "tag")) {
+                val path = "/json/stations/search?$field=$encoded$countryFilter&order=votes&reverse=true&limit=100&hidebroken=true"
+                val text = get(path) ?: continue
+                runCatching { parse(text, needLogo = false) }.getOrDefault(emptyList()).forEach { station ->
+                    val key = station.id.ifBlank { station.url }
+                    if (key.isNotBlank()) results.putIfAbsent(key, station)
+                }
+            }
+            if (results.isNotEmpty()) break
+        }
+        return results.values.take(100)
+    }
+
     /** "101.70" → the ways a name may carry it: "101.7", "101,7", "101.70". */
     private fun freqForms(freqText: String): List<String> {
         val short = freqText.trimEnd('0').trimEnd('.')
@@ -203,6 +242,16 @@ object RadioLogos {
             val bytes = open(url).inputStream.use { it.readBytes() }
             if (bytes.size in 200..2_000_000) { f.parentFile?.mkdirs(); f.writeBytes(bytes) }
         }
-        return runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 256) sample *= 2
+            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            })
+        }.getOrNull()
     }
 }

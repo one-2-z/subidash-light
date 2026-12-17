@@ -96,7 +96,7 @@ class MiniPlayerState {
             if (shown?.key() != track?.key()) track = shown
             known = shown != null
             if (DeviceTier.current.value != Tier.LOW && shown != null) {
-                val pos = if (shown.source == "files" || shown.source == "yandex") LocalMusic.position() else shown.posMs
+                val pos = if (shown.source == "files" || shown.source == "yandex" || shown.source == "zaycev" || shown.source == "internet") LocalMusic.position() else shown.posMs
                 share.floatValue = if (shown.durMs > 0) (pos.toFloat() / shown.durMs).coerceIn(0f, 1f) else 0f
             }
             delay(1000)
@@ -108,7 +108,8 @@ class MiniPlayerState {
     private fun ownNow(): NowPlaying? {
         val st = LocalMusic.state.value
         if (st.current == null) return null
-        return NowPlaying(if (st.yandex) "yandex" else "files", st.title, st.artist, st.art, st.playing, durMs = st.durMs)
+        val source = when { st.yandex -> "yandex"; st.zaycev -> "zaycev"; st.internetRadio -> "internet"; else -> "files" }
+        return NowPlaying(source, st.title, st.artist, st.art, st.playing, durMs = st.durMs)
     }
 
     private fun btNow(t: BtTrack): NowPlaying? {

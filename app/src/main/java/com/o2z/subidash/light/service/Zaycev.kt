@@ -262,7 +262,7 @@ object Zaycev {
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             val limit = size.coerceIn(128, 512)
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= limit) sample *= 2
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > limit) sample *= 2
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
                 inSampleSize = sample
                 inPreferredConfig = Bitmap.Config.ARGB_8888

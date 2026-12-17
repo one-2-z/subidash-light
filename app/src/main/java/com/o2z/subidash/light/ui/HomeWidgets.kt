@@ -585,10 +585,9 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         ) {
             TrackWords(now, Modifier.fillMaxWidth().tapClickable(onClick = ::openMedia), center = !wide)
             if (roomy) Progress(now, posMs)
-            val extras = mw >= if (wide) 380.dp else 240.dp
-            val repeatOne = files && own.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE
-            val repeatOn = files && own.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF
-            // Material 3 button group: the pressed button widens, its neighbours give way; too narrow, the rest go to «⋮»
+            // Only the three essential transport controls are shown on the compact player card.
+            // Shuffle and repeat remain available on the full Media screen.
+            // Material 3 button group: the pressed button widens, its neighbours give way.
             ButtonGroup(
                 overflowIndicator = { menu -> ButtonGroupDefaults.OverflowIndicator(menu) },
                 modifier = Modifier.fillMaxWidth(),
@@ -610,9 +609,6 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
                         )
                     },
                 )
-                if (extras) button(Lucide.Shuffle, "Перемешать", small, active = files && own.shuffle, enabled = files) {
-                    LocalMusic.setShuffle(ctx, !own.shuffle)
-                }
                 button(Lucide.SkipBack, "Предыдущий", small, enabled = now != null) { now?.let { miniStep(ctx, it, false) } }
                 customItem(
                     buttonGroupContent = {
@@ -624,9 +620,6 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
                     menuContent = {},
                 )
                 button(Lucide.SkipForward, "Следующий", small, enabled = now != null) { now?.let { miniStep(ctx, it, true) } }
-                if (extras) button(if (repeatOne) Lucide.Repeat1 else Lucide.Repeat, "Повтор", small, active = repeatOn, enabled = files) {
-                    LocalMusic.cycleRepeat(ctx)
-                }
             }
         }
         if (info != null) InfoButton("Плеер", info, Modifier.align(Alignment.TopEnd).padding(6.dp))

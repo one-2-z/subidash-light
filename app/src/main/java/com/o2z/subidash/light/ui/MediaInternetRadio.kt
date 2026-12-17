@@ -2,8 +2,6 @@ package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -40,7 +38,6 @@ import com.o2z.subidash.light.service.LocalMusic
 import com.o2z.subidash.light.service.RadioLogos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 @Composable
 internal fun InternetRadioHero() {
@@ -94,9 +91,8 @@ internal fun InternetRadioPanel() {
     var query by remember { mutableStateOf("") }
     var stations by remember { mutableStateOf<List<RadioLogos.Station>?>(null) }
     var error by remember { mutableStateOf("") }
-    var country by remember { mutableStateOf(InternetRadio.country(ctx)) }
 
-    LaunchedEffect(tab, query, country) {
+    LaunchedEffect(tab, query) {
         stations = null
         error = ""
         val q = query.trim()
@@ -108,8 +104,8 @@ internal fun InternetRadioPanel() {
                     when (tab) {
                         "favorites" -> InternetRadio.favorites(ctx)
                         "recent" -> InternetRadio.recent(ctx)
-                        "search" -> InternetRadio.search(ctx, q, country)
-                        else -> InternetRadio.popular(ctx, country)
+                        "search" -> InternetRadio.search(ctx, q, "RU")
+                        else -> InternetRadio.popular(ctx, "RU")
                     }
                 }
             }
@@ -126,14 +122,6 @@ internal fun InternetRadioPanel() {
             Pill("Поиск", Lucide.Search, tab == "search", 38.dp) { tab = "search" }
             Pill("Избранное", Lucide.Star, tab == "favorites", 38.dp) { tab = "favorites" }
             Pill("Недавние", Lucide.Clock, tab == "recent", 38.dp) { tab = "recent" }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val countries = linkedMapOf("" to "Весь мир")
-            RadioLogos.COUNTRIES.forEach { (code, name) -> countries[code] = name }
-            if (country !in countries) countries[country] = Locale("", country).displayCountry
-            countries.forEach { (code, name) ->
-                Pill(name, null, country == code, 34.dp) { country = code }
-            }
         }
         if (tab == "search") {
             Spacer(Modifier.height(8.dp))

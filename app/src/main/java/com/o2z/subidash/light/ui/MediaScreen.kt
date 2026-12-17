@@ -172,7 +172,7 @@ fun MediaScreen() {
     }
     val st by LocalMusic.state.collectAsStateWithLifecycle()
     val art: Bitmap? = when (mode) {
-        "files" -> st.art.takeIf { !st.yandex }
+        "files" -> st.art.takeIf { !st.yandex && !st.zaycev }
         "radio" -> radio.coverBitmap()
         "yandex" -> st.art.takeIf { st.yandex }
         else -> null

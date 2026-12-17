@@ -203,7 +203,7 @@ object Zaycev {
         for (chunk in ids.distinct().chunked(100)) {
             val idArray = JSONArray().apply { chunk.forEach { put(it) } }
             val body = JSONObject().put("trackIds", idArray).put("subscription", false).toString()
-            val root = JSONObject(post("/track/filezmeta", body))
+            val root = JSONObject(post("/api/external/track/filezmeta", body))
             val tracks = root.optJSONArray("tracks") ?: JSONArray()
             for (i in 0 until tracks.length()) {
                 val t = tracks.optJSONObject(i) ?: continue
@@ -231,7 +231,7 @@ object Zaycev {
     private fun link(id: Long): String {
         val hash = streamHashes[id] ?: hashes(listOf(id))[id]
             ?: throw Err(451, "track has no streaming hash")
-        val root = JSONObject(get("/track/play/${enc(hash)}"))
+        val root = JSONObject(get("/api/external/track/play/${enc(hash)}"))
         val url = root.optString("url").trim()
         return url.takeIf { it.startsWith("http") } ?: throw Err(404, "play URL not returned")
     }
@@ -239,7 +239,7 @@ object Zaycev {
     /** The track page may provide a larger image than the small catalogue thumbnail. */
     private fun bigCover(id: Long): String? {
         bigCovers[id]?.let { return it }
-        val root = JSONObject(get("/pages/track?id=$id&othersLimit=1&limitPopular=1&limitMusicset=1"))
+        val root = JSONObject(get("/api/external/pages/track?id=$id&othersLimit=1&limitPopular=1&limitMusicset=1"))
         val info = root.optJSONObject("info") ?: return null
         val url = info.optString("bigImageJpg").trim().ifEmpty { info.optString("bigImageWebp").trim() }
         return url.takeIf { it.startsWith("http") }?.also { bigCovers[id] = it }

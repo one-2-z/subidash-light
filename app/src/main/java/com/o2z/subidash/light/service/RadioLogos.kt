@@ -181,17 +181,25 @@ object RadioLogos {
         return stations
     }
 
-    /** Search the actual streaming catalogue, not just stations with a logo. Blocking; call on Dispatchers.IO. */
+    /** Search by station name OR tag/genre, in the selected country first and globally as a fallback. */
     fun searchStreams(ctx: Context, cc: String, query: String): List<Station> {
         val q = query.trim()
         if (q.length < 2) return emptyList()
-        val path = "/json/stations/search?name=${URLEncoder.encode(q, "UTF-8")}&countrycode=$cc&order=votes&reverse=true&limit=100&hidebroken=true"
-        val localText = get(path)
-        val local = localText?.let { runCatching { parse(it, needLogo = false) }.getOrDefault(emptyList()) }.orEmpty()
-        if (local.isNotEmpty()) return local
-        val globalText = get("/json/stations/search?name=${URLEncoder.encode(q, "UTF-8")}&order=votes&reverse=true&limit=100&hidebroken=true")
-            ?: return emptyList()
-        return runCatching { parse(globalText, needLogo = false) }.getOrDefault(emptyList())
+        val encoded = URLEncoder.encode(q, "UTF-8")
+        val filters = if (cc.isBlank()) listOf("") else listOf("&countrycode=$cc", "")
+        val results = LinkedHashMap<String, Station>()
+        for (countryFilter in filters) {
+            for (field in listOf("name", "tag")) {
+                val path = "/json/stations/search?$field=$encoded$countryFilter&order=votes&reverse=true&limit=100&hidebroken=true"
+                val text = get(path) ?: continue
+                runCatching { parse(text, needLogo = false) }.getOrDefault(emptyList()).forEach { station ->
+                    val key = station.id.ifBlank { station.url }
+                    if (key.isNotBlank()) results.putIfAbsent(key, station)
+                }
+            }
+            if (results.isNotEmpty()) break
+        }
+        return results.values.take(100)
     }
 
     /** "101.70" → the ways a name may carry it: "101.7", "101,7", "101.70". */

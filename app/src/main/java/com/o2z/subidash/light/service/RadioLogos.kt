@@ -239,7 +239,7 @@ object RadioLogos {
             BitmapFactory.decodeFile(f.path, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 256) sample *= 2
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 256) sample *= 2
             BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply {
                 inSampleSize = sample
                 inPreferredConfig = Bitmap.Config.ARGB_8888

@@ -129,7 +129,7 @@ fun MediaScreen() {
     val modes = listOfNotNull(
         Triple("files", "USB", Lucide.Usb), Triple("bt", "Bluetooth", Lucide.Bluetooth),
         Triple("radio", "Радио", Lucide.Radio).takeIf { radio.hasFm }, Triple("yandex", "Яндекс", Lucide.Waves),
-        Triple("apps", "Приложения", Lucide.LayoutGrid),
+        Triple("zaycev", "Зайцев", Lucide.Music), Triple("apps", "Приложения", Lucide.LayoutGrid),
     )
     var mode by remember { mutableStateOf(Repo.settings.mediaSource.takeIf { s -> modes.any { it.first == s } } ?: "files") }
     // the tuner gone while «Радио» was open (or remembered from another unit): back to the own player
@@ -144,10 +144,11 @@ fun MediaScreen() {
         mode = s; Repo.settings.mediaSource = s
         // one source at a time, like the head unit's own: the own player pauses when another source takes over. Files
         // and Yandex share it: each pauses what the other played
-        val ownYandex = LocalMusic.state.value.yandex
+        val ownRemote = LocalMusic.state.value.let { it.yandex || it.zaycev }
         val keeps = when (s) {
-            "files" -> !ownYandex
-            "yandex" -> ownYandex
+            "files" -> !ownRemote
+            "yandex" -> LocalMusic.state.value.yandex
+            "zaycev" -> LocalMusic.state.value.zaycev
             else -> false
         }
         if (!keeps) LocalMusic.pause()
@@ -175,6 +176,7 @@ fun MediaScreen() {
         "files" -> st.art.takeIf { !st.yandex && !st.zaycev }
         "radio" -> radio.coverBitmap()
         "yandex" -> st.art.takeIf { st.yandex }
+        "zaycev" -> st.art.takeIf { st.zaycev }
         else -> null
     }
     val shape = RoundedCornerShape(20.dp)
@@ -198,7 +200,7 @@ fun MediaScreen() {
                         }
                     }
                 }
-                if (mode == "files" || mode == "yandex") {
+                if (mode == "files" || mode == "yandex" || mode == "zaycev") {
                     var sound by remember { mutableStateOf(false) }
                     RoundIcon(Lucide.SlidersHorizontal, "Звук") { sound = true }
                     if (sound) SoundDialog { sound = false }
@@ -214,6 +216,7 @@ fun MediaScreen() {
                             "bt" -> BluetoothHero(audio.bt)
                             "radio" -> RadioHero(radio)
                             "yandex" -> YandexHero()
+                            "zaycev" -> ZaycevHero()
                             "apps" -> androidx.compose.runtime.key(appsKey, appsVer) { AppsHero() }
                             else -> FilesHero()
                         }
@@ -235,6 +238,7 @@ fun MediaScreen() {
                                 "bt" -> BluetoothPanel()
                                 "radio" -> RadioPanel(radio)
                                 "yandex" -> YandexPanel()
+                                "zaycev" -> ZaycevPanel()
                                 "apps" -> androidx.compose.runtime.key(appsKey) { AppsPanel(audio.ownSources) }
                                 else -> FilesPanel()
                             }
@@ -714,7 +718,7 @@ private fun FilesHero() {
         if (granted) LocalMusic.player(ctx)
         while (true) { pos = LocalMusic.position(); delay(500) }
     }
-    val files = !st.yandex
+    val files = !st.yandex && !st.zaycev
     Hero(
         cover = { GlowCover(if (files) st.art else null, Lucide.Disc3, st.playing && files, it) },
         onNext = { LocalMusic.next(ctx) }, onPrev = { LocalMusic.prev(ctx) },

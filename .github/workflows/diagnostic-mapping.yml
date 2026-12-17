@@ -1,0 +1,75 @@
+name: Diagnostic mapping
+
+on:
+  push:
+    branches:
+      - debug-favorites-crash
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mapping:
+    name: Build 0.68 and export R8 mapping
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Android SDK
+        run: |
+          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+
+      - name: Restore signing key when available
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+        run: |
+          mkdir -p "$HOME/.config/.android"
+          if [ -n "$ANDROID_DEBUG_KEYSTORE" ]; then
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$HOME/.config/.android/debug.keystore"
+          fi
+          if [ -n "$RELEASE_KEYSTORE" ]; then
+            KS="$RUNNER_TEMP/release.keystore"
+            printf '%s' "$RELEASE_KEYSTORE" | base64 -d > "$KS"
+            echo "RELEASE_STORE=$KS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build release and generate mapping
+        run: |
+          if [ -n "${RELEASE_STORE:-}" ]; then
+            ./gradlew assembleRelease --stacktrace --no-configuration-cache \
+              -PSUBARU_RELEASE_STORE="$RELEASE_STORE" \
+              -PSUBARU_RELEASE_ALIAS=androiddebugkey \
+              -PSUBARU_RELEASE_PASSWORD=android
+          else
+            ./gradlew assembleRelease --stacktrace --no-configuration-cache
+          fi
+
+      - name: Verify mapping exists
+        run: |
+          test -s app/build/outputs/mapping/release/mapping.txt
+          echo "R8 mapping generated:"
+          ls -lh app/build/outputs/mapping/release/mapping.txt
+          ls -lh app/build/outputs/mapping/builds/ || true
+
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@v6
+        with:
+          name: subidash-0.68-r8-mapping
+          path: |
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/outputs/mapping/builds/*.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -385,7 +385,17 @@ object Zaycev {
         app = ctx.applicationContext
         val p = LocalMusic.player(ctx)
         if (isZy(p.currentMediaItem?.mediaId)) { if (!p.isPlaying) LocalMusic.toggle(ctx); return true }
-        return restore(ctx)
+        if (restore(ctx)) return true
+
+        // No saved Zaycev queue yet: start with today's popular tracks, off the main thread.
+        scope.launch {
+            ui.value = Ui(from = "Популярное", loading = true)
+            val result = withContext(Dispatchers.IO) { runCatching { popular("day", 1).tracks } }
+            val tracks = result.getOrNull().orEmpty()
+            if (tracks.isNotEmpty()) playQueue(ctx, tracks, 0, "Популярное")
+            else ui.value = Ui(from = "Популярное", error = result.exceptionOrNull()?.let(::message).orEmpty())
+        }
+        return true
     }
 
     // ---- the player's events (main thread, from LocalMusic) ----------------------------------------------

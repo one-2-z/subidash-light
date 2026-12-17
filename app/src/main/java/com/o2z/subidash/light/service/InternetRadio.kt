@@ -126,7 +126,7 @@ object InternetRadio {
         val metadata = MediaMetadata.Builder()
             .setTitle(station.name)
             .setArtist(station.tags)
-            .setAlbumTitle("Интернет-радио")
+            .setAlbumTitle(station.name)
             .setArtworkUri(station.logo.takeIf { it.startsWith("http") }?.let(Uri::parse))
             .build()
         return MediaItem.Builder()

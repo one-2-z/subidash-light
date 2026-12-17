@@ -128,38 +128,46 @@ internal fun InternetRadioPanel() {
             SearchLine(query, hint = "Название станции или жанр") { query = it }
         }
         Spacer(Modifier.height(8.dp))
+        // LazyColumn evaluates its LazyListScope content later, when the item provider is
+        // read. Capture this composition's list instead of reading the delegated state from
+        // inside that deferred lambda: LaunchedEffect(tab, query) may already have set
+        // stations = null by then.
+        val visibleStations = stations
         when {
-            stations == null -> RadioMessage("Загружаю станции…")
+            visibleStations == null -> RadioMessage("Загружаю станции…")
             error.isNotBlank() -> RadioMessage(error)
             tab == "search" && query.trim().length < 2 -> RadioMessage("Введите не менее двух символов")
-            stations!!.isEmpty() -> RadioMessage(when (tab) {
+            visibleStations.isEmpty() -> RadioMessage(when (tab) {
                 "favorites" -> "Избранных станций пока нет"
                 "recent" -> "Вы ещё не слушали станции"
                 else -> "Станции не найдены"
             })
-            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(stations!!, key = { it.id.ifBlank { it.url } }) { station ->
-                    val favorite = InternetRadio.isFavorite(ctx, station)
-                    val current = st.current == InternetRadio.mediaId(station)
-                    val logo = rememberLogo(station.logo)
-                    ListRow(
-                        station.name,
-                        station.tags,
-                        current,
-                        lead = {
-                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(Color.White), contentAlignment = Alignment.Center) {
-                                if (logo != null) Image(logo.asImageBitmap(), null,
-                                    Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
-                                else Icon(Lucide.Radio, null, tint = C.Violet)
-                            }
-                        },
-                        trail = {
-                            Pill(if (favorite) "★" else "+", if (favorite) Lucide.Star else Lucide.Plus, favorite, 34.dp) {
-                                InternetRadio.toggleFavorite(ctx, station)
-                                if (tab == "favorites") stations = InternetRadio.favorites(ctx)
-                            }
-                        },
-                    ) { InternetRadio.playQueue(ctx, stations.orEmpty(), stations.orEmpty().indexOf(station)) }
+            else -> {
+                val list = visibleStations
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(list, key = { it.id.ifBlank { it.url } }) { station ->
+                        val favorite = InternetRadio.isFavorite(ctx, station)
+                        val current = st.current == InternetRadio.mediaId(station)
+                        val logo = rememberLogo(station.logo)
+                        ListRow(
+                            station.name,
+                            station.tags,
+                            current,
+                            lead = {
+                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                                    if (logo != null) Image(logo.asImageBitmap(), null,
+                                        Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
+                                    else Icon(Lucide.Radio, null, tint = C.Violet)
+                                }
+                            },
+                            trail = {
+                                Pill(if (favorite) "★" else "+", if (favorite) Lucide.Star else Lucide.Plus, favorite, 34.dp) {
+                                    InternetRadio.toggleFavorite(ctx, station)
+                                    if (tab == "favorites") stations = InternetRadio.favorites(ctx)
+                                }
+                            },
+                        ) { InternetRadio.playQueue(ctx, list, list.indexOf(station)) }
+                    }
                 }
             }
         }

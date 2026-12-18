@@ -577,8 +577,9 @@ do not describe static analysis as runtime validation.
 - **Generic AlarmEngine parity: deferred.** The independent comparison confirms
   that SubiDash already has per-rule timed
   debounce and context gates in `Analyzer.Hold`, notification cooldown and
-  severity escalation in `Alerts`, plus output hysteresis/delays in
-  `RelayEngine`. DashSSM's generic configurable alarm engine has clear-threshold
+  severity escalation in `Alerts`. Separately, `RelayEngine` applies per-rule
+  threshold hysteresis and on/off delays (`RelayEngine.kt:39–52`). DashSSM's
+  generic configurable alarm engine has clear-threshold
   and condition-gate hysteresis, but Light has curated diagnostic rules rather
   than a user-configurable alarm editor. A narrow possible warning-tint flicker
   at exact thresholds (`ui/Warn.kt`) has no field reproduction; add targeted

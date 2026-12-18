@@ -78,13 +78,17 @@ class YaDeviceTest {
     }
 
     @Test fun noSecretInTheSource() {
-        val root = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        // Gradle may run this test with either the module or the repository as its working directory.
+        val here = File(".").canonicalFile
+        val repo = generateSequence(here) { it.parentFile }.firstOrNull { File(it, "app/build.gradle.kts").isFile }
+            ?: error("repository root with app/build.gradle.kts not found from $here")
+        val root = File(repo, "app/src/main/java")
         val auth = File(root, "com/o2z/subidash/light/service/yandex/YaAuth.kt").readText()
         // the secret is the build machine's (gradle property → BuildConfig), the code login only with it
         assertTrue(auth.contains("BuildConfig.YANDEX_CLIENT_SECRET"))
         assertTrue(auth.contains("val codeLogin: Boolean get() = clientSecret.isNotEmpty()"))
         assertFalse(Regex("client_secret\"\\s*,\\s*\"[0-9a-f]{16,}").containsMatchIn(auth))
-        val gradle = (if (root.path == "src/main/java") File("build.gradle.kts") else File("app/build.gradle.kts")).readText()
+        val gradle = File(repo, "app/build.gradle.kts").readText()
         assertTrue(gradle.contains("findProperty(\"yandexClientSecret\")"))
         // signed out, the panel itself signs in: the phone code only where the build can, Yandex's page and a token always
         val ui = File(root, "com/o2z/subidash/light/ui/MediaYandex.kt").readText()

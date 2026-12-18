@@ -4923,3 +4923,119 @@ zaycev.net не отвечает, попробуйте позже	zaycev.net doe
 Зайцев · без регистрации	Zaycev · no account needed
 Популярное за день	Popular today
 Без входа	No sign-in
+// Upgrade validation: previously untranslated user-facing strings
+в ней папка на каждую машину по ROM ID её блока двигателя	Each car has its own folder, named by the engine ECU ROM ID
+Сохраняю отчёт…	Saving report…
+Не удалось сохранить отчёт	Couldn't save the report
+SubiDash Light — отчёт DTC	SubiDash Light — DTC report
+Поделиться отчётом	Share report
+Не удалось открыть меню отправки отчёта	Couldn't open the report sharing menu
+Сохранить отчёт	Save report
+Добавить VIN в отчёт	Include VIN in the report
+По умолчанию VIN скрыт. Отчёт использует только уже прочитанные данные.	VIN is hidden by default. The report uses only data already read.
+Не удалось прочитать результаты тестов	Couldn't read the test results
+В сохранённом отчёте VIN и Bluetooth MAC скрыты; IP и USB serial скрываются всегда. Подробные кадры SSM, ROM и ошибки остаются.	In saved reports, VIN and Bluetooth MAC are hidden; IP and USB serial are always hidden. Detailed SSM frames, ROM and errors are retained.
+ELM327 K-line не поддерживает пассивное чтение при подключённом втором приборе. Выберите CAN или другой адаптер.	ELM327 K-line cannot listen passively when another tester is connected. Choose CAN or another adapter.
+CAN-обмен не завершён, проверяю K-line	CAN exchange incomplete; checking K-line
+CAN-обмен не завершён, переподключаю адаптер	CAN exchange incomplete; reconnecting the adapter
+CAN отказал чтение Learning (NRC 12), пробую K-line	CAN refused the Learning read (NRC 12); trying K-line
+Интернет	Internet
+Карта в центре	Map in the centre
+без изменений {}	{} unchanged
+Переопределяет: {}	Overrides: {}
+ … ещё {}	 … {} more
+Ещё замечаний: {}	More warnings: {}
+Ничего не найдено	Nothing found
+SubiDash Light {} — отчёт по ошибкам	SubiDash Light {} — diagnostic report
+Устройство: {}; Android {} (API {})	Device: {}; Android {} (API {})
+Источник: {}; блок: {}	Source: {}; module: {}
+Статус чтения: {}	Read status: {}
+скрыт	hidden
+Коды ({}):	Codes ({}):
+  Нет кодов в прочитанном результате.	  No codes in the retrieved result.
+Без описания	No description
+  Текущий: {}; в памяти: {}	  Current: {}; stored: {}
+Дополнительная диагностика OBD-II:	Additional OBD-II diagnostics:
+- Готовность: MIL={}; сохранённых кодов={}; дизель={}	- Readiness: MIL={}; stored codes={}; diesel={}
+горит	on
+не горит	off
+не готов	not ready
+Результаты бортовых тестов (Mode 06):	On-board test results (Mode 06):
+  Блок не вернул результатов.	  The module returned no results.
+- {}: {}; пределы {} … {}; результат={}	- {}: {}; limits {} … {}; result={}
+не определён	undefined
+  Не запрашивались.	  Not requested.
+Отчёт сформирован из уже прочитанных данных. Новых команд к ЭБУ не отправлялось.	Report created from data already read. No new commands were sent to the ECU.
+Связь с ЭБУ переоткрывается, повторите	The ECU connection is reopening; try again
+ · повторено по K-line	 · retried over K-line
+Демо-режим	Demo mode
+Поделиться отчётом обучения	Share Learning report
+Оси: {}	Axes: {}
+Таблицу FLKC прочитать не удалось: в определениях нет её сетки для этой прошивки	Couldn't read the FLKC table: its grid is missing from the definitions for this ROM
+SubiDash Light {} — отчёт обучения ЭБУ	SubiDash Light {} — ECU Learning report
+Сформирован: {}	Generated: {}
+Снимок: {}	Snapshot: {}
+Режим: {}	Mode: {}
+ДЕМО (пример, не данные автомобиля)	DEMO (example, not vehicle data)
+последнее прочитанное значение	last value read
+A/F Learning — выученная топливная коррекция, %	A/F Learning — learned fuel correction, %
+Границы MAF (г/с): {}	MAF limits (g/s): {}
+неизвестны	unknown
+Таблица A/F отсутствует.	A/F table is unavailable.
+Банк {}: {}	Bank {}: {}
+FLKC — коррекция зажигания по детонации, °	FLKC — knock-related ignition correction, °
+Таблица не прочитана.	Table not read.
+Границы RPM: {}	RPM limits: {}
+Границы нагрузки (г/об): {}	Load limits (g/rev): {}
+строка {}	row {}
+Не получено значений: {}	Values not received: {}
+Экспорт использует только этот снимок. Новых команд к ЭБУ не отправлялось.	Export uses this snapshot only. No new commands were sent to the ECU.
+повторяется id {} ({} и {}); внутри файла победит последнее определение	duplicate id {} ({} and {}); the last definition in the file wins
+ecuparam {}: ROM ID {} повторяется в одном списке ECU	ecuparam {}: ROM ID {} is repeated in one ECU list
+ecuparam {}: ROM {} указан повторно с тем же адресом 0x#	ecuparam {}: ROM {} is repeated with the same address 0x#
+ecuparam {}: конфликт адресов ROM {}: 0x#/# и 0x#/#; внутри файла победит последнее	ecuparam {}: conflicting addresses for ROM {}: 0x#/# and 0x#/#; the last entry in the file wins
+база	base
+Интернет-радио	Internet radio
+Каталог Radio Browser	Radio Browser directory
+Выберите станцию в списке	Select a station from the list
+Предыдущая станция	Previous station
+Следующая станция	Next station
+Не удалось загрузить каталог. Проверьте интернет.	Couldn't load the directory. Check your internet connection.
+Название станции или жанр	Station name or genre
+Введите не менее двух символов	Enter at least two characters
+Избранных станций пока нет	No favourite stations yet
+Вы ещё не слушали станции	You haven't listened to any stations yet
+Станции не найдены	No stations found
+USB-адаптер не отвечает на запись	USB adapter did not respond to the write
+ELM327 не дождался ответа; переподключаюсь	ELM327 timed out waiting for a response; reconnecting
+Bluetooth-соединение прервано; переподключаюсь	Bluetooth connection lost; reconnecting
+Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще 3 раз в час и 15 раз в сутки. VIN и MAC адаптера по умолчанию скрыты; IP, USB serial и адреса BLE-датчиков скрываются всегда. Название машины, место, голос и названия треков также убираются.	If the ECU connection is lost while the engine is running, the log is sent automatically: no more than 3 times per hour and 15 times per day. VIN and adapter MAC are hidden by default; IP, USB serial and BLE sensor addresses are always hidden. Car name, location, voice and track names are also removed.
+Включать VIN и Bluetooth MAC в ручной отчёт	Include VIN and Bluetooth MAC in a manual report
+Выключено по умолчанию. Включает только VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.	Off by default. Includes only VIN and adapter MAC; BLE sensor MACs, IP and USB serial are always hidden. Automatic uploads are always anonymized.
+VIN и MAC адаптера включены по вашему выбору.	VIN and adapter MAC are included as requested.
+VIN и MAC адаптера скрыты.	VIN and adapter MAC are hidden.
+{}IP, USB serial и MAC BLE-датчиков скрыты всегда. Это точный текст, другого не отправляется. Неудачная ручная отправка не ставится в очередь авто-повтора.	{}IP, USB serial and BLE sensor MACs are always hidden. This is the exact text; nothing else is sent. Failed manual uploads are not queued for automatic retry.
+Не вышло: {}. Ручной отчёт не поставлен в очередь: нажмите «Отправить» ещё раз позже.	Failed: {}. The manual report was not queued; tap “Send” again later.
+сервер не ответил вовремя	server did not respond in time
+не удалось найти адрес сервера	could not resolve the server address
+не удалось связаться с сервером	could not connect to the server
+не удалось отправить журнал	could not upload the log
+старый отчёт удалён без автоматической отправки	old report deleted without automatic upload
+не удалось прочитать файл журнала	could not read the log file
+Карта в приборе	Map in the gauge
+{}: что показать	{}: what to show
+Арка	Arc
+Центр экрана	Screen centre
+Арка заменяет плеер. Тахометр слева и спидометр справа можно заменить плеером или картой (долгое нажатие на прибор).	The Arc replaces the player. The tachometer on the left and speedometer on the right can each be replaced by the player or map (long-press a gauge).
+Сюда можно класть свои определения RomRaider для SubiDash Light: logger.xml целиком или кусок с\nэлементами parameter, ecuparam, switch (адреса и формулы для ЭБУ, которых нет в базе или где она ошибается).\n\nВ base/carpulse_base.xml лежит вся база приложения в том же формате: копируйте оттуда то, что надо поправить\n(сама она не читается и обновляется с новой версией приложения).\n\nЧитаются все .xml этой папки (без подпапок), по порядку имён; позже по алфавиту главнее. Затем идут загруженные\nв приложение файлы в порядке списка настроек: каждый следующий может заменить предыдущий и базу. Параметр без ecubyteindex/ecubit опрашивается, даже если ЭБУ при подключении\nсказал, что его нет. Новый или изменённый файл подхватывается сам за несколько секунд; что вышло из каждого,\nвидно в Настройки → Машина и адаптер → Свои определения RomRaider.\n	Put your own RomRaider definitions here for SubiDash Light: a complete logger.xml or a fragment with parameter, ecuparam or switch elements (ECU addresses and formulas missing from the database or incorrect there).\n\nThe base/carpulse_base.xml file contains the app's full database in the same format: copy entries from it when you need to make a correction (the app does not read this file; it is updated with new app versions).\n\nAll .xml files in this folder are read (not subfolders), in filename order; later names take precedence. Imported files are then applied in the order shown in Settings: each later file can replace an earlier file or the base. A parameter without ecubyteindex/ecubit is polled even if the ECU said it was unavailable during connection. New or changed files are picked up automatically within a few seconds; see Settings → Car and adapter → Custom RomRaider definitions for the result from each file.\n
+Не удалось подключиться к радиостанции. Проверьте интернет.	Couldn't connect to the radio station. Check your internet connection.
+Матовое стекло	Frosted glass
+Полупрозрачные карточки с светлой кромкой на цветном фоне. Без размытия, поэтому не нагружает магнитолу	Semi-transparent cards with a light edge on a coloured background. No blur, so they don't burden the head unit.
+OpenPort CAN: канал приёма выведен из эксплуатации после незавершённого обмена; переподключите USB-адаптер	OpenPort CAN: receive channel retired after an incomplete exchange; reconnect the USB adapter
+OpenPort: истёк срок передачи «{}»	OpenPort: transmission deadline expired for “{}”
+OpenPort: нет ответа на «{}» до deadline	OpenPort: no response to “{}” before the deadline
+OpenPort: ответ адаптера на «{}» пришёл после таймаута; состояние передачи неизвестно	OpenPort: adapter response to “{}” arrived after timeout; transmission state is unknown
+ELM CAN: предыдущий ответ pending истёк; требуется переподключение	ELM CAN: previous pending response expired; reconnect required
+ELM CAN: ЭБУ не завершил ответ за {} мс; требуется переподключение	ELM CAN: ECU did not complete its response within {} ms; reconnect required
+Опрос: link={}; fast={}; readLimit={}; addresses={}/{}; watch={}; internal={}; RR-polled={}; RR-available={}	Polling: link={}; fast={}; readLimit={}; addresses={}/{}; watch={}; internal={}; RR-polled={}; RR-available={}
+кбит	kbit

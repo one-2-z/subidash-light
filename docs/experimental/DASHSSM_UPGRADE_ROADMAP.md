@@ -1,6 +1,6 @@
 # SubiDash Light — DashSSM-inspired upgrade roadmap
 
-**Status:** prioritized P0–P2 implementation complete; software reliability follow-up and lint cleanup complete; debug build and lint succeed; one pre-existing optional BigScreen firmware-manifest test failure remains
+**Status:** prioritized P0–P2 implementation complete; route/backup/transport, updater/restore and flash-lifecycle reliability follow-ups implemented; debug build and lint succeed; one optional BigScreen firmware-manifest test failure remains
 **Working branch:** `subidash-light-upgrade`
 **Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
 **Created:** 2026-12-18
@@ -766,3 +766,65 @@ do not describe static analysis as runtime validation.
   `7203EE9B8286E63347FB4ADF093D96E4832500CE1EEB7AD2420D13828545464C`.
   It was not installed or run. `git diff --check` passed. No ADB, USB, ECU,
   vehicle or firmware operations were performed.
+
+## Updater, restore and firmware coordination follow-up (2026-12-19)
+
+- **APK updater range recovery:** malformed `206 Content-Range` responses can
+  no longer trigger unbounded recursive restart. A partial download may be
+  discarded and restarted from byte zero once; a second invalid range fails
+  explicitly. A server that continually lies about the range is bounded to two
+  requests rather than exhausting the stack.
+- **Updater cancellation/handoff:** `UpdateRunGate` assigns each operation a
+  token and keeps the updater busy until blocking download cleanup finishes.
+  Cancellation is serialized with installer handoff and is disabled once the
+  installer owns the APK. Late completion callbacks cannot release a newer
+  operation or clear its UI. If cancellation wins immediately after a verified
+  download, the APK remains available and the UI reports that installation was
+  cancelled rather than claiming the download was lost.
+- **Backup creation:** the database is checkpointed and copied to a private
+  snapshot while all `Db` entry points share the same instance monitor. ZIP
+  compression runs after the monitor is released, so the snapshot is
+  consistent without holding up live polling for the whole archive write. A
+  busy checkpoint now fails the backup instead of silently producing a stale
+  database. The writer enforces the same entry-count and expansion limits as
+  the reader.
+- **Backup restore validation:** only members emitted by the backup writer are
+  accepted (`forester.db`, the three app-owned preference XMLs, `plate.png`,
+  and immediate files under `gauges/` or `defs/`). Traversal, duplicate and
+  unknown entries are rejected. Streaming extraction is bounded to 4096
+  entries, 128 MiB per file and 512 MiB total. The database must pass SQLite
+  `quick_check`, supported user-version checks and required-column validation.
+  Historical schemas are version-aware: v1 predates battery/volts; v2/v3 have
+  those tables before `battery.info`; `trips.idle_l` is present from v3 and
+  `battery.info` from v4.
+- **Restore lifecycle/rollback:** restore runs on IO and is non-cancellable
+  after user confirmation. The UI keeps its modal open during the operation.
+  `EcuService` cancels and joins its service scope, flushes the tracker exactly
+  once and waits for `onDestroy` before the database is closed. Every public
+  `Db` instance operation and `Db.exclusive` share the same monitor; failed
+  replacement rollback remains inside that monitor. Each target is staged in
+  its own directory and atomically renamed into place, with a retained old
+  inode/copy for rollback. Failed restore restarts a previously running
+  service only after rollback completes.
+- **Firmware concurrency and ownership:** `FlashOperationGate` serializes the
+  two firmware-flashing entry points, so separate driver/port instances cannot
+  concurrently flash the same physical device through the two UI flows.
+  `openPortWithOwnership` also serializes use of a shared port object, closes
+  an unadopted raw connection when an already-open port rejects it, relies on
+  usb-serial 3.8.1's self-cleanup after adopted `openInt` failure, and closes
+  the port on later setup/reader-start failure. Existing device-level USB
+  reservations remain in place.
+- **Regression tests:** added invalid-range bounded restart, updater run-token
+  cancellation/handoff/stale-completion, backup archive allowlist/path/size and
+  historical schema fixtures, synchronized DB monitor coverage, flash gate
+  serialization, and raw USB connection ownership/partial setup failure tests.
+  All focused tests passed.
+- **Validation:** full suite completed **1411 tests: 1410 passed, 1 failed**.
+  The only failure remains `BigScreenTest.bigFirmwareIsCurrent`: committed
+  manifest expects `236b4fc5…16faf2`, current sketch sources hash to
+  `8e59ed07…fcaf82c`. No manifest-only edit or Arduino build was made.
+  `:app:lintDebug` succeeds with **0 errors, 377 warnings and 52 hints**;
+  `:app:assembleDebug` succeeds. APK is 36,325,869 bytes, SHA-256
+  `E1175DEA32EDD5955B0ED636FE785FA904FD95000865DF3CC6D2D131AA7AC958`.
+  It was not installed or launched. No ADB, USB, ECU, vehicle or Arduino
+  firmware operations were performed.

@@ -79,6 +79,8 @@ object Routing {
     val status = MutableStateFlow("")
 
     private val io = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val buildLock = Any()
+    private var buildGeneration = 0L
     private var lastBuildMs = 0L
     private var offCount = 0
     private var agent = "SubiDashLight"
@@ -91,23 +93,44 @@ object Routing {
     fun build(fromLat: Double, fromLon: Double, dest: Place) {
         lastBuildMs = System.currentTimeMillis()
         offCount = 0
-        status.value = "строю маршрут…"
+        val generation = beginBuild()
         io.launch {
-            runCatching { fetch(fromLat, fromLon, dest) }
-                .onSuccess { r ->
-                    route.value = r
-                    progress.value = null
-                    status.value = if (r == null) "маршрут не найден" else ""
-                }
-                .onFailure { status.value = "нет связи с сервером маршрутов" }
+            val result = runCatching { fetch(fromLat, fromLon, dest) }
+            result.fold(
+                onSuccess = { completeBuild(generation, it) },
+                onFailure = { completeBuildFailure(generation) },
+            )
         }
     }
 
-    fun clear() {
-        route.value = null
+    /** A generation makes an older, non-preemptible HTTP request harmless after a newer choice or clear. */
+    internal fun beginBuild(): Long = synchronized(buildLock) {
+        (++buildGeneration).also { status.value = "строю маршрут…" }
+    }
+
+    internal fun completeBuild(generation: Long, result: Route?): Boolean = synchronized(buildLock) {
+        if (generation != buildGeneration) return@synchronized false
+        route.value = result
         progress.value = null
-        status.value = ""
-        com.o2z.subidash.light.data.Repo.settings.navDest = ""
+        status.value = if (result == null) "маршрут не найден" else ""
+        true
+    }
+
+    private fun completeBuildFailure(generation: Long) = synchronized(buildLock) {
+        if (generation == buildGeneration) status.value = "нет связи с сервером маршрутов"
+    }
+
+    fun clear() = clear { com.o2z.subidash.light.data.Repo.settings.navDest = "" }
+
+    /** Kept injectable for JVM tests; production clears the saved destination through [clear]. */
+    internal fun clear(clearDestination: () -> Unit) {
+        synchronized(buildLock) {
+            ++buildGeneration
+            route.value = null
+            progress.value = null
+            status.value = ""
+        }
+        clearDestination()
     }
 
     private var followedMs = -1L

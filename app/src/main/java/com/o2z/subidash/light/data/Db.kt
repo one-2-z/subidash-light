@@ -49,6 +49,15 @@ data class BatteryEvent(val timeMs: Long, val type: String, val value: Double, v
 
 class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
 
+    companion object {
+        private val BACKUP_TABLES = listOf("refills", "trips", "battery", "volts", "buckets")
+
+        /** Whether any user-owned database history exists that the automatic backup should preserve. */
+        internal fun hasBackupData(hasRows: (String) -> Boolean) = BACKUP_TABLES.any(hasRows)
+
+        internal fun backupTables() = BACKUP_TABLES.toList()
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE trips(id INTEGER PRIMARY KEY AUTOINCREMENT, start INTEGER, end INTEGER,
@@ -183,6 +192,10 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
             )
             out
         }
+
+    fun hasBackupData(): Boolean = hasBackupData { table ->
+        readableDatabase.rawQuery("SELECT EXISTS(SELECT 1 FROM $table LIMIT 1)", null).use { it.moveToFirst() && it.getInt(0) != 0 }
+    }
 
     /** Merges 10 s buckets older than [compactBefore] into 10 min ones and drops data older than [dropBefore]. */
     fun compact(compactBefore: Long, dropBefore: Long) {

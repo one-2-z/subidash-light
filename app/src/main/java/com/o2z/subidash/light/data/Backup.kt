@@ -103,7 +103,7 @@ private const val OLD_PREFIX = "carpulse-"
         if (!s.autoBackup) return
         val now = System.currentTimeMillis()
         if (now - s.lastAutoBackupMs < 23 * 3600_000L) return
-        if (Repo.db.refills().isEmpty() && Repo.db.trips(1).isEmpty()) return // nothing worth keeping yet
+        if (!Repo.db.hasBackupData()) return // no trips, refills, battery, voltage or chart history yet
         val ok = runCatching {
             if (Build.VERSION.SDK_INT >= 29) writeToDownloads(ctx) else writeToLegacyDownloads(ctx)
         }.getOrDefault(false)

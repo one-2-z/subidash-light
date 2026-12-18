@@ -68,4 +68,30 @@ class RoutingTest {
         assertEquals(p, Place.parse(p.format()))
         assertNull(Place.parse("мусор"))
     }
+
+    @Test fun newerBuildWinsWhenOlderRequestFinishesLast() {
+        Routing.route.value = null
+        val older = Routing.beginBuild()
+        val newer = Routing.beginBuild()
+        val destination = Place("Новая точка", "", 42.9, 74.6)
+        val latest = com.o2z.subidash.light.service.Route(destination, doubleArrayOf(42.8, 42.9), doubleArrayOf(74.5, 74.6), emptyList(), 60.0)
+
+        assertTrue(Routing.completeBuild(newer, latest))
+        assertFalse(Routing.completeBuild(older, null))
+        assertSame(latest, Routing.route.value)
+    }
+
+    @Test fun clearingInvalidatesAnInFlightBuild() {
+        val destination = Place("Старая точка", "", 42.8, 74.5)
+        Routing.route.value = com.o2z.subidash.light.service.Route(destination, doubleArrayOf(42.8, 42.9), doubleArrayOf(74.5, 74.6), emptyList(), 60.0)
+        Routing.progress.value = com.o2z.subidash.light.service.RouteProgress(1, 100.0, 30.0, null, 100.0)
+        Routing.status.value = "старый статус"
+        val pending = Routing.beginBuild()
+        Routing.clear {}
+
+        assertFalse(Routing.completeBuild(pending, null))
+        assertNull(Routing.route.value)
+        assertNull(Routing.progress.value)
+        assertEquals("", Routing.status.value)
+    }
 }

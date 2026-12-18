@@ -1,6 +1,6 @@
 # SubiDash Light — DashSSM-inspired upgrade roadmap
 
-**Status:** prioritized P0–P2 implementation complete; typed SSM transport outcomes implemented and locally validated; debug build succeeds; one pre-existing firmware-manifest test failure remains
+**Status:** prioritized P0–P2 implementation complete; final nullable-caller audit and Learning transport-failure hardening complete; debug build succeeds; one pre-existing optional BigScreen firmware-manifest test failure remains
 **Working branch:** `subidash-light-upgrade`
 **Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
 **Created:** 2026-12-18
@@ -85,7 +85,10 @@ already has.
   exceptions. Its one extra K-line engine-ECU attempt is limited to
   `TIMEOUT`/`ECU_SILENT`/`UNKNOWN`; NRC, malformed identity, adapter refusal,
   passive/busy line, pending timeout and CAN misses are not resent. The SSM
-  `write()` API was deliberately not migrated or exercised.
+  `writeDetailed()` now uses the typed exchange contract for B8 and accepts
+  only an exact `F8` plus one echoed byte. Its nullable `write()` compatibility
+  projection remains; transport I/O failures still propagate. B8 is never
+  retried because the ECU may have applied a write even when its reply is lost.
 - Legacy nullable transports must keep their `lastNrc` side channel current
   (and clear it when a request has no NRC): a stale non-null value causes the
   default bridge to classify a null exchange as terminal ECU refusal rather
@@ -515,8 +518,8 @@ already has.
 1. **Static review:** inspect exact call paths and existing tests; no build/test
    execution required.
 2. **Focused JVM tests:** add deterministic tests for each changed behavior.
-   Execution remains gated by the existing project restriction; do not run
-   Gradle or tests until separately authorized.
+   Run Gradle/build/tests only with explicit user authorization; the current
+   upgrade task authorizes local Gradle builds and JVM tests.
 3. **Local compile/test milestone:** batch after a coherent phase, not after
    every small edit. Prefer local execution; avoid GitHub Actions unless a
    release or important integration checkpoint requires CI.
@@ -565,13 +568,17 @@ already has.
   build are recorded in the final validation section below. No GitHub Actions,
   adapter bench or vehicle tests were run.
 - **Remaining nullable callsite audit:** no in-scope SSM diagnostic read bypasses
-  `exchangeDetailed()`. The only remaining direct production `.exchange()` calls
-  are `SsmClient.write()` (SSM B8 write, intentionally not migrated/exercised),
-  `CanObd.request()` (standard OBD-II), and the optional `EcuService` VIN
-  fallback (OBD mode 09 PID 02). Concrete K-line, ELM and OpenPort transports
+  `exchangeDetailed()`. B8 now uses `SsmClient.writeDetailed()` and validates
+  the exact two-byte F8 acknowledgement without retrying. The only remaining
+  direct production `.exchange()` calls are `CanObd.request()` (standard OBD-II)
+  and the optional `EcuService` VIN fallback (OBD mode 09 PID 02). These are
+  read-only OBD paths whose current positive-service/PID checks and best-effort
+  VIN semantics are already correct; converting their nullable OBD interface
+  solely for parity would add API churn without a correctness gain. Concrete
+  K-line, ELM and OpenPort transports
   all route their legacy `exchange()` wrappers through typed outcomes; the
   interface default adapter remains for external/legacy implementations.
-  A future typed write API or shared OBD helper is separate scope.
+  A shared typed OBD helper remains separate scope.
 - All results are code/test evidence only. No ECU write, DTC clear, reset,
   actuator or flashing command was added or exercised.
 
@@ -639,6 +646,13 @@ do not describe static analysis as runtime validation.
   partial recovery merge/axis compatibility and session bus selection; see
   the final validation section for execution results. No device/ECU validation
   was performed.
+- **Transport I/O partial-result hardening:** a genuine adapter/USB `IOException`
+  after at least one Learning scalar has been received now stops all further ECU
+  requests, retains the values already read, and records a transport-failure
+  explanation in the result JSON and exported report. A failure before any
+  scalar value still fails the read, so an empty result cannot replace the last
+  useful snapshot. Regression tests cover failures during A/F and axis reads,
+  request-stop behavior, JSON round-trip and the no-data failure case.
 
 ## P3 scope decisions (2026-12-19)
 
@@ -681,13 +695,21 @@ do not describe static analysis as runtime validation.
   `YaDeviceTest`: **BUILD SUCCESSFUL**. XML tests cover Long-to-Int overflow
   rejection and display-name-only definition overrides. English coverage is
   complete according to `tools/i18n/scan.py` (4663/4663 keys).
-- Full `:app:testDebugUnitTest`: 1378 tests completed, **1377 passed, 1 failed**.
+- Final full `:app:testDebugUnitTest`: 1382 tests completed, **1381 passed, 1 failed**.
   The sole failure is `BigScreenTest.bigFirmwareIsCurrent`: the committed
   `hardware/usbscreen/bin/manifest-big.json` source hash is
   `236b4fc5…16faf2`, while the current committed `bigscreen.ino` +
   `big_boards.h` hash is `8e59ed07…fcaf82c`. No hardware firmware build was
   run and the manifest was not edited: changing that hash without rebuilding
   the firmware would falsely claim the shipped binaries match the source.
+- Final targeted transport/Learning regression run passed for
+  `SsmExchangeTest`, `LearnedValuesTest`, `LearningReportTest` and
+  `TcuResetTest`. New coverage checks exact B8 acknowledgement framing and
+  no-retry behavior, plus Learning partial-result preservation and stopping
+  further ECU requests after an I/O failure.
+- Final code commits: `0eefb98` (typed B8 acknowledgement validation) and
+  `44ae572` (Learning partial results on transport failure); both were pushed
+  to `origin/subidash-light-upgrade`.
 - **Scope note:** BigScreen is a standalone ESP32 USB display, not ECU firmware
   or a requirement for normal Android diagnostics. The user confirmed these
   displays are not used. Their existing support and integrity test remain in
@@ -696,10 +718,10 @@ do not describe static analysis as runtime validation.
   regenerates the seven display images and manifest) is therefore not part of
   this validation and was not authorized. Keep the manifest mismatch recorded
   as the sole known full-suite failure; do not change its source hash alone.
-- `:app:assembleDebug`: **BUILD SUCCESSFUL** after the typed transport and
-  initialization changes. Artifact:
-  `app/build/outputs/apk/debug/app-debug.apk` (36,303,376 bytes). It was not
-  installed or run on a device.
+- Final `:app:assembleDebug`: **BUILD SUCCESSFUL** after the final audit fixes.
+  Artifact: `app/build/outputs/apk/debug/app-debug.apk` (36,303,419 bytes;
+  SHA-256 `7438E3E80303D166AB91DB1EED9381E3AF8F19A050678588E8370A1EDFF2B666`).
+  It was not installed or run on a device.
 - Gradle reports existing deprecated features that will be incompatible with
   Gradle 10, and Java reports deprecated `TRIM_MEMORY_RUNNING_LOW` use in
   `EcuService.kt`. These are warnings, not build blockers; lint was not run.

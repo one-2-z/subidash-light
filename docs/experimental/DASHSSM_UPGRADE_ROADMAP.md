@@ -1,6 +1,6 @@
 # SubiDash Light — DashSSM-inspired upgrade roadmap
 
-**Status:** prioritized P0–P2 implementation complete; execution validation pending
+**Status:** prioritized P0–P2 implementation complete; debug build succeeds; one pre-existing firmware-manifest test failure remains
 **Working branch:** `subidash-light-upgrade`
 **Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
 **Created:** 2026-12-18
@@ -530,8 +530,9 @@ already has.
   multiple matching ECU groups by the last matching address; it exposes only
   a total parameter count, not duplicate/conflict or source-provenance
   diagnostics. This is comparative static evidence, not runtime verification.
-- No build or tests have been run for this follow-up yet. The earlier 151-test
-  milestone predates these edits and must not be attributed to this tree.
+- The 2026-12-19 Gradle validation is recorded in the final validation section
+  below; the earlier 151-test milestone predates these edits and must not be
+  attributed to this tree.
 
 This file is a living plan. Update phase status and evidence as work proceeds;
 do not describe static analysis as runtime validation.
@@ -548,8 +549,8 @@ do not describe static analysis as runtime validation.
   synchronous transport exchange remains non-preemptible; cancellation is
   observed when that exchange returns.
 - Regression tests cover cancellation after a read and cancellation during
-  FLKC decoding; tests have **not** been executed. No Gradle/build/device/ECU
-  validation was performed.
+  FLKC decoding; see the final validation section for the executed JVM suite
+  and debug build results. No device/ECU validation was performed.
 - Partial-read audit confirmed existing behavior: individual IAM/A/F misses
   and axis/FLKC failures are retained when other values succeed. Total silence
   still fails without replacing the prior cached snapshot; explicit CAN NRC
@@ -568,9 +569,9 @@ do not describe static analysis as runtime validation.
   polling; ELM has no passive K-line implementation, so Auto mode uses CAN
   only and explicit ELM K-line mode reports the limitation.
 - Regression tests were added for cancellation, NRC refusal/retry behavior,
-  partial recovery merge/axis compatibility and session bus selection. They
-  have **not** been executed. No Gradle/build/device/ECU validation was
-  performed.
+  partial recovery merge/axis compatibility and session bus selection; see
+  the final validation section for execution results. No device/ECU validation
+  was performed.
 
 ## P3 scope decisions (2026-12-19)
 
@@ -599,3 +600,30 @@ do not describe static analysis as runtime validation.
 - RaceChrono BLE remains a separate integration; gauge packs, virtual dyno and
   sprint timing remain outside Light's intentional scope. No generic feature
   is being ported solely for parity with DashSSM.
+
+## Gradle validation (2026-12-19)
+
+- Android SDK 37.1 was selected through process-local `ANDROID_HOME` /
+  `ANDROID_SDK_ROOT`; no `local.properties` was created. Gradle wrapper is
+  9.9.4. No device, ADB, adapter or ECU command was run.
+- `:app:compileDebugKotlin`: **BUILD SUCCESSFUL** after adding the missing
+  cancellation-aware `LearnedValues.read` overload path. The public Kotlin
+  overload retains the original three-argument JVM entry point via
+  `@JvmOverloads`.
+- Targeted `RomRaiderXmlTest`, `RomRaiderStorageTest`, `I18nCoverageTest` and
+  `YaDeviceTest`: **BUILD SUCCESSFUL**. XML tests cover Long-to-Int overflow
+  rejection and display-name-only definition overrides. English coverage is
+  complete according to `tools/i18n/scan.py` (4663/4663 keys).
+- Full `:app:testDebugUnitTest`: 1340 tests completed, **1339 passed, 1 failed**.
+  The sole failure is `BigScreenTest.bigFirmwareIsCurrent`: the committed
+  `hardware/usbscreen/bin/manifest-big.json` source hash is
+  `236b4fc5…16faf2`, while the current committed `bigscreen.ino` +
+  `big_boards.h` hash is `8e59ed07…fcaf82c`. No hardware firmware build was
+  run and the manifest was not edited: changing that hash without rebuilding
+  the firmware would falsely claim the shipped binaries match the source.
+- `:app:assembleDebug`: **BUILD SUCCESSFUL**. Artifact:
+  `app/build/outputs/apk/debug/app-debug.apk` (32,018,397 bytes). It was not
+  installed or run on a device.
+- Gradle reports existing deprecated features that will be incompatible with
+  Gradle 10, and Java reports deprecated `TRIM_MEMORY_RUNNING_LOW` use in
+  `EcuService.kt`. These are warnings, not build blockers; lint was not run.

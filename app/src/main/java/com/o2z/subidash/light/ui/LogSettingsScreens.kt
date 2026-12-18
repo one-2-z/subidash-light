@@ -609,15 +609,33 @@ private fun BackupSettings() {
     var msg by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var restoring by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val restoreScope = androidx.compose.runtime.rememberCoroutineScope()
+    val backupScope = androidx.compose.runtime.rememberCoroutineScope()
     val save = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null || saving) return@rememberLauncherForActivityResult
         failed = false
-        msg = runCatching {
-            ctx.contentResolver.openOutputStream(uri)!!.use { com.o2z.subidash.light.data.Backup.write(ctx, it) }
-            "Копия сохранена"
-        }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("backup: $it"); failed = true; "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        saving = true
+        msg = "Создаю резервную копию…"
+        backupScope.launch {
+            val result = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                    ctx.contentResolver.openOutputStream(uri)!!.use { com.o2z.subidash.light.data.Backup.write(ctx, it) }
+                }
+            }
+            saving = false
+            msg = result.fold(
+                onSuccess = { "Копия сохранена" },
+                onFailure = {
+                    com.o2z.subidash.light.ssm.SsmTrace.log("backup: $it")
+                    failed = true
+                    "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}"
+                },
+            )
+        }
     }
     val open = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -627,8 +645,8 @@ private fun BackupSettings() {
     SettingHint("Поездки, заправки, калибровка, раскладки экранов, свои дизайны и настройки в одном файле.")
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip("Сохранить копию…", false, { save.launch(com.o2z.subidash.light.data.Backup.suggestedName()) })
-        Chip("Восстановить из файла…", false, { open.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) })
+        Chip(if (saving) "Создаю копию…" else "Сохранить копию…", false, { if (!saving && !restoring) save.launch(com.o2z.subidash.light.data.Backup.suggestedName()) })
+        Chip("Восстановить из файла…", false, { if (!saving && !restoring) open.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) })
     }
     if (msg.isNotEmpty()) T(msg, 12.sp, if (failed) C.Orange else C.Green)
     SegSwitch(0, 1, "Автокопия раз в сутки", "В папку Download/SubiDash Light, хранятся последние 7", auto, status = "Последняя: ${com.o2z.subidash.light.data.Backup.lastAutoText()}") {
@@ -636,19 +654,33 @@ private fun BackupSettings() {
     }
     restoreUri?.let { uri ->
         CarAlertDialog(
-            onDismissRequest = { restoreUri = null },
+            onDismissRequest = { if (!restoring) restoreUri = null },
             title = { Text("Восстановить из копии?") },
-            text = { Text("Текущие поездки, заправки и настройки заменятся данными из файла. Приложение перезапустится.") },
+            text = { Text(if (restoring) "Восстанавливаю данные. Не закрывайте приложение до завершения." else "Текущие поездки, заправки и настройки заменятся данными из файла. Приложение перезапустится.") },
             confirmButton = {
                 androidx.compose.material3.TextButton({
-                    restoreUri = null
+                    if (restoring) return@TextButton
+                    val selected = uri
                     failed = false
-                    msg = runCatching {
-                        ctx.contentResolver.openInputStream(uri)!!.use { com.o2z.subidash.light.data.Backup.restore(ctx, it) } ?: ""
-                    }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("restore: $it"); failed = true; "Не удалось восстановить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
-                }) { Text("Восстановить") }
+                    restoring = true
+                    msg = "Восстанавливаю копию…"
+                    restoreScope.launch {
+                        val result = runCatching {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                ctx.contentResolver.openInputStream(selected)!!.use { com.o2z.subidash.light.data.Backup.restore(ctx, it) } ?: ""
+                            }
+                        }
+                        restoring = false
+                        restoreUri = null
+                        msg = result.getOrElse {
+                            com.o2z.subidash.light.ssm.SsmTrace.log("restore: $it")
+                            failed = true
+                            "Не удалось восстановить: ${com.o2z.subidash.light.data.Failure.text(it)}"
+                        }
+                    }
+                }, enabled = !restoring) { Text(if (restoring) "Восстанавливаю…" else "Восстановить") }
             },
-            dismissButton = { androidx.compose.material3.TextButton({ restoreUri = null }) { Text("Отмена") } },
+            dismissButton = { if (!restoring) androidx.compose.material3.TextButton({ restoreUri = null }) { Text("Отмена") } },
         )
     }
 }
@@ -1030,8 +1062,9 @@ private fun UpdateSettings() {
         Chip("Проверить обновления", false, { com.o2z.subidash.light.data.Updater.check(ctx) })
         release?.let {
             // a second press while it downloads only keeps showing the progress: one download per process
-            Chip(if (progress != null) "Скачиваю…" else "Скачать и установить", false, { com.o2z.subidash.light.data.Updater.downloadAndInstall(ctx) })
-            if (progress != null) Chip("Отменить", false, { com.o2z.subidash.light.data.Updater.cancel() })
+            Chip(when { st.cancelable -> "Скачиваю…"; progress != null && status.startsWith("Отменяю") -> "Отменяю…"; progress != null -> "Устанавливаю…"; else -> "Скачать и установить" },
+                false, { com.o2z.subidash.light.data.Updater.downloadAndInstall(ctx) })
+            if (st.cancelable) Chip("Отменить", false, { com.o2z.subidash.light.data.Updater.cancel() })
         }
     }
     progress?.let {

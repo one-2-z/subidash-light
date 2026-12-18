@@ -58,6 +58,10 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
         internal fun backupTables() = BACKUP_TABLES.toList()
     }
 
+    /** Holds the database monitor across a multi-step snapshot/restore; every public DB operation uses the same monitor. */
+    @Synchronized
+    internal fun <T> exclusive(block: () -> T): T = block()
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE trips(id INTEGER PRIMARY KEY AUTOINCREMENT, start INTEGER, end INTEGER,
@@ -96,12 +100,14 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
         if (oldVersion < 5) createIndices(db)
     }
 
+    @Synchronized
     fun addBatteryEvent(e: BatteryEvent) {
         val cv = ContentValues().apply { put("time", e.timeMs); put("type", e.type); put("value", e.value); put("extra", e.extra); put("info", e.info) }
         writableDatabase.insert("battery", null, cv)
     }
 
     /** Removes implausible crank records (a real start always pulls the battery well below 11.5 V). */
+    @Synchronized
     fun purgeBogusCranks() {
         writableDatabase.delete("battery", "type='crank' AND value>11.5", null)
         // 0 V and the like: a dead line read as volts (1.0-beta2), no battery reads that with the ECU awake
@@ -109,6 +115,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
         writableDatabase.delete("volts", "v<${com.o2z.subidash.light.service.BatteryMonitor.MIN_VALID_V}", null)
     }
 
+    @Synchronized
     fun batteryEvents(limit: Int = 100): List<BatteryEvent> =
         readableDatabase.rawQuery("SELECT time,type,value,extra,info FROM battery ORDER BY time DESC LIMIT $limit", null).use { c ->
             val out = ArrayList<BatteryEvent>()
@@ -116,12 +123,14 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
             out
         }
 
+    @Synchronized
     fun addVolt(timeMs: Long, v: Double, running: Boolean) {
         val cv = ContentValues().apply { put("time", timeMs); put("v", v); put("running", if (running) 1 else 0) }
         writableDatabase.insertWithOnConflict("volts", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     /** (time, avg volts) since [fromMs] grouped by [stepMs]. */
+    @Synchronized
     fun volts(fromMs: Long, stepMs: Long): List<Pair<Long, Double>> =
         readableDatabase.rawQuery(
             "SELECT (time/$stepMs)*$stepMs AS t, AVG(v) FROM volts WHERE time>=? GROUP BY t ORDER BY t",
@@ -132,6 +141,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
             out
         }
 
+    @Synchronized
     fun upsertTrip(t: Trip): Long {
         val cv = ContentValues().apply {
             put("start", t.startMs); put("end", t.endMs); put("km", t.distanceKm); put("fuel", t.fuelL)
@@ -146,6 +156,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
         }
     }
 
+    @Synchronized
     fun trips(limit: Int = 200): List<Trip> =
         // explicit columns, not SELECT *: the order of the positional reads below must survive a later ALTER TABLE
         readableDatabase.rawQuery(
@@ -167,11 +178,13 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
             out
         }
 
+    @Synchronized
     fun totals(): Pair<Double, Double> =
         readableDatabase.rawQuery("SELECT COALESCE(SUM(km),0), COALESCE(SUM(fuel),0) FROM trips", null).use { c ->
             c.moveToFirst(); c.getDouble(0) to c.getDouble(1)
         }
 
+    @Synchronized
     fun addRefill(r: Refill): Long {
         val cv = ContentValues().apply {
             put("time", r.timeMs); put("liters", r.liters); put("price", r.pricePerL)
@@ -180,10 +193,12 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
         return writableDatabase.insert("refills", null, cv)
     }
 
+    @Synchronized
     fun deleteRefill(id: Long) {
         writableDatabase.delete("refills", "id=?", arrayOf(id.toString()))
     }
 
+    @Synchronized
     fun refills(): List<Refill> =
         readableDatabase.rawQuery("SELECT * FROM refills ORDER BY time DESC", null).use { c ->
             val out = ArrayList<Refill>()
@@ -193,11 +208,13 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
             out
         }
 
+    @Synchronized
     fun hasBackupData(): Boolean = hasBackupData { table ->
         readableDatabase.rawQuery("SELECT EXISTS(SELECT 1 FROM $table LIMIT 1)", null).use { it.moveToFirst() && it.getInt(0) != 0 }
     }
 
     /** Merges 10 s buckets older than [compactBefore] into 10 min ones and drops data older than [dropBefore]. */
+    @Synchronized
     fun compact(compactBefore: Long, dropBefore: Long) {
         val db = writableDatabase
         db.beginTransaction()
@@ -220,6 +237,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
         }
     }
 
+    @Synchronized
     fun addBucket(b: Bucket) {
         val cv = ContentValues().apply { put("time", b.timeMs); put("fuel", b.fuelL); put("km", b.km) }
         writableDatabase.insertWithOnConflict("buckets", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
@@ -227,6 +245,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
 
     /** Buckets since [fromMs], aggregated into [stepMs] slots. */
     /** Sums per [stepMs], aligned to local time ([offMs] = time zone offset), so days start at local midnight. */
+    @Synchronized
     fun buckets(fromMs: Long, stepMs: Long, offMs: Long = 0): List<Bucket> =
         readableDatabase.rawQuery(
             "SELECT ((time+$offMs)/$stepMs)*$stepMs-$offMs AS t, SUM(fuel), SUM(km) FROM buckets WHERE time>=? GROUP BY t ORDER BY t",

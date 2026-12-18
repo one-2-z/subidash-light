@@ -138,6 +138,7 @@ internal fun sessionBuses(klineOnly: Boolean, bus: String, lineShared: Boolean, 
 class EcuService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val destroyed = CompletableDeferred<Unit>()
     private val codeWatch = CodeWatch()
     /** Tells a fault on a running engine from a key-off: then the log goes by itself (see LogUpload). */
     private val faultWatch = FaultWatch()
@@ -145,6 +146,7 @@ class EcuService : Service() {
     private val knock by lazy { KnockWatch(this) }
     private val guard = EngineGuard()
     private val tracker by lazy { TripTracker(this) { knock.reset(it); guard.newTrip(it) } }
+    @Volatile private var trackerShutdown = false
     private val battery by lazy { BatteryMonitor(this) }
     private var mafDropLogged = false
     private var tcuAddrs: IntArray? = null
@@ -228,6 +230,7 @@ class EcuService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         val createdAt = android.os.SystemClock.uptimeMillis()
         com.o2z.subidash.light.RunTrail.note("service: create")
         Repo.init(this)
@@ -334,12 +337,27 @@ class EcuService : Service() {
         // directly, not scope.launch {}: scope.cancel() below could cancel that coroutine before it ever ran, and
         // the trip's last save (save() runs every 30 s while driving) plus the open fuel bucket stayed unsaved.
         // shutdown() is a few SQLite writes on a @Synchronized method, quick enough for onDestroy.
-        runCatching { tracker.shutdown() }
+        shutdownTracker()
         logger?.close()
         scope.cancel()
         Motion.stop()
         stopGps()
+        if (activeInstance === this) activeInstance = null
         super.onDestroy()
+        destroyed.complete(Unit)
+    }
+
+    /** Stop every IO writer and persist the last trip/bucket before a backup replaces the database. */
+    private suspend fun quiesceForRestore() {
+        scope.coroutineContext[Job]?.cancelAndJoin()
+        shutdownTracker()
+    }
+
+    @Synchronized
+    private fun shutdownTracker() {
+        if (trackerShutdown) return
+        trackerShutdown = true
+        runCatching { tracker.shutdown() }
     }
 
     /** Lets another app have the adapter: polling stops and the session's finally closes the cable or socket. */
@@ -2934,6 +2952,24 @@ class EcuService : Service() {
     }
 
     companion object {
+        @Volatile private var activeInstance: EcuService? = null
+
+        /** A stopService() call alone is not a barrier: the service's IO coroutines must finish before the DB is swapped. */
+        internal suspend fun stopForRestore(ctx: Context): Boolean {
+            val service = activeInstance
+            service?.quiesceForRestore()
+            ctx.applicationContext.stopService(Intent(ctx, EcuService::class.java))
+            // onDestroy runs on the main thread; restore runs on IO, so it can wait without blocking that callback.
+            service?.destroyed?.await()
+            return service != null
+        }
+
+        internal fun restartAfterRestoreFailure(ctx: Context) {
+            val intent = Intent(ctx.applicationContext, EcuService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.applicationContext.startForegroundService(intent)
+            else ctx.applicationContext.startService(intent)
+        }
+
         /** The charts' step (see addHistory): every sample of the plain polling, every third of the fast poll. */
         private const val HISTORY_STEP_MS = 200L
 

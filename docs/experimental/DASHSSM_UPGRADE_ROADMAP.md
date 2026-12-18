@@ -544,14 +544,18 @@ already has.
 ## Experimental implementation status (2026-12-19)
 
 - **Completed:** P0 NRC `0x78` response handling and OpenPort ISO-TP validation;
-  P1 retired-transport/session recovery and error classification; PollPlan
+  typed SSM transport outcomes and typed initialization retry policy; P1
+  retired-transport/session recovery and error classification; PollPlan
   comparison (no rewrite); existing support-report privacy/metadata upgrade;
   cached DTC report save/share; cached Learning report save/share and partial
   result persistence; RomRaider duplicate/conflict/provenance diagnostics;
   Learning cancellation and session-owned cross-bus recovery.
-- **Completed commits:** `acb64c4` upgrade foundations; `4778f0d` Learning
-  cancellation; `4da9dfe` typed CAN refusal evidence; `ac9e7d6` session-owned
-  Learning K-line recovery. All are on `subidash-light-upgrade`.
+- **Recent completed commits:** `493e2a5` typed SSM transport outcomes;
+  `df0d583` OpenPort ISO-TP deadline tests; `46234c3` typed SSM init retry;
+  `896d97a` final validation/scope correction. Earlier milestones include
+  `acb64c4` upgrade foundations, `4778f0d` Learning cancellation,
+  `4da9dfe` typed CAN refusal evidence and `ac9e7d6` session-owned Learning
+  K-line recovery. All are on `subidash-light-upgrade`.
 - **Deferred:** adapter-probe parity. DashSSM's probe resets/configures the
   adapter and sends ECU reads; SubiDash already records equivalent connection
   evidence in its existing support report.
@@ -560,6 +564,14 @@ already has.
   current tree. Current compile, focused tests, full-suite result and debug
   build are recorded in the final validation section below. No GitHub Actions,
   adapter bench or vehicle tests were run.
+- **Remaining nullable callsite audit:** no in-scope SSM diagnostic read bypasses
+  `exchangeDetailed()`. The only remaining direct production `.exchange()` calls
+  are `SsmClient.write()` (SSM B8 write, intentionally not migrated/exercised),
+  `CanObd.request()` (standard OBD-II), and the optional `EcuService` VIN
+  fallback (OBD mode 09 PID 02). Concrete K-line, ELM and OpenPort transports
+  all route their legacy `exchange()` wrappers through typed outcomes; the
+  interface default adapter remains for external/legacy implementations.
+  A future typed write API or shared OBD helper is separate scope.
 - All results are code/test evidence only. No ECU write, DTC clear, reset,
   actuator or flashing command was added or exercised.
 

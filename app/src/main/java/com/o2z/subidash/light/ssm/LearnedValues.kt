@@ -36,6 +36,8 @@ object LearnedValues {
         val missed: Int = 0,
         /** Why there is no grid when the definitions have the axes but the ECU gave nothing usable, for the driver. */
         val axesError: String? = null,
+        /** An explicit CAN NRC 0x12 was observed; the session owner may offer a serialized K-line retry. Not persisted. */
+        val canRefused: Boolean = false,
     ) {
         fun toJson(): JSONObject = JSONObject().apply {
             put("rom", romId); put("cal", cal ?: ""); put("t", timeMs)
@@ -216,11 +218,15 @@ object LearnedValues {
      */
     private fun readAll(
         c: SsmClient, a: IntArray, steps: IntArray, expired: () -> Boolean = { false }, checkCancelled: () -> Unit = {},
+        onRead: () -> Unit = {},
     ): ByteArray? {
         checkCancelled()
         if (expired()) return null
-        c.read(a, checkCancelled = checkCancelled)?.let { checkCancelled(); return it }
+        val whole = c.read(a, checkCancelled = checkCancelled)
+        onRead()
+        whole?.let { checkCancelled(); return it }
         checkCancelled()
+        if (c.transport.lastNrc != null) return null
         var last = minOf(a.size, c.transport.maxReadAddrs.coerceAtLeast(1))
         steps@ for (step in steps) {
             if (step >= last) continue
@@ -230,12 +236,14 @@ object LearnedValues {
                 checkCancelled()
                 if (expired()) return null
                 val part = c.read(a.copyOfRange(i, minOf(i + step, a.size)), checkCancelled = checkCancelled)
+                onRead()
                 checkCancelled()
+                if (part == null && c.transport.lastNrc != null) return null
                 out.write(part ?: continue@steps)
             }
             return out.toByteArray()
         }
-        return readAsBlocks(c, a, expired, checkCancelled)
+        return readAsBlocks(c, a, expired, checkCancelled, onRead)
     }
 
     /**
@@ -244,7 +252,9 @@ object LearnedValues {
      * calibration; whether it answers A0 there is not known yet). Only a list that lies together, twice its length at
      * most (the FLKC table takes 4 of every 8 bytes). A block not coming ends it.
      */
-    private fun readAsBlocks(c: SsmClient, a: IntArray, expired: () -> Boolean, checkCancelled: () -> Unit): ByteArray? {
+    private fun readAsBlocks(
+        c: SsmClient, a: IntArray, expired: () -> Boolean, checkCancelled: () -> Unit, onRead: () -> Unit,
+    ): ByteArray? {
         checkCancelled()
         val lo = a.firstOrNull() ?: return null
         val hi = a.lastOrNull() ?: return null
@@ -257,6 +267,7 @@ object LearnedValues {
             if (expired()) return null
             val n = minOf(BLOCK, hi - at + 1)
             val b = c.readBlock(at, n, checkCancelled = checkCancelled)
+            onRead()
             checkCancelled()
             if (b == null) break
             blocks++
@@ -282,6 +293,10 @@ object LearnedValues {
         val expired = { clock() > end }
         var missed = 0
         var asked = 0
+        var canRefused = false
+        fun noteCanRefusal() {
+            if (client.transport.isCan && client.transport.lastNrc == 0x12) canRefused = true
+        }
         fun value(id: String): Double? {
             checkCancelled()
             val p = params[id] ?: return null
@@ -293,10 +308,15 @@ object LearnedValues {
             val t0 = clock()
             var how = "group"
             var raw = client.read(addrs, checkCancelled = checkCancelled)
+            noteCanRefusal()
             checkCancelled()
-            if (raw == null) { raw = client.read(addrs, checkCancelled = checkCancelled); checkCancelled() }
+            if (raw == null && client.transport.lastNrc == null) {
+                raw = client.read(addrs, checkCancelled = checkCancelled)
+                noteCanRefusal()
+                checkCancelled()
+            }
             // 0.61: over CAN a group of 4 extended addresses can fail while single ones answer: ask one by one, in order
-            if (raw == null && addrs.size > 1 && client.transport.maxReadAddrs > 1 && client.transport !is KLineTransport) {
+            if (raw == null && client.transport.lastNrc == null && addrs.size > 1 && client.transport.maxReadAddrs > 1 && client.transport !is KLineTransport) {
                 how = "single"
                 val out = java.io.ByteArrayOutputStream(addrs.size)
                 var ok = true
@@ -304,8 +324,13 @@ object LearnedValues {
                     checkCancelled()
                     if (expired()) { ok = false; break }
                     var b = client.read(intArrayOf(a), checkCancelled = checkCancelled)
+                    noteCanRefusal()
                     checkCancelled()
-                    if (b == null) { b = client.read(intArrayOf(a), checkCancelled = checkCancelled); checkCancelled() }
+                    if (b == null && client.transport.lastNrc == null) {
+                        b = client.read(intArrayOf(a), checkCancelled = checkCancelled)
+                        noteCanRefusal()
+                        checkCancelled()
+                    }
                     if (b == null || b.isEmpty()) { ok = false; break }
                     out.write(b, 0, 1)
                 }
@@ -331,13 +356,14 @@ object LearnedValues {
             .map { ids -> ids.map { value(it) } }
 
         // not one answer: the ECU isn't talking, there is no point in waiting through a table
-        if (asked > 0 && missed == asked) throw IllegalStateException("ЭБУ не ответил")
+        // A clean CAN NRC 0x12 is evidence for an owner-mediated K-line retry, not ECU silence.
+        if (asked > 0 && missed == asked && !canRefused) throw IllegalStateException("ЭБУ не ответил")
 
         // the axes' limits, and whether their bytes came at all: when they did but don't rise like an axis, the definition's length is a guess
         // an axis without its count: the rising run at its start, within what such an axis can be
         fun readAxis(a: Axis?, hi: Double): Pair<List<Double>?, Boolean> {
             if (a == null) return null to false
-            val raw = readAll(client, a.addresses, STEPS, expired, checkCancelled) ?: return null to false
+            val raw = readAll(client, a.addresses, STEPS, expired, checkCancelled, ::noteCanRefusal) ?: return null to false
             val v = a.values(raw)
             return (if (!a.auto) v else EcuFlashDefs.risingRun(v, 0.0, hi)?.let { v.take(it) }) to true
         }
@@ -369,7 +395,7 @@ object LearnedValues {
             // the bytes around IAM and the trims: a report then shows where they really lie (ROM 5242164007: its addresses give other memory)
             val words = listOf("E31", "E1", "E44", "E45", "E46", "E47", "E13", "E14", "E15", "E16").mapNotNull { params[it]?.addresses?.firstOrNull() }
             val lo = words.minOrNull(); val hi = words.maxOrNull()
-            if (lo != null && hi != null && hi - lo <= 0x100) readAll(client, IntArray(hi - lo + 1) { lo + it }, STEPS, expired, checkCancelled)?.let {
+            if (lo != null && hi != null && hi - lo <= 0x100) readAll(client, IntArray(hi - lo + 1) { lo + it }, STEPS, expired, checkCancelled, ::noteCanRefusal)?.let {
                 SsmTrace.log("learning: raw %06X…%06X: ${it.joinToString(" ") { byte -> "%02X".format(byte.toInt() and 0xFF) }}", keep = true)
             }
         }
@@ -405,14 +431,14 @@ object LearnedValues {
                 if (iam32 != null) {
                     // floats, each followed by its check copy: every 8 bytes
                     val addrs = IntArray(n * 4) { base + (it / 4) * 8 + it % 4 }
-                    val raw = readAll(client, addrs, STEPS, expired, checkCancelled) ?: throw IllegalStateException("нет ответа")
+                    val raw = readAll(client, addrs, STEPS, expired, checkCancelled, ::noteCanRefusal) ?: throw IllegalStateException("нет ответа")
                     List(n) { i ->
                         var u = 0
                         for (k in 0 until 4) u = (u shl 8) or (raw[i * 4 + k].toInt() and 0xFF)
                         java.lang.Float.intBitsToFloat(u).toDouble()
                     }
                 } else {
-                    val raw = readAll(client, IntArray(n) { base + it }, STEPS, expired, checkCancelled) ?: throw IllegalStateException("нет ответа")
+                    val raw = readAll(client, IntArray(n) { base + it }, STEPS, expired, checkCancelled, ::noteCanRefusal) ?: throw IllegalStateException("нет ответа")
                     val conv = params["E12"]?.expr
                     List(n) { i ->
                         val x = (raw[i].toInt() and 0xFF).toDouble()
@@ -445,7 +471,7 @@ object LearnedValues {
             romId = init.romId, cal = ax?.cal ?: fixed?.cal, timeMs = System.currentTimeMillis(), iam = iam,
             afStarts = starts(afLimits), afBanks = banks,
             rpmStarts = starts(rpmLimits), loadStarts = starts(loadLimits), flkc = flkc, flkcError = flkcError, missed = missed,
-            axesError = axesError,
+            axesError = axesError, canRefused = canRefused,
         )
     }
 }

@@ -401,13 +401,21 @@ already has.
   synchronous transport exchange is not forcibly interrupted; cancellation is
   observed immediately after it returns. A focused regression test was added
   but has not been executed.
-- **Cross-bus decision remains open:** the session owner can safely switch a
-  retired OpenPort 2.0 CAN transport to K-line in Automatic mode, but ordinary
-  Learning null/NRC results do not currently prove that the CAN stream is
-  desynchronized. Do not detour on generic failure. A clean refusal-based
-  retry needs typed response evidence and a session-owner request/acknowledge
-  path; the UI must not close or replace `EcuLink.client` itself. ELM CAN also
-  lacks the same `retired` signal. See the separate integration-test gate.
+- **Typed refusal evidence implemented:** OpenPort 2.0 and ELM CAN now expose
+  the last explicit terminal NRC; `SsmClient` does not repeat a clean refusal
+  as though it were a lost request or size-limit miss. Learning records an
+  ephemeral `canRefused` hint specifically for NRC `0x12`; it is not persisted
+  in the cached snapshot. Even when all attempted IAM/A/F scalar reads return
+  NRC `0x12`, Learning now returns a partial result carrying that hint instead
+  of misreporting ECU silence. Regression tests were added, not executed.
+- **Cross-bus orchestration remains open:** ordinary silence/timeouts still
+  must not trigger a detour. The session owner can safely switch a retired
+  OpenPort 2.0 CAN transport to K-line in Automatic mode, and a clean NRC
+  `0x12` is now distinguishable from silence. A refusal-based retry still
+  needs a session-owner request/acknowledge path; the UI must not close or
+  replace `EcuLink.client` itself. ELM CAN can now report the refusal, but its
+  adapter reconfiguration and restoration need explicit owner-managed cleanup
+  and integration coverage.
 
 ### P3 — Optional features, only after reliability work
 

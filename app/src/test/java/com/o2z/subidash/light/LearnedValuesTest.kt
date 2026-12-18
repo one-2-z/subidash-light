@@ -23,13 +23,15 @@ class LearnedValuesTest {
      */
     private class FakeEcu(val mem: Map<Int, Int>, val limit: Int = Int.MAX_VALUE, val silent: (Int) -> Boolean = { false },
                           override val maxReadAddrs: Int = 64, val tick: () -> Unit = {}, val blocks: Boolean = false,
-                          val can: Boolean = false) : SsmTransport {
+                          val can: Boolean = false, val refused: (Int) -> Boolean = { false }) : SsmTransport {
     override val name = "test"
     override val isCan = can
+        override var lastNrc: Int? = null
         var reads = 0
         var blockAsks = 0
         var blockReads = 0
         override fun exchange(dest: Int, body: ByteArray): ByteArray? {
+            lastNrc = null
             if (body[0] == 0xA0.toByte()) {
                 blockAsks++
                 if (!blocks || body.size != 6) return null
@@ -45,7 +47,9 @@ class LearnedValuesTest {
             if (n > limit) return null
             for (i in 0 until n) {
                 val o = 2 + i * 3
-                if (silent(((body[o].toInt() and 0xFF) shl 16) or ((body[o + 1].toInt() and 0xFF) shl 8) or (body[o + 2].toInt() and 0xFF))) return null
+                val address = ((body[o].toInt() and 0xFF) shl 16) or ((body[o + 1].toInt() and 0xFF) shl 8) or (body[o + 2].toInt() and 0xFF)
+                if (refused(address)) { lastNrc = 0x12; return null }
+                if (silent(address)) return null
             }
             return ByteArray(1 + n) { i ->
                 if (i == 0) 0xE8.toByte() else {
@@ -292,6 +296,34 @@ class LearnedValuesTest {
         }.exceptionOrNull()
         assertEquals(true, error is java.util.concurrent.CancellationException)
         assertEquals(4, ecu.reads)
+    }
+
+    @Test fun explicitCanRefusalIsNotRetriedAsARequestSizeMiss() {
+        val mem = table16().first
+        val ecu = FakeEcu(mem, can = true, refused = { it == 0x3000 })
+        assertNull(SsmClient(ecu).read(intArrayOf(0x3000)))
+        assertEquals(1, ecu.reads)
+        assertEquals(0x12, ecu.lastNrc)
+    }
+
+    @Test fun learningMarksAnExplicitCanNrc12ForOwnerMediatedRecovery() {
+        val (mem, params, axes) = table16()
+        val ecu = FakeEcu(mem, can = true, refused = { it in 0x3000..0x300C })
+        val result = LearnedValues.read(SsmClient(ecu), init, params, axes)
+        assertEquals(true, result.canRefused)
+        assertEquals(1.0, result.iam!!, 1e-9)
+        assertNull(result.rpmStarts)
+        assertNull(result.flkc)
+    }
+
+    @Test fun allLearningScalarsRefusedWithCanNrc12StillReturnRecoveryHint() {
+        val (mem, params, axes) = table16()
+        val iam = params.getValue("E1").addr
+        val ecu = FakeEcu(mem, can = true, refused = { it == iam })
+        val result = LearnedValues.read(SsmClient(ecu), init, params, axes)
+        assertEquals(true, result.canRefused)
+        assertNull(result.iam)
+        assertNotNull(result.flkc)
     }
 
     @Test fun flkcFailureKeepsIamAndAf() {

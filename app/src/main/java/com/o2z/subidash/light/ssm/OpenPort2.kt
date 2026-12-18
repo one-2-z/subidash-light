@@ -254,6 +254,8 @@ class Op2KLineTransport(private val op2: OpenPort2) : KLineTransport() {
 class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
     override val name = "OpenPort 2.0, CAN"
     override val isCan = true
+    @Volatile override var lastNrc: Int? = null
+        private set
     override val retired: Boolean get() = op2.isCanReceiveRetired
     private val rx = LinkedBlockingQueue<ByteArray>()
     private val isoTp = IsoTpChannel(
@@ -294,6 +296,7 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
     @Synchronized
     fun exchangeId(txId: Int, rxId: Int, body: ByteArray): ByteArray? {
         op2.requireCanReceiveStream()
+        lastNrc = null
         if (rxId !in 0x7E0..0x7EF && rxId !in extraRx) {
             runCatching {
                 op2.command("atf${OpenPort2.CAN} 1 4 4", byteArrayOf(0, 0, 0x07, 0xFF.toByte(), 0, 0, (rxId shr 8).toByte(), rxId.toByte()))
@@ -308,7 +311,10 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
             onNegative = { negative ->
                 when (negative) {
                     is SsmCanResponse.Negative.Pending -> SsmTrace.log("CAN: ECU response pending (NRC 78), waiting within transaction deadline")
-                    is SsmCanResponse.Negative.Refused -> SsmTrace.log("CAN: ECU refused SID %02X (NRC %02X)".format(negative.requestSid, negative.code))
+                    is SsmCanResponse.Negative.Refused -> {
+                        lastNrc = negative.code
+                        SsmTrace.log("CAN: ECU refused SID %02X (NRC %02X)".format(negative.requestSid, negative.code))
+                    }
                     is SsmCanResponse.Negative.Malformed -> SsmTrace.log("CAN: malformed negative response: ${negative.reason}")
                 }
             },

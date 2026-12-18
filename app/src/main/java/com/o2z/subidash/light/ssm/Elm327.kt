@@ -139,6 +139,8 @@ class ElmCanTransport(
     override val name = "ELM327, CAN"
     override val isCan = true
     override val maxReadAddrs = 1 // A8 00 + one 3-byte address fills the single frame
+    @Volatile override var lastNrc: Int? = null
+        private set
     private var dest = -1
     /**
      * A read of one address gets one frame back, and the ELM327 (v1.3 on) takes a digit after the bytes for how many
@@ -157,6 +159,7 @@ class ElmCanTransport(
     @Synchronized
     override fun exchange(dest: Int, body: ByteArray): ByteArray? {
         if (pendingTimedOut) throw ElmTimeout("ELM CAN: предыдущий ответ pending истёк; требуется переподключение")
+        lastNrc = null
         if (body.size > 7) return null
         if (dest != this.dest) {
             val tx = if (dest == SsmClient.TCU) "7E1" else "7E0"
@@ -217,6 +220,7 @@ class ElmCanTransport(
                                 is SsmCanResponse.Negative.Pending -> SsmTrace.log("ELM CAN: response still pending (NRC 78)")
                                 is SsmCanResponse.Negative.Refused -> {
                                     terminalRefusal = true
+                                    lastNrc = next.code
                                     SsmTrace.log("ELM CAN: ECU refused SID %02X (NRC %02X)".format(next.requestSid, next.code))
                                 }
                                 is SsmCanResponse.Negative.Malformed -> {
@@ -240,6 +244,7 @@ class ElmCanTransport(
                 throw ElmTimeout("ELM CAN: ЭБУ не завершил ответ за ${pendingResponseTimeoutMs} мс; требуется переподключение")
             }
             is SsmCanResponse.Negative.Refused -> {
+                lastNrc = negative.code
                 SsmTrace.log("ELM CAN: ECU refused SID %02X (NRC %02X)".format(negative.requestSid, negative.code))
                 return null
             }

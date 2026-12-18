@@ -25,6 +25,8 @@ interface SsmTransport {
     val name: String
     /** CAN units answer the init with 0xAA/0xEA instead of 0xBF/0xFF. */
     val isCan: Boolean
+    /** NRC of the most recent explicit CAN ECU refusal; null for silence, malformed data or a positive reply. */
+    val lastNrc: Int? get() = null
     /** True when this physical transport cannot safely accept another request until it is reopened. */
     val retired: Boolean get() = false
     /**
@@ -730,6 +732,8 @@ class SsmClient(val transport: SsmTransport) {
         val step = step(dest)
         readSplit(addresses, dest, step, checkCancelled)?.let { if (dest == ECU && minOf(addresses.size, step) > MIN_SPLIT) longMisses = 0; return it }
         checkCancelled()
+        // A terminal ECU refusal is not a lost frame or a request-size miss: do not resend it in smaller chunks.
+        if (transport.lastNrc != null) return null
         val size = minOf(addresses.size, step)
         if (dest != ECU || transport.passive || size <= MIN_SPLIT || transport.maxReadAddrs <= MIN_SPLIT) return null
         // a mute ECU lets every request pass, short or long: nothing to learn from it (a Legacy BP went 25 → 12 → 8
@@ -800,6 +804,7 @@ class SsmClient(val transport: SsmTransport) {
             if (dest == ECU && addresses.size > provenChunk) provenChunk = addresses.size
             return it
         }
+        if (transport.lastNrc != null) return null
         if (dest != ECU || addresses.size > provenChunk || transport.passive || transport.maxReadAddrs <= MIN_SPLIT) return null
         return readOnce(addresses, dest, checkCancelled)
     }

@@ -621,6 +621,14 @@ do not describe static analysis as runtime validation.
   `big_boards.h` hash is `8e59ed07…fcaf82c`. No hardware firmware build was
   run and the manifest was not edited: changing that hash without rebuilding
   the firmware would falsely claim the shipped binaries match the source.
+- **Scope note:** BigScreen is a standalone ESP32 USB display, not ECU firmware
+  or a requirement for normal Android diagnostics. The user confirmed these
+  displays are not used. Their existing support and integrity test remain in
+  the repository; this upgrade does not remove a product capability merely
+  because it is outside the current user's setup. An Arduino rebuild (which
+  regenerates the seven display images and manifest) is therefore not part of
+  this validation and was not authorized. Keep the manifest mismatch recorded
+  as the sole known full-suite failure; do not change its source hash alone.
 - `:app:assembleDebug`: **BUILD SUCCESSFUL**. Artifact:
   `app/build/outputs/apk/debug/app-debug.apk` (32,869,705 bytes). It was not
   installed or run on a device.

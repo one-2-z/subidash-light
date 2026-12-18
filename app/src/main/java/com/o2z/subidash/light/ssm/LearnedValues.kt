@@ -189,13 +189,19 @@ object LearnedValues {
         RomRaider.available(ctx, init, false).any { it.id == "E31" || it.id == "E1" }
 
     /** Reads everything over [client] (blocking, a few seconds over an ELM327); throws with a message for the driver. */
-    fun read(ctx: Context, client: SsmClient, init: EcuInit): Result {
+    @JvmOverloads
+    fun read(ctx: Context, client: SsmClient, init: EcuInit, checkCancelled: () -> Unit = {}): Result {
+        checkCancelled()
         val avail = RomRaider.available(ctx, init, false)
         val params = avail.filter { it.kind == RrParam.Kind.EXT }.associateBy { it.id }.toMutableMap()
         // 0.61: the same IAM source as the gauge: the standard P90 (x/16, one byte) first, E31/E1 as the fallback and for the table
         avail.firstOrNull { it.id == "P90" && it.addr >= 0 && it.expr != null }?.let { params["P90"] = it }
         val own = com.o2z.subidash.light.data.EcuDefs.romAxes(ctx)[init.romId.uppercase()]
-        return read(client, init, learningAt(init.romId, params), own?.let { ownAxes(it, if ("E31" in params) 32 else 16) } ?: axesFor(ctx, init.romId))
+        return read(
+            client, init, learningAt(init.romId, params),
+            own?.let { ownAxes(it, if ("E31" in params) 32 else 16) } ?: axesFor(ctx, init.romId),
+            checkCancelled = checkCancelled,
+        )
     }
 
     /**

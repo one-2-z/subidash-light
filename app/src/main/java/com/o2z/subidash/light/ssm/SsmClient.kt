@@ -1013,11 +1013,23 @@ class SsmClient(val transport: SsmTransport) {
     /** The stream still runs: no other request has stopped it. */
     val streaming: Boolean get() = (transport as? KLineTransport)?.streaming == true
 
-    /** SSM2 single write (B8): the byte the unit says it took (the F8 answer), null with no or a malformed answer. */
-    fun write(address: Int, value: Int, dest: Int = ECU): Int? {
-        val data = transport.exchange(dest, writeBody(address, value)) ?: return null
-        if (data.size < 2 || data[0] != 0xF8.toByte()) return null
-        return data[1].toInt() and 0xFF
+    /** SSM2 single write (B8), with the ECU/adapter outcome preserved. A write is never retried. */
+    fun writeDetailed(address: Int, value: Int, dest: Int = ECU): SsmExchangeResult {
+        val result = transport.exchangeDetailed(dest, writeBody(address, value))
+        if (result !is SsmExchangeResult.Reply) return result
+        val data = result.bytes
+        // F8 acknowledges exactly one byte. Trailing bytes must not turn a malformed acknowledgement into success.
+        if (data.size != 2 || data[0] != 0xF8.toByte()) {
+            return SsmExchangeResult.Malformed("B8 response must be F8 plus exactly one echoed byte")
+        }
+        return SsmExchangeResult.Reply(byteArrayOf(data[1]))
+    }
+
+    /** Nullable compatibility projection: transport I/O failures still propagate as the original IOException. */
+    fun write(address: Int, value: Int, dest: Int = ECU): Int? = when (val result = writeDetailed(address, value, dest)) {
+        is SsmExchangeResult.Reply -> result.bytes.single().toInt() and 0xFF
+        is SsmExchangeResult.TransportFailure -> throw result.error
+        else -> null
     }
 
     fun close() = transport.close()

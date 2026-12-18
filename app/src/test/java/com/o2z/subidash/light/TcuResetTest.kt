@@ -79,6 +79,10 @@ class TcuResetTest {
         // another byte taken, a malformed answer, no answer
         t.echo = { bytes(0xF8, 0x40) }
         assertFalse(TcuReset.accepted(TcuReset.clear(SsmClient(t))))
+        t.echo = { bytes(0xF8, 0x20, 0x00) }
+        val beforeMalformed = t.sent.size
+        assertNull(TcuReset.clear(SsmClient(t))) // an extra byte is not a valid write acknowledgement
+        assertEquals(beforeMalformed + 1, t.sent.size) // B8 is never retried
         t.echo = { bytes(0xE8, 0x20) }
         assertNull(TcuReset.clear(SsmClient(t)))
         t.echo = null

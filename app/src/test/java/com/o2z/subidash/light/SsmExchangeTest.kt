@@ -202,6 +202,32 @@ class SsmExchangeTest {
         assertEquals(1, transport.calls)
     }
 
+    @Test fun b8WriteRequiresAnExactF8EchoAndIsNeverRetried() {
+        val accepted = Scripted(ArrayDeque(listOf(SsmExchangeResult.Reply(byteArrayOf(0xF8.toByte(), 0x20)))))
+        val acceptedResult = SsmClient(accepted).writeDetailed(0x60, 0x20)
+        assertTrue(acceptedResult is SsmExchangeResult.Reply)
+        assertArrayEquals(byteArrayOf(0x20), (acceptedResult as SsmExchangeResult.Reply).bytes)
+        assertEquals(1, accepted.calls)
+
+        for (payload in listOf(byteArrayOf(0xF8.toByte()), byteArrayOf(0xF8.toByte(), 0x20, 0x00))) {
+            val malformed = Scripted(ArrayDeque(listOf(SsmExchangeResult.Reply(payload))))
+            assertTrue(SsmClient(malformed).writeDetailed(0x60, 0x20) is SsmExchangeResult.Malformed)
+            assertEquals(1, malformed.calls)
+        }
+
+        val refusal = SsmExchangeResult.EcuRefused(0xB8, 0x12)
+        val refused = Scripted(ArrayDeque(listOf(refusal)))
+        assertSame(refusal, SsmClient(refused).writeDetailed(0x60, 0x20))
+        assertEquals(1, refused.calls)
+
+        val error = IOException("B8 USB write failed")
+        val failed = Scripted(ArrayDeque(listOf(SsmExchangeResult.TransportFailure(error))))
+        assertSame(error, (SsmClient(failed).writeDetailed(0x60, 0x20) as SsmExchangeResult.TransportFailure).error)
+        val compatibility = Scripted(ArrayDeque(listOf(SsmExchangeResult.TransportFailure(error))))
+        assertSame(error, runCatching { SsmClient(compatibility).write(0x60, 0x20) }.exceptionOrNull())
+        assertEquals(1, compatibility.calls)
+    }
+
     @Test fun explicitEcuRefusalIsReturnedAndNeverRetriedOrSplit() {
         val refused = SsmExchangeResult.EcuRefused(0xA8, 0x12)
         val transport = Scripted(ArrayDeque(listOf(refused)))

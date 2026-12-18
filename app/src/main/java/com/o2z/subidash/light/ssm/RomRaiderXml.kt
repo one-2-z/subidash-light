@@ -201,7 +201,8 @@ object RomRaiderXml {
     /** "0x00000E", "0xFF4DC0" or a decimal number, as RomRaider writes addresses. */
     fun number(s: String): Int? {
         val t = s.trim()
-        return if (t.startsWith("0x") || t.startsWith("0X")) t.substring(2).toLongOrNull(16)?.toInt() else t.toLongOrNull()?.toInt()
+        val value = if (t.startsWith("0x") || t.startsWith("0X")) t.substring(2).toLongOrNull(16) else t.toLongOrNull()
+        return value?.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
     }
 
     private fun address(xp: XmlPullParser, id: String): Addr {
@@ -347,7 +348,7 @@ object RomRaiderXml {
             for (p in d.params) {
                 val q = named(p, baseById[p.id], file)
                 val old = all[p.id]
-                if (old != null && same(old, q)) { same++; continue }
+                if (old != null && sameDefinition(old, q)) { same++; continue }
                 if (old != null) { replaced++; overrides[p.id] = stdSource[p.id] ?: "база" } else added++
                 all[p.id] = q
                 stdSource[p.id] = file
@@ -362,7 +363,7 @@ object RomRaiderXml {
                     val m = romMap(rom)
                     val p = q.copy(addr = a.addr, len = a.len, bit = a.bit)
                     val old = m[p.id]
-                    if (old != null && same(old, p)) continue
+                    if (old != null && sameDefinition(old, p)) continue
                     if (old != null) { had = true; overrides["${p.id} · $rom"] = extSource[rom]?.get(p.id) ?: "база" }
                     m[p.id] = p
                     extSource.getOrPut(rom) { HashMap() }[p.id] = file
@@ -396,6 +397,10 @@ object RomRaiderXml {
             a.storage == b.storage && a.units.equals(b.units, ignoreCase = true) && a.format == b.format &&
             a.capByte == b.capByte && a.capBit == b.capBit && a.deps.toSet() == b.deps.toSet() && sameExpr(a.expr, b.expr) &&
             a.conversions.keys == b.conversions.keys && a.conversions.all { (units, expr) -> b.conversions[units]?.let { sameExpr(expr, it) } == true }
+
+    /** A merge is a no-op only when both the read semantics and the effective display label are unchanged. */
+    private fun sameDefinition(a: RrParam, b: RrParam): Boolean =
+        same(a, b) && a.name == b.name && a.nameEn.equals(b.nameEn, ignoreCase = true)
 
     private fun sameExpr(a: RrExpr?, b: RrExpr?): Boolean {
         if (a == null || b == null) return a == null && b == null

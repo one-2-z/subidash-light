@@ -121,9 +121,15 @@ class RomRaiderXmlTest {
     )
 
     @Test fun mergesOverBase() {
-        val base = listOf(std("P7", 0x0D, "x", "Давление во впуске", "Manifold Absolute Pressure"), std("P8", 0x0E, "x/4"))
+        val base = listOf(
+            std("P7", 0x0D, "x", "Давление во впуске", "Manifold Absolute Pressure"),
+            std("P8", 0x0E, "x/4", "Обороты двигателя", "Engine Speed").copy(
+                conversions = mapOf("kpa" to RrExpr.parse("x/4")!!),
+            ),
+        )
         val e51 = base[0].copy(id = "E51", kind = RrParam.Kind.EXT, nameEn = "Manifold Absolute Pressure (4-byte)", name = "Давление, 4 байта",
-            addr = 0xFF4DC0, len = 4, storage = "float", units = "kPa absolute")
+            addr = 0xFF4DC0, len = 4, storage = "float", units = "kPa absolute", format = "0.0",
+            conversions = mapOf("kpa absolute" to RrExpr.parse("x")!!))
         val baseByRom = mapOf("ROMA" to listOf(e51), "ROMB" to listOf(e51.copy(addr = 0xFF4EB0)))
         val file = """
             <parameter id="P7" name="Manifold Absolute Pressure"><address>0x00000D</address>
@@ -190,6 +196,28 @@ class RomRaiderXmlTest {
         assertTrue(RomRaiderXml.same(original, original.copy()))
         assertTrue(!RomRaiderXml.same(original, changedUnits))
         assertTrue(!RomRaiderXml.same(original, changedFormat))
+    }
+
+    @Test fun mergeAppliesDisplayNameOnlyOverridesWithoutChangingReadSemantics() {
+        val base = std("P7", 0x0D, "x", "Базовое имя", "Base label").copy(
+            conversions = mapOf("kpa" to RrExpr.parse("x")!!),
+        )
+        val xml = RomRaiderXml.parse("""
+            <parameter id="P7" name="Custom label"><address>0x0D</address>
+              <conversions><conversion units="kPa" expr="x" format="0"/></conversions>
+            </parameter>
+        """.trimIndent())
+        assertTrue(RomRaiderXml.same(base, xml.params.single()))
+        val merged = RomRaiderXml.merge(listOf(base), emptyMap(), listOf("labels.xml" to xml))
+        assertEquals("Custom label", merged.all.single().name)
+        assertEquals(1, merged.stats.single().replaced)
+        assertEquals(setOf("P7"), merged.stats.single().std)
+    }
+
+    @Test fun numericAddressesDoNotWrapWhenTheyExceedIntRange() {
+        assertEquals(0xFF4DC0, RomRaiderXml.number("0xFF4DC0"))
+        assertNull(RomRaiderXml.number("0x100000000"))
+        assertNull(RomRaiderXml.number("4294967296"))
     }
 
     @Test fun laterFilesOverrideEarlierFilesAndReportThePreviousSource() {

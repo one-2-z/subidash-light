@@ -811,18 +811,29 @@ class KklTransport(val port: UsbSerialPort, val openPort13: Boolean = false) : K
 class SsmClient(val transport: SsmTransport) {
 
     fun init(dest: Int = ECU): EcuInit? {
-        val (cmd, ok) = if (transport.isCan) 0xAA to 0xEA else 0xBF to 0xFF
-        // the engine unit gets one more try on K-line: just woken up, it may let the first request pass unanswered
-        // (not the transmission: its retries every minute would freeze the gauges twice as long)
-        val data = transport.exchange(dest, byteArrayOf(cmd.toByte()))
-            ?: (if (transport.isCan || dest != ECU) null else transport.exchange(dest, byteArrayOf(cmd.toByte())))
-            ?: return null
-        if (data.size < 9 || data[0] != ok.toByte()) return null
+        val data = initDetailed(dest).bytesOrThrow() ?: return null
         return EcuInit(
             ssmId = data.copyOfRange(1, 4).toHex(),
             romId = data.copyOfRange(4, 9).toHex(),
             capabilities = data.copyOfRange(9, data.size),
         )
+    }
+
+    /** Init exchange with the retryable transport outcome preserved for diagnostics and safe retry policy. */
+    fun initDetailed(dest: Int = ECU): SsmExchangeResult {
+        val (cmd, ok) = if (transport.isCan) 0xAA to 0xEA else 0xBF to 0xFF
+        // The engine ECU gets one extra K-line attempt after a safe miss: just woken up, it may let the first request
+        // pass unanswered. Do not resend a refusal, malformed reply, passive/busy line, pending timeout or I/O error.
+        var result = transport.exchangeDetailed(dest, byteArrayOf(cmd.toByte()))
+        if (result !is SsmExchangeResult.Reply && !transport.isCan && dest == ECU && result.allowsReadRetry()) {
+            result = transport.exchangeDetailed(dest, byteArrayOf(cmd.toByte()))
+        }
+        if (result !is SsmExchangeResult.Reply) return result
+        val data = result.bytes
+        if (data.size < 9 || data[0] != ok.toByte()) {
+            return SsmExchangeResult.Malformed("SSM init response must be $ok plus at least 8 identity bytes")
+        }
+        return result
     }
 
     /** The engine unit's own limit of addresses per request, learnt this connection; 0 while it takes the cable's. */

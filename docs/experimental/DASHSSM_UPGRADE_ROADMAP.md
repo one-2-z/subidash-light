@@ -80,6 +80,12 @@ already has.
   failure do not trigger retry or split. Split reads remain atomic: if any
   later chunk fails, no partial bytes are returned. Learning's CAN NRC `0x12`
   evidence is per exchange, not a mutable `lastNrc` read after the operation.
+- `SsmClient.initDetailed()` now uses the same typed contract. The legacy
+  `init()` remains an `EcuInit?` projection and still propagates transport I/O
+  exceptions. Its one extra K-line engine-ECU attempt is limited to
+  `TIMEOUT`/`ECU_SILENT`/`UNKNOWN`; NRC, malformed identity, adapter refusal,
+  passive/busy line, pending timeout and CAN misses are not resent. The SSM
+  `write()` API was deliberately not migrated or exercised.
 - Native K-line and ELM K-line both wait for a final response after NRC `0x78`
   without resending the request, using one absolute pending deadline. Native
   K-line reports `PENDING_TIMEOUT`; ELM K-line and ELM CAN retire the ELM link
@@ -122,11 +128,15 @@ already has.
   USB batch, pending timeout, delayed-frame quarantine, K-line pending/stream-stop
   cancellation, ELM CAN/K-line prompt timeout and pending cancellation, OpenPort
   ISO-TP outcomes and retirement, plus existing Learning/silent-ECU/read-split/
-  read-block behavior. `OpenPort2RecordTest` also verifies deadline-bounded USB
-  write timeout and rejection of an adapter ACK delivered after the deadline.
+  read-block behavior. Init tests cover safe K-line retry and terminal/no-retry
+  cases for ECU NRC, malformed, adapter, passive, pending and CAN.
+  Legacy K-line null-to-`UNKNOWN` init retry and `lastNrc` terminal projection
+  are also exercised end-to-end.
+  `OpenPort2RecordTest` also verifies deadline-bounded USB write timeout and
+  rejection of an adapter ACK delivered after the deadline.
 - **Local validation passed:** production and unit-test Kotlin compilation;
   focused transport/Learning/read-path/session tests; `:app:assembleDebug`.
-  The full `:app:testDebugUnitTest` run completed 1370 tests: 1369 passed and
+  The full `:app:testDebugUnitTest` run completed 1378 tests: 1377 passed and
   the sole failure remains `BigScreenTest.bigFirmwareIsCurrent`, the unchanged
   ESP32 firmware source-manifest hash mismatch documented above. The debug APK
   was rebuilt at 36,303,376 bytes. `git diff --check` passed. No device, ECU,
@@ -136,6 +146,9 @@ already has.
   remaining concrete high/medium issue in those reviewed paths. The subsequent
   stream-stop interruption hardening is covered by its JVM regression test but
   was not part of that review. None of this substitutes for hardware validation.
+- Worker-25 independently reviewed `initDetailed()` and confirmed its retry
+  gates, FF/EA validation and nullable/IOException compatibility; no blocker
+  was reported.
 
 ### P0 — OpenPort ISO-TP validation
 

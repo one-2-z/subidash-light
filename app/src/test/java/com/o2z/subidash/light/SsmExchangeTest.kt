@@ -76,9 +76,9 @@ class SsmExchangeTest {
     private class Scripted(
         private val outcomes: ArrayDeque<SsmExchangeResult>,
         override val maxReadAddrs: Int = 64,
+        override val isCan: Boolean = true,
     ) : SsmTransport {
         override val name = "scripted"
-        override val isCan = true
         var calls = 0
 
         override fun exchange(dest: Int, body: ByteArray): ByteArray? =
@@ -103,7 +103,104 @@ class SsmExchangeTest {
         override fun close() {}
     }
 
+    private class LegacySequence(
+        private val responses: ArrayDeque<ByteArray?>,
+        override val isCan: Boolean = false,
+        override val lastNrc: Int? = null,
+    ) : SsmTransport {
+        override val name = "legacy sequence"
+        var calls = 0
+        override fun exchange(dest: Int, body: ByteArray): ByteArray? {
+            calls++
+            return responses.removeFirst()
+        }
+        override fun close() {}
+    }
+
     private val eight = IntArray(8) { it + 1 }
+
+    private val validInit = SsmExchangeResult.Reply(
+        byteArrayOf(0xFF.toByte(), 0xA0.toByte(), 0xB0.toByte(), 0xC0.toByte(), 1, 2, 3, 4, 5),
+    )
+
+    @Test fun kLineInitRetriesTimeoutAndOtherSafeMissesOnce() {
+        for (reason in listOf(
+            SsmExchangeResult.NoResponseReason.TIMEOUT,
+            SsmExchangeResult.NoResponseReason.ECU_SILENT,
+            SsmExchangeResult.NoResponseReason.UNKNOWN,
+        )) {
+            val miss = SsmExchangeResult.NoResponse(reason)
+            val transport = Scripted(ArrayDeque(listOf(miss, validInit)), isCan = false)
+            assertTrue("$reason", SsmClient(transport).init() != null)
+            assertEquals("$reason", 2, transport.calls)
+        }
+    }
+
+    @Test fun legacyKLineNullWithoutNrcMapsToUnknownAndRetriesInitOnce() {
+        val transport = LegacySequence(ArrayDeque(listOf(null, validInit.bytes)))
+        assertTrue(SsmClient(transport).init() != null)
+        assertEquals(2, transport.calls)
+    }
+
+    @Test fun legacyKLineNullWithNrcRemainsTerminalDuringInit() {
+        val transport = LegacySequence(ArrayDeque(listOf(null, validInit.bytes)), lastNrc = 0x12)
+        assertEquals(null, SsmClient(transport).init())
+        assertEquals(1, transport.calls)
+    }
+
+    @Test fun kLineInitDoesNotRetryTerminalOrUnsafeOutcomes() {
+        val refused = SsmExchangeResult.EcuRefused(0xBF, 0x12)
+        val outcomes = listOf(
+            refused,
+            SsmExchangeResult.AdapterRefused(9, "adapter refused"),
+            SsmExchangeResult.Malformed("bad init frame"),
+            SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PASSIVE),
+            SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.STREAM_BUSY),
+            SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK),
+            SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PENDING_TIMEOUT),
+        )
+        for (expected in outcomes) {
+            val transport = Scripted(ArrayDeque(listOf(expected)), isCan = false)
+            assertEquals(expected, SsmClient(transport).initDetailed())
+            assertEquals(1, transport.calls)
+        }
+    }
+
+    @Test fun initRejectsMalformedPositiveIdentityWithoutRetry() {
+        for (malformed in listOf(
+            SsmExchangeResult.Reply(byteArrayOf(0xFF.toByte(), 1, 2)),
+            SsmExchangeResult.Reply(byteArrayOf(0xE8.toByte(), 1, 2, 3, 4, 5, 6, 7, 8)),
+        )) {
+            val transport = Scripted(ArrayDeque(listOf(malformed, validInit)), isCan = false)
+            val result = SsmClient(transport).initDetailed()
+            assertTrue(result is SsmExchangeResult.Malformed)
+            assertEquals(1, transport.calls)
+        }
+    }
+
+    @Test fun canInitDoesNotUseKLineSilentEcuRetry() {
+        val miss = SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT)
+        val transport = Scripted(ArrayDeque(listOf(miss, validInit)), isCan = true)
+        assertEquals(miss, SsmClient(transport).initDetailed())
+        assertEquals(1, transport.calls)
+    }
+
+    @Test fun canInitAcceptsTheEaIdentityPrefix() {
+        val validCan = SsmExchangeResult.Reply(
+            byteArrayOf(0xEA.toByte(), 0xA0.toByte(), 0xB0.toByte(), 0xC0.toByte(), 1, 2, 3, 4, 5),
+        )
+        val transport = Scripted(ArrayDeque(listOf(validCan)), isCan = true)
+        assertTrue(SsmClient(transport).init() != null)
+        assertEquals(1, transport.calls)
+    }
+
+    @Test fun initCompatibilityProjectionStillThrowsTheOriginalTransportIOException() {
+        val error = IOException("init USB write failed")
+        val transport = Scripted(ArrayDeque(listOf(SsmExchangeResult.TransportFailure(error))), isCan = false)
+        val thrown = runCatching { SsmClient(transport).init() }.exceptionOrNull()
+        assertSame(error, thrown)
+        assertEquals(1, transport.calls)
+    }
 
     @Test fun explicitEcuRefusalIsReturnedAndNeverRetriedOrSplit() {
         val refused = SsmExchangeResult.EcuRefused(0xA8, 0x12)

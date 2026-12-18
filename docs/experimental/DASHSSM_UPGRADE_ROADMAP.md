@@ -107,21 +107,26 @@ already has.
   still requires bench validation across supported clones. The 5000 ms P2*
   value is a local bound aligned with the existing K-line OBD P2* cap, not a
   guarantee made by every ELM clone.
-- OpenPort caveat from static review: a multi-frame final response sends FC via
-  `OpenPort2.command()` with its own 1500 ms wait. That synchronous FC command
-  can overrun the nominal response deadline by up to roughly another 1500 ms;
-  the helper discards a result received after the deadline, but wall-clock
-  completion is not yet a strict deadline in that case. Address this in the
-  separate ISO-TP validation phase, not by broadening this patch.
+- The earlier 1500 ms FC overrun caveat is resolved: the OpenPort CAN transmit
+  callback, including receiver flow-control frames, uses `commandUntil()` with
+  the ISO-TP transaction's monotonic deadline for both USB write and adapter
+  ACK. Only the USB API's minimum 1 ms timeout rounding can exceed a
+  sub-millisecond remainder; any ACK arriving after the deadline is rejected
+  and retires the physical CAN receive stream. Dedicated JVM tests cover the
+  deadline-derived USB write timeout, rejection when that write returns late
+  with an ACK already queued, and the bounded adapter-ACK wait. The narrow
+  dequeue-to-deadline scheduling race is guarded by a post-poll monotonic check
+  but is not forced by a deterministic test fixture.
 - Focused JVM tests cover classification, legacy bridge behavior, terminal NRC
   no-retry, retry eligibility, atomic split failure, K-line pending/final in one
   USB batch, pending timeout, delayed-frame quarantine, K-line pending/stream-stop
   cancellation, ELM CAN/K-line prompt timeout and pending cancellation, OpenPort
   ISO-TP outcomes and retirement, plus existing Learning/silent-ECU/read-split/
-  read-block behavior.
+  read-block behavior. `OpenPort2RecordTest` also verifies deadline-bounded USB
+  write timeout and rejection of an adapter ACK delivered after the deadline.
 - **Local validation passed:** production and unit-test Kotlin compilation;
   focused transport/Learning/read-path/session tests; `:app:assembleDebug`.
-  The full `:app:testDebugUnitTest` run completed 1368 tests: 1367 passed and
+  The full `:app:testDebugUnitTest` run completed 1370 tests: 1369 passed and
   the sole failure remains `BigScreenTest.bigFirmwareIsCurrent`, the unchanged
   ESP32 firmware source-manifest hash mismatch documented above. The debug APK
   was rebuilt at 36,303,376 bytes. `git diff --check` passed. No device, ECU,

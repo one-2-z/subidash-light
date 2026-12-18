@@ -93,11 +93,11 @@ object EspFlasher {
     fun burn(usb: UsbManager, ctx: Context, d: UsbSerialDriver, img: ByteArray, say: (Float, String) -> Unit,
              others: Set<String>, hold: (String) -> Unit, chip: Int = 9) {
         val rom = loader(usb, ctx, d, say, others, hold)
-        say(0.06f, "Загрузчик ответил, проверяю чип")
-        // the S3 answers with its magic number; the C3's image is checked by its header before it gets here (checkImage)
-        if (chip == 9 && !rom.first.isS3()) throw IllegalStateException("Это не ESP32-S3: эта прошивка только для плат на ESP32-S3")
-        rom.first.attach()
-        try {
+        CloseableOwner(rom.third).use {
+            say(0.06f, "Загрузчик ответил, проверяю чип")
+            // the S3 answers with its magic number; the C3's image is checked by its header before it gets here (checkImage)
+            if (chip == 9 && !rom.first.isS3()) throw IllegalStateException("Это не ESP32-S3: эта прошивка только для плат на ESP32-S3")
+            rom.first.attach()
             say(0.08f, "Стираю место под прошивку")
             rom.first.write(0, img) { f -> say(0.1f + 0.8f * f, "Записываю ${(f * 100).toInt()} %") }
             say(0.92f, "Проверяю записанное")
@@ -106,8 +106,6 @@ object EspFlasher {
             if (got != want) throw FlashProtocol("проверка не сошлась: на плате MD5 $got, а должно быть $want")
             rom.first.finish()
             hardReset(rom.second)
-        } finally {
-            rom.third.close()
         }
     }
 
@@ -149,9 +147,14 @@ object EspFlasher {
         var conn = usb.openDevice(d.device)
         repeat(5) { if (conn == null) { Thread.sleep(300); conn = usb.openDevice(d.device) } }
         val port = d.ports[0]
-        port.open(conn ?: throw IllegalStateException("Не удалось открыть USB-устройство"))
-        port.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-        return port to UsbByteLink(port).also { it.start() }
+        try {
+            port.open(conn ?: throw IllegalStateException("Не удалось открыть USB-устройство"))
+            port.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            return port to UsbByteLink(port).also { it.start() }
+        } catch (e: Throwable) {
+            runCatching { port.close() }
+            throw e
+        }
     }
 
     /** The ESP32-S3's USB serial into its ROM loader (esptool's USB-JTAG-serial reset), reopened if it came back as a new device. */
@@ -159,33 +162,40 @@ object EspFlasher {
                        hold: (String) -> Unit): Triple<EspRom, UsbSerialPort, UsbByteLink> {
         permission(usb, ctx, d.device)
         var (port, link) = open(usb, d)
-        say(0.03f, "Перезагружаю плату в режим прошивки")
-        runCatching {
-            port.rts = false; port.dtr = false; Thread.sleep(100)
-            port.dtr = true; port.rts = false; Thread.sleep(100)
-            port.rts = true; port.dtr = false; port.rts = true; Thread.sleep(100)
-            port.dtr = false; port.rts = false
+        val owner = CloseableOwner(link)
+        try {
+            say(0.03f, "Перезагружаю плату в режим прошивки")
+            runCatching {
+                port.rts = false; port.dtr = false; Thread.sleep(100)
+                port.dtr = true; port.rts = false; Thread.sleep(100)
+                port.rts = true; port.dtr = false; port.rts = true; Thread.sleep(100)
+                port.dtr = false; port.rts = false
+            }
+            Thread.sleep(300)
+            link.drain(100)
+            var rom = EspRom(link)
+            if (rom.sync()) {
+                return Triple(rom, port, owner.transfer())
+            }
+            // a firmware with the USB of its own (TinyUSB) restarts into the loader as another device
+            owner.close()
+            val end = System.currentTimeMillis() + 8000
+            var again: UsbSerialDriver? = null
+            while (again == null && System.currentTimeMillis() < end) {
+                Thread.sleep(400)
+                // the same board under a new name: an Espressif device that is none of the other screens
+                again = SensorBoxLink.drivers(usb).firstOrNull { ScreenLink.isScreen(it.device.vendorId) && it.device.deviceName !in others }
+            }
+            again ?: throw IllegalStateException("Плата не перешла в режим прошивки")
+            hold(again.device.deviceName)
+            permission(usb, ctx, again.device)
+            open(usb, again).let { (p, l) -> port = p; link = l; owner.replace(l) }
+            rom = EspRom(link)
+            if (!rom.sync(12)) throw IllegalStateException("Загрузчик платы не отвечает")
+            return Triple(rom, port, owner.transfer())
+        } finally {
+            owner.close()
         }
-        Thread.sleep(300)
-        link.drain(100)
-        var rom = EspRom(link)
-        if (rom.sync()) return Triple(rom, port, link)
-        // a firmware with the USB of its own (TinyUSB) restarts into the loader as another device
-        link.close()
-        val end = System.currentTimeMillis() + 8000
-        var again: UsbSerialDriver? = null
-        while (again == null && System.currentTimeMillis() < end) {
-            Thread.sleep(400)
-            // the same board under a new name: an Espressif device that is none of the other screens
-            again = SensorBoxLink.drivers(usb).firstOrNull { ScreenLink.isScreen(it.device.vendorId) && it.device.deviceName !in others }
-        }
-        again ?: throw IllegalStateException("Плата не перешла в режим прошивки")
-        hold(again.device.deviceName)
-        permission(usb, ctx, again.device)
-        open(usb, again).let { (p, l) -> port = p; link = l }
-        rom = EspRom(link)
-        if (!rom.sync(12)) { link.close(); throw IllegalStateException("Загрузчик платы не отвечает") }
-        return Triple(rom, port, link)
     }
 
     /** RTS pulses the chip's reset: it starts the program just written. */

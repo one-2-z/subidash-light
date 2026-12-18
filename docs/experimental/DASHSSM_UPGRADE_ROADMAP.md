@@ -86,6 +86,10 @@ already has.
   `TIMEOUT`/`ECU_SILENT`/`UNKNOWN`; NRC, malformed identity, adapter refusal,
   passive/busy line, pending timeout and CAN misses are not resent. The SSM
   `write()` API was deliberately not migrated or exercised.
+- Legacy nullable transports must keep their `lastNrc` side channel current
+  (and clear it when a request has no NRC): a stale non-null value causes the
+  default bridge to classify a null exchange as terminal ECU refusal rather
+  than retryable `UNKNOWN`.
 - Native K-line and ELM K-line both wait for a final response after NRC `0x78`
   without resending the request, using one absolute pending deadline. Native
   K-line reports `PENDING_TIMEOUT`; ELM K-line and ELM CAN retire the ELM link
@@ -553,14 +557,15 @@ already has.
   evidence in its existing support report.
 - **Validation:** the earlier 151 targeted JVM test milestone predates the
   RomRaider and Learning recovery changes and must not be attributed to the
-  current tree. No Gradle/build/tests have been run for the latest changes;
-  no GitHub Actions, adapter bench or vehicle tests were run.
+  current tree. Current compile, focused tests, full-suite result and debug
+  build are recorded in the final validation section below. No GitHub Actions,
+  adapter bench or vehicle tests were run.
 - All results are code/test evidence only. No ECU write, DTC clear, reset,
   actuator or flashing command was added or exercised.
 
 ## Definition diagnostics follow-up (2026-12-19)
 
-- **Implemented, not yet validated by a test run:** duplicate-ID and conflicting
+- **Implemented and regression-tested:** duplicate-ID and conflicting
   grouped-ROM diagnostics in `RomRaiderXml`; warnings are shown alongside each
   imported/open-folder file in Settings. Conflicting definitions remain
   importable and retain last-wins behavior, but the ambiguity is visible.
@@ -656,15 +661,15 @@ do not describe static analysis as runtime validation.
 - Android SDK 37.1 was selected through process-local `ANDROID_HOME` /
   `ANDROID_SDK_ROOT`; no `local.properties` was created. Gradle wrapper is
   9.9.4. No device, ADB, adapter or ECU command was run.
-- `:app:compileDebugKotlin`: **BUILD SUCCESSFUL** after adding the missing
-  cancellation-aware `LearnedValues.read` overload path. The public Kotlin
-  overload retains the original three-argument JVM entry point via
-  `@JvmOverloads`.
+- `:app:compileDebugKotlin` and `:app:compileDebugUnitTestKotlin`:
+  **BUILD SUCCESSFUL** after the typed transport and initialization changes.
+  The public Kotlin `LearnedValues.read` overload retains the original
+  three-argument JVM entry point via `@JvmOverloads`.
 - Targeted `RomRaiderXmlTest`, `RomRaiderStorageTest`, `I18nCoverageTest` and
   `YaDeviceTest`: **BUILD SUCCESSFUL**. XML tests cover Long-to-Int overflow
   rejection and display-name-only definition overrides. English coverage is
   complete according to `tools/i18n/scan.py` (4663/4663 keys).
-- Full `:app:testDebugUnitTest`: 1340 tests completed, **1339 passed, 1 failed**.
+- Full `:app:testDebugUnitTest`: 1378 tests completed, **1377 passed, 1 failed**.
   The sole failure is `BigScreenTest.bigFirmwareIsCurrent`: the committed
   `hardware/usbscreen/bin/manifest-big.json` source hash is
   `236b4fc5…16faf2`, while the current committed `bigscreen.ino` +
@@ -679,8 +684,9 @@ do not describe static analysis as runtime validation.
   regenerates the seven display images and manifest) is therefore not part of
   this validation and was not authorized. Keep the manifest mismatch recorded
   as the sole known full-suite failure; do not change its source hash alone.
-- `:app:assembleDebug`: **BUILD SUCCESSFUL**. Artifact:
-  `app/build/outputs/apk/debug/app-debug.apk` (32,869,705 bytes). It was not
+- `:app:assembleDebug`: **BUILD SUCCESSFUL** after the typed transport and
+  initialization changes. Artifact:
+  `app/build/outputs/apk/debug/app-debug.apk` (36,303,376 bytes). It was not
   installed or run on a device.
 - Gradle reports existing deprecated features that will be incompatible with
   Gradle 10, and Java reports deprecated `TRIM_MEMORY_RUNNING_LOW` use in

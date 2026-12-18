@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -445,6 +446,7 @@ private fun KnockOptions(all: Boolean, ctx: android.content.Context) {
 @Composable
 private fun BoostCards(d: com.o2z.subidash.light.service.DiagState, g: com.o2z.subidash.light.service.GuardState) {
     val e by Repo.live.collectAsStateWithLifecycle()
+    val locale = LocalLocale.current.platformLocale
     val gauge = e.gaugeKpa
     val target = g.targetBoostKpa
     val err = if (target != null && gauge != null && gauge > 0f) target - gauge else null
@@ -460,7 +462,7 @@ private fun BoostCards(d: com.o2z.subidash.light.service.DiagState, g: com.o2z.s
         return
     }
     Spacer(Modifier.height(10.dp))
-    SectionLine(Lucide.History, "Последний разгон в пол, " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(p.timeMs)) +
+    SectionLine(Lucide.History, "Последний разгон в пол, " + SimpleDateFormat("HH:mm", locale).format(Date(p.timeMs)) +
         (p.gear?.let { ", $it-я передача" } ?: ""))
     Line("Пик наддува", "%.2f бар".format(p.peakKpa / 100f) + (p.targetKpa?.let { " при цели %.2f".format(it / 100f) } ?: ""))
     p.maxErrKpa?.let { Line("Самый большой недобор", if (it > 0f) "%.2f бар".format(it / 100f) else "нет, наддув держал цель") }

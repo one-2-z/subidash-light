@@ -374,6 +374,7 @@ private fun PresetCard(
     e: Entry, active: Boolean, width: Dp, rowWeight: (TileCfg) -> Float, names: CardNames, note: String?,
     menu: (@Composable () -> Unit)? = null, onClick: (() -> Unit)?,
 ) {
+    val currentClusterSize by Repo.clusterSize.collectAsState()
     Column(
         Modifier.width(width).clip(RoundedCornerShape(12.dp))
             .background(if (active) C.Purple.copy(alpha = 0.22f) else C.CardHi)
@@ -381,7 +382,7 @@ private fun PresetCard(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(8.dp),
     ) {
         Box {
-            val cluster = e.p.extras["clusterSize"]?.toIntOrNull() ?: Repo.clusterSize.value
+            val cluster = e.p.extras["clusterSize"]?.toIntOrNull() ?: currentClusterSize
             val small = LocalCar.current.small
             Canvas(Modifier.fillMaxWidth().aspectRatio(2.1f).clip(RoundedCornerShape(8.dp)).background(C.Bg)) {
                 drawLayout(e.board, e.tiles, e.free, rowWeight, names, if (e.board.key == HomeLayout.board.key) cluster else null, small)

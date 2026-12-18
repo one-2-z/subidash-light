@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -358,6 +359,7 @@ object Zaycev {
      * Not found or not allowed isn't retried by the player ([FileNotFoundException]); the network is.
      */
     fun resolver(ctx: Context) = object : ResolvingDataSource.Resolver {
+        @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
         override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
             if (dataSpec.uri.scheme != SCHEME) return dataSpec
             val id = dataSpec.uri.lastPathSegment?.toLongOrNull() ?: throw FileNotFoundException("zaycev: no id")

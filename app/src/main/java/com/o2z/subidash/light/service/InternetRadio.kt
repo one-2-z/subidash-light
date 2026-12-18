@@ -7,6 +7,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,7 @@ object InternetRadio {
     fun liveTrack(mediaId: String): Pair<String, String>? = liveTracks[mediaId]
 
     /** ICY metadata is timed metadata, separate from the station's static MediaItem metadata. */
+    @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     fun onMetadata(metadata: Metadata) {
         val mediaId = LocalMusic.state.value.current?.takeIf(::isRadio) ?: return
         val icy = (0 until metadata.length()).mapNotNull { metadata[it] as? IcyInfo }.lastOrNull() ?: return

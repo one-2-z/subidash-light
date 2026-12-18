@@ -80,6 +80,7 @@ private enum class WizStep(val n: Int, val title: String) {
 @Composable
 fun CanWizardDialog(onClose: () -> Unit) {
     val s = Repo.settings
+    val canRows by CanMonitor.rows.collectAsStateWithLifecycle()
     var scenario by remember { mutableStateOf(Scenario.of(s.canScenario)) }
     var busId by remember { mutableStateOf(s.canBusId) }
     var make by remember { mutableStateOf(CanBusGuide.bus(s.canBusId)?.make) }
@@ -107,7 +108,7 @@ fun CanWizardDialog(onClose: () -> Unit) {
                         WizStep.WIRING -> when { scenario == Scenario.SENSOR -> "120 Ом на обоих концах"; bus?.tap == CanBusGuide.Tap.HEAD_UNIT -> "за магнитолой"; else -> "разъём OBD" }
                         WizStep.TERM -> "мультиметром, ~60 Ом"
                         WizStep.SPEED -> CanBitrates.label(s.canKbit) + if (s.canListenOnly) ", только приём" else ""
-                        WizStep.CHECK -> "${CanMonitor.rows.value.size} ID на шине"
+                        WizStep.CHECK -> "${canRows.size} ID на шине"
                     }
                     WizRow(st, status, step == st) { step = st }
                 }

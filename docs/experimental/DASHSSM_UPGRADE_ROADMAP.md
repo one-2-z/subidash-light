@@ -13,8 +13,9 @@ item below must be validated against SubiDash's own architecture and field data.
 
 ## Working rules
 
-- Develop only on `experimental`; do not merge to `master`, tag, or publish a
-  release as part of this work.
+- Develop only on `subidash-light-upgrade` (the upgrade branch based on
+  `experimental`); do not merge to `master`, tag, or publish a release as part
+  of this work.
 - Keep changes small and independently reviewable. Prefer one focused change
   set per phase over broad transport/session rewrites.
 - Do not copy DashSSM constants, request sizes, retry delays, bus order, or
@@ -393,6 +394,20 @@ already has.
 - Preserve partial-success information (which tables/axes were read, refused,
   or unavailable) and never serialize NaN/Infinity into JSON. The 0.65/0.66
   crash fix and raw-dump logging are regression requirements.
+- **Cancellation hardening implemented:** Learning now checks its owning
+  coroutine between SSM exchanges, including the chunked A8 and A0 fallback
+  paths. Cancellation is rethrown rather than converted to a partial FLKC
+  error, and the UI always clears its busy state in `finally`. An in-flight
+  synchronous transport exchange is not forcibly interrupted; cancellation is
+  observed immediately after it returns. A focused regression test was added
+  but has not been executed.
+- **Cross-bus decision remains open:** the session owner can safely switch a
+  retired OpenPort 2.0 CAN transport to K-line in Automatic mode, but ordinary
+  Learning null/NRC results do not currently prove that the CAN stream is
+  desynchronized. Do not detour on generic failure. A clean refusal-based
+  retry needs typed response evidence and a session-owner request/acknowledge
+  path; the UI must not close or replace `EcuLink.client` itself. ELM CAN also
+  lacks the same `retired` signal. See the separate integration-test gate.
 
 ### P3 — Optional features, only after reliability work
 
@@ -444,12 +459,12 @@ already has.
    OpenPort ISO-TP, and add retired-transport/session recovery guards.
 3. **Completed:** strengthen the existing privacy-safe support-report flow and
    add cached DTC/Learning save/share without extra ECU reads.
-4. **Next:** add non-blocking diagnostics for duplicate/conflicting ECU
+4. **Completed:** add non-blocking diagnostics for duplicate/conflicting ECU
    definitions while preserving intentional file-order overrides and the
    field-verified MAP behavior.
-5. Revisit cross-bus Learning recovery only after proving session ownership,
-   cancellation and partial-result semantics; do not copy DashSSM's stale-link
-   detour.
+5. **Partially completed:** Learning cancellation is cooperative between
+   exchanges and partial-result behavior is audited; owner-mediated cross-bus
+   recovery remains under evaluation. Do not copy DashSSM's stale-link detour.
 
 ## Experimental implementation status (2026-12-18)
 
@@ -496,3 +511,25 @@ already has.
 
 This file is a living plan. Update phase status and evidence as work proceeds;
 do not describe static analysis as runtime validation.
+
+## Learning cancellation follow-up (2026-12-19)
+
+- `SsmClient.read()` and `readBlock()` accept an optional cancellation check
+  and invoke it before/after transport exchanges and between chunked requests.
+  `LearnedValues` propagates the check through grouped/single reads, axes,
+  FLKC and A0 block fallback.
+- The Learning UI binds the check to its coroutine `Job`, rethrows
+  `CancellationException` instead of converting it into a failed/partial
+  result, and resets its busy state in `finally`. A currently blocking
+  synchronous transport exchange remains non-preemptible; cancellation is
+  observed when that exchange returns.
+- Regression tests cover cancellation after a read and cancellation during
+  FLKC decoding; tests have **not** been executed. No Gradle/build/device/ECU
+  validation was performed.
+- Partial-read audit confirmed existing behavior: individual IAM/A/F misses
+  and axis/FLKC failures are retained when other values succeed; if every
+  attempted IAM/A/F value misses, the read still fails and the prior cached
+  snapshot remains. Cross-bus recovery is not yet implemented: ordinary null
+  or clean NRC results are not a safe trigger for a bus detour. The next design
+  must add typed refusal evidence and a session-owner request/acknowledge path;
+  only the session owner may unpublish, close and replace the active client.

@@ -214,21 +214,28 @@ object LearnedValues {
      * as blocks ([readAsBlocks]); null when none of them is answered or [expired]. A step that is not smaller than the
      * last attempt's frame would send the same request again and is skipped. Some 16-bit units answer short requests only.
      */
-    private fun readAll(c: SsmClient, a: IntArray, steps: IntArray, expired: () -> Boolean = { false }): ByteArray? {
+    private fun readAll(
+        c: SsmClient, a: IntArray, steps: IntArray, expired: () -> Boolean = { false }, checkCancelled: () -> Unit = {},
+    ): ByteArray? {
+        checkCancelled()
         if (expired()) return null
-        c.read(a)?.let { return it }
+        c.read(a, checkCancelled = checkCancelled)?.let { checkCancelled(); return it }
+        checkCancelled()
         var last = minOf(a.size, c.transport.maxReadAddrs.coerceAtLeast(1))
         steps@ for (step in steps) {
             if (step >= last) continue
             last = step
             val out = java.io.ByteArrayOutputStream(a.size)
             for (i in a.indices step step) {
+                checkCancelled()
                 if (expired()) return null
-                out.write(c.read(a.copyOfRange(i, minOf(i + step, a.size))) ?: continue@steps)
+                val part = c.read(a.copyOfRange(i, minOf(i + step, a.size)), checkCancelled = checkCancelled)
+                checkCancelled()
+                out.write(part ?: continue@steps)
             }
             return out.toByteArray()
         }
-        return readAsBlocks(c, a, expired)
+        return readAsBlocks(c, a, expired, checkCancelled)
     }
 
     /**
@@ -237,7 +244,8 @@ object LearnedValues {
      * calibration; whether it answers A0 there is not known yet). Only a list that lies together, twice its length at
      * most (the FLKC table takes 4 of every 8 bytes). A block not coming ends it.
      */
-    private fun readAsBlocks(c: SsmClient, a: IntArray, expired: () -> Boolean): ByteArray? {
+    private fun readAsBlocks(c: SsmClient, a: IntArray, expired: () -> Boolean, checkCancelled: () -> Unit): ByteArray? {
+        checkCancelled()
         val lo = a.firstOrNull() ?: return null
         val hi = a.lastOrNull() ?: return null
         if (hi - lo >= a.size * 2) return null
@@ -245,9 +253,12 @@ object LearnedValues {
         var at = lo
         var blocks = 0
         while (at <= hi) {
+            checkCancelled()
             if (expired()) return null
             val n = minOf(BLOCK, hi - at + 1)
-            val b = c.readBlock(at, n) ?: break
+            val b = c.readBlock(at, n, checkCancelled = checkCancelled)
+            checkCancelled()
+            if (b == null) break
             blocks++
             for (x in a) if (x >= at && x < at + n) out.write(b[x - at].toInt())
             at += n
@@ -261,13 +272,18 @@ object LearnedValues {
     }
 
     /** [params]: the ROM's extended parameters by id; [ax]: its axes, null when unknown. */
-    internal fun read(client: SsmClient, init: EcuInit, params: Map<String, RrParam>, ax: Axes?, clock: () -> Long = System::currentTimeMillis): Result {
+    internal fun read(
+        client: SsmClient, init: EcuInit, params: Map<String, RrParam>, ax: Axes?,
+        checkCancelled: () -> Unit = {}, clock: () -> Long = System::currentTimeMillis,
+    ): Result {
+        checkCancelled()
         val started = clock()
         val end = started + BUDGET_MS
         val expired = { clock() > end }
         var missed = 0
         var asked = 0
         fun value(id: String): Double? {
+            checkCancelled()
             val p = params[id] ?: return null
             if (expired()) return null
             asked++
@@ -276,15 +292,20 @@ object LearnedValues {
             val addrs = p.addresses
             val t0 = clock()
             var how = "group"
-            var raw = client.read(addrs) ?: client.read(addrs)
+            var raw = client.read(addrs, checkCancelled = checkCancelled)
+            checkCancelled()
+            if (raw == null) { raw = client.read(addrs, checkCancelled = checkCancelled); checkCancelled() }
             // 0.61: over CAN a group of 4 extended addresses can fail while single ones answer: ask one by one, in order
             if (raw == null && addrs.size > 1 && client.transport.maxReadAddrs > 1 && client.transport !is KLineTransport) {
                 how = "single"
                 val out = java.io.ByteArrayOutputStream(addrs.size)
                 var ok = true
                 for (a in addrs) {
+                    checkCancelled()
                     if (expired()) { ok = false; break }
-                    val b = client.read(intArrayOf(a)) ?: client.read(intArrayOf(a))
+                    var b = client.read(intArrayOf(a), checkCancelled = checkCancelled)
+                    checkCancelled()
+                    if (b == null) { b = client.read(intArrayOf(a), checkCancelled = checkCancelled); checkCancelled() }
                     if (b == null || b.isEmpty()) { ok = false; break }
                     out.write(b, 0, 1)
                 }
@@ -316,7 +337,7 @@ object LearnedValues {
         // an axis without its count: the rising run at its start, within what such an axis can be
         fun readAxis(a: Axis?, hi: Double): Pair<List<Double>?, Boolean> {
             if (a == null) return null to false
-            val raw = readAll(client, a.addresses, STEPS, expired) ?: return null to false
+            val raw = readAll(client, a.addresses, STEPS, expired, checkCancelled) ?: return null to false
             val v = a.values(raw)
             return (if (!a.auto) v else EcuFlashDefs.risingRun(v, 0.0, hi)?.let { v.take(it) }) to true
         }
@@ -348,7 +369,7 @@ object LearnedValues {
             // the bytes around IAM and the trims: a report then shows where they really lie (ROM 5242164007: its addresses give other memory)
             val words = listOf("E31", "E1", "E44", "E45", "E46", "E47", "E13", "E14", "E15", "E16").mapNotNull { params[it]?.addresses?.firstOrNull() }
             val lo = words.minOrNull(); val hi = words.maxOrNull()
-            if (lo != null && hi != null && hi - lo <= 0x100) readAll(client, IntArray(hi - lo + 1) { lo + it }, STEPS, expired)?.let {
+            if (lo != null && hi != null && hi - lo <= 0x100) readAll(client, IntArray(hi - lo + 1) { lo + it }, STEPS, expired, checkCancelled)?.let {
                 SsmTrace.log("learning: raw %06X…%06X: ${it.joinToString(" ") { byte -> "%02X".format(byte.toInt() and 0xFF) }}", keep = true)
             }
         }
@@ -384,20 +405,22 @@ object LearnedValues {
                 if (iam32 != null) {
                     // floats, each followed by its check copy: every 8 bytes
                     val addrs = IntArray(n * 4) { base + (it / 4) * 8 + it % 4 }
-                    val raw = readAll(client, addrs, STEPS, expired) ?: throw IllegalStateException("нет ответа")
+                    val raw = readAll(client, addrs, STEPS, expired, checkCancelled) ?: throw IllegalStateException("нет ответа")
                     List(n) { i ->
                         var u = 0
                         for (k in 0 until 4) u = (u shl 8) or (raw[i * 4 + k].toInt() and 0xFF)
                         java.lang.Float.intBitsToFloat(u).toDouble()
                     }
                 } else {
-                    val raw = readAll(client, IntArray(n) { base + it }, STEPS, expired) ?: throw IllegalStateException("нет ответа")
+                    val raw = readAll(client, IntArray(n) { base + it }, STEPS, expired, checkCancelled) ?: throw IllegalStateException("нет ответа")
                     val conv = params["E12"]?.expr
                     List(n) { i ->
                         val x = (raw[i].toInt() and 0xFF).toDouble()
                         conv?.eval(x) { _, _ -> null } ?: (x * 0.3515625 - 45)
                     }
                 }
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 flkcError = if (expired()) TIMEOUT_MSG else "Таблицу FLKC прочитать не удалось: ЭБУ не ответил на чтение таблицы, IAM и коррекции A/F показаны"
                 why = if (expired()) "out of time" else "not answered"

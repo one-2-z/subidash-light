@@ -42,6 +42,10 @@ import com.o2z.subidash.light.service.EcuLink
 import com.o2z.subidash.light.ssm.LearnedValues
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -83,34 +87,44 @@ internal fun LearningTab() {
         busy = true
         status = "Читаю из ЭБУ…"
         scope.launch {
-            // 0.61: a session being reopened leaves the old client closed for a moment: wait and ask once more with the new one
-            val r = withContext(Dispatchers.IO) {
-                var res: Result<LearnedValues.Result> = Result.failure(IllegalStateException("Связь с ЭБУ потеряна"))
-                for (attempt in 1..2) {
-                    res = EcuLink.mutex.withLock {
-                        val c = EcuLink.client ?: return@withLock Result.failure(IllegalStateException("Связь с ЭБУ переоткрывается, повторите"))
-                        // the init of the session that is up now (a reopened session brings its own), not the one at the press
-                        runCatching { LearnedValues.read(ctx, c, Repo.ecuInit.value ?: i) }
+            try {
+                val job = currentCoroutineContext()[Job]
+                // 0.61: a session being reopened leaves the old client closed for a moment: wait and ask once more with the new one
+                val r = withContext(Dispatchers.IO) {
+                    var res: Result<LearnedValues.Result> = Result.failure(IllegalStateException("Связь с ЭБУ потеряна"))
+                    for (attempt in 1..2) {
+                        res = EcuLink.mutex.withLock {
+                            val c = EcuLink.client ?: return@withLock Result.failure(IllegalStateException("Связь с ЭБУ переоткрывается, повторите"))
+                            // the init of the session that is up now (a reopened session brings its own), not the one at the press
+                            try {
+                                Result.success(LearnedValues.read(ctx, c, Repo.ecuInit.value ?: i, checkCancelled = { job?.ensureActive() }))
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Result.failure(e)
+                            }
+                        }
+                        val closed = res.exceptionOrNull()?.let { it is java.io.IOException || it.cause is java.io.IOException } == true
+                        if (res.isSuccess || !closed) break
+                        com.o2z.subidash.light.ssm.SsmTrace.log("learning: the link was reopening, retry $attempt")
+                        kotlinx.coroutines.delay(2500)
                     }
-                    val closed = res.exceptionOrNull()?.let { it is java.io.IOException || it.cause is java.io.IOException } == true
-                    if (res.isSuccess || !closed) break
-                    com.o2z.subidash.light.ssm.SsmTrace.log("learning: the link was reopening, retry $attempt")
-                    kotlinx.coroutines.delay(2500)
+                    res
                 }
-                res
-            }
-            busy = false
-            r.onSuccess {
-                result = it
-                // the unit's JSON may give nothing (Android's JSONObject.toString() returns null on its own error): the reading
-                // is on the screen, the last saved one stays
-                val saved = it.toJson().toString() as String?
-                if (saved == null) com.o2z.subidash.light.ssm.SsmTrace.log("learning: the reading is not saved: the unit gave no text for it", keep = true)
-                else Repo.settings.learnedLast = saved
-                status = LearningReport.statusFor(it)
-            }.onFailure {
-                com.o2z.subidash.light.ssm.SsmTrace.log("learning read failed: ${it.javaClass.simpleName}")
-                status = com.o2z.subidash.light.data.Failure.text(it, "Не прочиталось")
+                r.onSuccess {
+                    result = it
+                    // the unit's JSON may give nothing (Android's JSONObject.toString() returns null on its own error): the reading
+                    // is on the screen, the last saved one stays
+                    val saved = it.toJson().toString() as String?
+                    if (saved == null) com.o2z.subidash.light.ssm.SsmTrace.log("learning: the reading is not saved: the unit gave no text for it", keep = true)
+                    else Repo.settings.learnedLast = saved
+                    status = LearningReport.statusFor(it)
+                }.onFailure {
+                    com.o2z.subidash.light.ssm.SsmTrace.log("learning read failed: ${it.javaClass.simpleName}")
+                    status = com.o2z.subidash.light.data.Failure.text(it, "Не прочиталось")
+                }
+            } finally {
+                busy = false
             }
         }
     }

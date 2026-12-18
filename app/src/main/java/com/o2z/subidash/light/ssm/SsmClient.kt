@@ -725,9 +725,11 @@ class SsmClient(val transport: SsmTransport) {
      * (ROM 3C04504316) let all 64 of 1.0's list pass in silence, every cycle a 2 s timeout, while one by one they all
      * answered. Two such misses in a row: half as many per request, down to [MIN_SPLIT], for this connection.
      */
-    fun read(addresses: IntArray, dest: Int = ECU): ByteArray? {
+    fun read(addresses: IntArray, dest: Int = ECU, checkCancelled: () -> Unit = {}): ByteArray? {
+        checkCancelled()
         val step = step(dest)
-        readSplit(addresses, dest, step)?.let { if (dest == ECU && minOf(addresses.size, step) > MIN_SPLIT) longMisses = 0; return it }
+        readSplit(addresses, dest, step, checkCancelled)?.let { if (dest == ECU && minOf(addresses.size, step) > MIN_SPLIT) longMisses = 0; return it }
+        checkCancelled()
         val size = minOf(addresses.size, step)
         if (dest != ECU || transport.passive || size <= MIN_SPLIT || transport.maxReadAddrs <= MIN_SPLIT) return null
         // a mute ECU lets every request pass, short or long: nothing to learn from it (a Legacy BP went 25 → 12 → 8
@@ -737,7 +739,7 @@ class SsmClient(val transport: SsmTransport) {
         longMisses = 0
         val limit = (size / 2).coerceAtLeast(MIN_SPLIT)
         // kept only when the shorter requests do get answers: an ECU silent to them too is not over a limit
-        val parts = readSplit(addresses, dest, limit) ?: return null
+        val parts = readSplit(addresses, dest, limit, checkCancelled) ?: return null
         ecuReadLimit = limit
         SsmTrace.log("ECU: no answer to $size addresses in one request, reading by $ecuReadLimit")
         return parts
@@ -748,22 +750,27 @@ class SsmClient(val transport: SsmTransport) {
      * serves an area whole and refuses it address by address. Null when it is refused or not answered, or the answer
      * is not exactly [n] bytes.
      */
-    fun readBlock(addr: Int, n: Int, dest: Int = ECU): ByteArray? {
+    fun readBlock(addr: Int, n: Int, dest: Int = ECU, checkCancelled: () -> Unit = {}): ByteArray? {
+        checkCancelled()
         if (n !in 1..BLOCK_MAX) return null
-        val data = transport.exchange(dest, blockBody(addr, n)) ?: return null
+        val data = transport.exchange(dest, blockBody(addr, n))
+        checkCancelled()
+        data ?: return null
         if (data.size != 1 + n || data[0] != 0xE0.toByte()) return null
         return data.copyOfRange(1, data.size)
     }
 
     /** In even parts of at most [step]: 33 by 12 is 11+11+11, by 8 it is 6+6+7+7+7 (not 8+8+8+8+1). */
-    private fun readSplit(addresses: IntArray, dest: Int, step: Int): ByteArray? {
-        if (addresses.size <= step) return readChunk(addresses, dest)
+    private fun readSplit(addresses: IntArray, dest: Int, step: Int, checkCancelled: () -> Unit): ByteArray? {
+        checkCancelled()
+        if (addresses.size <= step) return readChunk(addresses, dest, checkCancelled)
         val parts = (addresses.size + step - 1) / step
         val out = java.io.ByteArrayOutputStream(addresses.size)
         var from = 0
         for (p in 0 until parts) {
+            checkCancelled()
             val n = (addresses.size - from) / (parts - p)
-            out.write(readChunk(addresses.copyOfRange(from, from + n), dest) ?: return null)
+            out.write(readChunk(addresses.copyOfRange(from, from + n), dest, checkCancelled) ?: return null)
             from += n
         }
         return out.toByteArray()
@@ -787,17 +794,21 @@ class SsmClient(val transport: SsmTransport) {
      * Not the first long request (that one may be over the unit's limit, see [read]), not a cable of one address
      * per request (ELM) nor while another tester talks.
      */
-    private fun readChunk(addresses: IntArray, dest: Int): ByteArray? {
-        readOnce(addresses, dest)?.let {
+    private fun readChunk(addresses: IntArray, dest: Int, checkCancelled: () -> Unit): ByteArray? {
+        checkCancelled()
+        readOnce(addresses, dest, checkCancelled)?.let {
             if (dest == ECU && addresses.size > provenChunk) provenChunk = addresses.size
             return it
         }
         if (dest != ECU || addresses.size > provenChunk || transport.passive || transport.maxReadAddrs <= MIN_SPLIT) return null
-        return readOnce(addresses, dest)
+        return readOnce(addresses, dest, checkCancelled)
     }
 
-    private fun readOnce(addresses: IntArray, dest: Int): ByteArray? {
-        val data = transport.exchange(dest, readBody(addresses, 0x00)) ?: return null
+    private fun readOnce(addresses: IntArray, dest: Int, checkCancelled: () -> Unit): ByteArray? {
+        checkCancelled()
+        val data = transport.exchange(dest, readBody(addresses, 0x00))
+        checkCancelled()
+        data ?: return null
         // exactly one byte per address: a longer E8 frame is the stream's or another request's answer, not ours
         if (data.isEmpty() || data[0] != 0xE8.toByte() || data.size != 1 + addresses.size) return null
         return data.copyOfRange(1, 1 + addresses.size)

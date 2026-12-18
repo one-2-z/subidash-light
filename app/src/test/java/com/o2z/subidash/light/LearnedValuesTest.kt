@@ -270,6 +270,30 @@ class LearnedValuesTest {
         assertEquals("ЭБУ не ответил", e?.message)
     }
 
+    @Test fun cancellationAfterAReadStopsFurtherLearningRequests() {
+        val (mem, params, axes) = table16()
+        val ecu = FakeEcu(mem)
+        val error = runCatching {
+            LearnedValues.read(SsmClient(ecu), init, params, axes, checkCancelled = {
+                if (ecu.reads > 0) throw java.util.concurrent.CancellationException("test cancellation")
+            })
+        }.exceptionOrNull()
+        assertEquals(true, error is java.util.concurrent.CancellationException)
+        assertEquals(1, ecu.reads)
+    }
+
+    @Test fun cancellationDuringFlkcReadIsNotConvertedToPartialResult() {
+        val (mem, params, axes) = table16()
+        val ecu = FakeEcu(mem)
+        val error = runCatching {
+            LearnedValues.read(SsmClient(ecu), init, params, axes, checkCancelled = {
+                if (ecu.reads >= 4) throw java.util.concurrent.CancellationException("FLKC cancellation")
+            })
+        }.exceptionOrNull()
+        assertEquals(true, error is java.util.concurrent.CancellationException)
+        assertEquals(4, ecu.reads)
+    }
+
     @Test fun flkcFailureKeepsIamAndAf() {
         val (mem, params, axes) = table16()
         val withAf = params + mapOf(

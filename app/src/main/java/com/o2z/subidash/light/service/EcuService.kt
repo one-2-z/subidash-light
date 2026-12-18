@@ -52,24 +52,29 @@ import com.o2z.subidash.light.ssm.OpenPort2
 import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.SsmTransport
+import com.o2z.subidash.light.ssm.LearnedValues
 import com.o2z.subidash.light.ssm.toHex
 import com.o2z.subidash.light.ssm.TcuParams
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import com.o2z.subidash.light.ssm.LockState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Stock KKL chips plus the Tactrix cables: OpenPort 2.0 (CDC-ACM) and OpenPort 1.3 (FTDI), both with their own ids. */
@@ -85,6 +90,9 @@ private val adapterProber = UsbSerialProber(UsbSerialProber.getDefaultProbeTable
 object EcuLink {
     val mutex = Mutex()
     @Volatile var client: SsmClient? = null
+    data class LearningRecoveryRequest(val init: EcuInit, val result: CompletableDeferred<LearnedValues.Result?>)
+    /** One Learning retry queued for the session owner; never close or replace [client] from the UI. */
+    @Volatile var learningRecovery: LearningRecoveryRequest? = null
     /** Set instead of [client] while the car is read over standard OBD-II. */
     @Volatile var obd: Obd2? = null
     /**
@@ -96,6 +104,34 @@ object EcuLink {
     suspend fun <T> use(block: (SsmClient) -> T): T? = mutex.withLock {
         val c = client ?: return@withLock null
         runCatching { block(c) }.getOrNull()
+    }
+
+    /** Queue a K-line retry only while a CAN client is published; the session owner performs the actual bus switch. */
+    suspend fun requestLearningRecovery(init: EcuInit): LearnedValues.Result? {
+        val request = LearningRecoveryRequest(init, CompletableDeferred())
+        val queued = mutex.withLock {
+            if (client?.transport?.isCan != true || learningRecovery != null) false
+            else { learningRecovery = request; true }
+        }
+        if (!queued) return null
+        return try {
+            withTimeoutOrNull(30_000) { request.result.await() }
+        } finally {
+            withContext(NonCancellable) {
+                if (!request.result.isCompleted) request.result.cancel()
+                mutex.withLock { if (learningRecovery === request) learningRecovery = null }
+            }
+        }
+    }
+}
+
+/** Ordered SSM buses available to a session; an ELM K-line has no passive/listen-only implementation. */
+internal fun sessionBuses(klineOnly: Boolean, bus: String, lineShared: Boolean, klineListenOnlySupported: Boolean = true): List<Boolean> {
+    if (klineOnly) return if (lineShared && !klineListenOnlySupported) emptyList() else listOf(true)
+    return when (bus) {
+        "kline" -> if (lineShared && !klineListenOnlySupported) emptyList() else listOf(true)
+        "can" -> listOf(false)
+        else -> if (lineShared && !klineListenOnlySupported) listOf(false) else listOf(true, false)
     }
 }
 
@@ -1042,7 +1078,7 @@ class EcuService : Service() {
                 return false
             }
             SsmTrace.log("ELM ($via): ${elm.version}")
-            session(obd = { ElmObd(elm).takeIf { it.open() } }) { kline ->
+            session(klineListenOnlySupported = false, obd = { ElmObd(elm).takeIf { it.open() } }) { kline ->
                 if (kline) ElmKLineTransport(elm).also { it.open() } else ElmCanTransport(elm).also { it.open() }
             }
             return true
@@ -1100,14 +1136,16 @@ class EcuService : Service() {
      */
     private suspend fun session(
         klineOnly: Boolean = false,
+        klineListenOnlySupported: Boolean = true,
         obd: (() -> ObdLink?)? = null,
         open: (Boolean) -> SsmTransport,
     ) {
-        val buses = when {
-            klineOnly -> listOf(true) // a KKL cable has no CAN
-            Repo.settings.bus == "kline" -> listOf(true)
-            Repo.settings.bus == "can" -> listOf(false)
-            else -> listOf(true, false)
+        val buses = sessionBuses(klineOnly, Repo.settings.bus, Repo.settings.lineShared, klineListenOnlySupported)
+        if (buses.isEmpty()) {
+            Repo.link.value = LinkState.ERROR
+            Repo.linkMessage.value = "ELM327 K-line не поддерживает пассивное чтение при подключённом втором приборе. Выберите CAN или другой адаптер."
+            SsmTrace.log("ELM K-line skipped: another tester owns the K-line and ELM has no listen-only mode", keep = true)
+            return
         }
         var busIdx = 0
         var lineMode = 0
@@ -1148,7 +1186,104 @@ class EcuService : Service() {
                 -1
             }
         }
+        var pendingLearningRecovery: Pair<EcuLink.LearningRecoveryRequest, LearnedValues.Result?>? = null
+        /** The session owner alone may change the bus; the original CAN adapter stays physically open. */
+        suspend fun retryLearningOnKline(
+            currentClient: SsmClient,
+            currentInit: EcuInit,
+            currentTransport: SsmTransport,
+            request: EcuLink.LearningRecoveryRequest,
+        ): Pair<Boolean, LearnedValues.Result?> {
+            if (!currentTransport.isCan || (currentTransport !is Op2CanTransport && currentTransport !is ElmCanTransport) ||
+                currentTransport.retired || buses.none { it } || Repo.settings.lineShared ||
+                !request.init.romId.equals(currentInit.romId, true) || !request.init.ssmId.equals(currentInit.ssmId, true)) {
+                return false to null
+            }
+            val originalBusIdx = busIdx
+            var detourStarted = false
+            var temporaryTransport: SsmTransport? = null
+            var temporaryClient: SsmClient? = null
+            try {
+                request.result.ensureActive()
+                val ownsClient = EcuLink.mutex.withLock {
+                    request.result.ensureActive()
+                    if (EcuLink.client !== currentClient) false
+                    else {
+                        if (currentClient.streaming) {
+                            val stopped = runCatching { currentClient.stopStream() }
+                                .onFailure { SsmTrace.log("learning CAN stream stop: $it") }
+                                .getOrNull() == true
+                            if (!stopped) return@withLock false
+                        }
+                        EcuLink.client = null
+                        runCatching { currentClient.close() }
+                            .onFailure { SsmTrace.log("learning CAN close: $it") }
+                        true
+                    }
+                }
+                if (!ownsClient) return false to null
+                transport = null
+                detourStarted = true
+                Repo.link.value = LinkState.CONNECTING
+                Repo.linkMessage.value = "CAN отказал чтение Learning (NRC 12), пробую K-line"
+                SsmTrace.log("learning: explicit CAN NRC 12, opening a temporary K-line session", keep = true)
+
+                request.result.ensureActive()
+                if (Repo.settings.lineShared) return true to null
+                val openedKline = open(true)
+                temporaryTransport = openedKline
+                transport = openedKline
+                transportKline = true
+                syncListenOnly(openedKline)
+                if (openedKline.isCan || openedKline.passive ||
+                    (openedKline !is com.o2z.subidash.light.ssm.KLineTransport && Repo.settings.lineShared)) return true to null
+                if (openedKline is com.o2z.subidash.light.ssm.KLineTransport && !openedKline.listenOnly) {
+                    delay(LISTEN_FIRST_MS)
+                }
+                val klineClient = SsmClient(openedKline)
+                temporaryClient = klineClient
+                request.result.ensureActive()
+                val rawInit = EcuLink.mutex.withLock {
+                    request.result.ensureActive()
+                    klineClient.init()
+                }
+                request.result.ensureActive()
+                val retryInit = rawInit?.let { com.o2z.subidash.light.data.EcuCaps.apply(it) } ?: return true to null
+                if (!retryInit.romId.equals(currentInit.romId, true) || !retryInit.ssmId.equals(currentInit.ssmId, true)) {
+                    SsmTrace.log("learning: K-line retry saw a different ECU identity; keeping the CAN snapshot", keep = true)
+                    return true to null
+                }
+                val recovered = EcuLink.mutex.withLock {
+                    request.result.ensureActive()
+                    EcuLink.client = klineClient
+                    LearnedValues.read(this@EcuService, klineClient, retryInit, checkCancelled = { request.result.ensureActive() })
+                }
+                SsmTrace.log("learning: K-line retry finished", keep = true)
+                return true to recovered
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                if (request.result.isCancelled) return detourStarted to null
+                throw e
+            } catch (e: Exception) {
+                SsmTrace.log("learning K-line retry failed: ${e.javaClass.simpleName}")
+                return detourStarted to null
+            } finally {
+                withContext(NonCancellable) {
+                    EcuLink.mutex.withLock {
+                        if (EcuLink.client === temporaryClient) EcuLink.client = null
+                        runCatching { temporaryClient?.close() ?: temporaryTransport?.close() }
+                            .onFailure { SsmTrace.log("learning K-line close: $it") }
+                    }
+                }
+                if (detourStarted) {
+                    if (transport === temporaryTransport) transport = null
+                    transportKline = buses.getOrNull(originalBusIdx) ?: false
+                    busIdx = originalBusIdx
+                }
+            }
+        }
         // demo switched on: leave the car (the demo loop takes over)
+        var activeLearningRecovery: EcuLink.LearningRecoveryRequest? = null
+        try {
         while (scope.isActive && !Repo.settings.demo && SensorBoxLink.ecuLease?.permitted != false) {
             retireBus(EcuLink.client)?.let { nextBus ->
                 if (nextBus < 0) return
@@ -1259,6 +1394,14 @@ class EcuService : Service() {
             // with the sensors the driver says this ECU has although its list leaves them out (old JECS)
             val capsSeen = Repo.capsVersion.value
             val init = com.o2z.subidash.light.data.EcuCaps.apply(answer)
+            pendingLearningRecovery?.let { (request, recovered) ->
+                val sameEcu = activeTransport.isCan && request.init.romId.equals(init.romId, true) && request.init.ssmId.equals(init.ssmId, true)
+                if (EcuLink.learningRecovery === request) EcuLink.learningRecovery = null
+                request.result.complete(recovered.takeIf { sameEcu })
+                SsmTrace.log(if (sameEcu && recovered != null) "learning: original CAN session restored after K-line retry"
+                    else "learning: original CAN session was not restored to the same ECU after K-line retry", keep = true)
+                pendingLearningRecovery = null
+            }
             if (init !== answer) SsmTrace.log("capability bits set by hand: ${com.o2z.subidash.light.data.EcuCaps.forced(init.romId).joinToString(" ") { "${it.first}.${it.second}" }}")
             ecuReadLimits[init.romId]?.let { client.presetReadLimit(it); SsmTrace.log("ECU: reading by ${client.ecuReadLimit}, as learnt earlier") }
             (activeTransport as? com.o2z.subidash.light.ssm.KLineTransport)?.let { kl ->
@@ -1333,6 +1476,7 @@ class EcuService : Service() {
             val slow = client.transport.maxReadAddrs == 1
             val slowPoll = SlowPoll()
             var slowTold = false
+            var learningRecoveryDone = false
             try { while (scope.isActive && failures < 5 && !Repo.settings.demo && capsSeen == Repo.capsVersion.value &&
                 SensorBoxLink.ecuLease?.permitted != false) {
                 val retiredBus = retireBus(client)
@@ -1341,6 +1485,67 @@ class EcuService : Service() {
                     busIdx = retiredBus
                     silentRounds = 0
                     break
+                }
+                if (pendingLearningRecovery?.first?.result?.isActive == false) {
+                    val abandoned = pendingLearningRecovery!!.first
+                    if (EcuLink.learningRecovery === abandoned) EcuLink.learningRecovery = null
+                    pendingLearningRecovery = null
+                }
+                if (pendingLearningRecovery == null) {
+                    val request = EcuLink.learningRecovery
+                    if (request != null) {
+                        when {
+                            !request.result.isActive -> EcuLink.learningRecovery = null
+                            !request.init.romId.equals(init.romId, true) || !request.init.ssmId.equals(init.ssmId, true) -> {
+                                activeLearningRecovery = request
+                                EcuLink.learningRecovery = null
+                                request.result.complete(null)
+                                activeLearningRecovery = null
+                            }
+                            activeTransport.passive -> {
+                                activeLearningRecovery = request
+                                EcuLink.learningRecovery = null
+                                request.result.complete(null)
+                                activeLearningRecovery = null
+                            }
+                            activeTransport is com.o2z.subidash.light.ssm.KLineTransport -> {
+                                activeLearningRecovery = request
+                                EcuLink.learningRecovery = null
+                                val recovered = try {
+                                    EcuLink.mutex.withLock {
+                                        if (EcuLink.client !== client) null
+                                        else LearnedValues.read(this@EcuService, client, init, checkCancelled = { request.result.ensureActive() })
+                                    }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    if (request.result.isCancelled) null else throw e
+                                } catch (e: Exception) {
+                                    SsmTrace.log("learning K-line retry failed: ${e.javaClass.simpleName}")
+                                    null
+                                }
+                                request.result.complete(recovered)
+                                activeLearningRecovery = null
+                            }
+                            activeTransport.isCan -> {
+                                activeLearningRecovery = request
+                                val (detoured, recovered) = retryLearningOnKline(client, init, activeTransport, request)
+                                if (detoured) {
+                                    pendingLearningRecovery = request to recovered
+                                    activeLearningRecovery = null
+                                    learningRecoveryDone = true
+                                    break
+                                }
+                                EcuLink.learningRecovery = null
+                                request.result.complete(recovered)
+                                activeLearningRecovery = null
+                            }
+                            else -> {
+                                activeLearningRecovery = request
+                                EcuLink.learningRecovery = null
+                                request.result.complete(null)
+                                activeLearningRecovery = null
+                            }
+                        }
+                    }
                 }
                 // «Сбросить ошибки» on the codes screen: the stream stops, the cable does OBD-II mode 04, the session ends and
                 // starts SSM afresh (the codes go, the learned values stay: only «Сброс ЭБУ» writes SSM's clear memory)
@@ -1508,6 +1713,7 @@ class EcuService : Service() {
                 if ((activeTransport as? com.o2z.subidash.light.ssm.KLineTransport)?.longGap == true) longGapRoms += init.romId
             }
             SsmTrace.polling = false
+            if (learningRecoveryDone) continue
             if (capsSeen != Repo.capsVersion.value) {
                 SsmTrace.log("capability bits changed: connecting again")
                 continue
@@ -1536,6 +1742,20 @@ class EcuService : Service() {
                     SsmTrace.log("ECU mute while the cable echoes: K-line held low 2.5 s at once")
                     kl.heardEcho = false
                     delay(500)
+                }
+            }
+        }
+        } finally {
+            withContext(NonCancellable) {
+                EcuLink.mutex.withLock {
+                    val pending = pendingLearningRecovery
+                    val active = activeLearningRecovery
+                    val queued = EcuLink.learningRecovery
+                    EcuLink.learningRecovery = null
+                    // A K-line snapshot is published only after the original session reopens and the same ECU is verified.
+                    pending?.first?.result?.complete(null)
+                    active?.result?.complete(null)
+                    if (queued !== pending?.first && queued !== active) queued?.result?.complete(null)
                 }
             }
         }

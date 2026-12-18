@@ -326,6 +326,45 @@ class LearnedValuesTest {
         assertNotNull(result.flkc)
     }
 
+    @Test fun klineRecoveryFillsMissingValuesWithoutReplacingTheOriginalSnapshot() {
+        val can = LearnedValues.Result(
+            romId = "RECOVERY", cal = null, timeMs = 10L, iam = null,
+            afStarts = listOf(0.0, 5.0), afBanks = listOf(listOf(1.0, null)),
+            rpmStarts = listOf(0.0, 1000.0), loadStarts = listOf(0.0, 0.5), flkc = null,
+            flkcError = "CAN refused", missed = 2, canRefused = true,
+        )
+        val kline = LearnedValues.Result(
+            romId = "RECOVERY", cal = "CAL", timeMs = 20L, iam = 0.8,
+            afStarts = listOf(0.0, 5.0), afBanks = listOf(listOf(2.0, 3.0)),
+            rpmStarts = listOf(0.0, 1000.0), loadStarts = listOf(0.0, 0.5), flkc = listOf(listOf(-0.35)),
+        )
+        val merged = LearnedValues.mergeRecovery(can, kline)
+        assertEquals(10L, merged.timeMs)
+        assertEquals(0.8, merged.iam!!, 1e-9)
+        assertEquals(listOf(1.0, 3.0), merged.afBanks.single())
+        assertEquals(listOf(listOf(-0.35)), merged.flkc)
+        assertEquals(0, merged.missed)
+        assertEquals(false, merged.canRefused)
+    }
+
+    @Test fun klineRecoveryDoesNotMixIncompatibleAfAxes() {
+        val can = LearnedValues.Result(
+            romId = "SHAPE", cal = null, timeMs = 1L, iam = 0.9,
+            afStarts = listOf(0.0, 5.0), afBanks = listOf(listOf(1.0, null)),
+            rpmStarts = null, loadStarts = null, flkc = null,
+        )
+        val kline = LearnedValues.Result(
+            romId = "SHAPE", cal = "CAL", timeMs = 2L, iam = 0.8,
+            afStarts = listOf(0.0, 5.0, 10.0), afBanks = listOf(listOf(2.0, 3.0, 4.0)),
+            rpmStarts = listOf(0.0, 1000.0), loadStarts = listOf(0.0, 0.5), flkc = listOf(listOf(-0.35)),
+        )
+        val merged = LearnedValues.mergeRecovery(can, kline)
+        assertEquals(listOf(0.0, 5.0), merged.afStarts)
+        assertEquals(listOf(1.0, null), merged.afBanks.single())
+        assertEquals(0.9, merged.iam!!, 1e-9)
+        assertEquals(listOf(listOf(-0.35)), merged.flkc)
+    }
+
     @Test fun flkcFailureKeepsIamAndAf() {
         val (mem, params, axes) = table16()
         val withAf = params + mapOf(

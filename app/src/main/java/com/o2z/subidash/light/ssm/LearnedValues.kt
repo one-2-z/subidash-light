@@ -143,6 +143,47 @@ object LearnedValues {
         flkc = List(7) { r -> List(5) { c -> if (r == 3 && c == 3) -1.05 else if ((r == 3 || r == 4) && c >= 2) -0.35 else 0.0 } },
     )
 
+    /** Merge a K-line retry into the original CAN snapshot without mixing incompatible A/F or FLKC axes. */
+    internal fun mergeRecovery(primary: Result, recovered: Result): Result {
+        if (!primary.romId.equals(recovered.romId, ignoreCase = true)) return primary
+        val sameAfShape = primary.afBanks.isEmpty() || recovered.afBanks.isEmpty() ||
+            (primary.afStarts != null && primary.afStarts == recovered.afStarts &&
+                primary.afBanks.size == recovered.afBanks.size && primary.afBanks.indices.all { i ->
+                primary.afBanks[i].size == recovered.afBanks[i].size
+            })
+        val banks = when {
+            primary.afBanks.isEmpty() -> recovered.afBanks
+            recovered.afBanks.isEmpty() -> primary.afBanks
+            sameAfShape -> primary.afBanks.mapIndexed { i, row ->
+                row.mapIndexed { j, value -> value ?: recovered.afBanks[i][j] }
+            }
+            else -> primary.afBanks
+        }
+        val iam = primary.iam ?: recovered.iam
+        val useRecoveredGrid = primary.flkc == null && recovered.flkc != null
+        val rpm = if (useRecoveredGrid) recovered.rpmStarts else primary.rpmStarts ?: recovered.rpmStarts
+        val load = if (useRecoveredGrid) recovered.loadStarts else primary.loadStarts ?: recovered.loadStarts
+        val flkc = primary.flkc ?: recovered.flkc
+        val primaryBankMisses = primary.afBanks.sumOf { row -> row.count { it == null } }
+        val recoveredBankMisses = recovered.afBanks.sumOf { row -> row.count { it == null } }
+        val iamWasAsked = primary.iam != null || recovered.iam != null ||
+            primary.missed > primaryBankMisses || recovered.missed > recoveredBankMisses
+        val missed = banks.sumOf { row -> row.count { it == null } } + if (iamWasAsked && iam == null) 1 else 0
+        return primary.copy(
+            cal = primary.cal ?: recovered.cal,
+            iam = iam,
+            afStarts = if (primary.afBanks.isEmpty()) recovered.afStarts else primary.afStarts,
+            afBanks = banks,
+            rpmStarts = rpm,
+            loadStarts = load,
+            flkc = flkc,
+            flkcError = if (flkc != null) null else primary.flkcError ?: recovered.flkcError,
+            missed = missed,
+            axesError = if (rpm != null && load != null) null else primary.axesError ?: recovered.axesError,
+            canRefused = false,
+        )
+    }
+
     /** True when RomRaider knows where this ROM keeps IAM, so there is something to read. */
     fun supported(ctx: Context, init: EcuInit): Boolean =
         RomRaider.available(ctx, init, false).any { it.id == "E31" || it.id == "E1" }

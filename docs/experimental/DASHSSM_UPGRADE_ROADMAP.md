@@ -408,14 +408,26 @@ already has.
   in the cached snapshot. Even when all attempted IAM/A/F scalar reads return
   NRC `0x12`, Learning now returns a partial result carrying that hint instead
   of misreporting ECU silence. Regression tests were added, not executed.
-- **Cross-bus orchestration remains open:** ordinary silence/timeouts still
-  must not trigger a detour. The session owner can safely switch a retired
-  OpenPort 2.0 CAN transport to K-line in Automatic mode, and a clean NRC
-  `0x12` is now distinguishable from silence. A refusal-based retry still
-  needs a session-owner request/acknowledge path; the UI must not close or
-  replace `EcuLink.client` itself. ELM CAN can now report the refusal, but its
-  adapter reconfiguration and restoration need explicit owner-managed cleanup
-  and integration coverage.
+- **Owner-mediated retry implemented:** LearningTab queues one bounded
+  deferred request; only the EcuService session owner claims it at a poll-loop
+  boundary. A detour is allowed only for a clean NRC `0x12`, Automatic mode,
+  a supported OpenPort 2.0/ELM CAN transport, and an unshared K-line. The owner
+  unpublishes/closes the CAN client, opens a temporary K-line client, verifies
+  both ROM and SSM ID, reads Learning, closes K-line in `NonCancellable`, then
+  reopens CAN. The recovered result is delivered only after CAN init verifies
+  the same ECU; otherwise the original CAN snapshot is retained. Timeouts and
+  cancellation are checked before teardown and before opening K-line; the
+  owner resolves queued/active/pending requests on session exit.
+- **Shared-line safety:** OpenPort 2.0 may still listen passively on a shared
+  K-line during normal polling, but Learning recovery is rejected before
+  CAN teardown whenever `lineShared` is enabled. ELM K-line has no passive
+  implementation: Auto mode therefore uses CAN only while the line is shared,
+  and explicit ELM K-line mode reports that it cannot safely listen.
+- A/F and FLKC snapshots are merged only where their axis shapes are
+  compatible; primary CAN values win and only missing cells are filled.
+  Regression tests cover refusal classification, recovery hints, merge
+  compatibility, and session bus selection. Tests/builds have **not** been
+  executed; no device/ECU validation was performed.
 
 ### P3 — Optional features, only after reliability work
 

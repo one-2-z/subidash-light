@@ -89,6 +89,7 @@ internal fun LearningTab() {
         scope.launch {
             try {
                 val job = currentCoroutineContext()[Job]
+                var recoveredOverKline = false
                 // 0.61: a session being reopened leaves the old client closed for a moment: wait and ask once more with the new one
                 val r = withContext(Dispatchers.IO) {
                     var res: Result<LearnedValues.Result> = Result.failure(IllegalStateException("Связь с ЭБУ потеряна"))
@@ -109,7 +110,14 @@ internal fun LearningTab() {
                         com.o2z.subidash.light.ssm.SsmTrace.log("learning: the link was reopening, retry $attempt")
                         kotlinx.coroutines.delay(2500)
                     }
-                    res
+                    val primary = res.getOrNull()
+                    if (primary?.canRefused == true) {
+                        val kline = EcuLink.requestLearningRecovery(Repo.ecuInit.value ?: i)
+                        if (kline != null) {
+                            recoveredOverKline = true
+                            Result.success(LearnedValues.mergeRecovery(primary, kline))
+                        } else res
+                    } else res
                 }
                 r.onSuccess {
                     result = it
@@ -118,7 +126,7 @@ internal fun LearningTab() {
                     val saved = it.toJson().toString() as String?
                     if (saved == null) com.o2z.subidash.light.ssm.SsmTrace.log("learning: the reading is not saved: the unit gave no text for it", keep = true)
                     else Repo.settings.learnedLast = saved
-                    status = LearningReport.statusFor(it)
+                    status = LearningReport.statusFor(it) + if (recoveredOverKline) " · повторено по K-line" else ""
                 }.onFailure {
                     com.o2z.subidash.light.ssm.SsmTrace.log("learning read failed: ${it.javaClass.simpleName}")
                     status = com.o2z.subidash.light.data.Failure.text(it, "Не прочиталось")

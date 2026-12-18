@@ -824,7 +824,7 @@ do not describe static analysis as runtime validation.
   manifest expects `236b4fc5…16faf2`, current sketch sources hash to
   `8e59ed07…fcaf82c`. No manifest-only edit or Arduino build was made.
   `:app:lintDebug` succeeds with **0 errors, 377 warnings and 52 hints**;
-  `:app:assembleDebug` succeeds. APK is 36,325,869 bytes, SHA-256
-  `E1175DEA32EDD5955B0ED636FE785FA904FD95000865DF3CC6D2D131AA7AC958`.
+  `:app:assembleDebug` succeeds. APK is 36,326,057 bytes, SHA-256
+  `EFA6905167FC850BAF42D4A415981F3D3F72DF04CEDD967830BCB875EA160720`.
   It was not installed or launched. No ADB, USB, ECU, vehicle or Arduino
   firmware operations were performed.

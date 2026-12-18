@@ -622,7 +622,7 @@ do not describe static analysis as runtime validation.
   run and the manifest was not edited: changing that hash without rebuilding
   the firmware would falsely claim the shipped binaries match the source.
 - `:app:assembleDebug`: **BUILD SUCCESSFUL**. Artifact:
-  `app/build/outputs/apk/debug/app-debug.apk` (32,018,397 bytes). It was not
+  `app/build/outputs/apk/debug/app-debug.apk` (32,869,705 bytes). It was not
   installed or run on a device.
 - Gradle reports existing deprecated features that will be incompatible with
   Gradle 10, and Java reports deprecated `TRIM_MEMORY_RUNNING_LOW` use in

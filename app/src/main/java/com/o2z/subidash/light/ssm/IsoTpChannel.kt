@@ -1,11 +1,14 @@
 package com.o2z.subidash.light.ssm
 
+/** Result of one J2534 CAN frame transmit; NO_ACK is distinct from USB/adapter I/O failure. */
+internal enum class IsoTpTransmitResult { SENT, NO_ACK, TIMEOUT }
+
 /**
  * Classic-CAN ISO-TP channel with injected frame I/O and timing. Keeping the state machine
  * independent of OpenPort lets JVM tests exercise malformed frames and timing without USB.
  */
 internal class IsoTpChannel(
-    private val transmit: (id: Int, data: ByteArray, deadlineNanos: Long) -> Boolean,
+    private val transmit: (id: Int, data: ByteArray, deadlineNanos: Long) -> IsoTpTransmitResult,
     private val receive: (id: Int, deadlineNanos: Long) -> ByteArray?,
     private val nowNanos: () -> Long = System::nanoTime,
     private val sleepMicros: (Long) -> Unit = ::isoTpSleepMicros,
@@ -18,11 +21,20 @@ internal class IsoTpChannel(
         body: ByteArray,
         onNegative: (SsmCanResponse.Negative) -> Unit = {},
         onIncomplete: () -> Unit = {},
-    ): ByteArray? {
-        if (body.isEmpty() || body.size > MAX_MESSAGE_SIZE) return null
+    ): ByteArray? = exchangeDetailed(txId, rxId, body, onNegative, onIncomplete).bytesOrThrow()
+
+    fun exchangeDetailed(
+        txId: Int,
+        rxId: Int,
+        body: ByteArray,
+        onNegative: (SsmCanResponse.Negative) -> Unit = {},
+        onIncomplete: () -> Unit = {},
+    ): SsmExchangeResult {
+        if (body.isEmpty() || body.size > MAX_MESSAGE_SIZE) return SsmExchangeResult.Malformed("ISO-TP payload length outside 1..$MAX_MESSAGE_SIZE")
         val deadline = nowNanos() + timeoutMs * NANOS_PER_MILLI
         var requestStarted = false
         var incompleteReported = false
+        var exchangeFailure: SsmExchangeResult? = null
         fun reportIncomplete() {
             if (requestStarted && !incompleteReported) {
                 incompleteReported = true
@@ -30,50 +42,83 @@ internal class IsoTpChannel(
             }
         }
         try {
-            if (!sendMessage(txId, rxId, body, deadline) { requestStarted = true }) {
+            if (!sendMessage(txId, rxId, body, deadline, { requestStarted = true }) { exchangeFailure = it }) {
                 reportIncomplete()
-                return null
+                return exchangeFailure ?: SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT)
             }
-            var terminalRefusal = false
-            val result = SsmCanResponse.awaitFinal(
+            var pendingSeen = false
+            var terminalResult: SsmExchangeResult? = null
+            val response = SsmCanResponse.awaitFinal(
                 expectedSid = body[0].toInt() and 0xFF,
                 deadlineNanos = deadline,
-                receive = { receiveMessage(txId, rxId, deadline) },
+                receive = { until ->
+                    receiveMessage(txId, rxId, until) { exchangeFailure = it }
+                },
                 nowNanos = nowNanos,
                 onNegative = { negative ->
-                    if (negative is SsmCanResponse.Negative.Refused) terminalRefusal = true
+                    when (negative) {
+                        is SsmCanResponse.Negative.Pending -> pendingSeen = true
+                        is SsmCanResponse.Negative.Refused -> terminalResult = SsmExchangeResult.EcuRefused(negative.requestSid, negative.code)
+                        is SsmCanResponse.Negative.Malformed -> terminalResult = SsmExchangeResult.Malformed(negative.reason)
+                    }
                     onNegative(negative)
                 },
             )
-            if (result == null && !terminalRefusal) reportIncomplete()
-            return result
+            if (response != null) return classifySsmResponse(body, response)
+            val failure = terminalResult ?: if (pendingSeen) {
+                SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PENDING_TIMEOUT)
+            } else {
+                exchangeFailure ?: SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT)
+            }
+            if (failure !is SsmExchangeResult.EcuRefused) reportIncomplete()
+            return failure
         } catch (e: Exception) {
             // Adapter/receive exceptions after an accepted request are incomplete transactions too.
             // Preserve cancellation and I/O failures, but prevent this physical CAN stream being reused.
             reportIncomplete()
+            if (e is java.io.IOException) return SsmExchangeResult.TransportFailure(e)
             throw e
         }
     }
 
-    private fun sendMessage(txId: Int, rxId: Int, body: ByteArray, deadline: Long, onRequestStarted: () -> Unit): Boolean {
+    private fun sendMessage(
+        txId: Int,
+        rxId: Int,
+        body: ByteArray,
+        deadline: Long,
+        onRequestStarted: () -> Unit,
+        onFailure: (SsmExchangeResult) -> Unit,
+    ): Boolean {
         if (body.size <= MAX_SINGLE_FRAME_DATA) {
-            val sent = transmit(txId, byteArrayOf(body.size.toByte()) + body, deadline)
-            if (sent) onRequestStarted()
-            return sent
+            when (transmit(txId, byteArrayOf(body.size.toByte()) + body, deadline)) {
+                IsoTpTransmitResult.SENT -> { onRequestStarted(); return true }
+                IsoTpTransmitResult.NO_ACK -> onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK))
+                IsoTpTransmitResult.TIMEOUT -> onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+            }
+            return false
         }
 
         // The 12-bit First Frame length cannot represent larger messages.
         val first = byteArrayOf(
             (0x10 or (body.size shr 8)).toByte(), body.size.toByte(),
         ) + body.copyOfRange(0, FIRST_FRAME_DATA)
-        if (!transmit(txId, first, deadline)) return false
-        onRequestStarted()
+        when (transmit(txId, first, deadline)) {
+            IsoTpTransmitResult.SENT -> onRequestStarted()
+            IsoTpTransmitResult.NO_ACK -> {
+                onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK))
+                return false
+            }
+            IsoTpTransmitResult.TIMEOUT -> {
+                onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                return false
+            }
+        }
 
         var position = FIRST_FRAME_DATA
         var sequence = 1
         var lastConsecutiveSentNanos: Long? = null
         while (position < body.size) {
-            val flow = awaitFlowControl(rxId, deadline) ?: return false
+            val flow = awaitFlowControl(rxId, deadline, onFailure) ?: return false
             var sentInBlock = 0
             while (position < body.size && (flow.blockSize == 0 || sentInBlock < flow.blockSize)) {
                 val beforeFrame = nowNanos()
@@ -93,77 +138,173 @@ internal class IsoTpChannel(
                 }
                 val end = minOf(position + CONSECUTIVE_FRAME_DATA, body.size)
                 val frame = byteArrayOf((0x20 or sequence).toByte()) + body.copyOfRange(position, end)
-                if (!transmit(txId, frame, deadline)) return false
+                when (transmit(txId, frame, deadline)) {
+                    IsoTpTransmitResult.SENT -> Unit
+                    IsoTpTransmitResult.NO_ACK -> {
+                        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK))
+                        return false
+                    }
+                    IsoTpTransmitResult.TIMEOUT -> {
+                        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                        return false
+                    }
+                }
                 position = end
                 sequence = (sequence + 1) and 0x0F
                 sentInBlock++
                 lastConsecutiveSentNanos = nowNanos()
             }
         }
-        return deadline - nowNanos() > 0
+        if (deadline - nowNanos() > 0) return true
+        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+        return false
     }
 
     private data class FlowControl(val blockSize: Int, val stMinMicros: Long)
 
-    private fun awaitFlowControl(rxId: Int, deadline: Long): FlowControl? {
+    private fun awaitFlowControl(rxId: Int, deadline: Long, onFailure: (SsmExchangeResult) -> Unit): FlowControl? {
         var waits = 0
         while (deadline - nowNanos() > 0) {
-            val frame = receive(rxId, deadline) ?: return null
-            if (deadline - nowNanos() <= 0) return null
+            val frame = receive(rxId, deadline) ?: run {
+                onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                return null
+            }
+            if (deadline - nowNanos() <= 0) {
+                onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                return null
+            }
             // FC requires PCI + block size + STmin. Never index a truncated frame.
-            if (frame.size !in 3..8 || (frame[0].toInt() and 0xF0) != 0x30) return null
+            if (frame.size !in 3..8 || (frame[0].toInt() and 0xF0) != 0x30) {
+                onFailure(SsmExchangeResult.Malformed("invalid ISO-TP flow-control frame"))
+                return null
+            }
             when (frame[0].toInt() and 0x0F) {
                 FC_CTS -> {
-                    val stMin = decodeStMin(frame[2].toInt() and 0xFF) ?: return null
+                    val stMin = decodeStMin(frame[2].toInt() and 0xFF) ?: run {
+                        onFailure(SsmExchangeResult.Malformed("reserved ISO-TP STmin value"))
+                        return null
+                    }
                     return FlowControl(frame[1].toInt() and 0xFF, stMin)
                 }
-                FC_WAIT -> if (++waits > maxWaitFrames) return null
-                FC_OVERFLOW -> return null
-                else -> return null
+                FC_WAIT -> if (++waits > maxWaitFrames) {
+                    onFailure(SsmExchangeResult.Malformed("ISO-TP flow-control WAIT limit exceeded"))
+                    return null
+                }
+                FC_OVERFLOW -> {
+                    onFailure(SsmExchangeResult.Malformed("ECU rejected ISO-TP reception with FC overflow"))
+                    return null
+                }
+                else -> {
+                    onFailure(SsmExchangeResult.Malformed("unknown ISO-TP flow-control status"))
+                    return null
+                }
             }
         }
+        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
         return null
     }
 
-    private fun receiveMessage(txId: Int, rxId: Int, deadline: Long): ByteArray? {
-        val first = receive(rxId, deadline) ?: return null
-        if (first.isEmpty() || deadline - nowNanos() <= 0) return null
+    private fun receiveMessage(
+        txId: Int,
+        rxId: Int,
+        deadline: Long,
+        onFailure: (SsmExchangeResult) -> Unit,
+    ): ByteArray? {
+        val first = receive(rxId, deadline) ?: run {
+            onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+            return null
+        }
+        if (first.isEmpty()) {
+            onFailure(SsmExchangeResult.Malformed("empty ISO-TP response frame"))
+            return null
+        }
+        if (deadline - nowNanos() <= 0) {
+            onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+            return null
+        }
         when (first[0].toInt() and 0xF0) {
             PCI_SINGLE -> {
                 val size = first[0].toInt() and 0x0F
-                if (first.size > 8 || size !in 1..MAX_SINGLE_FRAME_DATA || size > first.size - 1) return null
+                if (first.size > 8 || size !in 1..MAX_SINGLE_FRAME_DATA || size > first.size - 1) {
+                    onFailure(SsmExchangeResult.Malformed("invalid ISO-TP single-frame length"))
+                    return null
+                }
                 return first.copyOfRange(1, 1 + size)
             }
             PCI_FIRST -> {
-                if (first.size < 2) return null
+                if (first.size < 2) {
+                    onFailure(SsmExchangeResult.Malformed("truncated ISO-TP first frame"))
+                    return null
+                }
                 val size = ((first[0].toInt() and 0x0F) shl 8) or (first[1].toInt() and 0xFF)
                 // Zero denotes the unsupported extended-length form; FF is only for >7 bytes.
-                if (size !in 8..MAX_MESSAGE_SIZE || first.size !in (2 + FIRST_FRAME_DATA)..8) return null
+                if (size !in 8..MAX_MESSAGE_SIZE || first.size !in (2 + FIRST_FRAME_DATA)..8) {
+                    onFailure(SsmExchangeResult.Malformed("invalid ISO-TP first-frame length"))
+                    return null
+                }
 
                 val out = java.io.ByteArrayOutputStream(size)
                 out.write(first, 2, FIRST_FRAME_DATA)
-                if (!transmit(txId, byteArrayOf(0x30, 0, 0), deadline)) return null
+                when (transmit(txId, byteArrayOf(0x30, 0, 0), deadline)) {
+                    IsoTpTransmitResult.SENT -> Unit
+                    IsoTpTransmitResult.NO_ACK -> {
+                        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK))
+                        return null
+                    }
+                    IsoTpTransmitResult.TIMEOUT -> {
+                        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                        return null
+                    }
+                }
 
                 var expectedSequence = 1
                 while (out.size() < size) {
-                    val frame = receive(rxId, deadline) ?: return null
-                    if (deadline - nowNanos() <= 0 || frame.size !in 2..8 || (frame[0].toInt() and 0xF0) != PCI_CONSECUTIVE) return null
+                    val frame = receive(rxId, deadline) ?: run {
+                        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                        return null
+                    }
+                    if (deadline - nowNanos() <= 0) {
+                        onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                        return null
+                    }
+                    if (frame.size !in 2..8 || (frame[0].toInt() and 0xF0) != PCI_CONSECUTIVE) {
+                        onFailure(SsmExchangeResult.Malformed("invalid ISO-TP consecutive frame"))
+                        return null
+                    }
                     val sequence = frame[0].toInt() and 0x0F
-                    if (sequence != expectedSequence) return null
+                    if (sequence != expectedSequence) {
+                        onFailure(SsmExchangeResult.Malformed("unexpected ISO-TP sequence $sequence, expected $expectedSequence"))
+                        return null
+                    }
                     expectedSequence = (expectedSequence + 1) and 0x0F
                     val remaining = size - out.size()
                     val available = frame.size - 1
                     // Every non-final CF must carry all seven bytes; only the final CF may be short.
-                    if (remaining > CONSECUTIVE_FRAME_DATA && available != CONSECUTIVE_FRAME_DATA) return null
-                    if (available < minOf(remaining, CONSECUTIVE_FRAME_DATA)) return null
+                    if (remaining > CONSECUTIVE_FRAME_DATA && available != CONSECUTIVE_FRAME_DATA) {
+                        onFailure(SsmExchangeResult.Malformed("short non-final ISO-TP consecutive frame"))
+                        return null
+                    }
+                    if (available < minOf(remaining, CONSECUTIVE_FRAME_DATA)) {
+                        onFailure(SsmExchangeResult.Malformed("truncated ISO-TP consecutive frame"))
+                        return null
+                    }
                     val count = minOf(available, remaining)
-                    if (count <= 0) return null
+                    if (count <= 0) {
+                        onFailure(SsmExchangeResult.Malformed("empty ISO-TP consecutive frame"))
+                        return null
+                    }
                     out.write(frame, 1, count)
                 }
-                if (deadline - nowNanos() <= 0) return null
+                if (deadline - nowNanos() <= 0) {
+                    onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
+                    return null
+                }
                 return out.toByteArray().copyOf(size)
             }
-            else -> return null
+            else -> {
+                onFailure(SsmExchangeResult.Malformed("unknown ISO-TP PCI type"))
+                return null
+            }
         }
     }
 

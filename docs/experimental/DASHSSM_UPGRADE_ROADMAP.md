@@ -1,6 +1,6 @@
 # SubiDash Light — DashSSM-inspired upgrade roadmap
 
-**Status:** prioritized P0–P2 implementation complete; debug build succeeds; one pre-existing firmware-manifest test failure remains
+**Status:** prioritized P0–P2 implementation complete; typed SSM transport outcomes implemented and locally validated; debug build succeeds; one pre-existing firmware-manifest test failure remains
 **Working branch:** `subidash-light-upgrade`
 **Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
 **Created:** 2026-12-18
@@ -60,46 +60,77 @@ already has.
 - SubiDash gap: `ElmCanTransport.exchange()` previously discarded every parsed
   `0x7F` response, including NRC `0x78`; OpenPort CAN and OBD K-line already had
   separate pending handling.
-- Proposed direction: introduce a small shared response classification at the
-  transport/client boundary: positive, pending, terminal ECU refusal (SID/NRC),
-  silence/timeout, adapter refusal, malformed frame, and transport I/O error.
-  Keep the original absolute deadline while awaiting repeated `0x78`; never
-  reset the deadline for each pending frame.
-- Preserve the existing public/client behavior where practical during the
-  migration; avoid turning a protocol refusal into a reconnect-worthy I/O error.
-- Tests to add: pending→positive, repeated pending until deadline, terminal NRC,
-  wrong SID, malformed/truncated negative response, and silent ECU.
-- **First incremental patch is in progress:** `SsmCanResponse` now classifies
-  pending, terminal NRC, malformed negative responses and SID mismatch;
-  `Op2CanTransport` uses one shared absolute 1500 ms response window across
-  repeated NRC `0x78` frames. ELM CAN waits for later adapter output without
-  resending the ECU request, accepts multiple single-frame responses within
-  one or multiple prompt blocks, ignores non-frame adapter chatter during the
-  wait, and uses a monotonic 5000 ms P2* window after pending. If the window
-  expires, a malformed follow-up arrives, or receive fails, the transport is
-  retired and raises `ElmTimeout`/the original I/O error; its owner tears down
-  the ELM link instead of allowing a late frame to cross into the next
-  request. The receive-only continuation is based on the ELM prompt contract
-  and still requires bench validation across supported clones. The 5000 ms
+- Contract requirements: classify positive, pending, terminal ECU refusal
+  (SID/NRC), silence/timeout, adapter refusal, malformed frame, and transport
+  I/O error at the transport/client boundary. Keep one absolute deadline while
+  awaiting repeated `0x78`; never reset it for each pending frame. Preserve the
+  nullable compatibility surface where practical without converting a protocol
+  refusal into a reconnect-worthy I/O error.
+- **Implemented:** `SsmExchangeResult` is the per-exchange contract for positive
+  replies, reasoned no-response outcomes, adapter refusal, malformed payload,
+  terminal ECU NRC, NRC `0x78` pending, and genuine `IOException`. The additive
+  `SsmTransport.exchangeDetailed()` bridge preserves legacy implementations:
+  nullable legacy misses become `UNKNOWN`, while legacy `lastNrc` remains a
+  terminal refusal. Existing nullable APIs remain compatibility projections;
+  K-line legacy exchanges retain the raw negative payload.
+- `SsmClient.readDetailed()` / `readBlockDetailed()` and Learning now consume
+  typed outcomes. Retry, adaptive split and proven-chunk retry are limited to
+  `TIMEOUT`, explicit `ECU_SILENT`, and legacy `UNKNOWN`; passive/busy line,
+  adapter no-ACK/refusal, malformed data, ECU NRC, pending timeout and I/O
+  failure do not trigger retry or split. Split reads remain atomic: if any
+  later chunk fails, no partial bytes are returned. Learning's CAN NRC `0x12`
+  evidence is per exchange, not a mutable `lastNrc` read after the operation.
+- Native K-line and ELM K-line both wait for a final response after NRC `0x78`
+  without resending the request, using one absolute pending deadline. Native
+  K-line reports `PENDING_TIMEOUT`; ELM K-line and ELM CAN retire the ELM link
+  and report a transport failure when the prompt/response boundary is no
+  longer trustworthy. ELM no-prompt command timeout (including ATSH setup and
+  optional one-frame count negotiation) is never treated as retryable ECU
+  silence and never triggers a second request. A prompt-delimited `NO DATA`
+  remains explicit ECU silence.
+- Native K-line ordinary timeout remains retryable to preserve silent-ECU and
+  line-recovery behavior. Before the next request it quarantines late frames
+  until 50 ms quiet or a 250 ms monotonic hard cap. Receive callbacks timestamp
+  before taking the inbox lock; inbox reset, request-boundary publication and
+  write are atomic with respect to receive enqueueing. Pending timeout,
+  cancellation after request start, and post-request I/O failure retire the
+  K-line transport. An interrupted or unsuccessful K-line stream-stop also
+  retires the transport, so a later exchange cannot assume a still-streaming
+  ECU was stopped. A retired K-line is reopened on the same configured bus;
+  retired CAN keeps its separate Auto fallback / explicit-CAN adapter-reopen
+  behavior.
+- OpenPort's transmit ACK wait now retires the physical CAN receive stream if
+  cancellation interrupts the wait after the USB write, restores interruption
+  and propagates cancellation. Initial J2534 `ERR_TIMEOUT` remains a distinct
+  no-ACK result; other adapter/I/O failures remain transport failures.
+- The receive-only ELM continuation is based on the ELM prompt contract and
+  still requires bench validation across supported clones. The 5000 ms P2*
   value is a local bound aligned with the existing K-line OBD P2* cap, not a
   guarantee made by every ELM clone.
-- **Static-review follow-up:** the receive-only ELM wait now treats thread
-  interruption as cancellation, restores the interrupt flag and propagates a
-  `CancellationException`, matching `Elm327.cmd()`. A focused regression test
-  was added; it was not executed in this turn.
 - OpenPort caveat from static review: a multi-frame final response sends FC via
   `OpenPort2.command()` with its own 1500 ms wait. That synchronous FC command
   can overrun the nominal response deadline by up to roughly another 1500 ms;
   the helper discards a result received after the deadline, but wall-clock
   completion is not yet a strict deadline in that case. Address this in the
   separate ISO-TP validation phase, not by broadening this patch.
-- Focused JVM tests were added for classification, pending→positive, repeated
-  pending/deadline, terminal NRC, malformed/mismatched response, silence,
-  post-deadline rejection, and ELM pending/final output in one or two prompt
-  blocks without request retransmission. They have **not** been executed.
-- No blanket retries. The wider typed outcome for silence, adapter refusal and
-  transport I/O remains a separate design item; current `SsmTransport.exchange`
-  still returns nullable bytes.
+- Focused JVM tests cover classification, legacy bridge behavior, terminal NRC
+  no-retry, retry eligibility, atomic split failure, K-line pending/final in one
+  USB batch, pending timeout, delayed-frame quarantine, K-line pending/stream-stop
+  cancellation, ELM CAN/K-line prompt timeout and pending cancellation, OpenPort
+  ISO-TP outcomes and retirement, plus existing Learning/silent-ECU/read-split/
+  read-block behavior.
+- **Local validation passed:** production and unit-test Kotlin compilation;
+  focused transport/Learning/read-path/session tests; `:app:assembleDebug`.
+  The full `:app:testDebugUnitTest` run completed 1368 tests: 1367 passed and
+  the sole failure remains `BigScreenTest.bigFirmwareIsCurrent`, the unchanged
+  ESP32 firmware source-manifest hash mismatch documented above. The debug APK
+  was rebuilt at 36,303,376 bytes. `git diff --check` passed. No device, ECU,
+  USB adapter, Arduino firmware build, or vehicle test was performed.
+- Worker-38's read-only reviews of the transport wrappers, session recovery,
+  ELM/K-line pending cancellation and K-line receive/send boundary found no
+  remaining concrete high/medium issue in those reviewed paths. The subsequent
+  stream-stop interruption hardening is covered by its JVM regression test but
+  was not part of that review. None of this substitutes for hardware validation.
 
 ### P0 — OpenPort ISO-TP validation
 
@@ -148,12 +179,13 @@ already has.
   compiled. No GitHub Actions run, release build, or hardware test was used.
 - Static review found and fixed the short non-final CF assembly gap; a valid
   short final CF is explicitly tested.
-- Lifecycle trade-off to revisit in the session phase: an incomplete CAN
-  transaction during ECU initialization lets Auto advance to K-line on the
-  same OpenPort session. During active polling, the retired CAN transport is
-  currently forced through the outer USB-session teardown/reopen rather than
-  silently reusing the channel; this is conservative for correctness but may
-  add a reconnect and should be made a deliberate, user-visible recovery path.
+- **Lifecycle integration updated:** `EcuService.session` now distinguishes
+  retired K-line from retired CAN. K-line is unpublished/closed and reopened
+  on the same configured bus instead of taking the CAN-only `-1` exit path;
+  Auto CAN can still move to K-line on the same adapter, while explicit CAN
+  requests an outer adapter reopen. The decision is covered by
+  `RetiredTransportRecoveryTest`; actual USB/session recovery remains unverified
+  without an adapter and vehicle.
 
 ### P1 — Session and connection diagnostics
 
@@ -190,10 +222,10 @@ already has.
   and USB `SerialTimeoutException` into useful device-specific messages. No
   retry/backoff constants were changed. This does not diagnose the Huawei
   `NO DATA / UNABLE TO CONNECT` case; its root cause remains unknown.
-- The Auto-vs-explicit-CAN fallback decision is factored into the pure
-  `retiredTransportFallbackIndex()` helper and has focused JVM tests. Full
-  `EcuService`/USB lifecycle integration and actual vehicle fallback remain
-  unverified without a connected adapter/car.
+- The retired-bus recovery decision is factored into pure
+  `retiredTransportRecoveryIndex()` / `retiredTransportFallbackIndex()` helpers
+  and has focused JVM tests. Full `EcuService`/USB lifecycle integration and
+  actual vehicle fallback remain unverified without a connected adapter/car.
 - **Local validation passed:** 61 targeted JVM tests across `FailureTest`,
   `SsmCanResponseTest`, `ElmCountTest`, `IsoTpChannelTest`,
   `RetiredTransportRecoveryTest` and `OpenPort2RecordTest`; `EcuService.kt`

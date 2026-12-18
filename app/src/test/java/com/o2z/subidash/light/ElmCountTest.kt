@@ -2,7 +2,11 @@ package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ssm.Elm327
 import com.o2z.subidash.light.ssm.ElmCanTransport
+import com.o2z.subidash.light.ssm.ElmKLineTransport
 import com.o2z.subidash.light.ssm.ElmTimeout
+import com.o2z.subidash.light.ssm.KLineTransport
+import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.SsmExchangeResult
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -31,12 +35,20 @@ class ElmCountTest {
             }
         }
         val elm = Elm327(input, output, Closeable { })
-        fun transport(pendingTimeoutMs: Long = ElmCanTransport.PENDING_RESPONSE_TIMEOUT_MS) =
-            ElmCanTransport(elm, pendingTimeoutMs)
+        fun transport(
+            pendingTimeoutMs: Long = ElmCanTransport.PENDING_RESPONSE_TIMEOUT_MS,
+            commandTimeoutMs: Long = 3000L,
+        ) = ElmCanTransport(elm, pendingTimeoutMs, commandTimeoutMs)
     }
 
     private val read08 = byteArrayOf(0xA8.toByte(), 0, 0, 0, 0x08)
     private val e880 = byteArrayOf(0xE8.toByte(), 0x80.toByte())
+
+    private fun klineFrame(dest: Int, body: ByteArray): ByteArray {
+        val frame = byteArrayOf(0x80.toByte(), 0xF0.toByte(), dest.toByte(), body.size.toByte()) + body + 0
+        frame[frame.lastIndex] = KLineTransport.checksum(frame, frame.lastIndex)
+        return frame
+    }
 
     private fun reads(f: FakeElm) = f.sent.filter { it.startsWith("A8") }
 
@@ -79,12 +91,14 @@ class ElmCountTest {
         assertEquals("BF40", f.sent.last())
     }
 
-    @Test fun aCloneThatHangsOnTheCountGetsPlainRequests() {
+    @Test fun aCloneThatHangsWithoutPromptIsRetiredWithoutResending() {
         val f = FakeElm { if (it == "A800000008 1") null else if (it.startsWith("A8")) "E880" else "OK" }
-        val t = f.transport()
-        assertArrayEquals(e880, t.exchange(0x10, read08))
-        assertArrayEquals(e880, t.exchange(0x10, read08))
-        assertEquals(listOf("A800000008 1", "A800000008", "A800000008"), reads(f))
+        val t = f.transport(commandTimeoutMs = 10L)
+        val result = t.exchangeDetailed(0x10, read08)
+        assertTrue(result is SsmExchangeResult.TransportFailure)
+        assertTrue(t.retired)
+        assertTrue(t.exchangeDetailed(0x10, read08) is SsmExchangeResult.TransportFailure)
+        assertEquals(listOf("A800000008 1"), reads(f))
     }
 
     @Test fun responsePendingWaitsForLaterOutputWithoutResendingTheRequest() {
@@ -128,6 +142,46 @@ class ElmCountTest {
         assertEquals(listOf("A800000008 1"), reads(f))
     }
 
+    @Test fun explicitNoDataIsNotRetriedAsAnUnknownLegacyNull() {
+        val f = FakeElm { if (it.startsWith("A8")) "NO DATA" else "OK" }
+        val result = f.transport().exchangeDetailed(0x10, read08)
+        assertEquals(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ECU_SILENT), result)
+    }
+
+    @Test fun elmPendingTimeoutRemainsAUseRetiredTransportFailure() {
+        val f = FakeElm { if (it.startsWith("A8")) "7FA878" else "OK" }
+        val transport = f.transport(pendingTimeoutMs = 0)
+        val result = transport.exchangeDetailed(0x10, read08)
+        assertTrue(result is SsmExchangeResult.TransportFailure)
+        assertTrue(transport.retired)
+        assertTrue(runCatching { transport.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun explicitElmCommandRefusalIsTypedSeparatelyFromNoData() {
+        val f = FakeElm { if (it.startsWith("A8")) "?" else "OK" }
+        val result = f.transport().exchangeDetailed(0x10, read08)
+        assertTrue(result is SsmExchangeResult.AdapterRefused)
+    }
+
+    @Test fun elmKLinePreservesRawNegativeResponseForLegacyExchange() {
+        val dest = SsmClient.ECU
+        val negative = byteArrayOf(0x7F, 0xA8.toByte(), 0x12)
+        val f = FakeElm { if (it.startsWith("05A8")) Elm327.hex(klineFrame(dest, negative)) else "OK" }
+        assertArrayEquals(negative, ElmKLineTransport(f.elm).exchange(dest, read08))
+    }
+
+    @Test fun elmKLineWaitsForFinalResponseAfterPendingWithoutResending() {
+        val dest = SsmClient.ECU
+        val pending = Elm327.hex(klineFrame(dest, byteArrayOf(0x7F, 0xA8.toByte(), 0x78)))
+        val final = Elm327.hex(klineFrame(dest, e880))
+        val f = FakeElm { if (it.startsWith("05A8")) "$pending\r>$final\r>" else "OK" }
+        val result = ElmKLineTransport(f.elm).exchangeDetailed(dest, read08)
+        assertTrue(result is SsmExchangeResult.Reply)
+        assertArrayEquals(e880, (result as SsmExchangeResult.Reply).bytes)
+        assertEquals(1, f.sent.count { it.startsWith("05A8") })
+    }
+
     @Test fun interruptedPendingWaitRestoresThreadInterruptAndCancels() {
         val f = FakeElm { "OK" }
         val thread = Thread.currentThread()
@@ -140,5 +194,51 @@ class ElmCountTest {
         } finally {
             Thread.interrupted() // do not leak the interrupt flag into the test runner
         }
+    }
+
+    @Test fun elmCanCommandTimeoutRetiresInsteadOfRetryingAnUncertainRequest() {
+        val f = FakeElm { if (it.startsWith("A8")) null else "OK" }
+        val transport = f.transport(commandTimeoutMs = 10L)
+        val result = transport.exchangeDetailed(SsmClient.ECU, read08)
+        assertTrue(result is SsmExchangeResult.TransportFailure)
+        assertTrue(transport.retired)
+        assertTrue(transport.exchangeDetailed(SsmClient.ECU, read08) is SsmExchangeResult.TransportFailure)
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun elmCanCountNegotiationDoesNotResendAfterMissingPrompt() {
+        val f = FakeElm { if (it.startsWith("A8")) null else "OK" }
+        val transport = f.transport(commandTimeoutMs = 10L)
+        val result = transport.exchangeDetailed(SsmClient.ECU, read08)
+        assertTrue(result is SsmExchangeResult.TransportFailure)
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun elmKLineHeaderSetupTimeoutIsNotClassifiedAsEcuSilence() {
+        val f = FakeElm { if (it.startsWith("ATSH")) null else "OK" }
+        val transport = ElmKLineTransport(f.elm, commandTimeoutMs = 10L)
+        val result = transport.exchangeDetailed(SsmClient.ECU, read08)
+        assertTrue(result is SsmExchangeResult.TransportFailure)
+        assertTrue(transport.retired)
+        assertTrue(f.sent.none { it.startsWith("05A8") })
+    }
+
+    @Test fun elmKLineCancellationDuringPendingWaitRetiresAndPropagates() {
+        val dest = SsmClient.ECU
+        val pending = Elm327.hex(klineFrame(dest, byteArrayOf(0x7F, 0xA8.toByte(), 0x78)))
+        val f = FakeElm { if (it.startsWith("05A8")) pending else "OK" }
+        val transport = ElmKLineTransport(f.elm)
+        var outcome: Throwable? = null
+        val thread = Thread {
+            outcome = runCatching { transport.exchangeDetailed(dest, read08) }.exceptionOrNull()
+        }
+        thread.start()
+        Thread.sleep(40L)
+        thread.interrupt()
+        thread.join(2000L)
+        assertTrue(!thread.isAlive)
+        assertTrue(outcome is java.util.concurrent.CancellationException)
+        assertTrue(transport.retired)
+        assertEquals(1, f.sent.count { it.startsWith("05A8") })
     }
 }

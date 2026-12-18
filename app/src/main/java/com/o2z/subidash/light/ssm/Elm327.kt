@@ -132,15 +132,19 @@ class Elm327(private val input: InputStream, private val output: OutputStream, p
 /** No answer within the time: the adapter or the car is slow or silent, the link itself may still be up. */
 class ElmTimeout(message: String) : IOException(message)
 
-class ElmCanTransport(
+class ElmCanTransport @JvmOverloads constructor(
     private val elm: Elm327,
     private val pendingResponseTimeoutMs: Long = PENDING_RESPONSE_TIMEOUT_MS,
+    private val commandTimeoutMs: Long = 3000L,
 ) : SsmTransport {
     override val name = "ELM327, CAN"
     override val isCan = true
     override val maxReadAddrs = 1 // A8 00 + one 3-byte address fills the single frame
     @Volatile override var lastNrc: Int? = null
         private set
+    private var lastAdapterRefusal: String? = null
+    private var lastMalformed: String? = null
+    private var lastNoResponseReason: SsmExchangeResult.NoResponseReason? = null
     private var dest = -1
     /**
      * A read of one address gets one frame back, and the ELM327 (v1.3 on) takes a digit after the bytes for how many
@@ -150,34 +154,67 @@ class ElmCanTransport(
      */
     private var countTaken: Boolean? = null
     /** A timed-out NRC 0x78 leaves the ELM stream boundary uncertain; this transport must not be reused. */
-    @Volatile private var pendingTimedOut = false
+    @Volatile private var transportRetired = false
+    override val retired: Boolean get() = transportRetired
 
     fun open() {
         elm.cmd("ATSP6"); elm.cmd("ATCAF1"); elm.cmd("ATH0")
     }
 
     @Synchronized
-    override fun exchange(dest: Int, body: ByteArray): ByteArray? {
-        if (pendingTimedOut) throw ElmTimeout("ELM CAN: предыдущий ответ pending истёк; требуется переподключение")
+    override fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult {
+        if (transportRetired) return SsmExchangeResult.TransportFailure(ElmTimeout("ELM CAN response boundary is uncertain; reconnect required"))
+        return try {
+            val response = exchangeRaw(dest, body)
+            when {
+                lastNrc != null -> SsmExchangeResult.EcuRefused(body.firstOrNull()?.toInt()?.and(0xFF) ?: -1, lastNrc!!)
+                lastAdapterRefusal != null -> SsmExchangeResult.AdapterRefused(null, lastAdapterRefusal!!)
+                lastMalformed != null -> SsmExchangeResult.Malformed(lastMalformed!!)
+                response != null -> classifySsmResponse(body, response)
+                else -> SsmExchangeResult.NoResponse(lastNoResponseReason ?: SsmExchangeResult.NoResponseReason.UNKNOWN)
+            }
+        } catch (e: ElmTimeout) {
+            // No prompt means the adapter command boundary is unknown, even if the ECU request may not have started.
+            transportRetired = true
+            SsmExchangeResult.TransportFailure(e)
+        } catch (e: IOException) {
+            transportRetired = true
+            SsmExchangeResult.TransportFailure(e)
+        } catch (e: java.util.concurrent.CancellationException) {
+            transportRetired = true
+            throw e
+        }
+    }
+
+    @Synchronized
+    override fun exchange(dest: Int, body: ByteArray): ByteArray? = exchangeDetailed(dest, body).bytesOrThrow()
+
+    private fun exchangeRaw(dest: Int, body: ByteArray): ByteArray? {
+        if (transportRetired) throw ElmTimeout("ELM CAN: предыдущий обмен оставил неизвестную границу ответа; требуется переподключение")
         lastNrc = null
-        if (body.size > 7) return null
+        lastAdapterRefusal = null
+        lastMalformed = null
+        lastNoResponseReason = null
+        if (body.size > 7) {
+            lastMalformed = "ELM CAN request exceeds the 7-byte single-frame payload"
+            return null
+        }
         if (dest != this.dest) {
             val tx = if (dest == SsmClient.TCU) "7E1" else "7E0"
             val rx = if (dest == SsmClient.TCU) "7E9" else "7E8"
-            elm.cmd("ATSH$tx"); elm.cmd("ATCRA$rx")
+            elm.cmd("ATSH$tx", commandTimeoutMs); elm.cmd("ATCRA$rx", commandTimeoutMs)
             this.dest = dest
         }
         val one = oneFrame(body) && countTaken != false
-        val plain = { runCatching { elm.cmd(Elm327.hex(body), 3000) }.getOrNull() }
-        var r = runCatching { elm.cmd(Elm327.hex(body) + if (one) " 1" else "", 3000) }.getOrNull()
+        val plain = { elm.cmd(Elm327.hex(body), commandTimeoutMs) }
+        var r = elm.cmd(Elm327.hex(body) + if (one) " 1" else "", commandTimeoutMs)
         if (one && countTaken == null) {
             when {
-                // no prompt at all, a refusal, or no answer only with the digit: once without it. An answer then puts it
-                // down to the digit (a clone that hangs on it, or takes it but gives up too soon); none either and the
-                // ECU is just silent, the digit tried again later
-                r == null || r.trim() == "?" || Elm327.isError(r) -> {
-                    val refused = r?.trim() == "?"
-                    r = plain() ?: return null
+                // A prompt-level refusal or no answer only with the digit: once without it. A missing prompt
+                // is handled as an uncertain adapter boundary by exchangeDetailed and must never be resent.
+                r.trim() == "?" || Elm327.isError(r) -> {
+                    val refused = r.trim() == "?"
+                    r = plain()
                     if (refused || !Elm327.isError(r)) {
                         countTaken = false
                         SsmTrace.log("ELM: no answer count after the request, waiting out its timeout")
@@ -189,10 +226,23 @@ class ElmCanTransport(
                 }
             }
         }
-        if (r == null) return null
-        if (Elm327.isError(r)) return null
+        if (Elm327.isError(r)) {
+            val error = r.trim()
+            if (error.equals("NO DATA", true) || error.isEmpty()) {
+                lastNoResponseReason = SsmExchangeResult.NoResponseReason.ECU_SILENT
+            } else {
+                lastAdapterRefusal = error
+            }
+            return null
+        }
         val responses = parseAll(r)
-        val response = responses.firstOrNull() ?: return null
+        val response = responses.firstOrNull() ?: run {
+            val meaningful = r.split('\r', '\n').map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("SEARCHING", true) }
+            if (meaningful.isEmpty()) lastNoResponseReason = SsmExchangeResult.NoResponseReason.ECU_SILENT
+            else lastMalformed = "ELM CAN output contained no complete response frame"
+            return null
+        }
         when (val negative = SsmCanResponse.classify(response, body.firstOrNull()?.toInt()?.and(0xFF))) {
             is SsmCanResponse.Negative.Pending -> {
                 SsmTrace.log("ELM CAN: ECU response pending (NRC 78); waiting for a later adapter output without resending")
@@ -231,14 +281,12 @@ class ElmCanTransport(
                         },
                     )
                 } catch (e: Exception) {
-                    pendingTimedOut = true
                     throw e
                 }
                 if (final != null || terminalRefusal) return final
                 // The ELM prompt is an AT-command boundary, not a guarantee that the ECU
                 // cannot send a late frame. Retire this transport so no later command can
                 // accidentally consume that frame as its own response; the owner reconnects.
-                pendingTimedOut = true
                 val reason = if (malformedFollowUp) "malformed pending follow-up" else "no final response before pending deadline"
                 SsmTrace.log("ELM CAN: $reason; transport retired to prevent stale-frame crossover")
                 throw ElmTimeout("ELM CAN: ЭБУ не завершил ответ за ${pendingResponseTimeoutMs} мс; требуется переподключение")
@@ -250,6 +298,7 @@ class ElmCanTransport(
             }
             is SsmCanResponse.Negative.Malformed -> {
                 SsmTrace.log("ELM CAN: malformed negative response: ${negative.reason}")
+                lastMalformed = negative.reason
                 return null
             }
             null -> return response
@@ -291,7 +340,7 @@ class ElmCanTransport(
  * (ATIB48 + ATBI, genuine ELM v1.4+; many clones ignore them). The ELM adds the header 80 <dest> F0 and a
  * sum checksum, which is exactly SSM's.
  */
-class ElmKLineTransport(private val elm: Elm327) : SsmTransport {
+class ElmKLineTransport @JvmOverloads constructor(private val elm: Elm327, private val commandTimeoutMs: Long = 3000L) : SsmTransport {
     override val name = "ELM327, K-Line"
     override val isCan = false
     override val maxReadAddrs = 1 // length byte + A8 00 + one address = 6 of the 7 bytes
@@ -299,26 +348,120 @@ class ElmKLineTransport(private val elm: Elm327) : SsmTransport {
 
     fun open() {
         elm.cmd("ATSP3"); elm.cmd("ATIB48"); elm.cmd("ATH1")
-        runCatching { elm.cmd("ATBI") }
+        // A prompt-level refusal is optional; a missing prompt is not. Let ElmTimeout abort setup.
+        elm.cmd("ATBI")
     }
 
-    override fun exchange(dest: Int, body: ByteArray): ByteArray? {
-        if (body.size > 6) return null
-        if (dest != this.dest) {
-            elm.cmd("ATSH80%02XF0".format(dest))
-            this.dest = dest
-        }
-        val r = runCatching { elm.cmd(Elm327.hex(byteArrayOf(body.size.toByte()) + body), 3000) }.getOrNull() ?: return null
-        if (Elm327.isError(r)) return null
-        val all = Elm327.bytes(r.replace("\r", "").replace("\n", ""))
-        for (i in 0..all.size - 4) {
-            if (all[i] == 0x80.toByte() && all[i + 1] == 0xF0.toByte() && all[i + 2] == dest.toByte()) {
-                val len = all[i + 3].toInt() and 0xFF
-                if (i + 4 + len <= all.size) return all.copyOfRange(i + 4, i + 4 + len)
+    @Volatile private var transportRetired = false
+    override val retired: Boolean get() = transportRetired
+
+    private data class ParsedFrames(val payloads: List<ByteArray>, val malformed: String? = null)
+
+    @Synchronized
+    override fun exchange(dest: Int, body: ByteArray): ByteArray? = exchangeDetailed(dest, body).bytesOrThrow(includeNegativeResponse = true)
+
+    @Synchronized
+    override fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult {
+        if (transportRetired) return SsmExchangeResult.TransportFailure(ElmTimeout("ELM K-line response boundary is uncertain; reconnect required"))
+        if (body.isEmpty() || body.size > 6) return SsmExchangeResult.Malformed("ELM K-line request must contain 1..6 payload bytes")
+        return try {
+            if (dest != this.dest) {
+                elm.cmd("ATSH80%02XF0".format(dest), commandTimeoutMs)
+                this.dest = dest
             }
+            val output = elm.cmd(Elm327.hex(byteArrayOf(body.size.toByte()) + body), commandTimeoutMs)
+            if (Elm327.isError(output)) {
+                val error = output.trim()
+                return if (error.equals("NO DATA", true) || error.isEmpty()) {
+                    SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ECU_SILENT)
+                } else {
+                    SsmExchangeResult.AdapterRefused(null, error)
+                }
+            }
+
+            val parsed = parseFrames(output, dest)
+            parsed.malformed?.let { return SsmExchangeResult.Malformed(it) }
+            val queued = ArrayDeque(parsed.payloads)
+            if (queued.isEmpty()) {
+                val chatter = output.split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+                return if (chatter.isEmpty() || chatter.all { it.startsWith("SEARCHING", true) }) {
+                    SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ECU_SILENT)
+                } else {
+                    SsmExchangeResult.Malformed("ELM K-line output contained no complete response frame")
+                }
+            }
+
+            var pendingDeadline: Long? = null
+            while (true) {
+                if (queued.isEmpty()) {
+                    val deadline = pendingDeadline ?: return SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ECU_SILENT)
+                    val block = elm.awaitUnsolicited(deadline)
+                    if (block == null) {
+                        throw ElmTimeout("ELM K-line: ECU did not complete NRC 0x78 within ${PENDING_RESPONSE_TIMEOUT_MS} ms")
+                    }
+                    if (Elm327.isError(block)) {
+                        if (block.trim().equals("NO DATA", true)) continue
+                        throw ElmTimeout("ELM K-line: adapter error during pending response: ${block.trim()}")
+                    }
+                    val followUp = parseFrames(block, dest)
+                    if (followUp.malformed == null && followUp.payloads.isEmpty()) {
+                        val chatter = block.split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+                        if (chatter.isEmpty() || chatter.all { it.startsWith("SEARCHING", true) }) continue
+                    }
+                    if (followUp.malformed != null || followUp.payloads.isEmpty()) {
+                        val detail = followUp.malformed ?: "pending follow-up contained no complete frame"
+                        throw ElmTimeout("ELM K-line: malformed pending follow-up: $detail")
+                    }
+                    queued.addAll(followUp.payloads)
+                }
+                when (val result = classifySsmResponse(body, queued.removeFirst())) {
+                    is SsmExchangeResult.EcuPending -> {
+                        if (pendingDeadline == null) pendingDeadline = System.nanoTime() + PENDING_RESPONSE_TIMEOUT_MS * 1_000_000L
+                        SsmTrace.log("ELM K-line: ECU response pending (NRC 78), waiting without resending")
+                    }
+                    else -> return result
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            SsmExchangeResult.Malformed("unreachable ELM K-line pending loop exit")
+        } catch (e: ElmTimeout) {
+            transportRetired = true
+            SsmExchangeResult.TransportFailure(e)
+        } catch (e: IOException) {
+            transportRetired = true
+            SsmExchangeResult.TransportFailure(e)
+        } catch (e: java.util.concurrent.CancellationException) {
+            transportRetired = true
+            throw e
         }
-        return null
+    }
+
+    private fun parseFrames(output: String, dest: Int): ParsedFrames {
+        val all = Elm327.bytes(output.replace("\r", "").replace("\n", ""))
+        val payloads = ArrayList<ByteArray>()
+        var found = false
+        var index = 0
+        while (index <= all.size - 4) {
+            if (all[index] == 0x80.toByte() && all[index + 1] == 0xF0.toByte() && all[index + 2] == dest.toByte()) {
+                found = true
+                val length = all[index + 3].toInt() and 0xFF
+                val total = 4 + length + 1
+                if (all.size - index < total) return ParsedFrames(payloads, "truncated ELM K-line response frame")
+                val frame = all.copyOfRange(index, index + total)
+                if (KLineTransport.checksum(frame, total - 1) != frame[total - 1]) {
+                    return ParsedFrames(payloads, "ELM K-line response checksum mismatch")
+                }
+                payloads += frame.copyOfRange(4, 4 + length)
+                index += total
+            } else index++
+        }
+        return if (!found && all.isNotEmpty()) ParsedFrames(emptyList(), "ELM K-line output did not contain the expected response header")
+        else ParsedFrames(payloads)
     }
 
     override fun close() {}
+
+    companion object {
+        const val PENDING_RESPONSE_TIMEOUT_MS = 5000L
+    }
 }

@@ -4938,6 +4938,7 @@ SubiDash Light — отчёт DTC	SubiDash Light — DTC report
 ELM327 K-line не поддерживает пассивное чтение при подключённом втором приборе. Выберите CAN или другой адаптер.	ELM327 K-line cannot listen passively when another tester is connected. Choose CAN or another adapter.
 CAN-обмен не завершён, проверяю K-line	CAN exchange incomplete; checking K-line
 CAN-обмен не завершён, переподключаю адаптер	CAN exchange incomplete; reconnecting the adapter
+Ответ K-line не завершён, переподключаю линию	K-line response incomplete; reconnecting the line
 CAN отказал чтение Learning (NRC 12), пробую K-line	CAN refused the Learning read (NRC 12); trying K-line
 Интернет	Internet
 Карта в центре	Map in the centre

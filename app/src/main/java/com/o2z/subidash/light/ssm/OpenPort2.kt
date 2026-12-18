@@ -128,29 +128,36 @@ class OpenPort2(private val port: UsbSerialPort) {
             throw e
         }
 
-        while (true) {
-            val left = deadlineNanos - System.nanoTime()
-            if (left <= 0) {
-                canReceiveRetired = true
-                throw IOException("OpenPort: нет ответа на «$cmd» до deadline")
+        try {
+            while (true) {
+                val left = deadlineNanos - System.nanoTime()
+                if (left <= 0) {
+                    canReceiveRetired = true
+                    throw IOException("OpenPort: нет ответа на «$cmd» до deadline")
+                }
+                val r = replies.poll(left, TimeUnit.NANOSECONDS) ?: continue
+                if (deadlineNanos - System.nanoTime() <= 0) {
+                    canReceiveRetired = true
+                    throw IOException("OpenPort: ответ адаптера на «$cmd» пришёл после таймаута; состояние передачи неизвестно")
+                }
+                SsmTrace.log("<< $r")
+                if (r.startsWith("ari")) {
+                    if (cmd == "ati") return r else continue
+                }
+                val parts = r.substring(3).trim().split(' ').filter { it.isNotEmpty() }
+                if (parts.lastOrNull()?.toIntOrNull() != my) continue
+                if (r[2] == 'e') {
+                    val code = parts.firstOrNull()?.toIntOrNull() ?: -1
+                    if (code != ERR_TIMEOUT) canReceiveRetired = true
+                    throw OpenPortError(code, cmd)
+                }
+                return r
             }
-            val r = replies.poll(left, TimeUnit.NANOSECONDS) ?: continue
-            if (deadlineNanos - System.nanoTime() <= 0) {
-                canReceiveRetired = true
-                throw IOException("OpenPort: ответ адаптера на «$cmd» пришёл после таймаута; состояние передачи неизвестно")
-            }
-            SsmTrace.log("<< $r")
-            if (r.startsWith("ari")) {
-                if (cmd == "ati") return r else continue
-            }
-            val parts = r.substring(3).trim().split(' ').filter { it.isNotEmpty() }
-            if (parts.lastOrNull()?.toIntOrNull() != my) continue
-            if (r[2] == 'e') {
-                val code = parts.firstOrNull()?.toIntOrNull() ?: -1
-                if (code != ERR_TIMEOUT) canReceiveRetired = true
-                throw OpenPortError(code, cmd)
-            }
-            return r
+        } catch (e: InterruptedException) {
+            // The USB write has completed; without its ACK we cannot know whether the CAN request reached the bus.
+            canReceiveRetired = true
+            Thread.currentThread().interrupt()
+            throw java.util.concurrent.CancellationException("OpenPort transmit acknowledgement interrupted").also { it.initCause(e) }
         }
     }
 
@@ -287,24 +294,34 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
     private val extraRx = java.util.concurrent.CopyOnWriteArraySet<Int>()
 
     @Synchronized
-    override fun exchange(dest: Int, body: ByteArray): ByteArray? {
+    override fun exchange(dest: Int, body: ByteArray): ByteArray? = exchangeDetailed(dest, body).bytesOrThrow()
+
+    @Synchronized
+    override fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult {
         val txId = if (dest == SsmClient.TCU) 0x7E1 else 0x7E0
-        return exchangeId(txId, txId + 8, body)
+        return exchangeIdDetailed(txId, txId + 8, body)
     }
 
     /** [body] to any unit on 11-bit CAN ([txId], answering from [rxId]): the manufacturer PIDs of OBDb. */
     @Synchronized
-    fun exchangeId(txId: Int, rxId: Int, body: ByteArray): ByteArray? {
+    fun exchangeId(txId: Int, rxId: Int, body: ByteArray): ByteArray? = exchangeIdDetailed(txId, rxId, body).bytesOrThrow()
+
+    @Synchronized
+    fun exchangeIdDetailed(txId: Int, rxId: Int, body: ByteArray): SsmExchangeResult {
+        try {
         op2.requireCanReceiveStream()
         lastNrc = null
         if (rxId !in 0x7E0..0x7EF && rxId !in extraRx) {
-            runCatching {
+            try {
                 op2.command("atf${OpenPort2.CAN} 1 4 4", byteArrayOf(0, 0, 0x07, 0xFF.toByte(), 0, 0, (rxId shr 8).toByte(), rxId.toByte()))
-            }.onFailure { SsmTrace.log("CAN filter %03X: $it".format(rxId)); return null }
+            } catch (e: OpenPortError) {
+                SsmTrace.log("CAN filter %03X: $e".format(rxId))
+                return SsmExchangeResult.AdapterRefused(e.code, "OpenPort refused CAN filter")
+            }
             extraRx += rxId
         }
         rx.clear()
-        return isoTp.exchange(
+        return isoTp.exchangeDetailed(
             txId = txId,
             rxId = rxId,
             body = body,
@@ -322,15 +339,22 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
                 op2.retireCanReceiveStream()
                 SsmTrace.log("CAN: incomplete ISO-TP transaction; retiring receive stream to prevent late-frame crossover")
             },
-        ).also { if (it == null) SsmTrace.log("CAN: no final response before transaction deadline") }
+        ).also { if (it is SsmExchangeResult.NoResponse) SsmTrace.log("CAN: ${it.reason} before final response") }
+            .let { result ->
+                if (result is SsmExchangeResult.Reply) classifySsmResponse(body, result.bytes) else result
+            }
+        } catch (e: IOException) {
+            SsmTrace.log("CAN transport failure: $e")
+            return SsmExchangeResult.TransportFailure(e)
+        }
     }
 
     /**
-     * False when the frame went unacknowledged: no CAN on this OBD socket (K-line cars such as the
+     * NO_ACK when the frame went unacknowledged: no CAN on this OBD socket (K-line cars such as the
      * GD/SG), the same as an ECU that stays silent, so "Авто" goes on with the K-line and OBD-II.
      */
-    private fun sendFrame(id: Int, data: ByteArray, deadlineNanos: Long): Boolean {
-        if (deadlineNanos - System.nanoTime() <= 0) return false
+    private fun sendFrame(id: Int, data: ByteArray, deadlineNanos: Long): IsoTpTransmitResult {
+        if (deadlineNanos - System.nanoTime() <= 0) return IsoTpTransmitResult.TIMEOUT
         val f = ByteArray(12)
         f[2] = (id shr 8).toByte(); f[3] = id.toByte()
         data.copyInto(f, 4, 0, minOf(8, data.size))
@@ -340,11 +364,11 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
         } catch (e: OpenPortError) {
             if (e.code != OpenPort2.ERR_TIMEOUT) throw e
             SsmTrace.log("CAN: кадр никто не подтвердил, на разъёме нет CAN")
-            return false
+            return IsoTpTransmitResult.NO_ACK
         }
         // A successful, sequence-matched adapter reply means the frame may have reached the bus.
         // Let IsoTpChannel mark the transaction incomplete if the deadline elapsed meanwhile.
-        return true
+        return IsoTpTransmitResult.SENT
     }
 
     private fun nextFrame(id: Int, deadlineNanos: Long): ByteArray? {

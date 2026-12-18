@@ -1165,8 +1165,8 @@ class EcuService : Service() {
         var transport: SsmTransport? = null
         var transportKline = true
         /**
-         * An incomplete CAN exchange poisons the physical OpenPort stream. Unpublish the old client before closing it;
-         * in Auto mode keep the USB adapter and move to K-line, while explicit CAN mode returns to pollLoop for reopen.
+         * A retired exchange poisons its response stream. Unpublish before close; reopen K-line on the same bus,
+         * while retired CAN may fall back to K-line or reopen the adapter in explicit CAN mode.
          */
         fun retireBus(currentClient: SsmClient?): Int? {
             val current = transport ?: return null
@@ -1174,12 +1174,17 @@ class EcuService : Service() {
             if (EcuLink.client === currentClient) EcuLink.client = null
             transport = null
             runCatching { current.close() }.onFailure { SsmTrace.log("retired transport close: $it") }
-            val klineIndex = com.o2z.subidash.light.ssm.retiredTransportFallbackIndex(buses, transportKline)
+            val recoveryIndex = com.o2z.subidash.light.ssm.retiredTransportRecoveryIndex(buses, transportKline, busIdx)
             Repo.link.value = LinkState.CONNECTING
-            return if (klineIndex != null) {
-                SsmTrace.log("OpenPort CAN transaction incomplete: switching to K-line", keep = true)
-                Repo.linkMessage.value = "CAN-обмен не завершён, проверяю K-line"
-                klineIndex
+            return if (recoveryIndex != null) {
+                if (transportKline) {
+                    SsmTrace.log("K-line response boundary incomplete: reopening the same bus", keep = true)
+                    Repo.linkMessage.value = "Ответ K-line не завершён, переподключаю линию"
+                } else {
+                    SsmTrace.log("CAN transaction incomplete: switching to K-line", keep = true)
+                    Repo.linkMessage.value = "CAN-обмен не завершён, проверяю K-line"
+                }
+                recoveryIndex
             } else {
                 SsmTrace.log("CAN transaction incomplete: reopening adapter before another request", keep = true)
                 Repo.linkMessage.value = "CAN-обмен не завершён, переподключаю адаптер"

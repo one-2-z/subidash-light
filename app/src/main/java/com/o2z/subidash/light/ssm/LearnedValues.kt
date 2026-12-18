@@ -265,15 +265,15 @@ object LearnedValues {
      */
     private fun readAll(
         c: SsmClient, a: IntArray, steps: IntArray, expired: () -> Boolean = { false }, checkCancelled: () -> Unit = {},
-        onRead: () -> Unit = {},
+        onResult: (SsmExchangeResult) -> Unit = {},
     ): ByteArray? {
         checkCancelled()
         if (expired()) return null
-        val whole = c.read(a, checkCancelled = checkCancelled)
-        onRead()
-        whole?.let { checkCancelled(); return it }
+        val wholeResult = c.readDetailed(a, checkCancelled = checkCancelled)
+        onResult(wholeResult)
+        wholeResult.bytesOrThrow()?.let { checkCancelled(); return it }
         checkCancelled()
-        if (c.transport.lastNrc != null) return null
+        if (!wholeResult.allowsReadRetry()) return null
         var last = minOf(a.size, c.transport.maxReadAddrs.coerceAtLeast(1))
         steps@ for (step in steps) {
             if (step >= last) continue
@@ -282,15 +282,19 @@ object LearnedValues {
             for (i in a.indices step step) {
                 checkCancelled()
                 if (expired()) return null
-                val part = c.read(a.copyOfRange(i, minOf(i + step, a.size)), checkCancelled = checkCancelled)
-                onRead()
+                val partResult = c.readDetailed(a.copyOfRange(i, minOf(i + step, a.size)), checkCancelled = checkCancelled)
+                onResult(partResult)
                 checkCancelled()
-                if (part == null && c.transport.lastNrc != null) return null
-                out.write(part ?: continue@steps)
+                val part = partResult.bytesOrThrow()
+                if (part == null) {
+                    if (!partResult.allowsReadRetry()) return null
+                    continue@steps
+                }
+                out.write(part)
             }
             return out.toByteArray()
         }
-        return readAsBlocks(c, a, expired, checkCancelled, onRead)
+        return readAsBlocks(c, a, expired, checkCancelled, onResult)
     }
 
     /**
@@ -300,7 +304,7 @@ object LearnedValues {
      * most (the FLKC table takes 4 of every 8 bytes). A block not coming ends it.
      */
     private fun readAsBlocks(
-        c: SsmClient, a: IntArray, expired: () -> Boolean, checkCancelled: () -> Unit, onRead: () -> Unit,
+        c: SsmClient, a: IntArray, expired: () -> Boolean, checkCancelled: () -> Unit, onResult: (SsmExchangeResult) -> Unit,
     ): ByteArray? {
         checkCancelled()
         val lo = a.firstOrNull() ?: return null
@@ -313,9 +317,10 @@ object LearnedValues {
             checkCancelled()
             if (expired()) return null
             val n = minOf(BLOCK, hi - at + 1)
-            val b = c.readBlock(at, n, checkCancelled = checkCancelled)
-            onRead()
+            val result = c.readBlockDetailed(at, n, checkCancelled = checkCancelled)
+            onResult(result)
             checkCancelled()
+            val b = result.bytesOrThrow()
             if (b == null) break
             blocks++
             for (x in a) if (x >= at && x < at + n) out.write(b[x - at].toInt())
@@ -341,8 +346,8 @@ object LearnedValues {
         var missed = 0
         var asked = 0
         var canRefused = false
-        fun noteCanRefusal() {
-            if (client.transport.isCan && client.transport.lastNrc == 0x12) canRefused = true
+        fun noteCanRefusal(result: SsmExchangeResult) {
+            if (client.transport.isCan && result is SsmExchangeResult.EcuRefused && result.nrc == 0x12) canRefused = true
         }
         fun value(id: String): Double? {
             checkCancelled()
@@ -354,28 +359,32 @@ object LearnedValues {
             val addrs = p.addresses
             val t0 = clock()
             var how = "group"
-            var raw = client.read(addrs, checkCancelled = checkCancelled)
-            noteCanRefusal()
+            var result = client.readDetailed(addrs, checkCancelled = checkCancelled)
+            noteCanRefusal(result)
+            var raw = result.bytesOrThrow()
             checkCancelled()
-            if (raw == null && client.transport.lastNrc == null) {
-                raw = client.read(addrs, checkCancelled = checkCancelled)
-                noteCanRefusal()
+            if (raw == null && result.allowsReadRetry()) {
+                result = client.readDetailed(addrs, checkCancelled = checkCancelled)
+                noteCanRefusal(result)
+                raw = result.bytesOrThrow()
                 checkCancelled()
             }
             // 0.61: over CAN a group of 4 extended addresses can fail while single ones answer: ask one by one, in order
-            if (raw == null && client.transport.lastNrc == null && addrs.size > 1 && client.transport.maxReadAddrs > 1 && client.transport !is KLineTransport) {
+            if (raw == null && result.allowsReadRetry() && addrs.size > 1 && client.transport.maxReadAddrs > 1 && client.transport !is KLineTransport) {
                 how = "single"
                 val out = java.io.ByteArrayOutputStream(addrs.size)
                 var ok = true
                 for (a in addrs) {
                     checkCancelled()
                     if (expired()) { ok = false; break }
-                    var b = client.read(intArrayOf(a), checkCancelled = checkCancelled)
-                    noteCanRefusal()
+                    var singleResult = client.readDetailed(intArrayOf(a), checkCancelled = checkCancelled)
+                    noteCanRefusal(singleResult)
+                    var b = singleResult.bytesOrThrow()
                     checkCancelled()
-                    if (b == null && client.transport.lastNrc == null) {
-                        b = client.read(intArrayOf(a), checkCancelled = checkCancelled)
-                        noteCanRefusal()
+                    if (b == null && singleResult.allowsReadRetry()) {
+                        singleResult = client.readDetailed(intArrayOf(a), checkCancelled = checkCancelled)
+                        noteCanRefusal(singleResult)
+                        b = singleResult.bytesOrThrow()
                         checkCancelled()
                     }
                     if (b == null || b.isEmpty()) { ok = false; break }

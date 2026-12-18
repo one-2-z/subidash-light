@@ -1,6 +1,8 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ssm.IsoTpChannel
+import com.o2z.subidash.light.ssm.IsoTpTransmitResult
+import com.o2z.subidash.light.ssm.SsmExchangeResult
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,7 +25,11 @@ class IsoTpChannelTest {
             transmit = { _, data, deadline ->
                 if (sent.isEmpty() && transmitFailureOnFirst != null) throw transmitFailureOnFirst!!
                 if (sent.isNotEmpty() && transmitFailureAfterFirst != null) throw transmitFailureAfterFirst!!
-                if (!transmitAllowed || nowNanos >= deadline) false else { sent += data; true }
+                when {
+                    nowNanos >= deadline -> IsoTpTransmitResult.TIMEOUT
+                    !transmitAllowed -> IsoTpTransmitResult.NO_ACK
+                    else -> { sent += data; IsoTpTransmitResult.SENT }
+                }
             },
             receive = { _, deadline ->
                 receiveFailure?.let { throw it }
@@ -244,21 +250,45 @@ class IsoTpChannelTest {
     @Test fun unacknowledgedInitialTransmitDoesNotRetireTheTransport() {
         val f = FakeIsoTp().also { it.transmitAllowed = false }
         var retired = false
-        assertNull(f.channel.exchange(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true }))
+        val result = f.channel.exchangeDetailed(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true })
+        assertEquals(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK), result)
         assertFalse(retired)
         assertTrue(f.sent.isEmpty())
+    }
+
+    @Test fun noFinalResponseHasATimeoutOutcome() {
+        val f = FakeIsoTp()
+        val result = f.channel.exchangeDetailed(tx, rx, byteArrayOf(0xA8.toByte()))
+        assertEquals(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT), result)
+    }
+
+    @Test fun malformedIsoTpFrameHasAMalformedOutcome() {
+        val f = FakeIsoTp()
+        f.received += byteArrayOf(0x05, 0xE8.toByte(), 0x80.toByte())
+        val result = f.channel.exchangeDetailed(tx, rx, byteArrayOf(0xA8.toByte()))
+        assertTrue(result is SsmExchangeResult.Malformed)
     }
 
     @Test fun terminalNrcIsACompleteExchangeButMalformedNegativeIsNot() {
         val refused = FakeIsoTp()
         refused.received += refused.sf(0x7F, 0xA8, 0x12)
         var retired = false
-        assertNull(refused.channel.exchange(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true }))
+        val refusal = refused.channel.exchangeDetailed(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true })
+        assertTrue(refusal is SsmExchangeResult.EcuRefused && refusal.sid == 0xA8 && refusal.nrc == 0x12)
         assertFalse(retired)
 
         val malformed = FakeIsoTp()
         malformed.received += malformed.sf(0x7F, 0xA8)
         assertNull(malformed.channel.exchange(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true }))
+        assertTrue(retired)
+    }
+
+    @Test fun pendingWithoutFinalResponseIsDistinctAndRetiresTransport() {
+        val pending = FakeIsoTp(timeoutMs = 10)
+        pending.received += pending.sf(0x7F, 0xA8, 0x78)
+        var retired = false
+        val result = pending.channel.exchangeDetailed(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true })
+        assertEquals(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PENDING_TIMEOUT), result)
         assertTrue(retired)
     }
 

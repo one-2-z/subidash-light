@@ -45,6 +45,17 @@ interface SsmTransport {
     val lineModes: Int get() = 1
     fun setLineMode(i: Int) {}
     fun exchange(dest: Int, body: ByteArray): ByteArray?
+    /** Additive typed API; legacy implementations remain usable and opt into UNKNOWN/null semantics. */
+    fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult = synchronized(this) {
+        try {
+            val response = exchange(dest, body)
+            if (response != null) classifySsmResponse(body, response)
+            else lastNrc?.let { SsmExchangeResult.EcuRefused(body.firstOrNull()?.toInt()?.and(0xFF) ?: -1, it) }
+                ?: SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.UNKNOWN)
+        } catch (e: IOException) {
+            SsmExchangeResult.TransportFailure(e)
+        }
+    }
     fun close()
 }
 
@@ -57,6 +68,12 @@ internal fun retiredTransportFallbackIndex(buses: List<Boolean>, transportIsKlin
     return buses.indexOfFirst { it }.takeIf { it >= 0 }
 }
 
+/** A retired K-line is reopened on the same bus; only retired CAN may select the K-line fallback. */
+internal fun retiredTransportRecoveryIndex(buses: List<Boolean>, transportIsKline: Boolean, currentBusIndex: Int): Int? {
+    if (transportIsKline) return currentBusIndex.takeIf { it in buses.indices && buses[it] }
+    return retiredTransportFallbackIndex(buses, transportIsKline)
+}
+
 /**
  * K-line SSM2 framing: 80 <dest> F0 <len> <body> <checksum>, the answer comes back as 80 F0 <dest> …
  *
@@ -64,7 +81,10 @@ internal fun retiredTransportFallbackIndex(buses: List<Boolean>, transportIsKlin
  * own cable, for diagnostics) shows up: its requests are not ours. Then we fall silent ([passive]) and keep the
  * values the ECU sends it ([sniffed]); when it has been quiet for a few seconds we ask again ourselves.
  */
-abstract class KLineTransport : SsmTransport {
+abstract class KLineTransport @JvmOverloads constructor(
+    private val pendingTimeoutMs: Long = KLINE_PENDING_TIMEOUT_MS,
+    private val responseTimeoutMs: Long = 2000L,
+) : SsmTransport {
     private val inbox = java.io.ByteArrayOutputStream()
     private val lock = Object()
     @Volatile protected var ioError: Exception? = null
@@ -116,6 +136,9 @@ abstract class KLineTransport : SsmTransport {
 
     /** The unit whose answer the line carried last (0 before any). */
     @Volatile private var lastFrom = 0
+    /** A pending response that never completed leaves the next response boundary unsafe. */
+    @Volatile private var transportRetired = false
+    override val retired: Boolean get() = transportRetired
 
     // ---- the line as a whole
     private val stream = java.io.ByteArrayOutputStream()
@@ -137,7 +160,11 @@ abstract class KLineTransport : SsmTransport {
     /** The ECU answering one request over and over by itself (see [startStream]): each answer's body goes here. */
     @Volatile private var streamSink: ((ByteArray) -> Unit)? = null
     @Volatile private var lastRxMs = 0L
+    @Volatile private var lastRxNanos = 0L
     @Volatile private var lastTxMs = 0L
+    /** Receive callbacks captured before this request's write must not be queued as its response. */
+    @Volatile private var activeRequestStartNanos = 0L
+    @Volatile private var lateResponseQuarantineUntilNanos = 0L
     /** Whole frames from the engine unit so far: [stopStream] goes right after one. */
     @Volatile private var ecuFrames = 0
 
@@ -155,11 +182,14 @@ abstract class KLineTransport : SsmTransport {
 
     /** Bytes received from the line (with or without the echo of our own request). */
     protected fun onBytes(data: ByteArray) {
+        val receivedAtMs = System.currentTimeMillis()
+        val receivedAtNanos = System.nanoTime()
+        lastRxMs = receivedAtMs
+        lastRxNanos = receivedAtNanos
         synchronized(lock) {
-            lastRxMs = System.currentTimeMillis()
             // while the ECU streams nobody waits in [exchange]: the answers would only pile up
-            if (streamSink == null) {
-                inbox.write(data); inboxMs = lastRxMs; inboxSeq++; lock.notifyAll()
+            if (streamSink == null && receivedAtNanos >= activeRequestStartNanos) {
+                inbox.write(data); inboxMs = receivedAtMs; inboxSeq++; lock.notifyAll()
                 // a chip that is no cable (a head unit's own, see SsmTrace.hexHead) can pour bytes in without end: a megabyte
                 // of zeros made a 2 s wait last 12 s. An echo and an answer take under 1 KB
                 if (inbox.size() > INBOX_MAX) {
@@ -340,26 +370,36 @@ abstract class KLineTransport : SsmTransport {
         streamSink = null
         // another tester's request has already stopped it, and ours would garble his
         if (passive) return true
-        ioError?.let { throw IOException(it) }
-        val stop = packet(SsmClient.ECU, byteArrayOf(0xA8.toByte(), 0x00))
-        repeat(3) {
-            // into the pause after a whole frame: the line is busy nearly all the time (a 33-address frame takes 81 ms
-            // at 4800 baud, one comes every 80 ms), and a stop sent at any moment landed inside one every time
-            afterFrame(STOP_WAIT_MS)
-            send(stop)
-            val deadline = System.currentTimeMillis() + 600
-            while (System.currentTimeMillis() < deadline) {
-                Thread.sleep(15)
-                if (System.currentTimeMillis() - lastRxMs > STREAM_QUIET_MS) {
-                    synchronized(lock) { inbox.reset(); stream.reset() }
-                    SsmTrace.log("stream stopped")
-                    return true
+        try {
+            ioError?.let { throw IOException(it) }
+            val stop = packet(SsmClient.ECU, byteArrayOf(0xA8.toByte(), 0x00))
+            repeat(3) {
+                // into the pause after a whole frame: the line is busy nearly all the time (a 33-address frame takes 81 ms
+                // at 4800 baud, one comes every 80 ms), and a stop sent at any moment landed inside one every time
+                afterFrame(STOP_WAIT_MS)
+                send(stop)
+                val deadline = System.currentTimeMillis() + 600
+                while (System.currentTimeMillis() < deadline) {
+                    Thread.sleep(15)
+                    if (System.currentTimeMillis() - lastRxMs > STREAM_QUIET_MS) {
+                        synchronized(lock) { inbox.reset(); stream.reset() }
+                        SsmTrace.log("stream stopped")
+                        return true
+                    }
                 }
             }
+            synchronized(lock) { inbox.reset() }
+            SsmTrace.log("stream: the ECU keeps sending; retiring K-line transport")
+            transportRetired = true
+            return false
+        } catch (e: InterruptedException) {
+            transportRetired = true
+            Thread.currentThread().interrupt()
+            throw java.util.concurrent.CancellationException("K-line stream stop interrupted").also { it.initCause(e) }
+        } catch (e: IOException) {
+            transportRetired = true
+            throw e
         }
-        synchronized(lock) { inbox.reset() }
-        SsmTrace.log("stream: the ECU keeps sending")
-        return false
     }
 
     /** Waits (at most [maxMs]) for the engine unit to finish a frame; at once when the line is quiet. */
@@ -390,6 +430,33 @@ abstract class KLineTransport : SsmTransport {
         }
     }
 
+    /**
+     * A K-line response has no transaction identifier. After a normal timeout, keep the line quiet for a short,
+     * bounded grace period and discard anything arriving in that window before sending another request. This lets
+     * genuine silent-ECU detection continue without ever treating an immediately late frame as the next reply.
+     */
+    private fun quarantineLateResponse() {
+        val until = lateResponseQuarantineUntilNanos
+        if (until <= 0L) return
+        var observedRx = lastRxNanos
+        var quietSince = System.nanoTime()
+        while (true) {
+            val now = System.nanoTime()
+            val remaining = until - now
+            if (remaining <= 0L) break
+            val currentRx = lastRxNanos
+            if (currentRx != observedRx) {
+                observedRx = currentRx
+                quietSince = now
+            }
+            val quietRemaining = LATE_RESPONSE_QUIET_NANOS - (now - quietSince)
+            if (quietRemaining <= 0L) break
+            java.util.concurrent.TimeUnit.NANOSECONDS.sleep(minOf(remaining, quietRemaining))
+        }
+        synchronized(lock) { inbox.reset() }
+        lateResponseQuarantineUntilNanos = 0L
+    }
+
     private fun send(packet: ByteArray) {
         synchronized(lock) {
             val now = System.currentTimeMillis()
@@ -401,31 +468,53 @@ abstract class KLineTransport : SsmTransport {
         lastTxMs = System.currentTimeMillis()
     }
 
+    /** Atomically clear stale receive bytes and begin the new request before the reader can enqueue more data. */
+    private fun sendExchange(packet: ByteArray): Long = synchronized(lock) {
+        inbox.reset()
+        val nowMs = System.currentTimeMillis()
+        sent.addLast(packet to nowMs)
+        while (sent.size > SENT_KEPT) sent.removeFirst()
+        rememberOwn(packet, nowMs)
+        activeRequestStartNanos = System.nanoTime()
+        writeRaw(packet)
+        lastTxMs = System.currentTimeMillis()
+        nowMs
+    }
+
     @Synchronized
-    override fun exchange(dest: Int, body: ByteArray): ByteArray? {
+    override fun exchange(dest: Int, body: ByteArray): ByteArray? = exchangeDetailed(dest, body).bytesOrThrow(includeNegativeResponse = true)
+
+    @Synchronized
+    override fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult {
+        var requestSent = false
+        try {
+        if (transportRetired) return SsmExchangeResult.TransportFailure(IOException("K-line response boundary is uncertain; reopen transport"))
         // someone else has the line: asking now would garble both
-        if (passive) return null
+        if (passive) return SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PASSIVE)
         // the ECU streams (the trouble codes screen, the transmission asking in between): stop it first. Still
         // talking: our request would only collide with its frames on the one wire, and a stream frame taken for
         // the answer gave made-up trouble codes and a silent TCU
-        if (!stopStream()) return null
+        if (!stopStream()) return SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.STREAM_BUSY)
         val packet = packet(dest, body)
 
-        ioError?.let { throw IOException(it) }
+        ioError?.let { return SsmExchangeResult.TransportFailure(IOException(it)) }
         keepGap(dest)
-        if (passive) return null
-        synchronized(lock) { inbox.reset() }
+        if (passive) return SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PASSIVE)
+        quarantineLateResponse()
+        if (passive) return SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PASSIVE)
         SsmTrace.log("TX", packet)
-        val sentMs = System.currentTimeMillis()
-        send(packet)
+        requestSent = true // writeRaw may fail after transmitting a prefix
+        val sentMs = sendExchange(packet)
 
         // 2 s like RomRaider and FreeSSM: older (16-bit) ECUs can be slow with the first answer. A plain read that this
         // unit has answered before, on a plain cable: as long as the line needs plus a margin (they come in 60-250 ms;
         // a Legacy BP that let one in ten pass froze the gauges 2 s each time)
         val plainRead = body.size >= 5 && body[0] == 0xA8.toByte() && body[1] == 0x00.toByte()
-        val waitMs = if (quickAnswers && plainRead && dest in answeredReads) readTimeoutMs(packet.size, (body.size - 2) / 3) else 2000L
-        val deadline = System.currentTimeMillis() + waitMs
+        val waitMs = if (quickAnswers && plainRead && dest in answeredReads) readTimeoutMs(packet.size, (body.size - 2) / 3) else responseTimeoutMs
+        var deadline = System.currentTimeMillis() + waitMs
+        var pendingDeadline: Long? = null
         var all = ByteArray(0)
+        var responseOffset = 0
         // the buffer is copied only when something new came: an idle line used to copy it 60 times a second
         var seenSeq = -1L
         while (System.currentTimeMillis() < deadline) {
@@ -446,29 +535,61 @@ abstract class KLineTransport : SsmTransport {
                 val lost = echoLost(all, packet, dest, body, sentMs, rxMs) ?: continue
                 SsmTrace.log("RX, our echo lost", all)
                 answeredReads += dest
-                return lost
+                when (val result = classifySsmResponse(body, lost)) {
+                    is SsmExchangeResult.EcuPending -> {
+                        if (pendingDeadline == null) pendingDeadline = System.currentTimeMillis() + pendingTimeoutMs
+                        deadline = pendingDeadline!!
+                        SsmTrace.log("K-line: ECU response pending (NRC 78), waiting for final response")
+                    }
+                    else -> return result
+                }
+                continue
             }
-            if (resp.size >= 4) {
-                val start = indexOfHeader(resp, dest)
-                if (start < 0) continue
+            while (resp.size - responseOffset >= 4) {
+                val start = indexOfHeader(resp, dest, responseOffset)
+                if (start < 0) break
                 val len = resp[start + 3].toInt() and 0xFF
                 val total = 4 + len + 1
-                if (resp.size - start >= total) {
-                    val frame = resp.copyOfRange(start, start + total)
-                    SsmTrace.log("RX", all)
-                    if (checksum(frame, total - 1) != frame[total - 1]) {
-                        SsmTrace.log("bad checksum")
-                        return null
+                if (resp.size - start < total) break
+                val frame = resp.copyOfRange(start, start + total)
+                responseOffset = start + total
+                SsmTrace.log("RX", all)
+                if (checksum(frame, total - 1) != frame[total - 1]) {
+                    SsmTrace.log("bad checksum")
+                    return SsmExchangeResult.Malformed("K-line response checksum mismatch")
+                }
+                if (plainRead && len > 0 && frame[4] == 0xE8.toByte()) answeredReads += dest
+                when (val result = classifySsmResponse(body, frame.copyOfRange(4, 4 + len))) {
+                    is SsmExchangeResult.EcuPending -> {
+                        if (pendingDeadline == null) pendingDeadline = System.currentTimeMillis() + pendingTimeoutMs
+                        deadline = pendingDeadline!!
+                        SsmTrace.log("K-line: ECU response pending (NRC 78), waiting for final response")
                     }
-                    if (plainRead && len > 0 && frame[4] == 0xE8.toByte()) answeredReads += dest
-                    return frame.copyOfRange(4, 4 + len)
+                    else -> return result
                 }
             }
         }
         SsmTrace.log("timeout, got ${all.size} bytes: ${SsmTrace.hexHead(all)}")
         if (all.size >= packet.size && all.copyOf(packet.size).contentEquals(packet)) heardEcho = true
         if (dest == SsmClient.ECU && ecuMute()) longGapOn()
-        return null
+        if (pendingDeadline != null) {
+            transportRetired = true
+            SsmTrace.log("K-line: pending response deadline expired; retiring transport")
+            return SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PENDING_TIMEOUT)
+        }
+        // A late K-line response has no transaction identifier; quarantine it before the next request instead of
+        // retiring on every silent ECU round (which would prevent the session's mute/echo recovery logic).
+        lateResponseQuarantineUntilNanos = System.nanoTime() + LATE_RESPONSE_QUARANTINE_NANOS
+        SsmTrace.log("K-line: response timeout; quarantining late frames before the next request")
+        return SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT)
+        } catch (e: InterruptedException) {
+            if (requestSent) transportRetired = true
+            Thread.currentThread().interrupt()
+            throw java.util.concurrent.CancellationException("K-line exchange interrupted").also { it.initCause(e) }
+        } catch (e: IOException) {
+            if (requestSent) transportRetired = true
+            return SsmExchangeResult.TransportFailure(e)
+        }
     }
 
     /**
@@ -539,8 +660,8 @@ abstract class KLineTransport : SsmTransport {
         return true
     }
 
-    private fun indexOfHeader(b: ByteArray, dest: Int): Int {
-        for (i in 0..b.size - 4) {
+    private fun indexOfHeader(b: ByteArray, dest: Int, from: Int = 0): Int {
+        for (i in from.coerceAtLeast(0)..b.size - 4) {
             if (b[i] == 0x80.toByte() && b[i + 1] == 0xF0.toByte() && b[i + 2] == dest.toByte()) return i
         }
         return -1
@@ -554,6 +675,10 @@ abstract class KLineTransport : SsmTransport {
         const val ECU_MUTE_ECHOES = 3
         /** The margin of a quick read over the time its bytes take on the line. */
         const val QUICK_MARGIN_MS = 600L
+        /** One bounded P2* window after the first K-line NRC 0x78; repeated pending cannot extend it. */
+        const val KLINE_PENDING_TIMEOUT_MS = 5000L
+        private const val LATE_RESPONSE_QUARANTINE_NANOS = 250_000_000L
+        private const val LATE_RESPONSE_QUIET_NANOS = 50_000_000L
         /** A plain cable's quiet line before a request, and the long one (see [requestGapMs]). */
         const val REQUEST_GAP_MS = 15L
         const val LONG_GAP_MS = 55L
@@ -727,23 +852,32 @@ class SsmClient(val transport: SsmTransport) {
      * (ROM 3C04504316) let all 64 of 1.0's list pass in silence, every cycle a 2 s timeout, while one by one they all
      * answered. Two such misses in a row: half as many per request, down to [MIN_SPLIT], for this connection.
      */
-    fun read(addresses: IntArray, dest: Int = ECU, checkCancelled: () -> Unit = {}): ByteArray? {
+    fun read(addresses: IntArray, dest: Int = ECU, checkCancelled: () -> Unit = {}): ByteArray? =
+        readDetailed(addresses, dest, checkCancelled).bytesOrThrow()
+
+    /** A read with its terminal transport/ECU outcome preserved for retry policy and Learning recovery. */
+    fun readDetailed(addresses: IntArray, dest: Int = ECU, checkCancelled: () -> Unit = {}): SsmExchangeResult {
         checkCancelled()
         val step = step(dest)
-        readSplit(addresses, dest, step, checkCancelled)?.let { if (dest == ECU && minOf(addresses.size, step) > MIN_SPLIT) longMisses = 0; return it }
+        val whole = readSplitDetailed(addresses, dest, step, checkCancelled)
+        if (whole is SsmExchangeResult.Reply) {
+            if (dest == ECU && minOf(addresses.size, step) > MIN_SPLIT) longMisses = 0
+            return whole
+        }
         checkCancelled()
-        // A terminal ECU refusal is not a lost frame or a request-size miss: do not resend it in smaller chunks.
-        if (transport.lastNrc != null) return null
+        // A refusal, malformed reply, passive bus or adapter problem is not evidence of an ECU request-size limit.
+        if (!whole.allowsReadRetry()) return whole
         val size = minOf(addresses.size, step)
-        if (dest != ECU || transport.passive || size <= MIN_SPLIT || transport.maxReadAddrs <= MIN_SPLIT) return null
+        if (dest != ECU || transport.passive || size <= MIN_SPLIT || transport.maxReadAddrs <= MIN_SPLIT) return whole
         // a mute ECU lets every request pass, short or long: nothing to learn from it (a Legacy BP went 25 → 12 → 8
         // this way and read by 8 for the rest of the drive, although its 33-address stream worked)
-        if ((transport as? KLineTransport)?.ecuMute() == true) { longMisses = 0; return null }
-        if (++longMisses < 2) return null
+        if ((transport as? KLineTransport)?.ecuMute() == true) { longMisses = 0; return whole }
+        if (++longMisses < 2) return whole
         longMisses = 0
         val limit = (size / 2).coerceAtLeast(MIN_SPLIT)
         // kept only when the shorter requests do get answers: an ECU silent to them too is not over a limit
-        val parts = readSplit(addresses, dest, limit, checkCancelled) ?: return null
+        val parts = readSplitDetailed(addresses, dest, limit, checkCancelled)
+        if (parts !is SsmExchangeResult.Reply) return parts
         ecuReadLimit = limit
         SsmTrace.log("ECU: no answer to $size addresses in one request, reading by $ecuReadLimit")
         return parts
@@ -755,29 +889,39 @@ class SsmClient(val transport: SsmTransport) {
      * is not exactly [n] bytes.
      */
     fun readBlock(addr: Int, n: Int, dest: Int = ECU, checkCancelled: () -> Unit = {}): ByteArray? {
+        return readBlockDetailed(addr, n, dest, checkCancelled).bytesOrThrow()
+    }
+
+    /** One A0 block read, retaining an explicit ECU refusal or malformed payload. */
+    fun readBlockDetailed(addr: Int, n: Int, dest: Int = ECU, checkCancelled: () -> Unit = {}): SsmExchangeResult {
         checkCancelled()
-        if (n !in 1..BLOCK_MAX) return null
-        val data = transport.exchange(dest, blockBody(addr, n))
+        if (n !in 1..BLOCK_MAX) return SsmExchangeResult.Malformed("A0 block length outside 1..$BLOCK_MAX")
+        val result = transport.exchangeDetailed(dest, blockBody(addr, n))
         checkCancelled()
-        data ?: return null
-        if (data.size != 1 + n || data[0] != 0xE0.toByte()) return null
-        return data.copyOfRange(1, data.size)
+        if (result !is SsmExchangeResult.Reply) return result
+        val data = result.bytes
+        if (data.size != 1 + n || data[0] != 0xE0.toByte()) {
+            return SsmExchangeResult.Malformed("A0 response must be E0 plus exactly $n data bytes")
+        }
+        return SsmExchangeResult.Reply(data.copyOfRange(1, data.size))
     }
 
     /** In even parts of at most [step]: 33 by 12 is 11+11+11, by 8 it is 6+6+7+7+7 (not 8+8+8+8+1). */
-    private fun readSplit(addresses: IntArray, dest: Int, step: Int, checkCancelled: () -> Unit): ByteArray? {
+    private fun readSplitDetailed(addresses: IntArray, dest: Int, step: Int, checkCancelled: () -> Unit): SsmExchangeResult {
         checkCancelled()
-        if (addresses.size <= step) return readChunk(addresses, dest, checkCancelled)
+        if (addresses.size <= step) return readChunkDetailed(addresses, dest, checkCancelled)
         val parts = (addresses.size + step - 1) / step
         val out = java.io.ByteArrayOutputStream(addresses.size)
         var from = 0
         for (p in 0 until parts) {
             checkCancelled()
             val n = (addresses.size - from) / (parts - p)
-            out.write(readChunk(addresses.copyOfRange(from, from + n), dest, checkCancelled) ?: return null)
+            val part = readChunkDetailed(addresses.copyOfRange(from, from + n), dest, checkCancelled)
+            if (part !is SsmExchangeResult.Reply) return part
+            out.write(part.bytes)
             from += n
         }
-        return out.toByteArray()
+        return SsmExchangeResult.Reply(out.toByteArray())
     }
 
     /**
@@ -798,25 +942,30 @@ class SsmClient(val transport: SsmTransport) {
      * Not the first long request (that one may be over the unit's limit, see [read]), not a cable of one address
      * per request (ELM) nor while another tester talks.
      */
-    private fun readChunk(addresses: IntArray, dest: Int, checkCancelled: () -> Unit): ByteArray? {
+    private fun readChunkDetailed(addresses: IntArray, dest: Int, checkCancelled: () -> Unit): SsmExchangeResult {
         checkCancelled()
-        readOnce(addresses, dest, checkCancelled)?.let {
+        val first = readOnceDetailed(addresses, dest, checkCancelled)
+        if (first is SsmExchangeResult.Reply) {
             if (dest == ECU && addresses.size > provenChunk) provenChunk = addresses.size
-            return it
+            return first
         }
-        if (transport.lastNrc != null) return null
-        if (dest != ECU || addresses.size > provenChunk || transport.passive || transport.maxReadAddrs <= MIN_SPLIT) return null
-        return readOnce(addresses, dest, checkCancelled)
+        if (!first.allowsReadRetry()) return first
+        if (dest != ECU || addresses.size > provenChunk || transport.passive || transport.maxReadAddrs <= MIN_SPLIT) return first
+        return readOnceDetailed(addresses, dest, checkCancelled)
     }
 
-    private fun readOnce(addresses: IntArray, dest: Int, checkCancelled: () -> Unit): ByteArray? {
+    private fun readOnceDetailed(addresses: IntArray, dest: Int, checkCancelled: () -> Unit): SsmExchangeResult {
         checkCancelled()
-        val data = transport.exchange(dest, readBody(addresses, 0x00))
+        val request = readBody(addresses, 0x00)
+        val result = transport.exchangeDetailed(dest, request)
         checkCancelled()
-        data ?: return null
+        if (result !is SsmExchangeResult.Reply) return result
+        val data = result.bytes
         // exactly one byte per address: a longer E8 frame is the stream's or another request's answer, not ours
-        if (data.isEmpty() || data[0] != 0xE8.toByte() || data.size != 1 + addresses.size) return null
-        return data.copyOfRange(1, 1 + addresses.size)
+        if (data.isEmpty() || data[0] != 0xE8.toByte() || data.size != 1 + addresses.size) {
+            return SsmExchangeResult.Malformed("A8 response must be E8 plus exactly ${addresses.size} data bytes")
+        }
+        return SsmExchangeResult.Reply(data.copyOfRange(1, 1 + addresses.size))
     }
 
     /** A8 <mode> aaa aaa …: mode 0 is one answer, 1 the continuous one. */

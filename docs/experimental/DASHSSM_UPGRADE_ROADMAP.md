@@ -1,6 +1,6 @@
 # SubiDash Light — DashSSM-inspired upgrade roadmap
 
-**Status:** prioritized P0–P2 implementation complete; final nullable-caller audit and Learning transport-failure hardening complete; debug build succeeds; one pre-existing optional BigScreen firmware-manifest test failure remains
+**Status:** prioritized P0–P2 implementation complete; software reliability follow-up and lint cleanup complete; debug build and lint succeed; one pre-existing optional BigScreen firmware-manifest test failure remains
 **Working branch:** `subidash-light-upgrade`
 **Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
 **Created:** 2026-12-18
@@ -725,3 +725,44 @@ do not describe static analysis as runtime validation.
 - Gradle reports existing deprecated features that will be incompatible with
   Gradle 10, and Java reports deprecated `TRIM_MEMORY_RUNNING_LOW` use in
   `EcuService.kt`. These are warnings, not build blockers; lint was not run.
+
+## Software reliability follow-up (2026-12-19)
+
+- **Navigation request ordering:** `Routing.build()` now assigns a monotonically
+  increasing generation to each request. Both success and failure publication
+  are ignored when a newer destination or `clear()` has superseded that request.
+  `clear()` invalidates pending work and clears route, progress and status under
+  the same lock. This prevents a slow earlier OSRM response from replacing a
+  newer destination or resurrecting a route after the user cleared it.
+- **Automatic backup eligibility:** the previous gate considered only trips and
+  refills, so a user with only battery/voltage or chart history could go without
+  daily backups. `Db.hasBackupData()` now checks all five persistent history
+  tables (`trips`, `refills`, `battery`, `volts`, `buckets`); the table list is
+  shared by the production query and its eligibility tests. Backup still copies
+  the complete database and the existing settings/files set.
+- **ESP ROM USB ownership:** `CloseableOwner` keeps the USB byte link owned by
+  the loader until a successful transfer to `burn()`. Failed initial sync,
+  re-enumeration, permission, second sync or other loader exceptions close the
+  currently owned link. `burn()` now owns the link before chip identification
+  and `attach()`, so those failures also close it. Partial port setup/start
+  failures close the port in `open()`.
+- **Compose correctness/lint:** the CAN wizard and preset preview now collect
+  their `StateFlow` values as observable Compose state. The boost history time
+  formatter uses `LocalLocale`, so locale changes are observed. Media3 unstable
+  API use is locally opted in at the two affected implementation methods rather
+  than marking whole service objects unstable.
+- **Regression tests:** added route request ordering and clear invalidation tests,
+  five-table backup eligibility tests, and `CloseableOwner` failure/transfer/
+  replacement tests. The focused run passed.
+- **Code commits:** `3e8cf34` (route ordering and backup eligibility),
+  `ca495d8` (ESP ROM USB ownership), and `c90889d` (Compose observability and
+  Media3 lint opt-ins); each is a separate commit on the upgrade branch.
+- **Validation:** `:app:lintDebug` succeeds with **0 errors, 377 warnings and
+  52 hints**. Full `:app:testDebugUnitTest` completed **1389 tests: 1388 passed,
+  1 failed**. The only failure remains `BigScreenTest.bigFirmwareIsCurrent`:
+  manifest expects `236b4fc5…16faf2`, while current sketch sources hash to
+  `8e59ed07…fcaf82c`. No manifest-only edit or Arduino build was made.
+  `:app:assembleDebug` succeeded; APK is 36,304,042 bytes, SHA-256
+  `7203EE9B8286E63347FB4ADF093D96E4832500CE1EEB7AD2420D13828545464C`.
+  It was not installed or run. `git diff --check` passed. No ADB, USB, ECU,
+  vehicle or firmware operations were performed.

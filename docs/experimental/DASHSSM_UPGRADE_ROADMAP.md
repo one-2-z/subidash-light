@@ -1,6 +1,6 @@
 # SubiDash Light — DashSSM-inspired upgrade roadmap
 
-**Status:** incremental implementation in progress
+**Status:** prioritized P0–P2 implementation complete; execution validation pending
 **Working branch:** `subidash-light-upgrade`
 **Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
 **Created:** 2026-12-18
@@ -574,7 +574,8 @@ do not describe static analysis as runtime validation.
 
 ## P3 scope decisions (2026-12-19)
 
-- **Generic AlarmEngine parity: deferred.** SubiDash already has per-rule timed
+- **Generic AlarmEngine parity: deferred.** The independent comparison confirms
+  that SubiDash already has per-rule timed
   debounce and context gates in `Analyzer.Hold`, notification cooldown and
   severity escalation in `Alerts`, plus output hysteresis/delays in
   `RelayEngine`. DashSSM's generic configurable alarm engine has clear-threshold
@@ -584,7 +585,9 @@ do not describe static analysis as runtime validation.
   hysteresis only if a specific metric demonstrates chatter. Preserve the
   immediate coolant-danger path.
 - **Generic ASCII USB-serial sensor sources: deferred as a separate optional
-  capability.** Current Light external sensors are SensorBox-specific
+  capability.** The independent comparison confirms a real capability gap, but
+  no current Light workflow or device justifies expanding this upgrade. Current
+  Light external sensors are SensorBox-specific
   (`data/SensorBox.kt`, `service/SensorBoxLink.kt`) with configurable physical
   inputs and CAN lines. DashSSM's generic VID/PID/baud/channel ASCII decoder
   would support arbitrary third-party serial devices, but no such workflow or

@@ -126,9 +126,12 @@ fun EcuDefsBlock() {
                 else {
                     T(listOfNotNull(
                         "добавлено ${st.added}", "заменено ${st.replaced}",
-                        st.same.takeIf { it > 0 }?.let { "совпадает с базой $it" },
+                        st.same.takeIf { it > 0 }?.let { "без изменений $it" },
                         st.roms.takeIf { it > 0 }?.let { "прошивок $it" },
                     ).joinToString(" · "), 12.sp, C.Sub)
+                    if (st.overrides.isNotEmpty()) T("Переопределяет: " + st.overrides.entries.take(12)
+                        .joinToString(", ") { "${it.key} ← ${it.value}" } +
+                        if (st.overrides.size > 12) " … ещё ${st.overrides.size - 12}" else "", 11.sp, C.Orange)
                     if (rom != null) {
                         val ids = st.ids(rom)
                         // what the ECU can really give, once the list for it is made
@@ -136,6 +139,8 @@ fun EcuDefsBlock() {
                         T(if (n > 0) "К ROM $rom подходит: $n" else "К ROM $rom ничего из файла не относится", 12.sp, if (n > 0) C.Green else C.Orange)
                     }
                 }
+                f.defs?.warnings?.take(12)?.forEach { warning -> T("⚠ $warning", 11.sp, C.Orange) }
+                f.defs?.warnings?.size?.takeIf { it > 12 }?.let { T("Ещё замечаний: ${it - 12}", 11.sp, C.Orange) }
             }
             var ask by remember(f.entry) { mutableStateOf(false) }
             IconTap(Lucide.Trash2, "Удалить", { ask = true }, tint = C.Red, iconSize = 20.dp, background = C.Card)

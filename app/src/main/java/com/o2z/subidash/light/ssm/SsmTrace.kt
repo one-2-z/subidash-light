@@ -21,6 +21,7 @@ object SsmTrace {
     private var file: File? = null
     private var w: FileWriter? = null
     private val fmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    private const val MAX_LINE_CHARS = 2048
     private const val KEEP = 3000
     private const val KEEP_POLL = 400
     private const val KEEP_GAPS = 300
@@ -37,6 +38,9 @@ object SsmTrace {
     @Volatile var polling = false
 
     private val muteDepth = java.util.concurrent.atomic.AtomicInteger(0)
+
+    private fun boundedLine(message: String): String =
+        if (message.length <= MAX_LINE_CHARS) message else message.take(MAX_LINE_CHARS) + "… [line truncated]"
 
     /**
      * Nothing is logged while [block] runs (the normal log, the polling ring and the file alike): the frames of a read of
@@ -63,7 +67,7 @@ object SsmTrace {
     @Synchronized
     fun log(msg: String, keep: Boolean = false) {
         if (muteDepth.get() > 0) return
-        add("${fmt.format(Date())} $msg", keep)
+        add("${fmt.format(Date())} ${boundedLine(msg)}", keep)
     }
 
     private fun add(line: String, keep: Boolean) {
@@ -92,7 +96,7 @@ object SsmTrace {
     /** A line on how evenly things come (see GapLog): many a minute, so apart, and no connection line is pushed out. */
     @Synchronized
     fun gap(msg: String) {
-        val line = "${fmt.format(Date())} $msg"
+        val line = "${fmt.format(Date())} ${boundedLine(msg)}"
         if (gapRing.size >= KEEP_GAPS) gapRing.removeFirst()
         gapRing.addLast(line)
         write(line)
@@ -159,8 +163,9 @@ object SsmTrace {
 
     /** Copy into Download/Subidash; returns where, or null. */
     @Suppress("DEPRECATION")
-    fun saveToDownloads(ctx: Context, report: String): String? = runCatching {
-        val name = "log-" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date()) + ".txt"
+    fun saveToDownloads(ctx: Context, report: String, prefix: String = "log"): String? = runCatching {
+        val safePrefix = prefix.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "report" }
+        val name = safePrefix + "-" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date()) + ".txt"
         val text = report.toByteArray()
         if (Build.VERSION.SDK_INT >= 29) {
             val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {

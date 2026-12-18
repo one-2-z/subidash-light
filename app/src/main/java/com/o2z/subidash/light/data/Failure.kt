@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.data
 
+import com.hoho.android.usbserial.driver.SerialTimeoutException
+import com.o2z.subidash.light.ssm.ElmTimeout
 import java.io.FileNotFoundException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -53,7 +55,20 @@ object Failure {
         listOf("Нет интернета", "Сервер ", "Мало места", "Нет разрешения", "Не получилось", "Голос не запустился", "ошибка").any { status.startsWith(it) }
 
     /** A wire to a device: no talk of internet or servers, only what the app itself says about it. */
-    fun link(t: Throwable, other: String): String = own(t) ?: other
+    fun link(t: Throwable, other: String): String {
+        own(t)?.let { return it }
+        val all = chain(t).toList()
+        return when {
+            all.any { it is SerialTimeoutException } -> "USB-адаптер не отвечает на запись"
+            all.any { it is ElmTimeout } -> "ELM327 не дождался ответа; переподключаюсь"
+            all.any { cause ->
+                val message = cause.message.orEmpty().lowercase()
+                message.contains("read failed") && message.contains("socket") &&
+                    (message.contains("closed") || message.contains("timeout"))
+            } -> "Bluetooth-соединение прервано; переподключаюсь"
+            else -> other
+        }
+    }
 
     /** It can pass by itself: worth trying again without being asked. */
     fun passes(t: Throwable): Boolean = when (kind(t)) {

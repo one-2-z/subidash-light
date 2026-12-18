@@ -37,6 +37,7 @@ import com.composables.icons.lucide.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -353,7 +354,7 @@ fun Modifier.tapClickable(
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val shape = RoundedCornerShape(10.dp)
     Row(
         modifier
@@ -362,7 +363,8 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector
             .clip(shape)
             .background(if (selected) C.activeFill(C.Purple.copy(alpha = 0.28f)) else C.idleFill(C.CardHi))
             .border(1.dp, if (selected) C.activeEdge(C.Purple) else C.Border, shape)
-            .tapClickable(onClick = onClick)
+            .tapClickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

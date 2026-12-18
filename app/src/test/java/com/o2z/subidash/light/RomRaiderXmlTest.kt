@@ -154,12 +154,54 @@ class RomRaiderXmlTest {
         assertEquals(1, st.added) // P900 (E51 had ROMB already: replaced)
         assertEquals(2, st.replaced)
         assertEquals(1, st.same)
+        assertEquals("база", st.overrides["P7"])
+        assertEquals("база", st.overrides["E51 · ROMB"])
+        assertNull(st.overrides["E51 · ROMC"])
         assertEquals(0xFF4DC0, m.byRom["ROMA"]!!.single().addr)
         assertEquals(0xFF4EB4, m.byRom["ROMB"]!!.single().addr)
         assertEquals("Давление, 4 байта", m.byRom["ROMC"]!!.single().name)
         assertEquals(setOf("P7", "P900", "E51"), st.ids("romc"))
         assertEquals(setOf("P7", "P900"), st.ids("ROMA"))
         assertNull(m.byRom["ROMD"])
+    }
+
+    @Test fun duplicateIdsAndConflictingRomMappingsAreReportedWithoutChangingLastWinsOrder() {
+        val d = RomRaiderXml.parse("""
+            <parameter id="P7" name="First"><address>0x10</address><conversions><conversion units="kPa" expr="x"/></conversions></parameter>
+            <parameter id="P7" name="Last"><address>0x11</address><conversions><conversion units="kPa" expr="x"/></conversions></parameter>
+            <ecuparam id="TEST_EXT" name="Test parameter">
+              <ecu id="ROMA, ROMA"><address length="4">0x100</address></ecu>
+              <ecu id="ROMA"><address length="4">0x104</address></ecu>
+            </ecuparam>
+        """.trimIndent())
+        assertEquals(0x11, d.params.last().addr)
+        assertEquals(0x104, d.ext.single().roms.getValue("ROMA").addr)
+        assertTrue(d.warnings.any { it.contains("повторяется id P7") })
+        assertTrue(d.warnings.any { it.contains("ROM ID ROMA повторяется") })
+        assertTrue(d.warnings.any { it.contains("конфликт адресов ROM ROMA") })
+    }
+
+    @Test fun sameDetectsChangesToSecondaryConversionsAndDisplayFormat() {
+        val original = std("P7", 0x0D, "x").copy(
+            format = "0", conversions = mapOf("kpa" to RrExpr.parse("x")!!, "psi" to RrExpr.parse("x/6.894")!!),
+        )
+        val changedUnits = original.copy(conversions = original.conversions + ("psi" to RrExpr.parse("x/7")!!))
+        val changedFormat = original.copy(format = "0.0")
+        assertTrue(RomRaiderXml.same(original, original.copy()))
+        assertTrue(!RomRaiderXml.same(original, changedUnits))
+        assertTrue(!RomRaiderXml.same(original, changedFormat))
+    }
+
+    @Test fun laterFilesOverrideEarlierFilesAndReportThePreviousSource() {
+        val base = listOf(std("P7", 0x0D, "x"))
+        fun file(expr: String) = RomRaiderXml.parse("""
+            <parameter id="P7" name="Manifold Absolute Pressure"><address>0x0D</address>
+              <conversions><conversion units="kPa" expr="$expr" format="0"/></conversions>
+            </parameter>
+        """.trimIndent())
+        val merged = RomRaiderXml.merge(base, emptyMap(), listOf("earlier.xml" to file("x*2"), "later.xml" to file("x*3")))
+        assertEquals(6.0, merged.all.single().expr!!.eval(2.0) { _, _ -> null }!!, 1e-9)
+        assertEquals("earlier.xml", merged.stats.last().overrides["P7"])
     }
 
     /**
@@ -171,6 +213,8 @@ class RomRaiderXmlTest {
         val json = java.io.File("src/main/assets/romraider_ssm.json")
         if (!gz.isFile || !json.isFile) return
         val d = RomRaiderXml.parse(java.util.zip.GZIPInputStream(gz.inputStream()).use { it.readBytes() })
+        // v370 itself repeats this ECU ID with two addresses; keep the ambiguity visible, not silently trusted.
+        assertTrue(d.warnings.any { it.contains("ecuparam E152") && it.contains("7412587207") })
         val (base, byRom) = RomRaider.parseBase(json.readText())
         assertEquals(base.size, d.params.size)
         val m = RomRaiderXml.merge(base, byRom, listOf("logger_METRIC_EN_v370.xml" to d))

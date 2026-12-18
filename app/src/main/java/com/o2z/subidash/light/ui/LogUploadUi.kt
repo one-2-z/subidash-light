@@ -65,23 +65,29 @@ fun LogUploadBlock() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(Repo.settings.logUploadEnabled) }
+    var includeIdentifiers by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<LogUpload.Prepared?>(null) }
     var result by remember { mutableStateOf("") }
     val known = LogUpload.canManual(LogUpload.LOG_ENDPOINT)
     SwitchRow(
-        "Отправлять журнал разработчику", "Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще раза в час и 5 раз в сутки. " +
-            "Номер машины (VIN), адреса адаптера и датчиков, название машины, место, голос и названия треков из него убираются.",
+        "Отправлять журнал разработчику", "Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще 3 раз в час и 15 раз в сутки. " +
+            "VIN и MAC адаптера по умолчанию скрыты; IP, USB serial и адреса BLE-датчиков скрываются всегда. Название машины, место, голос и названия треков также убираются.",
         on, if (on && !known) "адрес приёма не задан" else null,
     ) {
         on = it; Repo.settings.logUploadEnabled = it
         // off: nothing waits to be sent later
         if (!it) LogUpload.forget(ctx)
     }
+    SwitchRow(
+        "Включать VIN и Bluetooth MAC в ручной отчёт",
+        "Выключено по умолчанию. Включает только VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.",
+        includeIdentifiers,
+    ) { includeIdentifiers = it; preview = null }
     DeviceIdLine()
     SettingHint("Назовите этот ID разработчику, и он найдёт ваши журналы. Нажмите на него, чтобы скопировать.")
     Spacer(Modifier.height(6.dp))
     ActionButton("Показать и отправить разработчику", known) {
-        scope.launch { result = ""; preview = withContext(Dispatchers.IO) { LogUpload.prepareNow(ctx) } }
+        scope.launch { result = ""; preview = withContext(Dispatchers.IO) { LogUpload.prepareNow(ctx, includeIdentifiers) } }
     }
     if (!known) SettingHint("Отправка не настроена: адрес приёма не задан в приложении.")
     if (result.isNotEmpty()) T(result, 12.sp, C.Sub)
@@ -89,7 +95,8 @@ fun LogUploadBlock() {
         CarSheet({ preview = null }, width = 640.dp, maxHeight = 560.dp) {
             T("Вот что уйдёт", 18.sp, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            SettingHint("Это точный текст, другого не отправляется. ID: ${DeviceId.get(ctx)}")
+            SettingHint((if (includeIdentifiers) "VIN и MAC адаптера включены по вашему выбору. " else "VIN и MAC адаптера скрыты. ") +
+                "IP, USB serial и MAC BLE-датчиков скрыты всегда. Это точный текст, другого не отправляется. Неудачная ручная отправка не ставится в очередь авто-повтора.")
             Spacer(Modifier.height(6.dp))
             val lines = remember(p) { p.text.lines() }
             val listed = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -105,7 +112,7 @@ fun LogUploadBlock() {
                         scope.launch {
                             val r = withContext(Dispatchers.IO) { LogUpload.sendNow(ctx, p) }
                             result = if (r.ok) "Отправлено"
-                            else "Не вышло: ${r.reason}. " + if (on) "Повторю при следующем запуске." else "Нажмите ещё раз позже."
+                            else "Не вышло: ${r.reason}. Ручной отчёт не поставлен в очередь: нажмите «Отправить» ещё раз позже."
                         }
                     }
                 }

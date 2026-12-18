@@ -1,6 +1,7 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.data.Failure
+import com.o2z.subidash.light.ssm.ElmTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +56,17 @@ class FailureTest {
 
     @Test fun ownRussianTextStays() {
         assertEquals("разрешите доступ к памяти и нажмите ещё раз", Failure.text(IllegalStateException("разрешите доступ к памяти и нажмите ещё раз")))
+    }
+
+    @Test fun deviceLinkFailuresHaveUsefulMessages() {
+        assertEquals("Bluetooth-соединение прервано; переподключаюсь",
+            Failure.link(IOException("read failed, socket might closed or timeout"), "Ошибка связи"))
+        assertEquals("ELM327 не дождался ответа; переподключаюсь",
+            Failure.link(IOException("wrapped", ElmTimeout("ELM response timeout")), "Ошибка связи"))
+        assertEquals("Ошибка связи", Failure.link(IOException("read failed"), "Ошибка связи"))
+        assertEquals("Ошибка связи", Failure.link(IOException("socket closed"), "Ошибка связи"))
+        assertEquals("Bluetooth-соединение прервано; переподключаюсь",
+            Failure.link(IOException("read failed, socket might closed or timeout, read ret: -1"), "Ошибка связи"))
     }
 
     @Test fun nothingRawGoesThrough() {

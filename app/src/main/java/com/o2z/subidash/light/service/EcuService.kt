@@ -1126,25 +1126,63 @@ class EcuService : Service() {
         var muteHold = false
         var transport: SsmTransport? = null
         var transportKline = true
+        /**
+         * An incomplete CAN exchange poisons the physical OpenPort stream. Unpublish the old client before closing it;
+         * in Auto mode keep the USB adapter and move to K-line, while explicit CAN mode returns to pollLoop for reopen.
+         */
+        fun retireBus(currentClient: SsmClient?): Int? {
+            val current = transport ?: return null
+            if (!current.retired) return null
+            if (EcuLink.client === currentClient) EcuLink.client = null
+            transport = null
+            runCatching { current.close() }.onFailure { SsmTrace.log("retired transport close: $it") }
+            val klineIndex = com.o2z.subidash.light.ssm.retiredTransportFallbackIndex(buses, transportKline)
+            Repo.link.value = LinkState.CONNECTING
+            return if (klineIndex != null) {
+                SsmTrace.log("OpenPort CAN transaction incomplete: switching to K-line", keep = true)
+                Repo.linkMessage.value = "CAN-обмен не завершён, проверяю K-line"
+                klineIndex
+            } else {
+                SsmTrace.log("CAN transaction incomplete: reopening adapter before another request", keep = true)
+                Repo.linkMessage.value = "CAN-обмен не завершён, переподключаю адаптер"
+                -1
+            }
+        }
         // demo switched on: leave the car (the demo loop takes over)
         while (scope.isActive && !Repo.settings.demo && SensorBoxLink.ecuLease?.permitted != false) {
+            retireBus(EcuLink.client)?.let { nextBus ->
+                if (nextBus < 0) return
+                busIdx = nextBus
+                silentRounds = 0
+            }
             val kline = buses[busIdx % buses.size]
             if (transport == null || transportKline != kline) {
                 transport?.close()
                 transport = null
-                transport = open(kline)
+                val openedTransport = open(kline)
+                transport = openedTransport
                 transportKline = kline
-                syncListenOnly(transport)
+                syncListenOnly(openedTransport)
                 // a laptop or a gauge already polling: heard before our first request, not garbled by it
-                if (transport is com.o2z.subidash.light.ssm.KLineTransport && !transport.listenOnly) delay(LISTEN_FIRST_MS)
+                if (openedTransport is com.o2z.subidash.light.ssm.KLineTransport && !openedTransport.listenOnly) delay(LISTEN_FIRST_MS)
             }
-            syncListenOnly(transport)
-            val client = SsmClient(transport)
+            val activeTransport = transport ?: continue
+            syncListenOnly(activeTransport)
+            val client = SsmClient(activeTransport)
             EcuLink.client = client
             // a laptop already on the line: listen to it before we even say hello
-            if (transport.passive) { passiveRound(transport, EcuParams.pollAddresses, emptySet()); continue }
-            val answer = EcuLink.mutex.withLock { client.init() }
-            if (answer == null && transport.passive) continue
+            if (activeTransport.passive) { passiveRound(activeTransport, EcuParams.pollAddresses, emptySet()); continue }
+            val answer = try {
+                EcuLink.mutex.withLock { client.init() }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                val nextBus = retireBus(client) ?: throw e
+                if (nextBus < 0) return
+                busIdx = nextBus
+                silentRounds = 0
+                continue
+            }
+            if (answer == null && activeTransport.passive) continue
             // no answer to the diagnostics, but the bus talks by itself: show what it says
             if (answer == null && !kline && Repo.settings.canListen && com.o2z.subidash.light.ssm.CanBroadcast.fresh()) {
                 canOnlyRound()
@@ -1157,16 +1195,16 @@ class EcuService : Service() {
                     "Приложение работает только с Subaru (протокол SSM)"
                 tracker.tick(System.currentTimeMillis())
                 // next: other DTR/RTS levels for a cable with a chip inside, else the other bus
-                val modes = transport.lineModes
+                val modes = activeTransport.lineModes
                 val roundDone = if (modes > 1) {
-                    transport.setLineMode(++lineMode)
+                    activeTransport.setLineMode(++lineMode)
                     lineMode % modes == 0
                 } else {
                     busIdx++
                     busIdx % buses.size == 0
                 }
                 if (roundDone) silentRounds++
-                val kl = transport as? com.o2z.subidash.light.ssm.KLineTransport
+                val kl = activeTransport as? com.o2z.subidash.light.ssm.KLineTransport
                 if (kl?.heardEcho == true) { echo = true; roundEcho = true }
                 // no echo round after round: the box loop asks the device whether it is the SensorBox (once per wake)
                 if (roundDone && klineOnly) noEchoRounds = if (roundEcho) 0 else noEchoRounds + 1
@@ -1203,7 +1241,7 @@ class EcuService : Service() {
                     if (kl != null) obdTriedMs = System.currentTimeMillis()
                     echo = false
                     // the OBD link sets the adapter up its own way; SSM starts afresh after it
-                    transport.close()
+                    activeTransport.close()
                     transport = null
                     EcuLink.client = null
                     Repo.linkMessage.value = "SSM молчит, пробую стандартный OBD-II…"
@@ -1223,7 +1261,7 @@ class EcuService : Service() {
             val init = com.o2z.subidash.light.data.EcuCaps.apply(answer)
             if (init !== answer) SsmTrace.log("capability bits set by hand: ${com.o2z.subidash.light.data.EcuCaps.forced(init.romId).joinToString(" ") { "${it.first}.${it.second}" }}")
             ecuReadLimits[init.romId]?.let { client.presetReadLimit(it); SsmTrace.log("ECU: reading by ${client.ecuReadLimit}, as learnt earlier") }
-            (transport as? com.o2z.subidash.light.ssm.KLineTransport)?.let { kl ->
+            (activeTransport as? com.o2z.subidash.light.ssm.KLineTransport)?.let { kl ->
                 if (init.romId in longGapRoms && !kl.longGap) { kl.longGap = true; SsmTrace.log("K-line: the long gap before each request, this ECU went mute earlier") }
             }
             Repo.ecuInitRaw.value = answer
@@ -1277,7 +1315,7 @@ class EcuService : Service() {
             Repo.fastPollRetry.value.let { if (it != fastPollRetrySeen) { fastPollRetrySeen = it; usbGuiltyRoms.clear(); streamBlame.clear(); earlyBlame.clear() } }
             val usbGuilty = init.romId in usbGuiltyRoms
             val streamOff = streamRestarts.off(init.romId) || usbGuilty
-            var fast = Repo.settings.fastPoll && transport is com.o2z.subidash.light.ssm.KLineTransport && !streamOff
+            var fast = Repo.settings.fastPoll && activeTransport is com.o2z.subidash.light.ssm.KLineTransport && !streamOff
             if (streamOff && Repo.settings.fastPoll) SsmTrace.log(
                 if (usbGuilty) "fast poll: off for ROM ${init.romId}, host kernel errored out on stream earlier in this run, plain requests"
                 else "fast poll: off for ROM ${init.romId} this drive, its stream restarts fell silent, plain requests"
@@ -1297,6 +1335,13 @@ class EcuService : Service() {
             var slowTold = false
             try { while (scope.isActive && failures < 5 && !Repo.settings.demo && capsSeen == Repo.capsVersion.value &&
                 SensorBoxLink.ecuLease?.permitted != false) {
+                val retiredBus = retireBus(client)
+                if (retiredBus != null) {
+                    if (retiredBus < 0) return
+                    busIdx = retiredBus
+                    silentRounds = 0
+                    break
+                }
                 // «Сбросить ошибки» on the codes screen: the stream stops, the cable does OBD-II mode 04, the session ends and
                 // starts SSM afresh (the codes go, the learned values stay: only «Сброс ЭБУ» writes SSM's clear memory)
                 val clearAsk = EcuLink.clearReq
@@ -1305,16 +1350,16 @@ class EcuService : Service() {
                     SsmTrace.log("clear codes (OBD-II mode 04): SSM paused")
                     Repo.linkMessage.value = "Стираю коды ошибок (OBD-II)…"
                     if (client.streaming) EcuLink.mutex.withLock { runCatching { client.stopStream() } }
-                    transport.close()
+                    activeTransport.close()
                     EcuLink.client = null
                     clearAsk.complete(obdClearOnce(obd))
                     return
                 }
-                syncListenOnly(transport)
-                if (transport.passive) {
+                syncListenOnly(activeTransport)
+                if (activeTransport.passive) {
                     // the other tester's request has stopped the stream already
                     if (client.streaming) client.stopStream()
-                    passiveRound(transport, addrs, skip, afSensor)
+                    passiveRound(activeTransport, addrs, skip, afSensor)
                     continue
                 }
                 if (wasPassive) {
@@ -1370,7 +1415,7 @@ class EcuService : Service() {
                             SsmTrace.log("fast poll: no stream from this ECU ($fastRun answers), plain requests")
                         } else {
                             // silent right after a restart (the transmission read in between): see StreamRestarts
-                            val ignored = (transport as? com.o2z.subidash.light.ssm.KLineTransport)?.ignoredRequests ?: 0
+                            val ignored = (activeTransport as? com.o2z.subidash.light.ssm.KLineTransport)?.ignoredRequests ?: 0
                             val n = streamRestarts.silent(init.romId, fastRun, fastFrameSeen, ignored)
                             if (n >= StreamRestarts.MAX) {
                                 fast = false
@@ -1379,7 +1424,7 @@ class EcuService : Service() {
                                 "${streamRestarts.tcuGapMs(init.romId, Repo.settings.tcuEvery) / 1000} s")
                             failures++
                             tracker.tick(now)
-                            if (ecuMuteOnLine(transport)) { muteHold = true; break }
+                            if (ecuMuteOnLine(activeTransport)) { muteHold = true; break }
                         }
                         continue
                     }
@@ -1410,7 +1455,7 @@ class EcuService : Service() {
                 val readStart = android.os.SystemClock.elapsedRealtime()
                 if (slow) slowPoll.alsoEvery = ecuWatch.addressesOf(guard.pedalRoles()).toSet()
                 var raw = readPlain(client, read, if (slow) slowPoll else null)
-                if (raw == null && extra.isNotEmpty() && !transport.passive) {
+                if (raw == null && extra.isNotEmpty() && !activeTransport.passive) {
                     read = addrs
                     raw = readPlain(client, read, if (slow) slowPoll else null)
                     // refused together only when the regular ones then answer on their own, twice running: one lost
@@ -1423,11 +1468,11 @@ class EcuService : Service() {
                 val plainGot = android.os.SystemClock.elapsedRealtime()
                 if (raw != null) { sampleRecvMs = plainGot; sampleQueueMs = -1L; sampleReadMs = plainGot - readStart }
                 val now = System.currentTimeMillis()
-                if (raw == null && transport.passive) continue
+                if (raw == null && activeTransport.passive) continue
                 if (raw == null) {
                     failures++
                     tracker.tick(now)
-                    if (ecuMuteOnLine(transport)) { muteHold = true; break }
+                    if (ecuMuteOnLine(activeTransport)) { muteHold = true; break }
                     continue
                 }
                 failures = 0
@@ -1448,13 +1493,19 @@ class EcuService : Service() {
                 val tcuEvery = Repo.settings.tcuEvery.coerceAtLeast(1) * (if (slow) slowPoll.shortRounds(read) else 1)
                 if (++cycle % tcuEvery == 0 && Repo.settings.gearbox != "mt") pollTcu(client, now)
                 checkCodes(now)
-            } } finally {
+            } } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                val nextBus = retireBus(client) ?: throw e
+                if (nextBus < 0) return
+                busIdx = nextBus
+                silentRounds = 0
+            } finally {
                 // the ECU would go on sending to nobody; whoever comes next starts from a quiet line (a cable taken
                 // from us has no line left to quiet)
                 if (client.streaming && SensorBoxLink.ecuLease?.permitted != false) runCatching { client.stopStream() }
                 // 0: never learnt, or proven wrong by a longer answer (SsmClient.proven)
                 if (client.ecuReadLimit > 0) ecuReadLimits[init.romId] = client.ecuReadLimit else ecuReadLimits.remove(init.romId)
-                if ((transport as? com.o2z.subidash.light.ssm.KLineTransport)?.longGap == true) longGapRoms += init.romId
+                if ((activeTransport as? com.o2z.subidash.light.ssm.KLineTransport)?.longGap == true) longGapRoms += init.romId
             }
             SsmTrace.polling = false
             if (capsSeen != Repo.capsVersion.value) {
@@ -1480,7 +1531,7 @@ class EcuService : Service() {
             if (muteHold) {
                 muteHold = false
                 Repo.linkMessage.value = "ЭБУ молчит, сбрасываю K-линию…"
-                val kl = transport as? com.o2z.subidash.light.ssm.KLineTransport
+                val kl = activeTransport as? com.o2z.subidash.light.ssm.KLineTransport
                 if (kl?.holdLineLow(2500) == true) {
                     SsmTrace.log("ECU mute while the cable echoes: K-line held low 2.5 s at once")
                     kl.heardEcho = false

@@ -18,7 +18,7 @@ object RomRaiderXml {
     /** An extended parameter: [param] without an address, and where it sits on each ROM it lists. */
     class Ext(val param: RrParam, val roms: Map<String, Addr>)
 
-    class Defs(val params: List<RrParam>, val ext: List<Ext>, val version: String) {
+    class Defs(val params: List<RrParam>, val ext: List<Ext>, val version: String, val warnings: List<String> = emptyList()) {
         val size: Int get() = params.size + ext.size
     }
 
@@ -56,6 +56,12 @@ object RomRaiderXml {
         xp.setInput(StringReader("<defs>" + body(text) + "</defs>"))
         val params = ArrayList<RrParam>()
         val ext = ArrayList<Ext>()
+        val warnings = ArrayList<String>()
+        val ids = HashMap<String, String>()
+        fun noteId(id: String, kind: String) {
+            val old = ids.put(id, kind)
+            if (old != null) warnings += "повторяется id $id ($old и $kind); внутри файла победит последнее определение"
+        }
         var version = ""
         var protocols = 0
         try {
@@ -66,9 +72,9 @@ object RomRaiderXml {
                 when (xp.name) {
                     "logger" -> version = xp.attr("version")
                     "protocol" -> { protocols++; if (!xp.attr("id").equals("SSM", true)) skip(xp) }
-                    "parameter" -> params += parameter(xp)
-                    "switch" -> params += switch(xp)
-                    "ecuparam" -> ext += ecuparam(xp)
+                    "parameter" -> parameter(xp).also { noteId(it.id, "parameter"); params += it }
+                    "switch" -> switch(xp).also { noteId(it.id, "switch"); params += it }
+                    "ecuparam" -> ecuparam(xp, warnings).also { noteId(it.param.id, "ecuparam"); ext += it }
                     "transports", "dtcodes" -> skip(xp)
                 }
             }
@@ -78,7 +84,7 @@ object RomRaiderXml {
         }
         if (params.isEmpty() && ext.isEmpty())
             throw BadFile(if (protocols > 0) "в файле нет параметров протокола SSM" else "в файле нет элементов parameter, ecuparam или switch")
-        return Defs(params, ext, version)
+        return Defs(params, ext, version, warnings)
     }
 
     /**
@@ -251,7 +257,7 @@ object RomRaiderXml {
         ).also { skip(xp) }
     }
 
-    private fun ecuparam(xp: XmlPullParser): Ext {
+    private fun ecuparam(xp: XmlPullParser, warnings: MutableList<String>): Ext {
         val id = xp.attr("id")
         if (id.isEmpty()) throw BadFile("ecuparam без id, строка ${xp.lineNumber}")
         val name = xp.attr("name").trimEnd('*').trim().ifEmpty { id }
@@ -262,8 +268,22 @@ object RomRaiderXml {
         val cs = ArrayList<Conv>()
         children(xp) { t ->
             when (t) {
-                "ecu" -> ecu = xp.attr("id").split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
-                "address" -> { val a = address(xp, id); ecu.forEach { roms[it] = a }; ecu = emptyList() }
+                "ecu" -> {
+                    val listed = xp.attr("id").split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+                    val repeated = listed.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+                    repeated.forEach { warnings += "ecuparam $id: ROM ID $it повторяется в одном списке ECU" }
+                    ecu = listed.distinct()
+                }
+                "address" -> {
+                    val a = address(xp, id)
+                    ecu.forEach { rom ->
+                        val old = roms.put(rom, a)
+                        if (old != null) warnings += if (old.addr == a.addr && old.len == a.len && old.bit == a.bit)
+                            "ecuparam $id: ROM $rom указан повторно с тем же адресом 0x%06X".format(a.addr)
+                        else "ecuparam $id: конфликт адресов ROM $rom: 0x%06X/%d и 0x%06X/%d; внутри файла победит последнее".format(old.addr, old.len, a.addr, a.len)
+                    }
+                    ecu = emptyList()
+                }
                 "conversion" -> cs += conversion(xp)
             }
         }
@@ -291,7 +311,11 @@ object RomRaiderXml {
      * or changed, [ext] the extended ones with the ROMs where it added or changed an address. [same] counts what was
      * already there exactly so (a whole logger.xml repeats most of the base).
      */
-    class Stats(val added: Int, val replaced: Int, val same: Int, val std: Set<String>, val ext: Map<String, Set<String>>) {
+    class Stats(
+        val added: Int, val replaced: Int, val same: Int, val std: Set<String>, val ext: Map<String, Set<String>>,
+        /** The prior source for every definition this file actually replaced; extended keys include the ROM ID. */
+        val overrides: Map<String, String> = emptyMap(),
+    ) {
         /** The ids this file changes on [rom]. */
         fun ids(rom: String): Set<String> = std + ext.filterValues { rom.uppercase() in it }.keys
         val roms: Int get() = ext.values.flatten().toSet().size
@@ -310,18 +334,23 @@ object RomRaiderXml {
         baseByRom.values.forEach { l -> l.forEach { baseExt.getOrPut(it.id) { it } } }
         val all = LinkedHashMap<String, RrParam>()
         base.forEach { all[it.id] = it }
+        val stdSource = HashMap<String, String>().also { m -> base.forEach { m[it.id] = "база" } }
+        val extSource = HashMap<String, MutableMap<String, String>>()
+        baseByRom.forEach { (rom, params) -> extSource[rom] = HashMap<String, String>().also { m -> params.forEach { m[it.id] = "база" } } }
         val touched = HashMap<String, LinkedHashMap<String, RrParam>>()
         fun romMap(rom: String) = touched.getOrPut(rom) { LinkedHashMap<String, RrParam>().also { m -> baseByRom[rom]?.forEach { m[it.id] = it } } }
         val stats = files.map { (file, d) ->
             var added = 0; var replaced = 0; var same = 0
             val std = LinkedHashSet<String>()
             val ext = LinkedHashMap<String, Set<String>>()
+            val overrides = LinkedHashMap<String, String>()
             for (p in d.params) {
                 val q = named(p, baseById[p.id], file)
                 val old = all[p.id]
                 if (old != null && same(old, q)) { same++; continue }
-                if (old != null) replaced++ else added++
+                if (old != null) { replaced++; overrides[p.id] = stdSource[p.id] ?: "база" } else added++
                 all[p.id] = q
+                stdSource[p.id] = file
                 std += p.id
             }
             for (e in d.ext) {
@@ -334,8 +363,9 @@ object RomRaiderXml {
                     val p = q.copy(addr = a.addr, len = a.len, bit = a.bit)
                     val old = m[p.id]
                     if (old != null && same(old, p)) continue
-                    if (old != null) had = true
+                    if (old != null) { had = true; overrides["${p.id} · $rom"] = extSource[rom]?.get(p.id) ?: "база" }
                     m[p.id] = p
+                    extSource.getOrPut(rom) { HashMap() }[p.id] = file
                     roms += rom
                 }
                 // a known id on ROMs that didn't have it yet adds, not replaces
@@ -346,7 +376,7 @@ object RomRaiderXml {
                 }
                 if (roms.isNotEmpty()) ext[q.id] = roms
             }
-            Stats(added, replaced, same, std, ext)
+            Stats(added, replaced, same, std, ext, overrides)
         }
         val byRom = if (touched.isEmpty()) baseByRom else HashMap(baseByRom).apply { touched.forEach { (rom, m) -> put(rom, m.values.toList()) } }
         return Merged(all.values.toList(), byRom, stats)
@@ -360,11 +390,12 @@ object RomRaiderXml {
         return p.copy(name = if (sameName) base!!.name else p.name, desc = listOf("из файла $file", desc).filter { it.isNotBlank() }.joinToString(". "))
     }
 
-    /** The same reading: address, storage, units and formula (compared by value, not by spelling). */
+    /** The same reading: address, storage, primary and alternate conversions, capability and display format. */
     fun same(a: RrParam, b: RrParam): Boolean =
         a.kind == b.kind && a.target == b.target && a.addr == b.addr && a.len == b.len && a.bit == b.bit && a.more == b.more &&
-            a.storage == b.storage && a.units.equals(b.units, ignoreCase = true) && a.capByte == b.capByte && a.capBit == b.capBit &&
-            a.deps.toSet() == b.deps.toSet() && sameExpr(a.expr, b.expr)
+            a.storage == b.storage && a.units.equals(b.units, ignoreCase = true) && a.format == b.format &&
+            a.capByte == b.capByte && a.capBit == b.capBit && a.deps.toSet() == b.deps.toSet() && sameExpr(a.expr, b.expr) &&
+            a.conversions.keys == b.conversions.keys && a.conversions.all { (units, expr) -> b.conversions[units]?.let { sameExpr(expr, it) } == true }
 
     private fun sameExpr(a: RrExpr?, b: RrExpr?): Boolean {
         if (a == null || b == null) return a == null && b == null

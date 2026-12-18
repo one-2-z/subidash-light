@@ -89,10 +89,13 @@ class TapSoundTest {
     private val sound = File("src/main/java/com/o2z/subidash/light/service/TapSound.kt").readText()
 
     private fun body(src: String, head: String): String {
-        val from = src.indexOf(head)
+        // Workspace edits may preserve Windows CRLF; normalize before looking for top-level function boundaries.
+        val normalized = src.replace("\r\n", "\n")
+        val from = normalized.indexOf(head)
         assertTrue("no $head", from >= 0)
-        val to = src.indexOf("\n}\n", from)
-        return src.substring(from, to)
+        val to = normalized.indexOf("\n}\n", from)
+        assertTrue("no closing brace for $head", to > from)
+        return normalized.substring(from, to)
     }
 
     @Test fun everySharedButtonTapsThroughTheSound() {

@@ -2,9 +2,11 @@ package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ssm.Elm327
 import com.o2z.subidash.light.ssm.ElmCanTransport
+import com.o2z.subidash.light.ssm.ElmTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.Closeable
 import java.io.InputStream
@@ -24,11 +26,13 @@ class ElmCountTest {
             override fun write(b: Int) {
                 if (b == '\r'.code) {
                     val cmd = line.toString(); line.clear(); sent += cmd
-                    answer(cmd)?.let { a -> (a + "\r>").forEach { out.addLast(it.code) } }
+                    answer(cmd)?.let { a -> (if ('>' in a) a else "$a\r>").forEach { out.addLast(it.code) } }
                 } else line.append(b.toChar())
             }
         }
-        fun transport() = ElmCanTransport(Elm327(input, output, Closeable { }))
+        val elm = Elm327(input, output, Closeable { })
+        fun transport(pendingTimeoutMs: Long = ElmCanTransport.PENDING_RESPONSE_TIMEOUT_MS) =
+            ElmCanTransport(elm, pendingTimeoutMs)
     }
 
     private val read08 = byteArrayOf(0xA8.toByte(), 0, 0, 0, 0x08)
@@ -81,5 +85,60 @@ class ElmCountTest {
         assertArrayEquals(e880, t.exchange(0x10, read08))
         assertArrayEquals(e880, t.exchange(0x10, read08))
         assertEquals(listOf("A800000008 1", "A800000008", "A800000008"), reads(f))
+    }
+
+    @Test fun responsePendingWaitsForLaterOutputWithoutResendingTheRequest() {
+        val f = FakeElm { if (it.startsWith("A8")) "7FA878\r>E880\r>" else "OK" }
+        assertArrayEquals(e880, f.transport().exchange(0x10, read08))
+        // The final response is collected from a later prompt; the ECU request is sent only once.
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun responsePendingAndFinalCanShareOnePrompt() {
+        val f = FakeElm { if (it.startsWith("A8")) "7FA878\rE880" else "OK" }
+        assertArrayEquals(e880, f.transport().exchange(0x10, read08))
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun responsePendingSkipsUnparseableAdapterPromptsUntilFinalFrame() {
+        val f = FakeElm { if (it.startsWith("A8")) "7FA878\r>SEARCHING...\r>NO DATA\r>E880\r>" else "OK" }
+        assertArrayEquals(e880, f.transport().exchange(0x10, read08))
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun pendingTimeoutRetiresTransportToPreventLateFrameCrossover() {
+        val f = FakeElm { if (it.startsWith("A8")) "7FA878" else "OK" }
+        val t = f.transport(pendingTimeoutMs = 0)
+        assertTrue(runCatching { t.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
+        assertTrue(runCatching { t.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun malformedPendingFollowUpAlsoRetiresTransport() {
+        val f = FakeElm { if (it.startsWith("A8")) "7FA878\r>7FA8\r>" else "OK" }
+        val t = f.transport()
+        assertTrue(runCatching { t.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
+        assertTrue(runCatching { t.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun terminalNegativeResponseIsRejected() {
+        val f = FakeElm { if (it.startsWith("A8")) "7FA812" else "OK" }
+        assertNull(f.transport().exchange(0x10, read08))
+        assertEquals(listOf("A800000008 1"), reads(f))
+    }
+
+    @Test fun interruptedPendingWaitRestoresThreadInterruptAndCancels() {
+        val f = FakeElm { "OK" }
+        val thread = Thread.currentThread()
+        thread.interrupt()
+        try {
+            // Exercise the same bounded reader used after NRC 0x78 without sending another request.
+            val error = runCatching { f.elm.awaitUnsolicited(System.nanoTime() + 1_000_000_000L) }.exceptionOrNull()
+            assertTrue(error is java.util.concurrent.CancellationException)
+            assertTrue(thread.isInterrupted)
+        } finally {
+            Thread.interrupted() // do not leak the interrupt flag into the test runner
+        }
     }
 }

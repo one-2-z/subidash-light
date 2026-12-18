@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.ui
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,7 @@ import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.EcuLink
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -267,7 +269,10 @@ fun DtcScreen() {
     val ecuInit by Repo.ecuInit.collectAsStateWithLifecycle()
     val tcuInit by Repo.tcuInit.collectAsStateWithLifecycle()
     val obdMode by Repo.obdMode.collectAsStateWithLifecycle()
+    val vin by Repo.vin.collectAsStateWithLifecycle()
     var unitTcu by remember { mutableStateOf(false) }
+    var includeVinInReport by remember { mutableStateOf(false) }
+    var reportStatus by remember { mutableStateOf("") }
     // another make: no Subaru transmission unit to ask, no SSM ids to show
     val other by com.o2z.subidash.light.data.CarKind.other.collectAsStateWithLifecycle()
     if ((obdMode || other) && unitTcu) unitTcu = false
@@ -284,6 +289,9 @@ fun DtcScreen() {
     var hits by remember { mutableStateOf<List<DtcHit>?>(null) }
     var status by remember { mutableStateOf("Нажмите «Прочитать ошибки»") }
     var busy by remember { mutableStateOf(false) }
+    var testsBusy by remember { mutableStateOf(false) }
+    var readGeneration by remember { mutableStateOf(0) }
+    var contextReady by remember { mutableStateOf(false) }
     val reset = remember { ResetDtcUseCase() }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmCodes by remember { mutableStateOf(false) }
@@ -291,7 +299,30 @@ fun DtcScreen() {
     var tests by remember { mutableStateOf<List<com.o2z.subidash.light.ssm.ObdPids.TestResult>?>(null) }
     var testsStatus by remember { mutableStateOf("") }
 
+    // A reconnect, ROM change or OBD/SSM mode switch invalidates any cached DTC/Mode 06 snapshot.
+    androidx.compose.runtime.LaunchedEffect(link, ecuInit?.romId, ecuInit?.ssmId, tcuInit?.romId, tcuInit?.ssmId, obdMode) {
+        if (contextReady) {
+            readGeneration++
+            busy = false; testsBusy = false; hits = null; diag = null; tests = null; testsStatus = ""
+            includeVinInReport = false; reportStatus = ""; status = "Нажмите «Прочитать ошибки»"
+        }
+        contextReady = true
+    }
+
     fun readNow() {
+        if (busy) return
+        val generation = ++readGeneration
+        val readingUnitTcu = unitTcu
+        val readingObdMode = obdMode
+        val readingInit = init
+        val readingDest = dest
+        reportStatus = ""
+        includeVinInReport = false
+        diag = null
+        tests = null
+        testsStatus = ""
+        testsBusy = false
+        hits = null
         // a sports ECU keeps its codes to its own software: say how many it reports, nothing to read here
         if (com.o2z.subidash.light.data.CanEcu.active) {
             val n = com.o2z.subidash.light.data.CanEcu.values()["${com.o2z.subidash.light.data.CanEcu.PREFIX}FAULTS"]?.toInt()
@@ -309,23 +340,80 @@ fun DtcScreen() {
         }
         busy = true; status = "Чтение…"
         scope.launch {
-            // the table may not have come yet when the button is pressed
-            val defs = withContext(Dispatchers.IO) { tableOf() }
-            val r = withContext(Dispatchers.IO) { if (obdMode) DtcRepo.readObd(ctx) else DtcRepo.read(defs, dest) }
-            hits = r
-            // no second look right after: that was another ECU+TCU read in a row on the same wire (the next
-            // regular one comes within 5 min); after clearing codes it still asks
-            // readiness, freeze frame and the unit's ids come along on OBD-II
-            if (obdMode && r != null) diag = withContext(Dispatchers.IO) { DtcRepo.readObdDiag() }
-            status = when {
-                r == null -> "Не удалось прочитать (нет связи с ЭБУ)"
-                !obdMode && init == null -> if (unitTcu) "Блок АКПП не ответил" else "Нет связи с ЭБУ"
-                !obdMode && defs.isEmpty() -> "Блок не сообщает, где хранит коды ошибок"
-                r.isEmpty() -> "Ошибок нет"
-                else -> "Найдено: ${r.size}"
+            try {
+                // Capture the selected unit before I/O; never label a late result with a different unit's ROM.
+                val readDefs = withContext(Dispatchers.IO) { readingInit?.let { DtcRepo.defs(ctx, it) } ?: emptyList() }
+                val r = withContext(Dispatchers.IO) {
+                    if (readingObdMode) DtcRepo.readObd(ctx) else DtcRepo.read(readDefs, readingDest)
+                }
+                if (generation != readGeneration) return@launch
+                hits = r
+                // Readiness/freeze-frame are part of the same snapshot, but a refresh invalidates this generation.
+                if (readingObdMode && r != null) {
+                    val d = withContext(Dispatchers.IO) { DtcRepo.readObdDiag() }
+                    if (generation != readGeneration) return@launch
+                    diag = d
+                }
+                status = when {
+                    r == null -> "Не удалось прочитать (нет связи с ЭБУ)"
+                    !readingObdMode && readingInit == null -> if (readingUnitTcu) "Блок АКПП не ответил" else "Нет связи с ЭБУ"
+                    !readingObdMode && readDefs.isEmpty() -> "Блок не сообщает, где хранит коды ошибок"
+                    r.isEmpty() -> "Ошибок нет"
+                    else -> "Найдено: ${r.size}"
+                }
+            } catch (t: Throwable) {
+                if (generation == readGeneration) {
+                    SsmTrace.log("DTC read failed: ${t.javaClass.simpleName}")
+                    status = com.o2z.subidash.light.data.Failure.text(t, "Не удалось прочитать")
+                }
+            } finally {
+                if (generation == readGeneration) busy = false
             }
-            busy = false
         }
+    }
+
+    fun reportText(): String {
+        val snapshot = hits.orEmpty()
+        val reportVin = vin.ifBlank { diag?.info?.vin.orEmpty() }
+        val hints = snapshot.associate { hit ->
+            val twoDigit = !hit.def.code.startsWith("P") && !hit.def.code.startsWith("U") && !hit.def.code.startsWith("C") && !hit.def.code.startsWith("B")
+            hit.def.code to if (hintsRead) DtcRepo.hint(ctx, hit.def.code, unitTcu, twoDigit) else null
+        }
+        return DtcReport.format(
+            source = when { com.o2z.subidash.light.data.CanEcu.active -> "Link CAN"; obdMode -> "OBD-II"; else -> "SSM" },
+            unit = if (unitTcu) "АКПП" else "Двигатель",
+            status = status,
+            hits = snapshot,
+            romId = init?.romId,
+            ssmId = init?.ssmId,
+            vin = reportVin,
+            includeVin = includeVinInReport,
+            diag = diag,
+            tests = tests,
+            testsStatus = testsStatus,
+            hints = hints,
+        )
+    }
+
+    fun saveReport() {
+        val report = reportText()
+        scope.launch {
+            reportStatus = "Сохраняю отчёт…"
+            val saved = withContext(Dispatchers.IO) { SsmTrace.saveToDownloads(ctx, report, "dtc") }
+            reportStatus = saved ?: "Не удалось сохранить отчёт"
+        }
+    }
+
+    fun shareReport() {
+        val report = reportText()
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "SubiDash Light — отчёт DTC")
+            putExtra(Intent.EXTRA_TEXT, report)
+        }
+        runCatching {
+            ctx.startActivity(Intent.createChooser(send, "Поделиться отчётом").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { reportStatus = "Не удалось открыть меню отправки отчёта" }
     }
 
     // the transmission's column has the adaptation reset under its codes: scrolls on a lower screen than the engine's
@@ -342,10 +430,16 @@ fun DtcScreen() {
             if (manual) InfoTexts.byKey["dtc.manual"]?.let { InfoDialog("Коды без сканера", it) { manual = false } }
             Spacer(Modifier.height(10.dp))
             if (!obdMode && !other) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Двигатель", !unitTcu, { unitTcu = false; hits = null; status = "Нажмите «Прочитать ошибки»" }, modifier = Modifier.weight(1f))
+                Chip("Двигатель", !unitTcu, {
+                    readGeneration++; testsBusy = false; unitTcu = false; includeVinInReport = false; reportStatus = ""
+                    diag = null; tests = null; testsStatus = ""; hits = null; status = "Нажмите «Прочитать ошибки»"
+                }, modifier = Modifier.weight(1f), enabled = !busy)
                 Chip(com.o2z.subidash.light.data.I18n.pick("АКПП", "Gearbox"), unitTcu, {
-                    if (!obdMode) { unitTcu = true; hits = null; status = "Нажмите «Прочитать ошибки»" }
-                }, modifier = Modifier.weight(1f))
+                    if (!obdMode && !busy) {
+                        readGeneration++; testsBusy = false; unitTcu = true; includeVinInReport = false; reportStatus = ""
+                        diag = null; tests = null; testsStatus = ""; hits = null; status = "Нажмите «Прочитать ошибки»"
+                    }
+                }, modifier = Modifier.weight(1f), enabled = !busy && !obdMode)
             }
             Spacer(Modifier.height(12.dp))
             T("Связь: " + if (link == LinkState.CONNECTED) "есть" else "нет", 14.sp, if (link == LinkState.CONNECTED) C.Green else C.Orange)
@@ -354,7 +448,6 @@ fun DtcScreen() {
                 T("ROM ID: ${init?.romId ?: "—"}", 13.sp, C.Sub)
             }
             init?.let { i -> com.o2z.subidash.light.ssm.EcuIds.car(ctx, i.romId)?.let { T(it, 13.sp, C.Sub) } }
-            val vin by Repo.vin.collectAsStateWithLifecycle()
             if (!unitTcu && vin.isNotEmpty()) T("VIN: $vin", 13.sp, C.Sub)
             // an empty line of the same height until the tables have said
             val vinMake by androidx.compose.runtime.produceState<String?>(if (vin.isNotEmpty()) "" else null, vin) {
@@ -382,6 +475,19 @@ fun DtcScreen() {
             }
             Spacer(Modifier.height(16.dp))
             T(status, 14.sp)
+            if (hits != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { saveReport() }, enabled = !busy && !testsBusy) { T("Сохранить отчёт", 13.sp, C.Violet) }
+                    TextButton(onClick = { shareReport() }, enabled = !busy && !testsBusy) { T("Поделиться", 13.sp, C.Violet) }
+                }
+                val reportVin = vin.ifBlank { diag?.info?.vin.orEmpty() }
+                if (reportVin.isNotBlank()) SwitchRow(
+                    "Добавить VIN в отчёт",
+                    "По умолчанию VIN скрыт. Отчёт использует только уже прочитанные данные.",
+                    includeVinInReport,
+                ) { includeVinInReport = it }
+                if (reportStatus.isNotBlank()) T(reportStatus, 11.sp, C.Sub)
+            }
             if (unitTcu) {
                 val tcu by Repo.tcu.collectAsStateWithLifecycle()
                 val tcuStatus by Repo.tcuStatus.collectAsStateWithLifecycle()
@@ -441,13 +547,26 @@ fun DtcScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             T("Результаты бортовых тестов (режим 06)", 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Chip("Прочитать", false, {
+                                val generation = readGeneration
+                                testsBusy = true
                                 testsStatus = "Чтение…"
                                 scope.launch {
-                                    val t = withContext(Dispatchers.IO) { DtcRepo.readObdTests() }
-                                    tests = t
-                                    testsStatus = if (t == null) "Блок не отдаёт результаты тестов" else ""
+                                    try {
+                                        val t = withContext(Dispatchers.IO) { DtcRepo.readObdTests() }
+                                        if (generation != readGeneration) return@launch
+                                        tests = t
+                                        testsStatus = if (t == null) "Блок не отдаёт результаты тестов" else ""
+                                    } catch (t: Throwable) {
+                                        if (generation == readGeneration) {
+                                            SsmTrace.log("Mode 06 read failed: ${t.javaClass.simpleName}")
+                                            tests = null
+                                            testsStatus = "Не удалось прочитать результаты тестов"
+                                        }
+                                    } finally {
+                                        if (generation == readGeneration) testsBusy = false
+                                    }
                                 }
-                            })
+                            }, enabled = !busy && !testsBusy)
                         }
                         if (testsStatus.isNotEmpty()) T(testsStatus, 12.sp, C.Sub)
                     }

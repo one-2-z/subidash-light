@@ -39,27 +39,41 @@ object LearnedValues {
     ) {
         fun toJson(): JSONObject = JSONObject().apply {
             put("rom", romId); put("cal", cal ?: ""); put("t", timeMs)
-            iam?.let { put("iam", it) }
-            afStarts?.let { put("afStarts", JSONArray(it)) }
-            put("af", JSONArray(afBanks.map { b -> JSONArray(b.map { it ?: JSONObject.NULL }) }))
-            rpmStarts?.let { put("rpm", JSONArray(it)) }
-            loadStarts?.let { put("load", JSONArray(it)) }
-            flkc?.let { put("flkc", JSONArray(it.map { r -> JSONArray(r) })) }
+            iam?.takeIf { it.isFinite() }?.let { put("iam", it) }
+            afStarts?.takeIf { values -> values.all { it.isFinite() } }?.let { put("afStarts", JSONArray(it)) }
+            put("af", JSONArray(afBanks.map { b -> JSONArray(b.map { v -> v?.takeIf { it.isFinite() } ?: JSONObject.NULL }) }))
+            rpmStarts?.takeIf { values -> values.all { it.isFinite() } }?.let { put("rpm", JSONArray(it)) }
+            loadStarts?.takeIf { values -> values.all { it.isFinite() } }?.let { put("load", JSONArray(it)) }
+            flkc?.takeIf { table -> table.all { row -> row.all { it.isFinite() } } }
+                ?.let { put("flkc", JSONArray(it.map { r -> JSONArray(r) })) }
+            // Preserve partial-read explanations across process restarts; older snapshots simply default to no warnings.
+            put("flkcError", flkcError ?: JSONObject.NULL)
+            put("missed", missed)
+            put("axesError", axesError ?: JSONObject.NULL)
         }
 
         companion object {
             fun fromJson(o: JSONObject): Result {
-                fun nums(a: JSONArray?) = a?.let { List(it.length()) { i -> it.getDouble(i) } }
+                fun nums(a: JSONArray?): List<Double>? = a?.let { array ->
+                    List(array.length()) { i -> array.optDouble(i, Double.NaN) }.takeIf { values -> values.all { it.isFinite() } }
+                }
+                fun optionalText(key: String) = o.optString(key).takeIf { it.isNotBlank() && it != "null" }
                 val af = o.optJSONArray("af")
+                val afBanks = if (af == null) emptyList() else List(af.length()) { i ->
+                    val row = af.optJSONArray(i) ?: JSONArray()
+                    List(row.length()) { j -> row.optDouble(j, Double.NaN).takeIf { it.isFinite() } }
+                }
+                val flkc = o.optJSONArray("flkc")?.let { table ->
+                    runCatching { List(table.length()) { i -> nums(table.optJSONArray(i)) ?: error("invalid FLKC row") } }.getOrNull()
+                }
                 return Result(
                     romId = o.getString("rom"), cal = o.optString("cal").ifEmpty { null }, timeMs = o.getLong("t"),
-                    iam = if (o.has("iam")) o.getDouble("iam") else null,
+                    iam = o.optDouble("iam", Double.NaN).takeIf { it.isFinite() },
                     afStarts = nums(o.optJSONArray("afStarts")),
-                    afBanks = if (af == null) emptyList() else List(af.length()) { i ->
-                        val b = af.getJSONArray(i); List(b.length()) { j -> if (b.isNull(j)) null else b.getDouble(j) }
-                    },
+                    afBanks = afBanks,
                     rpmStarts = nums(o.optJSONArray("rpm")), loadStarts = nums(o.optJSONArray("load")),
-                    flkc = o.optJSONArray("flkc")?.let { t -> List(t.length()) { i -> nums(t.getJSONArray(i))!! } },
+                    flkc = flkc,
+                    flkcError = optionalText("flkcError"), missed = o.optInt("missed", 0), axesError = optionalText("axesError"),
                 )
             }
         }

@@ -1,0 +1,498 @@
+# SubiDash Light — DashSSM-inspired upgrade roadmap
+
+**Status:** incremental implementation in progress
+**Working branch:** `subidash-light-upgrade`
+**Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
+**Created:** 2026-12-18
+
+This roadmap selects ideas from the recovered DashSSM 0.5.0 APK for possible
+adaptation to SubiDash Light. DashSSM is a comparative reference, not a runtime
+oracle. Its recovered Java is JADX output from DEX, not original Kotlin source;
+its reconstructed project has not been built or exercised on hardware. Every
+item below must be validated against SubiDash's own architecture and field data.
+
+## Working rules
+
+- Develop only on `experimental`; do not merge to `master`, tag, or publish a
+  release as part of this work.
+- Keep changes small and independently reviewable. Prefer one focused change
+  set per phase over broad transport/session rewrites.
+- Do not copy DashSSM constants, request sizes, retry delays, bus order, or
+  lifecycle code without evidence that they fit SubiDash adapters and ECUs.
+- Preserve the distinction between ECU refusal, ECU silence, adapter refusal,
+  malformed response, and transport I/O failure in code and diagnostics.
+- Never restore an automatic DTC clear / OBD Mode $04 action. A field report
+  confirmed that Mode $04 erased learned values (IAM 1.00 → 0.50); the UI action
+  was hidden in 0.65/0.66. DashSSM's recovered source exposes DTC reading, not
+  a proven DTC-clear feature.
+- Do not change ECU memory addresses from unverified hypotheses. In particular,
+  E51 `FF6778` remains an open MAP-address candidate, not an approved fix.
+- Keep the user's field history attached to decisions: Learning JSON/NaN crash
+  is fixed in 0.65/0.66; `rememberedBoost` has no field confirmation; CAN
+  Learning `7F A8 12` is an ECU-specific refusal handled by `FIXED` stock axes;
+  Huawei `NO DATA` has no established root cause.
+- Avoid frequent GitHub Actions runs. Prefer static review and focused local
+  checks only when authorized; batch CI validation at meaningful milestones.
+
+## Existing SubiDash capabilities — do not rebuild them unnecessarily
+
+SubiDash already has a substantial implementation: SSM K-line/CAN and OBD
+transports; adaptive A8 splitting and bounded A0 block fallback; Learning
+(IAM/AFL/FLKC); DTC and OBD readiness/freeze-frame information; ECU/ROM and
+RomRaider definitions; dashboard presets, custom layouts and gauge editing;
+CAN monitor/sniffer/replay/DBC tooling; SensorBox and external sensors; trace,
+log viewing/export/reporting; and SHA-256-verified GitHub updates.
+
+The objective is to strengthen correctness, diagnostics, and selected
+capabilities — not to port DashSSM wholesale or duplicate features Light
+already has.
+
+## Prioritized phases
+
+### P0 — Correctness of diagnostic responses
+
+**Candidate: typed SSM response outcomes and consistent negative-response handling.**
+
+- DashSSM reference: `core/protocol/SsmMessage.java` preserves negative-response
+  status/code; `SsmLink.java` logs ECU refusals. Evidence is reconstructed from
+  DEX/JADX and must not be overstated as original Kotlin.
+- SubiDash gap: `ElmCanTransport.exchange()` previously discarded every parsed
+  `0x7F` response, including NRC `0x78`; OpenPort CAN and OBD K-line already had
+  separate pending handling.
+- Proposed direction: introduce a small shared response classification at the
+  transport/client boundary: positive, pending, terminal ECU refusal (SID/NRC),
+  silence/timeout, adapter refusal, malformed frame, and transport I/O error.
+  Keep the original absolute deadline while awaiting repeated `0x78`; never
+  reset the deadline for each pending frame.
+- Preserve the existing public/client behavior where practical during the
+  migration; avoid turning a protocol refusal into a reconnect-worthy I/O error.
+- Tests to add: pending→positive, repeated pending until deadline, terminal NRC,
+  wrong SID, malformed/truncated negative response, and silent ECU.
+- **First incremental patch is in progress:** `SsmCanResponse` now classifies
+  pending, terminal NRC, malformed negative responses and SID mismatch;
+  `Op2CanTransport` uses one shared absolute 1500 ms response window across
+  repeated NRC `0x78` frames. ELM CAN waits for later adapter output without
+  resending the ECU request, accepts multiple single-frame responses within
+  one or multiple prompt blocks, ignores non-frame adapter chatter during the
+  wait, and uses a monotonic 5000 ms P2* window after pending. If the window
+  expires, a malformed follow-up arrives, or receive fails, the transport is
+  retired and raises `ElmTimeout`/the original I/O error; its owner tears down
+  the ELM link instead of allowing a late frame to cross into the next
+  request. The receive-only continuation is based on the ELM prompt contract
+  and still requires bench validation across supported clones. The 5000 ms
+  value is a local bound aligned with the existing K-line OBD P2* cap, not a
+  guarantee made by every ELM clone.
+- **Static-review follow-up:** the receive-only ELM wait now treats thread
+  interruption as cancellation, restores the interrupt flag and propagates a
+  `CancellationException`, matching `Elm327.cmd()`. A focused regression test
+  was added; it was not executed in this turn.
+- OpenPort caveat from static review: a multi-frame final response sends FC via
+  `OpenPort2.command()` with its own 1500 ms wait. That synchronous FC command
+  can overrun the nominal response deadline by up to roughly another 1500 ms;
+  the helper discards a result received after the deadline, but wall-clock
+  completion is not yet a strict deadline in that case. Address this in the
+  separate ISO-TP validation phase, not by broadening this patch.
+- Focused JVM tests were added for classification, pending→positive, repeated
+  pending/deadline, terminal NRC, malformed/mismatched response, silence,
+  post-deadline rejection, and ELM pending/final output in one or two prompt
+  blocks without request retransmission. They have **not** been executed.
+- No blanket retries. The wider typed outcome for silence, adapter refusal and
+  transport I/O remains a separate design item; current `SsmTransport.exchange`
+  still returns nullable bytes.
+
+### P0 — OpenPort ISO-TP validation
+
+- DashSSM reference: its ISO-TP implementation demonstrates explicit FC
+  handling, but SubiDash must use its own transport contract.
+- SubiDash review target: `ssm/OpenPort2.kt`.
+- **Implemented in the current experimental patch:** ISO-TP state machine
+  extracted to `IsoTpChannel` with injected frame I/O/clock/pacing; classic-CAN
+  DLC bounds; SF/FF/CF declared-length validation; CF sequence checking with
+  modulo-16 rollover; full 7-byte non-final CF enforcement; FC minimum length,
+  status and block-size checks; WFTmax=3 policy; STmin `0x00..0x7F` ms and
+  `0xF1..0xF9` 100–900 μs decoding with reserved values rejected; STmin applied
+  between CFs even across CTS block boundaries; and one monotonic 1500 ms
+  end-to-end budget spanning request TX, FC WAIT, and final response.
+- `OpenPort2.commandUntil()` applies the same monotonic deadline to the USB
+  write and adapter acknowledgement. The USB API rounds write timeout up to
+  at least 1 ms; a sub-millisecond overrun is therefore possible, but any late
+  frame result is rejected before use.
+- **Late-frame isolation:** retirement is stored on the physical `OpenPort2`
+  instance, not only one `Op2CanTransport` wrapper. This also prevents the
+  separate OBD fallback factory from creating a fresh CAN wrapper on the same
+  USB session after an incomplete SSM transaction. A later CAN `open` or
+  `exchangeId` is rejected until a new `OpenPort2` is created by a full USB
+  reopen. The failed exchange returns null once so Automatic mode can advance
+  to K-line; K-line operations on the same adapter are not blocked. A clean
+  terminal ECU NRC is not treated as incomplete. An initial explicit J2534
+  no-ACK (before request acceptance) remains a null result so K-line fallback
+  for non-CAN vehicles is preserved.
+- `commandUntil` also poisons that physical CAN stream on write failure,
+  response timeout, non-timeout adapter error, or a sequence-matched adapter
+  ACK observed after its deadline. A successful ACK is not mislabeled as
+  ordinary no-ACK merely because the caller crossed the deadline immediately
+  afterward; the ISO-TP state machine marks that accepted request incomplete
+  and retires it. Exceptions from TX/RX/pacing after request acceptance also
+  invoke the incomplete callback exactly once before being rethrown, including
+  cancellation; an initial TX failure before acceptance does not invoke it.
+- Deterministic scripted-frame tests cover request/response SF and FF/CF,
+  malformed and oversized frames, short non-final/final CF, CF sequence
+  mismatch and wrap, FC WAIT cap/deadline, CTS/block size, STmin encodings and
+  pacing/deadline, pending→positive, and transport-retirement decisions.
+- **Local validation passed:** `:app:testDebugUnitTest` with filters for
+  `SsmCanResponseTest`, `ElmCountTest` and `IsoTpChannelTest` completed
+  successfully (43 tests in the first run exposed three test-fixture errors;
+  after correcting the receive-side FC fixtures and deadline expectation, the
+  rerun passed). The app Kotlin source and unit-test Kotlin source both
+  compiled. No GitHub Actions run, release build, or hardware test was used.
+- Static review found and fixed the short non-final CF assembly gap; a valid
+  short final CF is explicitly tested.
+- Lifecycle trade-off to revisit in the session phase: an incomplete CAN
+  transaction during ECU initialization lets Auto advance to K-line on the
+  same OpenPort session. During active polling, the retired CAN transport is
+  currently forced through the outer USB-session teardown/reopen rather than
+  silently reusing the channel; this is conservative for correctness but may
+  add a reconnect and should be made a deliberate, user-visible recovery path.
+
+### P1 — Session and connection diagnostics
+
+- DashSSM reference: `SessionEngine` uses separate observations for sleeping
+  ECU, cable refusal/wedging, and USB bus flapping, with distinct backoff paths.
+- Adapt only the *classification model*, not its literal delays or its
+  CAN-first connection order. SubiDash has its own K-line-first Automatic
+  behavior, OBD/passive fallback and echo recovery; preserve those semantics.
+- Explicitly configured CAN/K-line modes must remain explicit and must not be
+  silently overridden. Any Automatic fallback must be bounded and visible.
+- Add trace/UI diagnostics that distinguish ignition/ECU silence, adapter
+  command refusal, repeated USB disconnects and transport I/O failures.
+- Measure before changing reconnect intervals; field case `MHBNKLYX` on 0.66
+  (`NO DATA / UNABLE TO CONNECT`) remains unexplained and must not be assigned
+  a guessed cause.
+- Treat DashSSM's lifecycle as a caution, not a template: its stop path uses
+  interrupt + a bounded join and pending work can outlive a stop/restart; the
+  learned-values K-line detour also has a stale-link hazard. Any SubiDash
+  lifecycle work must prove cancellation, ownership and teardown ordering.
+- **Implemented in the current experimental patch:** `SsmTransport` has an
+  explicit `retired` signal. After an incomplete OpenPort CAN transaction,
+  `EcuService.session` unpublishes `EcuLink.client` before closing the old
+  transport. In Auto mode it switches to K-line on the same USB adapter; in
+  explicit CAN mode it exits the session so the outer USB loop reopens the
+  adapter. This also handles exceptions during init and active polling without
+  presenting an ordinary ECU-silence result or reusing the poisoned stream.
+- SubiDash does **not** have DashSSM's generic pending-request queue: UI access
+  is serialized by `EcuLink.mutex`, and `releaseAdapter()` uses
+  `cancelAndJoin()` before releasing the cable. Preserve this simpler model;
+  do not add a queue just for parity. `EcuLink.client` must always be cleared
+  before closing a transport.
+- **Implemented diagnostics:** `Failure.link()` now translates the known
+  Android Bluetooth `read failed, socket might closed` failure, `ElmTimeout`,
+  and USB `SerialTimeoutException` into useful device-specific messages. No
+  retry/backoff constants were changed. This does not diagnose the Huawei
+  `NO DATA / UNABLE TO CONNECT` case; its root cause remains unknown.
+- The Auto-vs-explicit-CAN fallback decision is factored into the pure
+  `retiredTransportFallbackIndex()` helper and has focused JVM tests. Full
+  `EcuService`/USB lifecycle integration and actual vehicle fallback remain
+  unverified without a connected adapter/car.
+- **Local validation passed:** 61 targeted JVM tests across `FailureTest`,
+  `SsmCanResponseTest`, `ElmCountTest`, `IsoTpChannelTest`,
+  `RetiredTransportRecoveryTest` and `OpenPort2RecordTest`; `EcuService.kt`
+  and all changed production/test Kotlin sources compiled. No CI or device
+  validation was run.
+
+### P1 — Explicit poll-plan model (only if profiling shows a benefit)
+
+- DashSSM reference: `PollPlan` closes derived-parameter dependencies,
+  partitions by device, groups consecutive RAM addresses, and has a bounded
+  gap-bridging heuristic for block reads.
+- SubiDash already has adaptive A8 splitting and A0 block fallback in
+  `SsmClient`, plus session-side parameter/address selection in `EcuService`.
+  Do not replace these with DashSSM's 32/37/64 limits or gap-bridging policy.
+- First map the current dependency closure, address grouping, device partition
+  and stream behavior. If a standalone per-session plan is still useful,
+  extract it without changing the existing request-size policy. Any bridged
+  filler addresses need a conservative RAM-only allowlist and ECU-specific
+  evidence; never bridge ROM or unknown address ranges.
+- Tests must cover derived dependencies, duplicate addresses, device
+  partitioning, sparse maps, block boundaries, missing/cyclic dependencies,
+  and the current adaptive split/fallback behavior.
+- **Evaluation complete; no planner rewrite is justified now.**
+  `EcuService.choosePollAddresses()` tries the full list, the ECU capability
+  list, then individual addresses (`EcuService.kt:2231–2253`). `SsmClient.read()`
+  already adapts A8 request sizes per destination and per ECU connection, with
+  even chunking and proof from actual responses (`SsmClient.kt:701–743,
+  758–769`). `RomRaider.readList()` builds an ordered, de-duplicated dependency
+  closure for calculated parameters (`RomRaider.kt:439–450`). This is already
+  the relevant value of DashSSM's dependency-aware planning without importing
+  its transport-specific heuristics.
+- A0 block reads are deliberately scoped to Learning's contiguous table
+  fallback (`LearnedValues.kt:181–247`), not generic polling. The source itself
+  records uncertainty about whether a particular ECU answers those addresses
+  (`LearnedValues.kt:221–224`). Do not generalize A0 to arbitrary poll ranges.
+- DashSSM's bridge-gap planner reads filler addresses as part of the block;
+  without a Subaru RAM allowlist this is unsafe. Its 32/37/64 numbers are
+  planner policy, not wire limits. Its `RequestSizer` also has a proven state
+  caveat: a successful 33-address request can leave a 37 cap in place and
+  suppress fallback after a later 37-address failure. Do not port either
+  PollPlan bridging or RequestSizer as-is.
+- Revisit only if SubiDash logs/profiling show a concrete cost from repeated
+  address planning or request grouping; until then preserve the existing
+  response-driven strategy and avoid a behavior-neutral abstraction refactor.
+
+### P1 — Consolidated support / diagnostics report
+
+- DashSSM reference: `DiagnosticsActivity` gathers app/device/build, ECU and
+  transport state, poll configuration, definition summary and bounded logs;
+  it offers preview, save/share and optional report submission.
+- SubiDash already has the equivalent user-controlled flow in `LogUploadUi`,
+  `LogUpload`, `LogReport` and `SsmTrace`; a second diagnostics screen would
+  duplicate it. Strengthen this existing path instead of porting DashSSM's UI.
+- **Existing-flow audit:** SubiDash already has a support-report path in
+  `LogUploadUi` / `LogUpload` (manual preview and send, optional auto-send),
+  `LogReport` (save to Downloads), and `SsmTrace` (bounded event/poll/gap
+  rings, including retained run/exit context). A second diagnostics screen
+  would duplicate it; the work here strengthens that path instead.
+- **Implemented privacy corrections:** saved and automatic support reports
+  redact VIN and MAC addresses by default; the manual preview has an explicit
+  opt-in for VIN and only the configured adapter MACs. Other BLE sensor MACs,
+  IPv4/IPv6 endpoints and USB serial suffixes remain redacted even with opt-in.
+  The device upload key is added to the saved-report scrub set; upload failure
+  logs retain only exception type, never a throwable message or authenticated
+  URL. Manual CSV-file upload remains a separate explicit action whose dialog
+  discloses that the original file (including its VIN/address fields) is sent
+  unchanged; this preserves the user's CSV field-log workflow. Manual report
+  sends are never queued for auto retry; automatic retry accepts only payloads
+  marked `auto-redacted-v1`, discards legacy unclassified pending payloads
+  without sending, and refuses a `Prepared` object marked as containing
+  identifiers.
+- **Implemented report context:** reports now include live link state,
+  fast-poll setting, adaptive read limit, base/current address counts, selected
+  watch IDs and RomRaider available/polled counts. `SsmTrace.log()` and
+  `SsmTrace.gap()` cap individual messages at 2048 characters; report payloads
+  retain their existing total-size cap. The UI's auto-upload frequency text
+  now matches the configured 3/hour and 15/day limits.
+- **Local validation passed:** privacy, upload, DTC, transport, trace and
+  Learning tests are included in the 151-test targeted JVM run. No CI or device
+  validation.
+
+### P1 — Adapter diagnostics: reuse existing evidence, no active probe
+
+- DashSSM's `ElmProbe` is not adapter-only. It sends adapter reset/configuration
+  commands (`ATZ`, `ATE0`, `ATL0`, `ATS1`, `ATH1`, `ATI`, `AT@1`, `STI`,
+  `ATRV`, `ATSP6`, `ATSH7E0`, `ATCRA7E8`, `ATCAF0/1`) and ECU reads (`0100`,
+  SSM `AA`, multiple `A8` requests and manual ISO-TP frames). Its call site is
+  the explicit Bluetooth cable-test action, not normal connection. The manual
+  ISO-TP portion is only medium/low confidence because of JADX CFG warnings.
+- SubiDash already probes USB ELM with `ATI` before any other reader starts
+  (`ssm/UsbStreams.kt:52–80`), performs its normal adapter setup in
+  `Elm327.open()` (`ssm/Elm327.kt:19–34`), logs the ELM version and link path
+  (`service/EcuService.kt:1034–1046`), logs USB baud/ATI response, and records
+  ELM command/reply frames. The existing support report includes adapter,
+  selected bus, current link, poll configuration and the bounded trace.
+- **Decision:** do not port `ElmProbe`, add a second diagnostics screen, or
+  send extra AT/ECU traffic now. In particular, do not launch a second reader
+  against a port after `UsbStreams` owns it, and do not interleave a multi-command
+  probe with the live ELM session; `Elm327.cmd` is synchronized per command,
+  while a probe needs whole-session serialization.
+- If future field logs demonstrate a concrete gap, add a structured summary
+  derived from already-captured data (transport path, ELM version, USB VID/PID
+  and baud, selected bus, last failed phase and timings) with zero new wire
+  commands. Huawei 0.66 `NO DATA / UNABLE TO CONNECT` remains unexplained; do
+  not attribute it to the adapter or change retry policy without a new trace.
+
+### P2 — Definition quality and ECU-specific confidence
+
+- DashSSM reference: RomRaider XML parsing supports grouped ECU IDs but trusts
+  the definition author's grouping; the recovered parser does not prove that
+  grouped calibrations share addresses.
+- SubiDash already has `RomRaiderXml` parsing and a separate curated catalogue.
+  Improve diagnostics for conflicting definitions, duplicate IDs and
+  multi-ECU grouped mappings; retain source provenance and intentional
+  source-priority overrides.
+- Source-order review: `RomRaider.load()` merges the bundled curated catalogue
+  first, then XML files from `Android/media/.../defs` in case-insensitive
+  filename order, then imported files in their saved settings-list order.
+  Later definitions intentionally win. The bundled catalogue itself is built
+  from RomRaider v370, adds TD-D ROM mappings only for ROMs not already known,
+  and adds community definitions under their own IDs. CarBerry channels are
+  appended only when the stock/merged list does not already contain that ID.
+  These priorities are intentional and are not changed by the diagnostics.
+- Definition diagnostics implementation started: XML parsing now reports
+  repeated parameter/switch/ecuparam IDs, repeated ROM IDs inside one ECU
+  group, and repeated per-parameter ROM mappings (distinguishing identical
+  repeats from conflicting addresses). The parser preserves existing
+  last-definition-wins behavior; the settings screen surfaces warnings rather
+  than rejecting a file. `RomRaiderXml.same()` now compares every conversion
+  expression and the display format, so a change to a secondary unit
+  conversion is not silently treated as an identical definition.
+- Static review confirms that a winning custom definition carries its file
+  provenance in the parameter description (`из файла ...`); per-file `Stats`
+  now also records the exact prior source (`база` or the earlier filename) for
+  each standard or ROM-specific mapping it replaces. The settings screen shows
+  those overrides alongside added/replaced counts. Cross-file replacement is
+  the documented priority mechanism, not a duplicate warning: users may
+  intentionally correct a curated mapping with a later file.
+- Static scan of the shipped v370 source found one real duplicate ECU mapping:
+  E152 / ROM `7412587207` appears twice with `FF6620` and `FF8C68`; the bundled
+  asset reflects the existing last-entry-wins result (`FF8C68`). This change
+  makes the ambiguity visible when that logger is imported, without changing
+  the bundled mapping or claiming either address is correct.
+- Never silently replace a curated ECU address with a generic grouped XML
+  address. Treat E113 `FF62C4` (known bad for the affected ECU) and candidate
+  E51 `FF6778` as explicit regression fixtures, without changing production
+  mappings absent verified evidence.
+
+### P2 — Export cached diagnostic snapshots
+
+- DashSSM offers share/save for DTC and Learned Values screens. SubiDash's
+  `DtcScreen` and `LearningTab` already expose richer read/interpretation
+  workflows; the apparent gap is exporting the data already on screen.
+- Candidate additions: (a) share/save the currently cached DTC report with
+  ECU/unit, ROM/VIN when the user explicitly includes them, timestamp, current
+  vs stored status, descriptions and already-read OBD readiness/freeze-frame;
+  (b) share/save the cached Learning result with ROM/calibration, IAM, AFL/FLKC
+  tables, axis availability and partial-read warnings.
+- Export must not initiate another ECU request. Make identifier inclusion
+  explicit and default to redaction where practical. Do not silently label a
+  partial read as a complete/clean ECU result.
+- Important negative lesson from DashSSM: its DTC decoder treats a missing
+  address as zero, and its chunk loop may return decoded bytes alongside a
+  failure. Do not copy that ambiguity. If SubiDash has partial DTC data, expose
+  an explicit `INCOMPLETE` state and the range/count actually read.
+- **DTC export implemented:** `DtcReport` formats the DTC result already held
+  by `DtcScreen`, including current/memorized flags, hints, ROM/SSM IDs, and
+  any already-read OBD readiness, freeze frame, vehicle IDs and Mode 06 tests.
+  Save/share actions do not invoke the ECU; VIN is hidden unless the user
+  explicitly enables the report toggle. `DtcRepo.read()` currently returns no
+  DTC list if a read chunk fails, so the export action is enabled only for a
+  completed result (including a completed empty result). Refresh and Engine /
+  TCU selection clear cached OBD/Mode 06 adjuncts to prevent mixed snapshots.
+  Read-generation guards prevent late Mode 06 results from repopulating a
+  refreshed or changed-unit snapshot; reconnect, ROM/SSM ID or OBD/SSM mode
+  changes invalidate the old snapshot. Unit selectors and report actions are
+  disabled while their relevant read is in progress.
+- No DTC clear/reset behavior was added; the Mode $04 / IAM field incident
+  remains a hard non-goal.
+- **Learning export implemented:** `LearningReport` saves/shares only the
+  current cached `LearnedValues.Result`; it never calls `LearnedValues.read`.
+  The report includes ROM/CAL, snapshot time, IAM, A/F banks, FLKC axes/grid,
+  missing-value count and partial-read reasons. `Result.toJson()` now persists
+  `flkcError`, `axesError` and `missed`, while `fromJson()` remains compatible
+  with older snapshots that lack these fields. The restored UI status now
+  surfaces partial-read warnings; non-finite numbers render as `—`, and demo
+  snapshots are labeled as demo. No VIN is included.
+
+### P2 — Learning read completeness and cross-bus recovery
+
+- DashSSM reference: missing learned-value tables can be retried over K-line
+  while the primary CAN session exists. The recovered lifecycle has a known
+  stale-link hazard around its detour; do not copy that implementation.
+- First inspect SubiDash's current `LearnedValues`/`EcuService` path and
+  determine whether the missing-table behavior is still relevant. If pursued,
+  design a separately owned short-lived link/session with strict serialization
+  and guaranteed cleanup; never poll a closed or replaced transport.
+- Preserve partial-success information (which tables/axes were read, refused,
+  or unavailable) and never serialize NaN/Infinity into JSON. The 0.65/0.66
+  crash fix and raw-dump logging are regression requirements.
+
+### P3 — Optional features, only after reliability work
+
+- **Alarm hysteresis/debounce:** DashSSM's `AlarmEngine` has threshold
+  hysteresis, optional condition gates and hold-time debounce. Compare with
+  SubiDash's existing warning/health logic first; add only missing behavior and
+  avoid duplicate alert engines.
+- **RaceChrono BLE bridge:** a separate CAN telemetry bridge, not an SSM
+  diagnostic transport. Consider only if there is a concrete user workflow.
+- **External ASCII sensor channels:** DashSSM has a generic line decoder;
+  compare with existing SensorBox/external-sensor support before extending.
+- **User gauge packs:** explicitly excluded by product direction; do not
+  implement or port `.dashgauge` packages.
+- **Virtual dyno / sprint timing:** intentionally outside Light's lean feature
+  scope for now; do not port without a separate product decision and safety
+  review.
+- **Canary update channel:** unnecessary for the current branch workflow;
+  experimental development stays a Git branch, not an in-app update channel.
+
+## Explicit non-goals
+
+- No DTC clear / Mode $04 UI or automatic DTC clearing.
+- No ECU writes, adaptation resets, actuator tests, flashing, or arbitrary CAN TX.
+- No copying DashSSM reconnect constants, RequestSizer thresholds, PollPlan
+  grouping, or bus-selection order without SubiDash-specific evidence.
+- No bulk port of DashSSM UI, gauge engine, dyno, or settings architecture.
+- No release, tag, or merge to `master` during the experimental phase.
+
+## Validation gates
+
+1. **Static review:** inspect exact call paths and existing tests; no build/test
+   execution required.
+2. **Focused JVM tests:** add deterministic tests for each changed behavior.
+   Execution remains gated by the existing project restriction; do not run
+   Gradle or tests until separately authorized.
+3. **Local compile/test milestone:** batch after a coherent phase, not after
+   every small edit. Prefer local execution; avoid GitHub Actions unless a
+   release or important integration checkpoint requires CI.
+4. **Adapter bench:** only with separate authorization; record adapter model,
+   VID/PID, firmware and raw trace.
+5. **Vehicle validation:** separate explicit authorization; begin read-only,
+   one transport at a time, no ECU writes or resets.
+
+## Initial sequence
+
+1. **Completed:** compare DashSSM static evidence with current SubiDash and
+   field-log history.
+2. **Completed:** classify SSM negative responses including NRC `0x78`, harden
+   OpenPort ISO-TP, and add retired-transport/session recovery guards.
+3. **Completed:** strengthen the existing privacy-safe support-report flow and
+   add cached DTC/Learning save/share without extra ECU reads.
+4. **Next:** add non-blocking diagnostics for duplicate/conflicting ECU
+   definitions while preserving intentional file-order overrides and the
+   field-verified MAP behavior.
+5. Revisit cross-bus Learning recovery only after proving session ownership,
+   cancellation and partial-result semantics; do not copy DashSSM's stale-link
+   detour.
+
+## Experimental implementation status (2026-12-18)
+
+- **Completed:** P0 NRC `0x78` response handling and OpenPort ISO-TP validation;
+  P1 retired-transport/session recovery and error classification; PollPlan
+  comparison (no rewrite); existing support-report privacy/metadata upgrade;
+  cached DTC report save/share; cached Learning report save/share and partial
+  result persistence.
+- **Next:** definition conflict reporting. Adapter-probe parity was reviewed
+  and intentionally deferred because DashSSM's probe resets/configures the
+  adapter and sends ECU reads; SubiDash already records equivalent connection
+  evidence in its existing support report.
+- **Validation:** 151 targeted JVM tests pass, including the new response,
+  ISO-TP, retired-transport, support privacy, bounded-trace and DTC report
+  and Learning export/serialization tests. Local Gradle only; no GitHub
+  Actions, adapter bench or vehicle tests.
+- All results are code/test evidence only. No ECU write, DTC clear, reset,
+  actuator or flashing command was added or exercised.
+
+## Definition diagnostics follow-up (2026-12-19)
+
+- **Implemented, not yet validated by a test run:** duplicate-ID and conflicting
+  grouped-ROM diagnostics in `RomRaiderXml`; warnings are shown alongside each
+  imported/open-folder file in Settings. Conflicting definitions remain
+  importable and retain last-wins behavior, but the ambiguity is visible.
+- Per-file merge statistics now retain the previous source for each actual
+  override, and Settings displays up to 12 override details per file (plus a
+  remaining-count indicator). The open-folder README now states the complete
+  precedence order, including imported files.
+- `RomRaiderXml.same()` now treats changed secondary conversions and display
+  formats as a real change. Regression tests were added for duplicate IDs,
+  repeated/conflicting ROM mappings and these comparison semantics.
+- Static source-priority audit found no reason to reorder sources: bundled
+  curated base → alphabetically ordered open-folder files → saved imported-file
+  order. The v370/TD-D/community build rules and CarBerry add-only behavior are
+  preserved. No production ECU address was changed; E113 `FF62C4` remains a
+  known-bad regression case and E51 `FF6778` remains unverified.
+- DashSSM's recovered SAX parser also trusts grouped ECU IDs and resolves
+  multiple matching ECU groups by the last matching address; it exposes only
+  a total parameter count, not duplicate/conflict or source-provenance
+  diagnostics. This is comparative static evidence, not runtime verification.
+- No build or tests have been run for this follow-up yet. The earlier 151-test
+  milestone predates these edits and must not be attributed to this tree.
+
+This file is a living plan. Update phase status and evidence as work proceeds;
+do not describe static analysis as runtime validation.

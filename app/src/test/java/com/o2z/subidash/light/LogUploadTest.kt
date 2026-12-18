@@ -117,6 +117,76 @@ class LogUploadTest {
         dir.deleteRecursively()
     }
 
+    @Test fun manualIdentifierReportFailureIsNeverQueuedForAutomaticRetry() {
+        val dir = tmp()
+        val deviceKey = "00112233445566778899aabbccddeeff"
+        val refuse = Fake(listOf(LogUpload.Result(false, "offline")))
+        val manual = LogUpload.prepare(
+            "sys", "VIN JF1SG5LS59H012345", "BT 02:00:00:00:00:01", emptySet(),
+            allowedMacs = setOf("02:00:00:00:00:01"), redactVin = false,
+        )
+        assertTrue(manual.text.contains("JF1SG5LS59H012345") && manual.text.contains("02:00:00:00:00:01"))
+        val result = LogUpload.sendManual(refuse, url, "ABCD2345", deviceKey, manual, dir)
+        assertFalse(result.ok)
+        assertFalse(LogUpload.hasPending(dir))
+        dir.deleteRecursively()
+    }
+
+    @Test fun sendOrKeepCannotQueueAPreparedPayloadMarkedWithIdentifiers() {
+        val dir = tmp()
+        val deviceKey = "00112233445566778899aabbccddeeff"
+        val refuse = Fake(listOf(LogUpload.Result(false, "offline")))
+        val manual = LogUpload.prepare(
+            "sys", "VIN JF1SG5LS59H012345", "BT 02:00:00:00:00:01", emptySet(),
+            allowedMacs = setOf("02:00:00:00:00:01"), redactVin = false,
+        )
+        assertTrue(manual.identifiersIncluded)
+        assertFalse(LogUpload.sendOrKeep(refuse, url, "ABCD2345", deviceKey, manual, dir, keep = true).ok)
+        assertFalse(LogUpload.hasPending(dir))
+        dir.deleteRecursively()
+    }
+
+    @Test fun automaticPathRefusesAnIdentifiedPreparedPayloadBeforeNetworkSend() {
+        val dir = tmp()
+        val deviceKey = "00112233445566778899aabbccddeeff"
+        var calls = 0
+        val sender = object : LogUpload.Sender {
+            override fun post(url: String, id: String, key: String, payload: String): LogUpload.Result {
+                calls++
+                return LogUpload.Result(true)
+            }
+        }
+        val identified = LogUpload.prepare(
+            "sys", "VIN JF1SG5LS59H012345", "BT 02:00:00:00:00:01", emptySet(),
+            allowedMacs = setOf("02:00:00:00:00:01"), redactVin = false,
+        )
+        val result = LogUpload.runAuto(sender, on, 1_000L, "ABCD2345", deviceKey, dir, false, {}, { identified })
+        assertEquals(LogUpload.Auto.FAILED, result)
+        assertEquals(0, calls)
+        assertFalse(LogUpload.hasPending(dir))
+        dir.deleteRecursively()
+    }
+
+    @Test fun legacyPendingWithoutPrivacyMarkerIsDiscardedWithoutSending() {
+        val dir = tmp()
+        val deviceKey = "00112233445566778899aabbccddeeff"
+        dir.mkdirs()
+        File(dir, "pending.b64").writeText("possibly-identified-legacy-payload")
+        var calls = 0
+        val sender = object : LogUpload.Sender {
+            override fun post(url: String, id: String, key: String, payload: String): LogUpload.Result {
+                calls++
+                return LogUpload.Result(true)
+            }
+        }
+        val result = LogUpload.retryPending(sender, url, "ABCD2345", deviceKey, dir)
+        assertFalse(result.ok)
+        assertEquals(0, calls)
+        assertFalse(LogUpload.hasPending(dir))
+        assertFalse(File(dir, "pending.kind").exists())
+        dir.deleteRecursively()
+    }
+
     // ---- I7 / T1: the automatic send as the app runs it
 
     @Test fun autoNeverPostsTwiceInOneAttempt() {
@@ -168,6 +238,23 @@ class LogUploadTest {
         dir.deleteRecursively()
         // the thread of the real one catches Throwable too
         assertTrue(text("service/LogUpload.kt").contains("catch (t: Throwable)"))
+    }
+
+    @Test fun autoPreparationFailureDoesNotPersistRawThrowableMessage() {
+        val dir = tmp()
+        val secret = "DEVICE_KEY_SHOULD_NOT_APPEAR"
+        SsmTrace.clear()
+        try {
+            val result = LogUpload.runAuto(
+                Fake(listOf(LogUpload.Result(true))), on, 1_000L, "ABCD2345", secret, dir,
+                false, {}, { throw java.io.IOException("https://example.invalid/upload?key=$secret") },
+            )
+            assertEquals(LogUpload.Auto.FAILED, result)
+            assertFalse(SsmTrace.lines().contains(secret))
+        } finally {
+            SsmTrace.clear()
+            dir.deleteRecursively()
+        }
     }
 
     // ---- I4: a fault, not a key-off
@@ -293,14 +380,45 @@ class LogUploadTest {
     // ---- I1, I2: the real formats
 
     @Test fun knownValuesIncludeTheBluetoothName() {
-        val k = com.o2z.subidash.light.service.LogReport.knownFrom("Мой Форестер", "", "OBDII-Vasya", "192.168.0.10:35000")
+        val k = com.o2z.subidash.light.service.LogReport.knownFrom(
+            "Мой Форестер", "", "OBDII-Vasya", "192.168.0.10:35000",
+            btAddress = "02:00:00:00:00:01", vin = "JF1SG5LS59H012345",
+        )
         assertTrue("OBDII-Vasya" in k && "192.168.0.10" in k && "Мой Форестер" in k)
-        // the VIN and the adapter's address are what the owner tells a car and a unit by: not cut out
-        assertFalse("JF1SG5LS59H012345" in k || "02:00:00:00:00:01" in k)
+        assertTrue("JF1SG5LS59H012345" in k && "02:00:00:00:00:01" in k)
         val out = LogScrub.scrub("12:00:00.001 === Bluetooth OBDII-Vasya 02:00:00:00:00:01, шина K\nсвязь: Подключение к OBDII-Vasya…", k)
-        assertTrue(out.contains("02:00:00:00:00:01"))
+        assertFalse(out.contains("02:00:00:00:00:01"))
         assertFalse(out.contains("Vasya"))
-        assertTrue(text("service/LogUpload.kt").contains("s.btName"))
+        val optedIn = com.o2z.subidash.light.service.LogReport.knownFrom(
+            "Мой Форестер", "", "OBDII-Vasya", "192.168.0.10:35000",
+            btAddress = "02:00:00:00:00:01", vin = "JF1SG5LS59H012345", includeIdentifiers = true,
+        )
+        val manual = LogScrub.scrub(
+            "VIN JF1SG5LS59H012345 BT 02:00:00:00:00:01 IP 192.168.0.10:35000",
+            optedIn, allowedMacs = setOf("02:00:00:00:00:01"), redactVin = false,
+        )
+        assertTrue(manual.contains("JF1SG5LS59H012345") && manual.contains("02:00:00:00:00:01"))
+        assertFalse(manual.contains("192.168.0.10"))
+        val addressAsName = com.o2z.subidash.light.service.LogReport.knownFrom(
+            "", "", "02:00:00:00:00:01", "", btAddress = "02:00:00:00:00:01", includeIdentifiers = true,
+        )
+        assertTrue(LogScrub.scrub("BT 02:00:00:00:00:01", addressAsName, allowedMacs = setOf("02:00:00:00:00:01")).contains("02:00:00:00:00:01"))
+        assertTrue(text("service/LogReport.kt").contains("btName = s.btName"))
+    }
+
+    @Test fun reportIdentifierOptInNeverIncludesNetworkIpOrUsbSerial() {
+        val vin = "JF1SG5LS59H012345"
+        val mac = "02:00:00:00:00:01"
+        val header = "VIN $vin BT $mac IP 192.168.0.10:35000 USB 1A86:7523/serial-ABC123"
+        val privateKnown = com.o2z.subidash.light.service.LogReport.knownFrom("", "", "", "", btAddress = mac, vin = vin)
+        val redacted = LogUpload.prepare("sys", header, "trace $vin $mac", privateKnown)
+        assertFalse(redacted.text.contains(vin) || redacted.text.contains(mac))
+        assertFalse(redacted.text.contains("192.168.0.10") || redacted.text.contains("serial-ABC123"))
+
+        val optedIn = com.o2z.subidash.light.service.LogReport.knownFrom("", "", "", "", btAddress = mac, vin = vin, includeIdentifiers = true)
+        val manual = LogUpload.prepare("sys", header, "trace $vin $mac", optedIn, allowedMacs = setOf(mac), redactVin = false)
+        assertTrue(manual.text.contains(vin) && manual.text.contains(mac))
+        assertFalse(manual.text.contains("192.168.0.10") || manual.text.contains("serial-ABC123"))
     }
 
     @Test fun realFormatsThroughThePollRing() {
@@ -347,15 +465,20 @@ class LogUploadTest {
         val tr = text("ssm/SsmTrace.kt")
         assertFalse("no unscrubbed report builder left", tr.contains("private fun report("))
         val lr = text("service/LogReport.kt")
-        // the file's text is the system line and the header, then the log - both through the scrub
-        assertTrue(lr.contains("LogScrub.scrub(\"${'$'}{SsmTrace.sysLine(ctx)}\\n${'$'}head\\n\\n\", known) + LogScrub.scrub(SsmTrace.lines(), known)"))
-        assertTrue(lr.contains("+ vinPart()"))
+        // the saved report includes poll configuration and redacts identifiers by default
+        assertTrue(lr.contains("fun text(ctx: Context, includeIdentifiers: Boolean = false)"))
+        assertTrue(lr.contains("known(includeIdentifiers) + DeviceId.key(ctx)"))
+        assertTrue(lr.contains("allowedMacs = macAllowlist, redactVin = redactIdentifiers"))
+        assertTrue(lr.contains("if (includeIdentifiers) vinPart()"))
         val lu = text("service/LogUpload.kt")
         // the upload goes through the same scrub, with the key never in the text
-        assertTrue(lu.contains("fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx))"))
+        assertTrue(lu.contains("fun prepareNow(ctx: Context, includeIdentifiers: Boolean = false): Prepared"))
+        assertTrue(lu.contains("known(includeIdentifiers) + DeviceId.key(ctx)"))
         assertTrue(lu.contains("DeviceId.get(ctx)"))
-        // the VIN is the header's: its reading is kept out of the log (C1), and the owner tells a car by it
-        assertTrue(lu.contains("+ LogReport.vinPart()"))
+        assertTrue(lu.contains("if (includeIdentifiers) LogReport.vinPart()"))
+        val uiUpload = text("ui/LogUploadUi.kt")
+        assertTrue(uiUpload.contains("LogUpload.prepareNow(ctx, includeIdentifiers)"))
+        assertTrue(uiUpload.contains("mutableStateOf(false)"))
     }
 
     @Test fun updaterReadsTheGithubReleases() {
@@ -490,15 +613,28 @@ class LogUploadKeyTest {
     }
 
     @Test fun theKeyIsNotInAFailureReason() {
-        val s = object : LogUpload.Sender {
-            override fun post(url: String, id: String, key: String, payload: String): LogUpload.Result = throw java.io.IOException("$url?key=$key")
+        SsmTrace.clear()
+        try {
+            val s = object : LogUpload.Sender {
+                override fun post(url: String, id: String, key: String, payload: String): LogUpload.Result = throw java.io.IOException("$url?key=$key")
+            }
+            val r = LogUpload.send(s, "https://example.invalid/x", "ABCD2345", key, LogUpload.prepare("s", "h", "", emptySet()))
+            assertFalse(r.reason.contains(key))
+            assertFalse(SsmTrace.lines().contains(key))
+        } finally {
+            SsmTrace.clear()
         }
-        val r = LogUpload.send(s, "https://example.invalid/x", "ABCD2345", key, LogUpload.prepare("s", "h", "", emptySet()))
-        assertFalse(r.reason.contains(key))
     }
 
     @Test fun theSourceHasNoLogOfTheKey() {
         val src = File("src/main/java/com/o2z/subidash/light/service/LogUpload.kt").readLines()
         assertTrue(src.none { it.contains("SsmTrace.log") && it.contains("key", ignoreCase = true) })
+        assertTrue(src.none { it.contains("SsmTrace.log") && (it.contains("\$t") || it.contains("t.message")) })
+        val sendNow = src.dropWhile { !it.contains("fun sendNow(ctx: Context") }.takeWhile { !it.contains("private val busy") }.joinToString("\n")
+        assertTrue(sendNow.contains("sendManual("))
+        assertFalse(sendNow.contains("sendOrKeep("))
+        val ui = File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").readText()
+        assertTrue(ui.contains("Ручной отчёт не поставлен в очередь"))
+        assertFalse(ui.contains("Повторю при следующем запуске"))
     }
 }

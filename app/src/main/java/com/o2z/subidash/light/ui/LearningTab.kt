@@ -1,5 +1,6 @@
 package com.o2z.subidash.light.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +33,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.TextButton
 import com.composables.icons.lucide.Flame
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Wind
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.EcuLink
 import com.o2z.subidash.light.ssm.LearnedValues
+import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -61,11 +64,13 @@ internal fun LearningTab() {
     var result by remember {
         mutableStateOf(runCatching { LearnedValues.Result.fromJson(JSONObject(Repo.settings.learnedLast)) }.getOrNull())
     }
-    var status by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(LearningReport.statusFor(result)) }
     var busy by remember { mutableStateOf(false) }
+    var reportStatus by remember { mutableStateOf("") }
     fun readNow() {
         val i = init
         if (busy) return
+        reportStatus = ""
         if (Repo.settings.demo) {
             result = LearnedValues.demo()
             status = "Демо-режим: пример, не ваша машина"
@@ -102,12 +107,38 @@ internal fun LearningTab() {
                 val saved = it.toJson().toString() as String?
                 if (saved == null) com.o2z.subidash.light.ssm.SsmTrace.log("learning: the reading is not saved: the unit gave no text for it", keep = true)
                 else Repo.settings.learnedLast = saved
-                status = listOfNotNull(
-                    if (it.flkc == null) it.flkcError ?: it.axesError ?: "Таблицу FLKC не прочитать: в определениях нет её сетки для этой прошивки" else null,
-                    if (it.missed > 0) "ЭБУ не ответил на часть значений (${it.missed}), они остались пустыми" else null,
-                ).joinToString(". ")
-            }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("learning: $it"); status = com.o2z.subidash.light.data.Failure.text(it, "Не прочиталось") }
+                status = LearningReport.statusFor(it)
+            }.onFailure {
+                com.o2z.subidash.light.ssm.SsmTrace.log("learning read failed: ${it.javaClass.simpleName}")
+                status = com.o2z.subidash.light.data.Failure.text(it, "Не прочиталось")
+            }
         }
+    }
+
+    fun reportText(): String {
+        val snapshot = result ?: return ""
+        return LearningReport.format(snapshot, demo = status.startsWith("Демо-режим") || snapshot.romId.equals("DEMO", ignoreCase = true))
+    }
+
+    fun saveReport() {
+        val report = reportText()
+        scope.launch {
+            reportStatus = "Сохраняю отчёт…"
+            val saved = withContext(Dispatchers.IO) { SsmTrace.saveToDownloads(ctx, report, "learning") }
+            reportStatus = saved ?: "Не удалось сохранить отчёт"
+        }
+    }
+
+    fun shareReport() {
+        val report = reportText()
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "SubiDash Light — Learning snapshot")
+            putExtra(Intent.EXTRA_TEXT, report)
+        }
+        runCatching {
+            ctx.startActivity(Intent.createChooser(send, "Поделиться отчётом обучения").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { reportStatus = "Не удалось открыть меню отправки отчёта" }
     }
     val fmt = remember { SimpleDateFormat("dd.MM.yy HH:mm", Locale.getDefault()) }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,6 +185,13 @@ internal fun LearningTab() {
                     "IAM 1,0 значит мозги дают полный угол; ниже, если ловили детонацию.")
             }
             if (status.isNotEmpty()) { Spacer(Modifier.height(8.dp)); T(status, 13.sp, C.Orange) }
+            if (r != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { saveReport() }, enabled = !busy) { T("Сохранить отчёт", 13.sp, C.Violet) }
+                    TextButton(onClick = { shareReport() }, enabled = !busy) { T("Поделиться", 13.sp, C.Violet) }
+                }
+                if (reportStatus.isNotBlank()) T(reportStatus, 11.sp, C.Sub)
+            }
         }
         Panel(Modifier.weight(1.3f).fillMaxHeight().verticalScroll(rememberScrollState())) {
             PanelTitle(Lucide.Flame, "Коррекция зажигания (FLKC), °")

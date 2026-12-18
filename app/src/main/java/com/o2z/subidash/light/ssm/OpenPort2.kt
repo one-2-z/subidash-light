@@ -27,6 +27,18 @@ class OpenPort2(private val port: UsbSerialPort) {
     private var rawLogged = 0
     @Volatile var ioError: Exception? = null
         private set
+    /** Poison CAN receive for this physical adapter instance after an incomplete ISO-TP exchange. */
+    @Volatile private var canReceiveRetired = false
+
+    internal fun retireCanReceiveStream() {
+        canReceiveRetired = true
+    }
+
+    internal val isCanReceiveRetired: Boolean get() = canReceiveRetired
+
+    internal fun requireCanReceiveStream() {
+        if (canReceiveRetired) throw IOException("OpenPort CAN: канал приёма выведен из эксплуатации после незавершённого обмена; переподключите USB-адаптер")
+    }
 
     /** Bus frame callback: J2534 protocol id (3 = ISO9141, 5 = CAN), RxStatus, data. */
     @Volatile var onFrame: ((Int, Int, ByteArray) -> Unit)? = null
@@ -92,6 +104,52 @@ class OpenPort2(private val port: UsbSerialPort) {
             val parts = r.substring(3).trim().split(' ').filter { it.isNotEmpty() }
             if (parts.lastOrNull()?.toIntOrNull() != my) continue // stale reply of an earlier command
             if (r[2] == 'e') throw OpenPortError(parts.firstOrNull()?.toIntOrNull() ?: -1, cmd)
+            return r
+        }
+    }
+
+    /** A CAN frame transmit whose USB write and adapter reply share one monotonic deadline. */
+    @Synchronized
+    internal fun commandUntil(cmd: String, payload: ByteArray? = null, deadlineNanos: Long): String {
+        requireCanReceiveStream()
+        ioError?.let { throw IOException(it) }
+        seq = if (seq >= 0xFFFF) 1 else seq + 1
+        val my = seq
+        val out = ("$cmd $my\r\n".toByteArray() + (payload ?: ByteArray(0)))
+        SsmTrace.log(">> $cmd $my" + (payload?.let { " + " + it.toHex(" ") } ?: ""))
+
+        val beforeWrite = deadlineNanos - System.nanoTime()
+        if (beforeWrite <= 0) throw IOException("OpenPort: истёк срок передачи «$cmd»")
+        val writeTimeoutMs = ((beforeWrite + 999_999L) / 1_000_000L).coerceIn(1L, 1000L).toInt()
+        try {
+            port.write(out, writeTimeoutMs)
+        } catch (e: Exception) {
+            canReceiveRetired = true // a failed write may have transmitted only part of the CAN command
+            throw e
+        }
+
+        while (true) {
+            val left = deadlineNanos - System.nanoTime()
+            if (left <= 0) {
+                canReceiveRetired = true
+                throw IOException("OpenPort: нет ответа на «$cmd» до deadline")
+            }
+            val r = replies.poll(left, TimeUnit.NANOSECONDS) ?: continue
+            if (deadlineNanos - System.nanoTime() <= 0) {
+                canReceiveRetired = true
+                throw IOException("OpenPort: ответ адаптера на «$cmd» пришёл после таймаута; состояние передачи неизвестно")
+            }
+            SsmTrace.log("<< $r")
+            if (r.startsWith("ari")) {
+                if (cmd == "ati") return r else continue
+            }
+            val parts = r.substring(3).trim().split(' ').filter { it.isNotEmpty() }
+            if (parts.lastOrNull()?.toIntOrNull() != my) continue
+            if (r[2] == 'e') {
+                val code = parts.firstOrNull()?.toIntOrNull() ?: -1
+                if (code != ERR_TIMEOUT) canReceiveRetired = true
+                throw OpenPortError(code, cmd)
+            }
             return r
         }
     }
@@ -196,12 +254,18 @@ class Op2KLineTransport(private val op2: OpenPort2) : KLineTransport() {
 class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
     override val name = "OpenPort 2.0, CAN"
     override val isCan = true
+    override val retired: Boolean get() = op2.isCanReceiveRetired
     private val rx = LinkedBlockingQueue<ByteArray>()
+    private val isoTp = IsoTpChannel(
+        transmit = { id, data, deadline -> sendFrame(id, data, deadline) },
+        receive = { id, deadline -> nextFrame(id, deadline) },
+    )
 
     /** [listen]: everything on the bus comes in, the broadcast frames go to [CanBroadcast]. */
     fun open(listen: Boolean = false) {
+        op2.requireCanReceiveStream()
         op2.onFrame = { proto, _, data ->
-            if (proto == OpenPort2.CAN && data.size >= 5) {
+            if (proto == OpenPort2.CAN && data.size in 5..12) {
                 val id = ((data[0].toInt() and 0xFF) shl 24) or ((data[1].toInt() and 0xFF) shl 16) or
                     ((data[2].toInt() and 0xFF) shl 8) or (data[3].toInt() and 0xFF)
                 if (id in 0x7E0..0x7EF || id in extraRx) rx.offer(data) else if (listen) CanBroadcast.feed(id, data.copyOfRange(4, data.size))
@@ -229,6 +293,7 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
     /** [body] to any unit on 11-bit CAN ([txId], answering from [rxId]): the manufacturer PIDs of OBDb. */
     @Synchronized
     fun exchangeId(txId: Int, rxId: Int, body: ByteArray): ByteArray? {
+        op2.requireCanReceiveStream()
         if (rxId !in 0x7E0..0x7EF && rxId !in extraRx) {
             runCatching {
                 op2.command("atf${OpenPort2.CAN} 1 4 4", byteArrayOf(0, 0, 0x07, 0xFF.toByte(), 0, 0, (rxId shr 8).toByte(), rxId.toByte()))
@@ -236,95 +301,57 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
             extraRx += rxId
         }
         rx.clear()
-        if (!sendIsoTp(txId, rxId, body)) return null
-        val deadline = System.currentTimeMillis() + 1500
-        while (true) {
-            val resp = receiveIsoTp(txId, rxId, deadline) ?: run { SsmTrace.log("CAN timeout"); return null }
-            // 7F xx 78 = "busy, answer follows"; any other 7F is a refusal
-            if (resp.size >= 3 && resp[0] == 0x7F.toByte() && resp[2] == 0x78.toByte()) continue
-            if (resp.isNotEmpty() && resp[0] == 0x7F.toByte()) return null
-            return resp
-        }
+        return isoTp.exchange(
+            txId = txId,
+            rxId = rxId,
+            body = body,
+            onNegative = { negative ->
+                when (negative) {
+                    is SsmCanResponse.Negative.Pending -> SsmTrace.log("CAN: ECU response pending (NRC 78), waiting within transaction deadline")
+                    is SsmCanResponse.Negative.Refused -> SsmTrace.log("CAN: ECU refused SID %02X (NRC %02X)".format(negative.requestSid, negative.code))
+                    is SsmCanResponse.Negative.Malformed -> SsmTrace.log("CAN: malformed negative response: ${negative.reason}")
+                }
+            },
+            onIncomplete = {
+                op2.retireCanReceiveStream()
+                SsmTrace.log("CAN: incomplete ISO-TP transaction; retiring receive stream to prevent late-frame crossover")
+            },
+        ).also { if (it == null) SsmTrace.log("CAN: no final response before transaction deadline") }
     }
 
     /**
      * False when the frame went unacknowledged: no CAN on this OBD socket (K-line cars such as the
      * GD/SG), the same as an ECU that stays silent, so "Авто" goes on with the K-line and OBD-II.
      */
-    private fun sendFrame(id: Int, data: ByteArray): Boolean {
+    private fun sendFrame(id: Int, data: ByteArray, deadlineNanos: Long): Boolean {
+        if (deadlineNanos - System.nanoTime() <= 0) return false
         val f = ByteArray(12)
         f[2] = (id shr 8).toByte(); f[3] = id.toByte()
         data.copyInto(f, 4, 0, minOf(8, data.size))
         SsmTrace.log("CAN TX %03X".format(id), f.copyOfRange(4, 12))
         try {
-            op2.command("att${OpenPort2.CAN} 12 0 100000", f, 1500)
+            op2.commandUntil("att${OpenPort2.CAN} 12 0 100000", f, deadlineNanos)
         } catch (e: OpenPortError) {
             if (e.code != OpenPort2.ERR_TIMEOUT) throw e
             SsmTrace.log("CAN: кадр никто не подтвердил, на разъёме нет CAN")
             return false
         }
+        // A successful, sequence-matched adapter reply means the frame may have reached the bus.
+        // Let IsoTpChannel mark the transaction incomplete if the deadline elapsed meanwhile.
         return true
     }
 
-    private fun nextFrame(id: Int, deadline: Long): ByteArray? {
+    private fun nextFrame(id: Int, deadlineNanos: Long): ByteArray? {
         while (true) {
-            val left = deadline - System.currentTimeMillis()
+            val left = deadlineNanos - System.nanoTime()
             if (left <= 0) return null
-            val f = rx.poll(left, TimeUnit.MILLISECONDS) ?: return null
+            val f = rx.poll(left, TimeUnit.NANOSECONDS) ?: return null
             val fid = ((f[0].toInt() and 0xFF) shl 24) or ((f[1].toInt() and 0xFF) shl 16) or
                 ((f[2].toInt() and 0xFF) shl 8) or (f[3].toInt() and 0xFF)
             if (fid != id) continue
             val d = f.copyOfRange(4, f.size)
             SsmTrace.log("CAN RX %03X".format(id), d)
             return d
-        }
-    }
-
-    private fun sendIsoTp(txId: Int, rxId: Int, body: ByteArray): Boolean {
-        if (body.size <= 7) return sendFrame(txId, byteArrayOf(body.size.toByte()) + body)
-        if (!sendFrame(txId, byteArrayOf((0x10 or (body.size shr 8)).toByte(), body.size.toByte()) + body.copyOfRange(0, 6))) return false
-        var pos = 6
-        var sn = 1
-        while (pos < body.size) {
-            // flow control from the unit: 30 = go on, 31 = wait, 32 = overflow
-            var fc: ByteArray
-            do {
-                fc = nextFrame(rxId, System.currentTimeMillis() + 1000) ?: return false
-            } while ((fc[0].toInt() and 0xF0) != 0x30 || (fc[0].toInt() and 0x0F) == 1)
-            if ((fc[0].toInt() and 0x0F) != 0) return false
-            val blockSize = fc[1].toInt() and 0xFF
-            val stMin = (fc[2].toInt() and 0xFF).let { if (it <= 0x7F) it.toLong() else 1L }
-            var sent = 0
-            while (pos < body.size && (blockSize == 0 || sent < blockSize)) {
-                val end = minOf(pos + 7, body.size)
-                if (!sendFrame(txId, byteArrayOf((0x20 or (sn and 0x0F)).toByte()) + body.copyOfRange(pos, end))) return false
-                pos = end; sn++; sent++
-                if (stMin > 0) Thread.sleep(stMin)
-            }
-        }
-        return true
-    }
-
-    private fun receiveIsoTp(txId: Int, rxId: Int, deadline: Long): ByteArray? {
-        val first = nextFrame(rxId, deadline) ?: return null
-        when (first[0].toInt() and 0xF0) {
-            0x00 -> {
-                val n = first[0].toInt() and 0x0F
-                return first.copyOfRange(1, minOf(1 + n, first.size))
-            }
-            0x10 -> {
-                val n = ((first[0].toInt() and 0x0F) shl 8) or (first[1].toInt() and 0xFF)
-                val out = java.io.ByteArrayOutputStream(n)
-                out.write(first, 2, first.size - 2)
-                if (!sendFrame(txId, byteArrayOf(0x30, 0, 0))) return null // send everything, no pauses
-                while (out.size() < n) {
-                    val cf = nextFrame(rxId, deadline) ?: return null
-                    if ((cf[0].toInt() and 0xF0) != 0x20) continue
-                    out.write(cf, 1, cf.size - 1)
-                }
-                return out.toByteArray().copyOf(n)
-            }
-            else -> return null
         }
     }
 

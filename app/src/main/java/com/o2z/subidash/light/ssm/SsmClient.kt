@@ -25,6 +25,8 @@ interface SsmTransport {
     val name: String
     /** CAN units answer the init with 0xAA/0xEA instead of 0xBF/0xFF. */
     val isCan: Boolean
+    /** True when this physical transport cannot safely accept another request until it is reopened. */
+    val retired: Boolean get() = false
     /**
      * Another tester (a laptop on a second cable on the same K-line) is talking to the ECU: we must not, or the
      * requests collide. Meanwhile [sniffed] gives what the ECU answered it.
@@ -42,6 +44,15 @@ interface SsmTransport {
     fun setLineMode(i: Int) {}
     fun exchange(dest: Int, body: ByteArray): ByteArray?
     fun close()
+}
+
+/**
+ * Automatic mode is allowed to fall back from a retired CAN transport to K-line on the same adapter.
+ * Explicit CAN mode has no alternate bus and must let its owner reopen the physical adapter instead.
+ */
+internal fun retiredTransportFallbackIndex(buses: List<Boolean>, transportIsKline: Boolean): Int? {
+    if (transportIsKline) return null
+    return buses.indexOfFirst { it }.takeIf { it >= 0 }
 }
 
 /**

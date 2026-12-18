@@ -6,6 +6,7 @@ import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.SsmTrace
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPOutputStream
@@ -35,7 +36,7 @@ object LogUpload {
     data class State(val enabled: Boolean = DEFAULT_ENABLED, val endpoint: String = "", val history: List<Long> = emptyList())
 
     /** [text] is what the person sees and what is sent; [payload] is its body: the base64 of its gzip, as text. */
-    class Prepared(val text: String, val gz: ByteArray) {
+    class Prepared(val text: String, val gz: ByteArray, val identifiersIncluded: Boolean = false) {
         val payload: String = base64(gz)
     }
 
@@ -65,7 +66,7 @@ object LogUpload {
     /** Only https, and only what latest.json gave. */
     fun endpointOf(raw: String?): String? = raw?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) && it.length > 12 }
 
-    /** Not more than once an hour and 5 a day, and only when it is on and the address is known. */
+    /** Not more than [PER_HOUR] per hour or [PER_DAY] per day, and only when it is on and the address is known. */
     fun canAuto(s: State, now: Long): Boolean {
         if (!s.enabled || endpointOf(s.endpoint) == null) return false
         val day = s.history.filter { now - it < DAY }
@@ -83,16 +84,24 @@ object LogUpload {
 
     private fun gz(t: String) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(t.toByteArray(Charsets.UTF_8)) } }.toByteArray()
 
-    fun prepare(sys: String, header: String, lines: String, known: Set<String>): Prepared {
-        val head = LogScrub.scrub("$sys\n$header\n\n", known)
-        var body = LogScrub.scrub(lines, known)
-        var p = Prepared(head + body, gz(head + body))
+    fun prepare(
+        sys: String,
+        header: String,
+        lines: String,
+        known: Set<String>,
+        allowedMacs: Set<String> = emptySet(),
+        redactVin: Boolean = true,
+    ): Prepared {
+        val head = LogScrub.scrub("$sys\n$header\n\n", known, allowedMacs, redactVin)
+        var body = LogScrub.scrub(lines, known, allowedMacs, redactVin)
+        val identifiersIncluded = !redactVin || allowedMacs.isNotEmpty()
+        var p = Prepared(head + body, gz(head + body), identifiersIncluded)
         // too long (as the text the receiver gets, base64): the oldest lines go, the end of the log shows the failure
         while (p.payload.length > MAX_BODY && body.isNotEmpty()) {
             val cut = body.indexOf('\n', body.length / 4).let { if (it < 0) body.length else it + 1 }
             body = body.substring(cut)
             val text = head + "(начало журнала обрезано)\n" + body
-            p = Prepared(text, gz(text))
+            p = Prepared(text, gz(text), identifiersIncluded)
         }
         return p
     }
@@ -101,31 +110,54 @@ object LogUpload {
         runCatching { sender.post(url, id, key, p.payload) }.getOrElse { Result(false, reason(it)) }
 
     private fun reason(t: Throwable): String {
-        SsmTrace.log("log upload: $t")
-        return com.o2z.subidash.light.data.Failure.text(t, "нет связи")
+        // Throwable messages may contain the authenticated URL (including the device key); never persist them.
+        val causes = generateSequence(t) { it.cause }.take(8).toList()
+        SsmTrace.log("log upload failed: ${t.javaClass.simpleName}")
+        return when {
+            causes.any { it is java.net.SocketTimeoutException } -> "сервер не ответил вовремя"
+            causes.any { it is java.net.UnknownHostException } -> "не удалось найти адрес сервера"
+            causes.any { it is IOException } -> "не удалось связаться с сервером"
+            else -> "не удалось отправить журнал"
+        }
     }
 
     private const val PENDING = "pending.b64"
+    private const val PENDING_KIND = "pending.kind"
+    private const val PENDING_AUTO_REDACTED = "auto-redacted-v1"
 
     /**
-     * One POST. A failure leaves one file (replaced by the next failure) to go again at the next start, but only when
-     * [keep]: with the upload off nothing stays on the unit after a failed press of the button.
+     * One POST. [keep] is only for a fully redacted automatic report; manual sends must use [sendManual]. The marker
+     * lets newer builds discard legacy pending payloads whose privacy class cannot be established.
      */
     fun sendOrKeep(sender: Sender, url: String, id: String, key: String, p: Prepared, dir: File, keep: Boolean): Result {
         val r = send(sender, url, id, key, p)
-        if (!r.ok && keep) runCatching { dir.mkdirs(); File(dir, PENDING).writeText(p.payload) }
+        if (!r.ok && keep && !p.identifiersIncluded) runCatching {
+            dir.mkdirs()
+            File(dir, PENDING).writeText(p.payload)
+            File(dir, PENDING_KIND).writeText(PENDING_AUTO_REDACTED)
+        }
         return r
     }
 
+    /** Manual sends are never queued for a later automatic retry; that queue is reserved for redacted auto reports. */
+    fun sendManual(sender: Sender, url: String, id: String, key: String, p: Prepared, dir: File): Result =
+        sendOrKeep(sender, url, id, key, p, dir, keep = false)
+
     fun hasPending(dir: File) = File(dir, PENDING).isFile
 
-    fun clearPending(dir: File) { File(dir, PENDING).delete() }
+    fun clearPending(dir: File) { File(dir, PENDING).delete(); File(dir, PENDING_KIND).delete() }
 
     fun retryPending(sender: Sender, url: String, id: String, key: String, dir: File): Result {
         val f = File(dir, PENDING)
+        val kind = File(dir, PENDING_KIND)
+        if (f.isFile && runCatching { kind.readText().trim() }.getOrNull() != PENDING_AUTO_REDACTED) {
+            // Older versions also queued manual, possibly identified reports. Never retry an unclassified payload.
+            clearPending(dir)
+            return Result(false, "старый отчёт удалён без автоматической отправки")
+        }
         val body = runCatching { f.takeIf { it.isFile }?.readText() }.getOrNull() ?: return Result(false, "нет файла")
         val r = runCatching { sender.post(url, id, key, body) }.getOrElse { Result(false, reason(it)) }
-        if (r.ok) f.delete()
+        if (r.ok) clearPending(dir)
         return r
     }
 
@@ -149,12 +181,20 @@ object LogUpload {
         } else if (onlyPending) Auto.NOTHING
         else {
             onTry(record(st.history, now))
-            val r = sendOrKeep(sender, url, id, key, make(), dir, keep = true)
-            SsmTrace.log("log upload: ${if (r.ok) "sent" else "failed: ${r.reason.ifEmpty { "no reason given" }}, kept for the next try"}")
-            if (r.ok) Auto.SENT else Auto.FAILED
+            val p = make()
+            if (p.identifiersIncluded) {
+                // Even a future caller mistake must not turn a manual opt-in report into an automatic send/retry.
+                SsmTrace.log("log upload: automatic send refused an identified payload")
+                Auto.FAILED
+            } else {
+                val r = sendOrKeep(sender, url, id, key, p, dir, keep = true)
+                SsmTrace.log("log upload: ${if (r.ok) "sent" else "failed: ${r.reason.ifEmpty { "no reason given" }}, kept for the next try"}")
+                if (r.ok) Auto.SENT else Auto.FAILED
+            }
         }
     } catch (t: Throwable) {
-        SsmTrace.log("log upload: stopped by ${t.javaClass.simpleName}: ${t.message ?: "no message"}")
+        // A preparation exception can contain the authenticated URL; persist only its type.
+        SsmTrace.log("log upload: stopped by ${t.javaClass.simpleName}")
         Auto.FAILED
     }
 
@@ -228,22 +268,29 @@ object LogUpload {
         return State(s.logUploadEnabled, LOG_ENDPOINT, parseHistory(s.logUploadHistory))
     }
 
-    fun known(): Set<String> {
-        val s = Repo.settings
-        return LogReport.knownFrom(s.carTitle, s.carSub, s.btName, s.wifiHost)
-    }
+    fun known(includeIdentifiers: Boolean = false): Set<String> = LogReport.known(includeIdentifiers)
 
     /** The header of every report, the manual one too: the device id first, so that the owner finds the unit. */
     fun header(id: String, carTitle: String, gearbox: String, adapter: String, bus: String, found: String, msg: String, rom: String?) =
         "ID устройства: $id. Машина: «$carTitle», коробка $gearbox; адаптер $adapter, шина $bus; найден: ${found.ifEmpty { "—" }}; связь: $msg; ROM ${rom ?: "—"}"
 
-    fun headerNow(ctx: Context): String {
+    fun headerNow(ctx: Context, includeIdentifiers: Boolean = false): String {
         val s = Repo.settings
-        return header(DeviceId.get(ctx), s.carTitle, s.gearbox, s.adapter, s.bus, Repo.adapterFound.value, Repo.linkMessage.value, Repo.ecuInit.value?.romId) + LogReport.vinPart()
+        return header(DeviceId.get(ctx), s.carTitle, s.gearbox, s.adapter, s.bus, Repo.adapterFound.value, Repo.linkMessage.value, Repo.ecuInit.value?.romId) +
+            "\n" + LogReport.pollPart() + if (includeIdentifiers) LogReport.vinPart() else ""
     }
 
-    /** The text that will go, exactly: for the preview, the upload and the manual send and save. */
-    fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx))
+    /** The same text is previewed and sent. Identifiers are included only after an explicit manual-preview opt-in. */
+    fun prepareNow(ctx: Context, includeIdentifiers: Boolean = false): Prepared {
+        val redactIdentifiers = !includeIdentifiers
+        val macAllowlist = LogReport.allowedMacs(includeIdentifiers)
+        return prepare(
+            SsmTrace.sysLine(ctx), headerNow(ctx, includeIdentifiers), SsmTrace.lines(),
+            known(includeIdentifiers) + DeviceId.key(ctx),
+            allowedMacs = macAllowlist,
+            redactVin = redactIdentifiers,
+        )
+    }
 
     private fun dir(ctx: Context) = File(ctx.cacheDir, "log-upload")
 
@@ -256,7 +303,7 @@ object LogUpload {
      */
     fun prepareFile(file: java.io.File): Prepared {
         val text = file.readText(Charsets.UTF_8)
-        val p = Prepared(text, gz(text))
+        val p = Prepared(text, gz(text), identifiersIncluded = true)
         if (p.payload.length > MAX_BODY) error("файл ${p.payload.length / (1024 * 1024)} МБ в base64, больше лимита ${MAX_BODY / (1024 * 1024)} МБ")
         return p
     }
@@ -264,14 +311,14 @@ object LogUpload {
     /** The «Логи» button: the file goes to the same receiver, with the same key, as the exchange log does. */
     fun sendFile(ctx: Context, file: java.io.File): Result {
         val url = endpointOf(LOG_ENDPOINT) ?: return Result(false, "адрес приёма не задан")
-        val p = runCatching { prepareFile(file) }.getOrElse { return Result(false, com.o2z.subidash.light.data.Failure.text(it, "файл не читается")) }
+        val p = runCatching { prepareFile(file) }.getOrElse { return Result(false, "не удалось прочитать файл журнала") }
         return send(Http, url, DeviceId.get(ctx), DeviceId.key(ctx), p)
     }
 
-    /** The button: at once, whatever the limits say. A failure is kept for the next start only when the upload is on. */
+    /** Manual button: at once, whatever the limits say. Failed manual payloads are not queued for automatic retry. */
     fun sendNow(ctx: Context, p: Prepared): Result {
         val url = endpointOf(LOG_ENDPOINT) ?: return Result(false, "адрес приёма не известен")
-        return sendOrKeep(Http, url, DeviceId.get(ctx), DeviceId.key(ctx), p, dir(ctx), keep = Repo.settings.logUploadEnabled)
+        return sendManual(Http, url, DeviceId.get(ctx), DeviceId.key(ctx), p, dir(ctx))
     }
 
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)

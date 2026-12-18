@@ -53,11 +53,53 @@ class Elm327(private val input: InputStream, private val output: OutputStream, p
                 }
                 sb.append(c.toChar())
             } else {
-                Thread.sleep(4)
+                try {
+                    Thread.sleep(4)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw java.util.concurrent.CancellationException("ELM pending wait interrupted").also { it.initCause(e) }
+                }
             }
         }
         SsmTrace.log("<< timeout: ${sb.toString().trim().replace('\r', '|')}")
         throw ElmTimeout("ELM327: нет ответа на «$line»")
+    }
+
+    /**
+     * Reads a later adapter output block without sending another command. Used only after NRC
+     * 0x78: resending the ECU request would start a second diagnostic operation. The ELM prompt
+     * terminates each output block; empty prompts are ignored while the absolute wait remains.
+     */
+    @Synchronized
+    fun awaitUnsolicited(deadlineNanos: Long): String? {
+        val sb = StringBuilder()
+        while (deadlineNanos - System.nanoTime() > 0) {
+            if (input.available() > 0) {
+                val c = input.read()
+                if (c < 0) throw IOException("ELM327: связь потеряна")
+                if (c == '>'.code) {
+                    val response = sb.toString().replace("\u0000", "").trim()
+                    sb.setLength(0)
+                    if (response.isNotEmpty()) {
+                        SsmTrace.log("<< unsolicited ${response.replace('\r', '|')}")
+                        return response
+                    }
+                } else {
+                    sb.append(c.toChar())
+                }
+            } else {
+                try {
+                    Thread.sleep(4)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw java.util.concurrent.CancellationException("ELM pending wait interrupted").also { it.initCause(e) }
+                }
+            }
+        }
+        if (sb.isNotEmpty()) SsmTrace.log("<< unsolicited timeout: ${sb.toString().trim().replace('\r', '|')}")
+        // Do not let bytes already queued after the bounded wait leak into the next AT command.
+        drain()
+        return null
     }
 
     private fun drain() {
@@ -90,7 +132,10 @@ class Elm327(private val input: InputStream, private val output: OutputStream, p
 /** No answer within the time: the adapter or the car is slow or silent, the link itself may still be up. */
 class ElmTimeout(message: String) : IOException(message)
 
-class ElmCanTransport(private val elm: Elm327) : SsmTransport {
+class ElmCanTransport(
+    private val elm: Elm327,
+    private val pendingResponseTimeoutMs: Long = PENDING_RESPONSE_TIMEOUT_MS,
+) : SsmTransport {
     override val name = "ELM327, CAN"
     override val isCan = true
     override val maxReadAddrs = 1 // A8 00 + one 3-byte address fills the single frame
@@ -102,12 +147,16 @@ class ElmCanTransport(private val elm: Elm327) : SsmTransport {
      * Null until tried, false for good once the adapter refuses it («?»).
      */
     private var countTaken: Boolean? = null
+    /** A timed-out NRC 0x78 leaves the ELM stream boundary uncertain; this transport must not be reused. */
+    @Volatile private var pendingTimedOut = false
 
     fun open() {
         elm.cmd("ATSP6"); elm.cmd("ATCAF1"); elm.cmd("ATH0")
     }
 
+    @Synchronized
     override fun exchange(dest: Int, body: ByteArray): ByteArray? {
+        if (pendingTimedOut) throw ElmTimeout("ELM CAN: предыдущий ответ pending истёк; требуется переподключение")
         if (body.size > 7) return null
         if (dest != this.dest) {
             val tx = if (dest == SsmClient.TCU) "7E1" else "7E0"
@@ -139,7 +188,67 @@ class ElmCanTransport(private val elm: Elm327) : SsmTransport {
         }
         if (r == null) return null
         if (Elm327.isError(r)) return null
-        return parse(r)?.takeUnless { it.isNotEmpty() && it[0] == 0x7F.toByte() }
+        val responses = parseAll(r)
+        val response = responses.firstOrNull() ?: return null
+        when (val negative = SsmCanResponse.classify(response, body.firstOrNull()?.toInt()?.and(0xFF))) {
+            is SsmCanResponse.Negative.Pending -> {
+                SsmTrace.log("ELM CAN: ECU response pending (NRC 78); waiting for a later adapter output without resending")
+                val deadline = System.nanoTime() + pendingResponseTimeoutMs * 1_000_000L
+                val queued = ArrayDeque(responses.drop(1))
+                var terminalRefusal = false
+                var malformedFollowUp = false
+                val final = try {
+                    SsmCanResponse.awaitFinal(
+                        expectedSid = negative.requestSid,
+                        deadlineNanos = deadline,
+                        receive = { until ->
+                            while (queued.isEmpty()) {
+                                if (until - System.nanoTime() <= 0) break
+                                val block = elm.awaitUnsolicited(until) ?: break
+                                // SEARCHING/NO DATA/adapter chatter is not the final ECU response.
+                                // Keep waiting within the same deadline rather than treating noise as silence.
+                                queued.addAll(parseAll(block))
+                            }
+                            queued.removeFirstOrNull()
+                        },
+                        nowNanos = System::nanoTime,
+                        onNegative = { next ->
+                            when (next) {
+                                is SsmCanResponse.Negative.Pending -> SsmTrace.log("ELM CAN: response still pending (NRC 78)")
+                                is SsmCanResponse.Negative.Refused -> {
+                                    terminalRefusal = true
+                                    SsmTrace.log("ELM CAN: ECU refused SID %02X (NRC %02X)".format(next.requestSid, next.code))
+                                }
+                                is SsmCanResponse.Negative.Malformed -> {
+                                    malformedFollowUp = true
+                                    SsmTrace.log("ELM CAN: malformed pending follow-up: ${next.reason}")
+                                }
+                            }
+                        },
+                    )
+                } catch (e: Exception) {
+                    pendingTimedOut = true
+                    throw e
+                }
+                if (final != null || terminalRefusal) return final
+                // The ELM prompt is an AT-command boundary, not a guarantee that the ECU
+                // cannot send a late frame. Retire this transport so no later command can
+                // accidentally consume that frame as its own response; the owner reconnects.
+                pendingTimedOut = true
+                val reason = if (malformedFollowUp) "malformed pending follow-up" else "no final response before pending deadline"
+                SsmTrace.log("ELM CAN: $reason; transport retired to prevent stale-frame crossover")
+                throw ElmTimeout("ELM CAN: ЭБУ не завершил ответ за ${pendingResponseTimeoutMs} мс; требуется переподключение")
+            }
+            is SsmCanResponse.Negative.Refused -> {
+                SsmTrace.log("ELM CAN: ECU refused SID %02X (NRC %02X)".format(negative.requestSid, negative.code))
+                return null
+            }
+            is SsmCanResponse.Negative.Malformed -> {
+                SsmTrace.log("ELM CAN: malformed negative response: ${negative.reason}")
+                return null
+            }
+            null -> return response
+        }
     }
 
     /** A8 00 and one address: E8 and one byte come back, a single frame. */
@@ -157,7 +266,19 @@ class ElmCanTransport(private val elm: Elm327) : SsmTransport {
         return Elm327.bytes(lines.first()).takeIf { it.isNotEmpty() }
     }
 
+    /** Multiple single-frame responses may share one ELM prompt; indexed lines are one ISO-TP message. */
+    private fun parseAll(r: String): List<ByteArray> {
+        val lines = r.split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("SEARCHING", true) }
+        if (lines.any { it.length > 2 && it[1] == ':' }) return listOfNotNull(parse(r))
+        return lines.mapNotNull { line -> Elm327.bytes(line).takeIf { it.isNotEmpty() } }
+    }
+
     override fun close() {}
+
+    companion object {
+        /** Bounded P2* response window after the ECU has explicitly returned NRC 0x78. */
+        const val PENDING_RESPONSE_TIMEOUT_MS = 5000L
+    }
 }
 
 /**

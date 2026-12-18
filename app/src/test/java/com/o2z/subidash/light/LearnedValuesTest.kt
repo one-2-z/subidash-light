@@ -10,8 +10,11 @@ import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.SsmTransport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
+import org.json.JSONObject
 
 class LearnedValuesTest {
     /**
@@ -535,5 +538,65 @@ class LearnedValuesTest {
         val line = SsmTrace.lines().lines().first { it.contains("learning: last frames:") }
         assertEquals(true, line.contains(">> A0000C68181F | << NO DATA"))
         SsmTrace.clear()
+    }
+
+    @Test fun savedResultKeepsPartialReadDiagnosticsAndOldSnapshotsStillLoad() {
+        val result = LearnedValues.Result(
+            romId = "5242164007", cal = "E2TB102L", timeMs = 1234L, iam = 0.75,
+            afStarts = listOf(0.0, 4.5, 10.0), afBanks = listOf(listOf(0.1, null)),
+            rpmStarts = null, loadStarts = null, flkc = null,
+            flkcError = "FLKC не ответил", missed = 3, axesError = "Оси не прочитаны",
+        )
+        val restored = LearnedValues.Result.fromJson(JSONObject(result.toJson().toString()))
+        assertEquals(result.romId, restored.romId)
+        assertEquals(result.flkcError, restored.flkcError)
+        assertEquals(result.axesError, restored.axesError)
+        assertEquals(3, restored.missed)
+
+        // Snapshots written before the diagnostic fields existed remain readable.
+        val old = LearnedValues.Result.fromJson(JSONObject("""{"rom":"OLDROM","cal":"","t":1,"af":[]}"""))
+        assertEquals("OLDROM", old.romId)
+        assertNull(old.flkcError)
+        assertNull(old.axesError)
+        assertEquals(0, old.missed)
+    }
+
+    @Test fun resultJsonNeverSerializesNaNOrInfinity() {
+        val result = LearnedValues.Result(
+            romId = "FINITE-CHECK", cal = null, timeMs = 1L, iam = Double.NaN,
+            afStarts = listOf(0.0, Double.POSITIVE_INFINITY),
+            afBanks = listOf(listOf(0.1, Double.NEGATIVE_INFINITY)),
+            rpmStarts = listOf(0.0, 1000.0), loadStarts = listOf(0.0, 0.5),
+            flkc = listOf(listOf(Double.NaN, 0.0)),
+        )
+        val json = result.toJson().toString()
+        assertFalse(json.contains("NaN"))
+        assertFalse(json.contains("Infinity"))
+        val restored = LearnedValues.Result.fromJson(JSONObject(json))
+        assertNull(restored.iam)
+        assertNull(restored.afStarts)
+        assertEquals(0.1, restored.afBanks[0][0]!!, 0.0001)
+        assertNull(restored.afBanks[0][1])
+        assertNull(restored.flkc)
+    }
+
+    @Test fun readerTreatsMalformedNonFiniteJsonNumbersAsMissingValues() {
+        val malformed = JSONObject()
+            .put("rom", "NONFINITE-LEGACY")
+            .put("cal", "")
+            .put("t", 1L)
+            .put("iam", "NaN")
+            .put("afStarts", org.json.JSONArray().put(0.0).put("Infinity"))
+            .put("af", org.json.JSONArray().put(org.json.JSONArray().put(0.1).put("-Infinity")))
+            .put("rpm", org.json.JSONArray().put(0.0).put("NaN"))
+            .put("load", org.json.JSONArray().put(0.0).put(0.5))
+            .put("flkc", org.json.JSONArray().put(org.json.JSONArray().put("NaN")))
+        val restored = LearnedValues.Result.fromJson(malformed)
+        assertNull(restored.iam)
+        assertNull(restored.afStarts)
+        assertNull(restored.rpmStarts)
+        assertEquals(listOf(0.0, 0.5), restored.loadStarts)
+        assertNull(restored.afBanks[0][1])
+        assertNull(restored.flkc)
     }
 }

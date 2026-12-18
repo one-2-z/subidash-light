@@ -482,25 +482,29 @@ already has.
 4. **Completed:** add non-blocking diagnostics for duplicate/conflicting ECU
    definitions while preserving intentional file-order overrides and the
    field-verified MAP behavior.
-5. **Partially completed:** Learning cancellation is cooperative between
-   exchanges and partial-result behavior is audited; owner-mediated cross-bus
-   recovery remains under evaluation. Do not copy DashSSM's stale-link detour.
+5. **Completed:** Learning cancellation, typed CAN NRC `0x12` evidence and
+   owner-mediated CAN→K-line recovery are implemented. The UI never closes or
+   replaces the active client; the session owner performs and restores the
+   temporary bus transition.
 
-## Experimental implementation status (2026-12-18)
+## Experimental implementation status (2026-12-19)
 
 - **Completed:** P0 NRC `0x78` response handling and OpenPort ISO-TP validation;
   P1 retired-transport/session recovery and error classification; PollPlan
   comparison (no rewrite); existing support-report privacy/metadata upgrade;
   cached DTC report save/share; cached Learning report save/share and partial
-  result persistence.
-- **Next:** definition conflict reporting. Adapter-probe parity was reviewed
-  and intentionally deferred because DashSSM's probe resets/configures the
+  result persistence; RomRaider duplicate/conflict/provenance diagnostics;
+  Learning cancellation and session-owned cross-bus recovery.
+- **Completed commits:** `acb64c4` upgrade foundations; `4778f0d` Learning
+  cancellation; `4da9dfe` typed CAN refusal evidence; `ac9e7d6` session-owned
+  Learning K-line recovery. All are on `subidash-light-upgrade`.
+- **Deferred:** adapter-probe parity. DashSSM's probe resets/configures the
   adapter and sends ECU reads; SubiDash already records equivalent connection
   evidence in its existing support report.
-- **Validation:** 151 targeted JVM tests pass, including the new response,
-  ISO-TP, retired-transport, support privacy, bounded-trace and DTC report
-  and Learning export/serialization tests. Local Gradle only; no GitHub
-  Actions, adapter bench or vehicle tests.
+- **Validation:** the earlier 151 targeted JVM test milestone predates the
+  RomRaider and Learning recovery changes and must not be attributed to the
+  current tree. No Gradle/build/tests have been run for the latest changes;
+  no GitHub Actions, adapter bench or vehicle tests were run.
 - All results are code/test evidence only. No ECU write, DTC clear, reset,
   actuator or flashing command was added or exercised.
 
@@ -547,9 +551,47 @@ do not describe static analysis as runtime validation.
   FLKC decoding; tests have **not** been executed. No Gradle/build/device/ECU
   validation was performed.
 - Partial-read audit confirmed existing behavior: individual IAM/A/F misses
-  and axis/FLKC failures are retained when other values succeed; if every
-  attempted IAM/A/F value misses, the read still fails and the prior cached
-  snapshot remains. Cross-bus recovery is not yet implemented: ordinary null
-  or clean NRC results are not a safe trigger for a bus detour. The next design
-  must add typed refusal evidence and a session-owner request/acknowledge path;
-  only the session owner may unpublish, close and replace the active client.
+  and axis/FLKC failures are retained when other values succeed. Total silence
+  still fails without replacing the prior cached snapshot; explicit CAN NRC
+  `0x12` now returns an ephemeral recovery hint rather than being mislabeled
+  as silence.
+- OpenPort 2.0 and ELM CAN expose explicit terminal NRC evidence, and
+  `SsmClient` does not retry a clean refusal as though it were a lost request.
+  LearningTab queues one bounded deferred request; only the EcuService session
+  owner performs a K-line detour. ROM and SSM ID are checked on K-line and
+  again after the original CAN session is reopened. The result is published
+  only after the same ECU is verified on CAN; otherwise the primary snapshot
+  remains. Cleanup is `NonCancellable`, and queued/active/pending requests are
+  resolved on timeout, cancellation or session exit.
+- Shared-line protection is explicit: Learning recovery is disabled whenever
+  K-line is marked shared. OpenPort 2.0 may listen passively during ordinary
+  polling; ELM has no passive K-line implementation, so Auto mode uses CAN
+  only and explicit ELM K-line mode reports the limitation.
+- Regression tests were added for cancellation, NRC refusal/retry behavior,
+  partial recovery merge/axis compatibility and session bus selection. They
+  have **not** been executed. No Gradle/build/device/ECU validation was
+  performed.
+
+## P3 scope decisions (2026-12-19)
+
+- **Generic AlarmEngine parity: deferred.** SubiDash already has per-rule timed
+  debounce and context gates in `Analyzer.Hold`, notification cooldown and
+  severity escalation in `Alerts`, plus output hysteresis/delays in
+  `RelayEngine`. DashSSM's generic configurable alarm engine has clear-threshold
+  and condition-gate hysteresis, but Light has curated diagnostic rules rather
+  than a user-configurable alarm editor. A narrow possible warning-tint flicker
+  at exact thresholds (`ui/Warn.kt`) has no field reproduction; add targeted
+  hysteresis only if a specific metric demonstrates chatter. Preserve the
+  immediate coolant-danger path.
+- **Generic ASCII USB-serial sensor sources: deferred as a separate optional
+  capability.** Current Light external sensors are SensorBox-specific
+  (`data/SensorBox.kt`, `service/SensorBoxLink.kt`) with configurable physical
+  inputs and CAN lines. DashSSM's generic VID/PID/baud/channel ASCII decoder
+  would support arbitrary third-party serial devices, but no such workflow or
+  device is currently documented for Light. If prioritized later, implement
+  independent USB ownership, bounded CR/LF decoding, per-channel index/scale/
+  offset/unit, preview and publication through existing dashboard/log/alarm
+  paths; do not graft it into the SensorBox protocol.
+- RaceChrono BLE remains a separate integration; gauge packs, virtual dyno and
+  sprint timing remain outside Light's intentional scope. No generic feature
+  is being ported solely for parity with DashSSM.

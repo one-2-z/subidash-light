@@ -85,8 +85,20 @@ object FirmwareFlasher {
      */
     fun start(ctx: Context, board: BoxBoard, custom: HexImage? = null, customBin: ByteArray? = null) {
         if (state.value is FlashState.Working) return
+        val token = FlashOperationGate.acquire()
+        if (token == null) {
+            state.value = FlashState.Failed("Уже выполняется другая прошивка. Дождитесь её завершения.")
+            return
+        }
         state.value = FlashState.Working(0f, "Готовлю прошивку")
-        scope.launch { if (board.esp) runEsp(ctx.applicationContext, board, customBin) else run(ctx.applicationContext, board, custom) }
+        val job = scope.launch {
+            try {
+                if (board.esp) runEsp(ctx.applicationContext, board, customBin) else run(ctx.applicationContext, board, custom)
+            } finally {
+                FlashOperationGate.release(token)
+            }
+        }
+        job.invokeOnCompletion { FlashOperationGate.release(token) }
     }
 
     /** The ESP32-S3: its own USB into the chip's ROM loader, as the colour screen is flashed ([EspFlasher.burn]). */
@@ -229,10 +241,14 @@ object FirmwareFlasher {
         // a device that has just appeared can refuse for a moment
         repeat(5) { if (conn == null) { Thread.sleep(300); conn = usb.openDevice(d.device) } }
         val port = d.ports[0]
-        port.open(conn ?: throw IllegalStateException("Не удалось открыть USB-устройство"))
-        port.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-        (port as? FtdiSerialDriver.FtdiSerialPort)?.let { runCatching { it.latencyTimer = 1 } }
-        return port to UsbByteLink(port).also { it.start() }
+        val connection = conn ?: throw IllegalStateException("Не удалось открыть USB-устройство")
+        return openPortWithOwnership(Closeable { connection.close() }, port, { port.isOpen }, {
+            port.open(connection)
+        }) {
+            port.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            (port as? FtdiSerialDriver.FtdiSerialPort)?.let { runCatching { it.latencyTimer = 1 } }
+            port to UsbByteLink(port).also { it.start() }
+        }
     }
 
     /** DTR (and RTS) edge into the board's RESET through its 100 nF capacitor, as avrdude does. */

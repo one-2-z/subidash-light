@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.io.Closeable
 
 /**
  * «Прошить экран»: the colour-screen firmware for the chosen board (or a .bin the driver picked) onto an ESP32-S3
@@ -27,8 +28,20 @@ object EspFlasher {
     /** Flashes the screen [screenId] (its USB device), or for "" a board that is not one of the screens on line yet. */
     fun start(ctx: Context, model: ScreenModel, screenId: String, custom: ByteArray? = null) {
         if (state.value is FlashState.Working) return
+        val token = FlashOperationGate.acquire()
+        if (token == null) {
+            state.value = FlashState.Failed("Уже выполняется другая прошивка. Дождитесь её завершения.")
+            return
+        }
         state.value = FlashState.Working(0f, "Готовлю прошивку")
-        scope.launch { run(ctx.applicationContext, model, screenId, custom) }
+        val job = scope.launch {
+            try {
+                run(ctx.applicationContext, model, screenId, custom)
+            } finally {
+                FlashOperationGate.release(token)
+            }
+        }
+        job.invokeOnCompletion { FlashOperationGate.release(token) }
     }
 
     fun reset() { if (state.value !is FlashState.Working) state.value = FlashState.Idle }
@@ -147,13 +160,12 @@ object EspFlasher {
         var conn = usb.openDevice(d.device)
         repeat(5) { if (conn == null) { Thread.sleep(300); conn = usb.openDevice(d.device) } }
         val port = d.ports[0]
-        try {
-            port.open(conn ?: throw IllegalStateException("Не удалось открыть USB-устройство"))
+        val connection = conn ?: throw IllegalStateException("Не удалось открыть USB-устройство")
+        return openPortWithOwnership(Closeable { connection.close() }, port, { port.isOpen }, {
+            port.open(connection)
+        }) {
             port.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-            return port to UsbByteLink(port).also { it.start() }
-        } catch (e: Throwable) {
-            runCatching { port.close() }
-            throw e
+            port to UsbByteLink(port).also { it.start() }
         }
     }
 

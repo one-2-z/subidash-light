@@ -26,7 +26,7 @@ class UpdaterResumeTest {
      * A tiny HTTP server on 127.0.0.1: /apk redirects to /file; /file serves [data], honours Range unless [ignoreRange],
      * and for the first [cuts] requests sends only [cutAt] bytes of what it promised before it closes the connection.
      */
-    private fun serve(cuts: Int, cutAt: Int = 100 * 1024, ignoreRange: Boolean = false, run: (String, List<Seen>) -> Unit) {
+    private fun serve(cuts: Int, cutAt: Int = 100 * 1024, ignoreRange: Boolean = false, wrongRange: Boolean = false, run: (String, List<Seen>) -> Unit) {
         val ss = ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))
         val seen = java.util.Collections.synchronizedList(ArrayList<Seen>())
         var left = cuts
@@ -46,7 +46,8 @@ class UpdaterResumeTest {
                     } else {
                         val from = if (range != null && !ignoreRange) range.removePrefix("bytes=").substringBefore('-').toInt() else 0
                         val body = data.copyOfRange(from, data.size)
-                        val head = if (from > 0) "HTTP/1.1 206 Partial\r\nContent-Range: bytes $from-${data.size - 1}/${data.size}\r\n"
+                        val reportedFrom = if (wrongRange) from + 1 else from
+                        val head = if (from > 0 || wrongRange) "HTTP/1.1 206 Partial\r\nContent-Range: bytes $reportedFrom-${data.size - 1}/${data.size}\r\n"
                         else "HTTP/1.1 200 OK\r\n"
                         out.write((head + "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray())
                         if (left > 0) { left--; out.write(body, 0, minOf(cutAt, body.size)) } else out.write(body)
@@ -100,6 +101,18 @@ class UpdaterResumeTest {
             val got = Updater.fetchResumable(url, part, data.size.toLong(), { false }, { _, _ -> }, pause = {})
             assertArrayEquals(data, part.readBytes())
             assertEquals(sha, got.sha)
+            part.delete()
+        }
+    }
+
+    @Test fun aServerThatKeepsReturningAnInvalidRangeFailsWithoutRecursiveRetry() {
+        serve(cuts = 0, wrongRange = true) { url, seen ->
+            val part = tmp()
+            part.writeBytes(data.copyOfRange(0, 123_457))
+            val result = runCatching { Updater.fetchResumable(url, part, data.size.toLong(), { false }, { _, _ -> }, pause = {}) }
+            assertTrue(result.isFailure)
+            assertEquals(2, seen.count { it.path == "/file" }) // one resume, one bounded restart from byte zero
+            assertEquals(0L, part.length())
             part.delete()
         }
     }

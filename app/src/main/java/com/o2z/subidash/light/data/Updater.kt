@@ -206,6 +206,10 @@ object Updater {
         val release: Release? = null,
         /** Not null while the file is being downloaded or handed to the installer. */
         val progress: Float? = null,
+        /** Cancel is available only while downloading, never after the installer handoff. */
+        val cancelable: Boolean = false,
+        /** Identifies the current operation so a late completion cannot clear a newer download's UI. */
+        val operationId: Long? = null,
         val apk: File? = null,
     )
 
@@ -214,11 +218,12 @@ object Updater {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
+    private val runGate = UpdateRunGate()
     @Volatile private var conn: HttpURLConnection? = null
     /** The installer's confirmation of the session waiting for the person, and that session: shown again, not a new one. */
     @Volatile private var confirm: Pair<Int, Intent>? = null
 
-    val busy: Boolean get() = job?.isActive == true
+    val busy: Boolean get() = runGate.busy
 
     @Synchronized
     fun check(ctx: Context) {
@@ -248,47 +253,72 @@ object Updater {
     /** The button: a second press while it runs changes nothing, the progress is already on the screen. */
     @Synchronized
     fun downloadAndInstall(ctx: Context) {
-        if (busy) return
         val r = _state.value.release ?: return
+        val operationId = runGate.start() ?: return
         val app = ctx.applicationContext
-        _state.update { it.copy(progress = 0f, failed = false, status = "Скачиваю…") }
-        job = scope.launch {
-            val f = runCatching {
-                download(app, r, { !isActive }) { done, total ->
-                    val p = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
-                    _state.update { s ->
-                        if (s.progress != null && (p - s.progress >= 0.005f || s.status.startsWith("Связь"))) s.copy(progress = p, status = downloadingText(done, total)) else s
+        _state.update { it.copy(progress = 0f, cancelable = true, operationId = operationId, failed = false, status = "Скачиваю…") }
+        val operation = scope.launch {
+            try {
+                val f = runCatching {
+                    download(app, r, { !isActive }) { done, total ->
+                        val p = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+                        _state.update { s ->
+                            if (s.operationId == operationId && s.progress != null && (p - s.progress >= 0.005f || s.status.startsWith("Связь"))) s.copy(progress = p, status = downloadingText(done, total)) else s
+                        }
                     }
                 }
+                f.onFailure { t ->
+                    val cancelled = !isActive
+                    val dir = File(app.cacheDir, "update")
+                    val kept = File(dir, partName(r.tag)).length()
+                    SsmTrace.log("update: download ${if (cancelled) "cancelled" else "failed"} at $kept bytes: $t", keep = true)
+                    _state.update { s -> if (s.operationId != operationId) s else s.copy(progress = null, cancelable = false, failed = !cancelled,
+                        status = when {
+                            cancelled -> "Скачивание отменено"
+                            // the app's own reason (size, space, checksum) says it all
+                            Failure.kind(t) == Failure.Kind.OWN -> Failure.text(t)
+                            // a cut connection: the part is kept, the next press goes on from it
+                            kept > 0 && resumable(t) -> stoppedText(kept, if (r.size > 0) r.size else kept)
+                            else -> "Не скачалось: ${Failure.text(t)}"
+                        }) }
+                }
+                val file = f.getOrNull() ?: return@launch
+                if (!runGate.beginInstall(operationId) { isActive }) {
+                    if (!isActive) _state.update { s ->
+                        if (s.operationId == operationId) s.copy(apk = file, progress = null, cancelable = false,
+                            failed = false, status = "Скачивание завершено, установка отменена; файл сохранён") else s
+                    }
+                    return@launch
+                }
+                _state.update { s -> if (s.operationId != operationId) s else s.copy(apk = file, progress = 1f, cancelable = false, status = "Готовлю установку…") }
+                val (ok, text) = runCatching { install(app, file) }.getOrElse { t ->
+                    SsmTrace.log("update: install failed: $t", keep = true)
+                    false to "Не установилось: ${Failure.text(t)}"
+                }
+                _state.update { s -> if (s.operationId != operationId) s else s.copy(progress = null, cancelable = false, failed = !ok, status = text) }
+            } finally {
+                if (runGate.finish(operationId)) {
+                    _state.update { s -> if (s.operationId == operationId) s.copy(progress = null, cancelable = false, operationId = null) else s }
+                }
             }
-            f.onFailure { t ->
-                val cancelled = !isActive
-                val dir = File(app.cacheDir, "update")
-                val kept = File(dir, partName(r.tag)).length()
-                SsmTrace.log("update: download ${if (cancelled) "cancelled" else "failed"} at $kept bytes: $t", keep = true)
-                _state.update { it.copy(progress = null, failed = !cancelled,
-                    status = when {
-                        cancelled -> "Скачивание отменено"
-                        // the app's own reason (size, space, checksum) says it all
-                        Failure.kind(t) == Failure.Kind.OWN -> Failure.text(t)
-                        // a cut connection: the part is kept, the next press goes on from it
-                        kept > 0 && resumable(t) -> stoppedText(kept, if (r.size > 0) r.size else kept)
-                        else -> "Не скачалось: ${Failure.text(t)}"
-                    }) }
+        }
+        job = operation
+        // Also release the gate if a future change makes the coroutine complete before its body starts.
+        operation.invokeOnCompletion {
+            if (runGate.finish(operationId)) {
+                _state.update { s -> if (s.operationId == operationId) s.copy(progress = null, cancelable = false, operationId = null) else s }
             }
-            val file = f.getOrNull() ?: return@launch
-            _state.update { it.copy(apk = file, progress = 1f, status = "Готовлю установку…") }
-            val (ok, text) = runCatching { install(app, file) }.getOrElse { t ->
-                SsmTrace.log("update: install failed: $t", keep = true)
-                false to "Не установилось: ${Failure.text(t)}"
-            }
-            _state.update { it.copy(progress = null, failed = !ok, status = text) }
         }
     }
 
+    @Synchronized
     fun cancel() {
-        job?.cancel()
-        runCatching { conn?.disconnect() }
+        val operationId = _state.value.operationId ?: return
+        runGate.cancel(operationId) {
+            _state.update { s -> if (s.operationId == operationId) s.copy(cancelable = false, status = "Отменяю скачивание…") else s }
+            job?.cancel()
+            runCatching { conn?.disconnect() }
+        }
     }
 
     /** "Скачиваю… 57 из 141 МБ": on a slow mobile link the bar alone hardly moves. */
@@ -422,7 +452,7 @@ object Updater {
     /** One connection: the redirects, then the body from [part]'s length on. Returns the whole length known. */
     private fun fetchOnce(
         url0: String, part: File, md: MessageDigest, total0: Long, cancelled: () -> Boolean, progress: (Long, Long) -> Unit,
-        open: (URL) -> HttpURLConnection,
+        open: (URL) -> HttpURLConnection, restartAllowed: Boolean = true,
     ): Long {
         var from = part.length()
         var total = total0
@@ -457,8 +487,9 @@ object Updater {
                 if (range == null || range.first != from) {
                     // not the bytes asked for: start again, whole
                     c.disconnect()
+                    if (!restartAllowed || from == 0L) error("HTTP 206 invalid Content-Range")
                     part.delete(); md.reset()
-                    return fetchOnce(url0, part, md, total, cancelled, progress, open)
+                    return fetchOnce(url0, part, md, total, cancelled, progress, open, restartAllowed = false)
                 }
                 if (range.second > 0) total = range.second
             } else {

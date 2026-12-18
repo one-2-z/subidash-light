@@ -38,6 +38,8 @@ object LearnedValues {
         val axesError: String? = null,
         /** An explicit CAN NRC 0x12 was observed; the session owner may offer a serialized K-line retry. Not persisted. */
         val canRefused: Boolean = false,
+        /** The adapter link failed during this read; values already received remain available. */
+        val transportError: String? = null,
     ) {
         fun toJson(): JSONObject = JSONObject().apply {
             put("rom", romId); put("cal", cal ?: ""); put("t", timeMs)
@@ -52,6 +54,7 @@ object LearnedValues {
             put("flkcError", flkcError ?: JSONObject.NULL)
             put("missed", missed)
             put("axesError", axesError ?: JSONObject.NULL)
+            put("transportError", transportError ?: JSONObject.NULL)
         }
 
         companion object {
@@ -76,6 +79,7 @@ object LearnedValues {
                     rpmStarts = nums(o.optJSONArray("rpm")), loadStarts = nums(o.optJSONArray("load")),
                     flkc = flkc,
                     flkcError = optionalText("flkcError"), missed = o.optInt("missed", 0), axesError = optionalText("axesError"),
+                    transportError = optionalText("transportError"),
                 )
             }
         }
@@ -181,6 +185,7 @@ object LearnedValues {
             missed = missed,
             axesError = if (rpm != null && load != null) null else primary.axesError ?: recovered.axesError,
             canRefused = false,
+            transportError = primary.transportError ?: recovered.transportError,
         )
     }
 
@@ -253,6 +258,7 @@ object LearnedValues {
     private const val AXES_REFUSED_MSG = "Таблица FLKC не прочитана: сетка (обороты и нагрузка) для этой прошивки есть в определениях, но ЭБУ её не отдал. IAM и коррекции A/F показаны"
     private const val NOT_AN_AXIS_MSG = "Таблица FLKC не прочитана: обороты и нагрузка прочитаны, но не похожи на оси таблицы"
     private const val NOT_A_TABLE_MSG = "Таблица FLKC не показана: по адресу таблицы для этой прошивки лежит не таблица коррекций (адрес не подтверждён)"
+    private const val TRANSPORT_ERROR_MSG = "Связь с адаптером прервалась во время чтения; показаны уже полученные значения"
 
     /** A cell the ECU could have learned: nothing, or a correction of a few degrees. Anything else (a denormal, a huge number, not a
      *  number) is other memory where the table was guessed to lie, as it is for most ROMs (0x14 after IAM). */
@@ -271,6 +277,7 @@ object LearnedValues {
         if (expired()) return null
         val wholeResult = c.readDetailed(a, checkCancelled = checkCancelled)
         onResult(wholeResult)
+        if (wholeResult is SsmExchangeResult.TransportFailure) return null
         wholeResult.bytesOrThrow()?.let { checkCancelled(); return it }
         checkCancelled()
         if (!wholeResult.allowsReadRetry()) return null
@@ -285,6 +292,7 @@ object LearnedValues {
                 val partResult = c.readDetailed(a.copyOfRange(i, minOf(i + step, a.size)), checkCancelled = checkCancelled)
                 onResult(partResult)
                 checkCancelled()
+                if (partResult is SsmExchangeResult.TransportFailure) return null
                 val part = partResult.bytesOrThrow()
                 if (part == null) {
                     if (!partResult.allowsReadRetry()) return null
@@ -320,6 +328,7 @@ object LearnedValues {
             val result = c.readBlockDetailed(at, n, checkCancelled = checkCancelled)
             onResult(result)
             checkCancelled()
+            if (result is SsmExchangeResult.TransportFailure) return null
             val b = result.bytesOrThrow()
             if (b == null) break
             blocks++
@@ -345,12 +354,17 @@ object LearnedValues {
         val expired = { clock() > end }
         var missed = 0
         var asked = 0
+        var scalarAnswered = 0
         var canRefused = false
-        fun noteCanRefusal(result: SsmExchangeResult) {
+        var transportFailure: java.io.IOException? = null
+        fun noteResult(result: SsmExchangeResult) {
             if (client.transport.isCan && result is SsmExchangeResult.EcuRefused && result.nrc == 0x12) canRefused = true
+            if (result is SsmExchangeResult.TransportFailure) transportFailure = result.error
         }
         fun value(id: String): Double? {
             checkCancelled()
+            // Once the adapter reports a real I/O failure, don't send more requests over the suspect link.
+            if (transportFailure != null) return null
             val p = params[id] ?: return null
             if (expired()) return null
             asked++
@@ -360,13 +374,13 @@ object LearnedValues {
             val t0 = clock()
             var how = "group"
             var result = client.readDetailed(addrs, checkCancelled = checkCancelled)
-            noteCanRefusal(result)
-            var raw = result.bytesOrThrow()
+            noteResult(result)
+            var raw = if (result is SsmExchangeResult.TransportFailure) null else result.bytesOrThrow()
             checkCancelled()
             if (raw == null && result.allowsReadRetry()) {
                 result = client.readDetailed(addrs, checkCancelled = checkCancelled)
-                noteCanRefusal(result)
-                raw = result.bytesOrThrow()
+                noteResult(result)
+                raw = if (result is SsmExchangeResult.TransportFailure) null else result.bytesOrThrow()
                 checkCancelled()
             }
             // 0.61: over CAN a group of 4 extended addresses can fail while single ones answer: ask one by one, in order
@@ -378,13 +392,13 @@ object LearnedValues {
                     checkCancelled()
                     if (expired()) { ok = false; break }
                     var singleResult = client.readDetailed(intArrayOf(a), checkCancelled = checkCancelled)
-                    noteCanRefusal(singleResult)
-                    var b = singleResult.bytesOrThrow()
+                    noteResult(singleResult)
+                    var b = if (singleResult is SsmExchangeResult.TransportFailure) null else singleResult.bytesOrThrow()
                     checkCancelled()
                     if (b == null && singleResult.allowsReadRetry()) {
                         singleResult = client.readDetailed(intArrayOf(a), checkCancelled = checkCancelled)
-                        noteCanRefusal(singleResult)
-                        b = singleResult.bytesOrThrow()
+                        noteResult(singleResult)
+                        b = if (singleResult is SsmExchangeResult.TransportFailure) null else singleResult.bytesOrThrow()
                         checkCancelled()
                     }
                     if (b == null || b.isEmpty()) { ok = false; break }
@@ -395,6 +409,7 @@ object LearnedValues {
             val at = if (addrs.size <= 4) addrs.joinToString(" ") { "%06X".format(it) } else "%06X+%d".format(addrs.firstOrNull() ?: 0, addrs.size)
             SsmTrace.log("learning: $id [$at] ${addrs.size} addr, $how, ${clock() - t0} ms, ${if (raw != null) "answered" else "no answer"}")
             if (raw == null) { missed++; return null }
+            scalarAnswered++
             return p.expr?.eval(p.raw(raw)) { _, _ -> null }
         }
         val iam32 = params["E31"]
@@ -413,13 +428,16 @@ object LearnedValues {
 
         // not one answer: the ECU isn't talking, there is no point in waiting through a table
         // A clean CAN NRC 0x12 is evidence for an owner-mediated K-line retry, not ECU silence.
-        if (asked > 0 && missed == asked && !canRefused) throw IllegalStateException("ЭБУ не ответил")
+        if (transportFailure != null && scalarAnswered == 0) throw transportFailure!!
+        if (asked > 0 && missed == asked && !canRefused) {
+            throw transportFailure ?: IllegalStateException("ЭБУ не ответил")
+        }
 
         // the axes' limits, and whether their bytes came at all: when they did but don't rise like an axis, the definition's length is a guess
         // an axis without its count: the rising run at its start, within what such an axis can be
         fun readAxis(a: Axis?, hi: Double): Pair<List<Double>?, Boolean> {
-            if (a == null) return null to false
-            val raw = readAll(client, a.addresses, STEPS, expired, checkCancelled, ::noteCanRefusal) ?: return null to false
+            if (a == null || transportFailure != null) return null to false
+            val raw = readAll(client, a.addresses, STEPS, expired, checkCancelled, ::noteResult) ?: return null to false
             val v = a.values(raw)
             return (if (!a.auto) v else EcuFlashDefs.risingRun(v, 0.0, hi)?.let { v.take(it) }) to true
         }
@@ -451,7 +469,7 @@ object LearnedValues {
             // the bytes around IAM and the trims: a report then shows where they really lie (ROM 5242164007: its addresses give other memory)
             val words = listOf("E31", "E1", "E44", "E45", "E46", "E47", "E13", "E14", "E15", "E16").mapNotNull { params[it]?.addresses?.firstOrNull() }
             val lo = words.minOrNull(); val hi = words.maxOrNull()
-            if (lo != null && hi != null && hi - lo <= 0x100) readAll(client, IntArray(hi - lo + 1) { lo + it }, STEPS, expired, checkCancelled, ::noteCanRefusal)?.let {
+            if (transportFailure == null && lo != null && hi != null && hi - lo <= 0x100) readAll(client, IntArray(hi - lo + 1) { lo + it }, STEPS, expired, checkCancelled, ::noteResult)?.let {
                 SsmTrace.log("learning: raw %06X…%06X: ${it.joinToString(" ") { byte -> "%02X".format(byte.toInt() and 0xFF) }}", keep = true)
             }
         }
@@ -468,15 +486,15 @@ object LearnedValues {
         // the definitions have an axis but the unit gave nothing usable: said so, not left as «no grid in the definitions»
         var axesError: String? = null
         fun noAxis(answered: Boolean) {
-            axesError = if (answered) NOT_AN_AXIS_MSG else AXES_REFUSED_MSG
-            why = if (answered) "axes don't rise" else "axes not given"
+            axesError = if (transportFailure != null) TRANSPORT_ERROR_MSG else if (answered) NOT_AN_AXIS_MSG else AXES_REFUSED_MSG
+            why = if (transportFailure != null) "transport failed" else if (answered) "axes don't rise" else "axes not given"
         }
         if (rpmLimits == null && ax?.rpm != null && !expired()) noAxis(rpmAnswered)
         else if (loadLimits == null && ax?.load != null && !expired()) noAxis(loadAnswered)
 
         var flkc: List<List<Double>>? = null
         var flkcError: String? = null
-        if (rpmLimits != null && loadLimits != null) {
+        if (rpmLimits != null && loadLimits != null && transportFailure == null) {
             val rows = rpmLimits.size + 1
             val cols = loadLimits.size + 1
             val n = rows * cols
@@ -487,14 +505,14 @@ object LearnedValues {
                 if (iam32 != null) {
                     // floats, each followed by its check copy: every 8 bytes
                     val addrs = IntArray(n * 4) { base + (it / 4) * 8 + it % 4 }
-                    val raw = readAll(client, addrs, STEPS, expired, checkCancelled, ::noteCanRefusal) ?: throw IllegalStateException("нет ответа")
+                    val raw = readAll(client, addrs, STEPS, expired, checkCancelled, ::noteResult) ?: throw IllegalStateException("нет ответа")
                     List(n) { i ->
                         var u = 0
                         for (k in 0 until 4) u = (u shl 8) or (raw[i * 4 + k].toInt() and 0xFF)
                         java.lang.Float.intBitsToFloat(u).toDouble()
                     }
                 } else {
-                    val raw = readAll(client, IntArray(n) { base + it }, STEPS, expired, checkCancelled, ::noteCanRefusal) ?: throw IllegalStateException("нет ответа")
+                    val raw = readAll(client, IntArray(n) { base + it }, STEPS, expired, checkCancelled, ::noteResult) ?: throw IllegalStateException("нет ответа")
                     val conv = params["E12"]?.expr
                     List(n) { i ->
                         val x = (raw[i].toInt() and 0xFF).toDouble()
@@ -504,8 +522,16 @@ object LearnedValues {
             } catch (e: java.util.concurrent.CancellationException) {
                 throw e
             } catch (e: IllegalStateException) {
-                flkcError = if (expired()) TIMEOUT_MSG else "Таблицу FLKC прочитать не удалось: ЭБУ не ответил на чтение таблицы, IAM и коррекции A/F показаны"
-                why = if (expired()) "out of time" else "not answered"
+                flkcError = when {
+                    transportFailure != null -> TRANSPORT_ERROR_MSG
+                    expired() -> TIMEOUT_MSG
+                    else -> "Таблицу FLKC прочитать не удалось: ЭБУ не ответил на чтение таблицы, IAM и коррекции A/F показаны"
+                }
+                why = when {
+                    transportFailure != null -> "transport failed"
+                    expired() -> "out of time"
+                    else -> "not answered"
+                }
                 null
             }
             // what came and is no correction is other memory: not shown as what the ECU learned
@@ -514,6 +540,12 @@ object LearnedValues {
                 flkcError = NOT_A_TABLE_MSG
                 why = "not a table"
             } else flkc = cells?.chunked(cols)
+        }
+        if (transportFailure != null) {
+            if (rpmLimits == null || loadLimits == null) {
+                if (ax?.rpm != null || ax?.load != null) axesError = axesError ?: TRANSPORT_ERROR_MSG
+                else flkcError = flkcError ?: TRANSPORT_ERROR_MSG
+            } else if (flkc == null) flkcError = flkcError ?: TRANSPORT_ERROR_MSG
         }
         if (flkc == null && flkcError == null && expired()) { flkcError = TIMEOUT_MSG; why = "out of time" }
         // kept out of the polling: what came and what didn't, for the developer's report
@@ -528,6 +560,7 @@ object LearnedValues {
             afStarts = starts(afLimits), afBanks = banks,
             rpmStarts = starts(rpmLimits), loadStarts = starts(loadLimits), flkc = flkc, flkcError = flkcError, missed = missed,
             axesError = axesError, canRefused = canRefused,
+            transportError = TRANSPORT_ERROR_MSG.takeIf { transportFailure != null },
         )
     }
 }

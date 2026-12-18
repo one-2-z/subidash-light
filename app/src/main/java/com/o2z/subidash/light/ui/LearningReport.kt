@@ -17,6 +17,9 @@ internal object LearningReport {
         val notes = buildList {
             if (!result.axesError.isNullOrBlank()) add("Оси: ${result.axesError}")
             if (!result.flkcError.isNullOrBlank()) add("FLKC: ${result.flkcError}")
+            if (!result.transportError.isNullOrBlank() && result.transportError != result.axesError && result.transportError != result.flkcError) {
+                add(result.transportError)
+            }
             if (result.flkc == null && result.axesError.isNullOrBlank() && result.flkcError.isNullOrBlank()) {
                 add("Таблицу FLKC прочитать не удалось: в определениях нет её сетки для этой прошивки")
             }
@@ -60,6 +63,9 @@ internal object LearningReport {
         }
         if (!result.axesError.isNullOrBlank()) appendLine("Оси: ${result.axesError}")
         if (!result.flkcError.isNullOrBlank()) appendLine("FLKC: ${result.flkcError}")
+        if (!result.transportError.isNullOrBlank() && result.transportError != result.axesError && result.transportError != result.flkcError) {
+            appendLine(result.transportError)
+        }
         if (result.missed > 0) appendLine("Не получено значений: ${result.missed}")
         appendLine()
         appendLine("Экспорт использует только этот снимок. Новых команд к ЭБУ не отправлялось.")

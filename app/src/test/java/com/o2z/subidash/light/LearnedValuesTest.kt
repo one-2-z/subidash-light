@@ -7,14 +7,17 @@ import com.o2z.subidash.light.ssm.LearnedValues
 import com.o2z.subidash.light.ssm.RrExpr
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.SsmExchangeResult
 import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.SsmTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.json.JSONObject
+import java.io.IOException
 
 class LearnedValuesTest {
     /**
@@ -60,6 +63,25 @@ class LearnedValuesTest {
             }
         }
         override fun close() {}
+    }
+
+    /** A physical-link failure at one requested address; later exchanges are counted to prove the client stops. */
+    private class FailingTransport(private val delegate: FakeEcu, private val failAddress: Int) : SsmTransport by delegate {
+        var calls = 0
+        override fun exchange(dest: Int, body: ByteArray): ByteArray? = delegate.exchange(dest, body)
+        override fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult {
+            calls++
+            if (body[0] == 0xA8.toByte()) {
+                val count = (body.size - 2) / 3
+                for (i in 0 until count) {
+                    val o = 2 + i * 3
+                    val address = ((body[o].toInt() and 0xFF) shl 16) or
+                        ((body[o + 1].toInt() and 0xFF) shl 8) or (body[o + 2].toInt() and 0xFF)
+                    if (address == failAddress) return SsmExchangeResult.TransportFailure(IOException("scripted USB disconnect"))
+                }
+            }
+            return delegate.exchangeDetailed(dest, body)
+        }
     }
 
     private fun MutableMap<Int, Int>.float(addr: Int, v: Float) {
@@ -296,6 +318,47 @@ class LearnedValuesTest {
         }.exceptionOrNull()
         assertEquals(true, error is java.util.concurrent.CancellationException)
         assertEquals(4, ecu.reads)
+    }
+
+    @Test fun axisTransportFailureKeepsIamAndStopsFurtherEcuRequests() {
+        val (mem, params, axes) = table16()
+        val transport = FailingTransport(FakeEcu(mem), failAddress = 0x3000)
+        val result = LearnedValues.read(SsmClient(transport), init, params, axes)
+
+        assertEquals(1.0, result.iam!!, 1e-9)
+        assertNull(result.rpmStarts)
+        assertNull(result.loadStarts)
+        assertNull(result.flkc)
+        assertTrue(result.axesError!!.contains("Связь с адаптером"))
+        assertTrue(result.transportError!!.contains("Связь с адаптером"))
+        assertEquals(2, transport.calls) // IAM succeeded; RPM failed; load and FLKC are not sent.
+
+        val restored = LearnedValues.Result.fromJson(result.toJson())
+        assertEquals(result.transportError, restored.transportError)
+    }
+
+    @Test fun afTransportFailureKeepsIamAndDoesNotContinueWithAxes() {
+        val (mem, params, axes) = table16()
+        val withAf = params + mapOf(
+            "E13" to param("E13", 0x2200, 1, "", "x"), "E14" to param("E14", 0x2201, 1, "", "x"),
+            "E15" to param("E15", 0x2202, 1, "", "x"), "E16" to param("E16", 0x2203, 1, "", "x"),
+        )
+        val transport = FailingTransport(FakeEcu(mem), failAddress = 0x2200)
+        val result = LearnedValues.read(SsmClient(transport), init, withAf, axes)
+
+        assertEquals(1.0, result.iam!!, 1e-9)
+        assertEquals(listOf(listOf(null, null, null, null)), result.afBanks)
+        assertEquals(1, result.missed)
+        assertTrue(result.transportError!!.contains("Связь с адаптером"))
+        assertEquals(2, transport.calls) // IAM then first A/F group; no retry or later axis reads.
+    }
+
+    @Test fun transportFailureBeforeAnyLearningValueRemainsAFailure() {
+        val (mem, params, axes) = table16()
+        val transport = FailingTransport(FakeEcu(mem), failAddress = 0x2010)
+        val error = runCatching { LearnedValues.read(SsmClient(transport), init, params, axes) }.exceptionOrNull()
+        assertTrue(error is IOException)
+        assertEquals(1, transport.calls)
     }
 
     @Test fun explicitCanRefusalIsNotRetriedAsARequestSizeMiss() {

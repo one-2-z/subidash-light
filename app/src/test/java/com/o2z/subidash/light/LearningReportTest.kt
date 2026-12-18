@@ -15,6 +15,7 @@ class LearningReportTest {
             rpmStarts = listOf(0.0, 1200.0), loadStarts = listOf(0.0, 0.68),
             flkc = listOf(listOf(0.0, -0.35), listOf(-0.7, 0.0)),
             flkcError = null, missed = 2, axesError = "Оси не прочитаны",
+            transportError = "Связь с адаптером прервалась во время чтения; показаны уже полученные значения",
         )
         val report = LearningReport.format(result, generatedAt = "2026-12-18 12:00:00")
         assertTrue(report.contains("ROM ID: 5242164007; CAL: E2TB102L"))
@@ -24,6 +25,7 @@ class LearningReportTest {
         assertTrue(report.contains("Границы RPM: 0.00, 1200.00"))
         assertTrue(report.contains("0.00: 0.00, -0.35"))
         assertTrue(report.contains("Оси: Оси не прочитаны"))
+        assertTrue(report.contains("Связь с адаптером прервалась"))
         assertTrue(report.contains("Не получено значений: 2"))
         assertTrue(LearningReport.statusFor(result).contains("2"))
         assertFalse(report.contains("VIN"))

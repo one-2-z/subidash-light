@@ -444,7 +444,7 @@ class LearnedValuesTest {
         assertEquals(false, g.canRefused)
 
         val own = FakeEcu(mem, can = true, refused = { it > iam + 4 })
-        val o = LearnedValues.read(SsmClient(own), init, mapOf("E31" to base, "E173" to param("E173", iam - 512, 4, "float", "x")), axes)
+        val o = LearnedValues.read(SsmClient(own), init, mapOf("E31" to base, "E173" to param("E173", iam + 512, 4, "float", "x")), axes)
         assertNull(o.flkc)
         assertEquals(true, o.canRefused)
     }

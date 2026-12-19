@@ -105,8 +105,11 @@ internal fun LearningTab() {
                                 Result.failure(e)
                             }
                         }
-                        val closed = res.exceptionOrNull()?.let { it is java.io.IOException || it.cause is java.io.IOException } == true
-                        if (res.isSuccess || !closed) break
+                        // The link failed: closed under the reading, or the adapter went down in the middle of it (then what
+                        // was read is a result of its own, shown only if asking once more fails the same way)
+                        val linkFailed = res.exceptionOrNull()?.let { it is java.io.IOException || it.cause is java.io.IOException } == true ||
+                            res.getOrNull()?.transportError != null
+                        if (!linkFailed) break
                         com.o2z.subidash.light.ssm.SsmTrace.log("learning: the link was reopening, retry $attempt")
                         kotlinx.coroutines.delay(2500)
                     }

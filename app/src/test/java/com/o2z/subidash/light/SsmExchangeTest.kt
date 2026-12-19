@@ -292,30 +292,30 @@ class SsmExchangeTest {
         val values = byteArrayOf(0xE8.toByte()) + ByteArray(8) { (it + 1).toByte() }
         val corrupt = SsmExchangeResult.Malformed("K-line response checksum mismatch")
         // a read the unit has answered as many addresses before
-        val kline = Scripted(ArrayDeque(listOf(corrupt, values)), isCan = false)
+        val kline = Scripted(ArrayDeque(listOf(corrupt, SsmExchangeResult.Reply(values))), isCan = false)
         val client = SsmClient(kline).also { it.presetReadLimit(8) }
         assertArrayEquals(ByteArray(8) { (it + 1).toByte() }, client.read(eight))
         assertEquals(2, kline.calls)
 
         // the first long request: nothing says the unit takes that many, so it is not asked twice
-        val unproven = Scripted(ArrayDeque(listOf(corrupt, values)), isCan = false)
+        val unproven = Scripted(ArrayDeque(listOf(corrupt, SsmExchangeResult.Reply(values))), isCan = false)
         assertEquals(corrupt, SsmClient(unproven).readDetailed(eight))
         assertEquals(1, unproven.calls)
 
         // and it is no evidence of a request-size limit: two in a row teach nothing, no shorter requests follow
         val sixteen = IntArray(16) { it + 1 }
         val stubborn = Scripted(ArrayDeque(listOf(corrupt, corrupt)), isCan = false)
-        val client = SsmClient(stubborn)
-        assertEquals(corrupt, client.readDetailed(sixteen))
-        assertEquals(corrupt, client.readDetailed(sixteen))
-        assertEquals(0, client.ecuReadLimit)
+        val again = SsmClient(stubborn)
+        assertEquals(corrupt, again.readDetailed(sixteen))
+        assertEquals(corrupt, again.readDetailed(sixteen))
+        assertEquals(0, again.ecuReadLimit)
         assertEquals(2, stubborn.calls)
     }
 
     @Test fun aCorruptCanFrameIsFinal() {
         val values = byteArrayOf(0xE8.toByte()) + ByteArray(8) { (it + 1).toByte() }
         val corrupt = SsmExchangeResult.Malformed("CAN response checksum mismatch")
-        val transport = Scripted(ArrayDeque(listOf(corrupt, values)))
+        val transport = Scripted(ArrayDeque(listOf(corrupt, SsmExchangeResult.Reply(values))))
         val client = SsmClient(transport).also { it.presetReadLimit(8) }
         assertEquals(corrupt, client.readDetailed(eight))
         assertEquals(1, transport.calls)

@@ -35,7 +35,9 @@ class EspBoxTest {
 
     @Test fun otherImagesAreToldApart() {
         // the colour screen's firmware: an image the chip starts from, but not the box
-        val screen = File("../hardware/usbscreen/bin").listFiles { f -> f.name.endsWith(".bin") }!!.first().readBytes()
+        // Pick a known merged ESP32-S3 screen image. File.listFiles() order differs across filesystems/runners;
+        // choosing the first .bin made this test pass on Windows and fail on Linux when a non-merged P4 image came first.
+        val screen = File("../hardware/usbscreen/bin/usbscreen-ws_amoled_143.bin").readBytes()
         val s = FirmwareCheck.ofEsp(screen)
         assertTrue(s.ok)
         assertTrue(s.lines.any { !it.first && it.second.contains("цветного экрана") })

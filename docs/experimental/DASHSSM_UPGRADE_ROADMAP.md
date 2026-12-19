@@ -844,3 +844,20 @@ do not describe static analysis as runtime validation.
 - Validation after quarantine: `:app:testDebugUnitTest` **BUILD SUCCESSFUL**;
   1410 tests executed, 0 failures/errors. `BigScreenTest` still ran its other
   13 tests. `git diff --check` passed.
+
+## GitHub Actions failure and deterministic ESP image fixture (2026-12-19)
+
+- GitHub Actions run `180` for commit `477c7117f7674b1cfe4c99cab8922bed5c42a9e1`
+  was **failure**, not green. The `Release APK` job succeeded, but
+  `Модульные тесты (JVM)` failed: 1410 tests completed, 1 failed.
+- The failing test was `EspBoxTest.otherImagesAreToldApart`, at
+  `EspBoxTest.kt:40`. Its fixture used `listFiles { *.bin }!!.first()`, assuming
+  filesystem enumeration order selected a valid merged ESP32-S3 colour-screen
+  image. That order is not stable across Windows and Linux; the CI runner chose
+  an image for which `FirmwareCheck.ofEsp()` correctly returned `ok == false`.
+- Replaced the arbitrary directory-first choice with the explicit, checked-in
+  `usbscreen-ws_amoled_143.bin` fixture. No firmware or manifest bytes changed.
+- Local validation after the fix: `:app:testDebugUnitTest` **BUILD SUCCESSFUL**;
+  1410 tests, 0 failures, 0 errors; `git diff --check` passed. A green GitHub
+  Actions run for the fix is still required; local Windows success alone does
+  not close the CI failure.

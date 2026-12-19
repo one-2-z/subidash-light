@@ -4934,7 +4934,7 @@ SubiDash Light — отчёт DTC	SubiDash Light — DTC report
 Добавить VIN в отчёт	Include VIN in the report
 По умолчанию VIN скрыт. Отчёт использует только уже прочитанные данные.	VIN is hidden by default. The report uses only data already read.
 Не удалось прочитать результаты тестов	Couldn't read the test results
-В сохранённом отчёте VIN и Bluetooth MAC скрыты; IP и USB serial скрываются всегда. Подробные кадры SSM, ROM и ошибки остаются.	In saved reports, VIN and Bluetooth MAC are hidden; IP and USB serial are always hidden. Detailed SSM frames, ROM and errors are retained.
+В сохранённом отчёте есть VIN и Bluetooth MAC; IP и USB serial скрываются всегда. Подробные кадры SSM, ROM и ошибки остаются.	In the saved report the VIN and Bluetooth MAC are included; IP and USB serial are always hidden. Detailed SSM frames, ROM and errors are retained.
 ELM327 K-line не поддерживает пассивное чтение при подключённом втором приборе. Выберите CAN или другой адаптер.	ELM327 K-line cannot listen passively when another tester is connected. Choose CAN or another adapter.
 CAN-обмен не завершён, проверяю K-line	CAN exchange incomplete; checking K-line
 CAN-обмен не завершён, переподключаю адаптер	CAN exchange incomplete; reconnecting the adapter
@@ -5010,9 +5010,9 @@ ecuparam {}: конфликт адресов ROM {}: 0x#/# и 0x#/#; внутр�
 USB-адаптер не отвечает на запись	USB adapter did not respond to the write
 ELM327 не дождался ответа; переподключаюсь	ELM327 timed out waiting for a response; reconnecting
 Bluetooth-соединение прервано; переподключаюсь	Bluetooth connection lost; reconnecting
-Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще 3 раз в час и 15 раз в сутки. VIN и MAC адаптера по умолчанию скрыты; IP, USB serial и адреса BLE-датчиков скрываются всегда. Название машины, место, голос и названия треков также убираются.	If the ECU connection is lost while the engine is running, the log is sent automatically: no more than 3 times per hour and 15 times per day. VIN and adapter MAC are hidden by default; IP, USB serial and BLE sensor addresses are always hidden. Car name, location, voice and track names are also removed.
+Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще 3 раз в час и 15 раз в сутки. VIN и MAC адаптера из него убираются; IP, USB serial и адреса BLE-датчиков скрываются всегда. Название машины, место, голос и названия треков также убираются.	If the ECU connection is lost while the engine is running, the log is sent automatically: no more than 3 times per hour and 15 times per day. VIN and adapter MAC are removed from it; IP, USB serial and BLE sensor addresses are always hidden. Car name, location, voice and track names are also removed.
 Включать VIN и Bluetooth MAC в ручной отчёт	Include VIN and Bluetooth MAC in a manual report
-Выключено по умолчанию. Включает только VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.	Off by default. Includes only VIN and adapter MAC; BLE sensor MACs, IP and USB serial are always hidden. Automatic uploads are always anonymized.
+Включено по умолчанию. Выключите, если хотите скрыть VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.	On by default. Turn it off to hide the VIN and adapter MAC; BLE sensor MACs, IP and USB serial are always hidden. Automatic uploads are always anonymized.
 VIN и MAC адаптера включены по вашему выбору.	VIN and adapter MAC are included as requested.
 VIN и MAC адаптера скрыты.	VIN and adapter MAC are hidden.
 {}IP, USB serial и MAC BLE-датчиков скрыты всегда. Это точный текст, другого не отправляется. Неудачная ручная отправка не ставится в очередь авто-повтора.	{}IP, USB serial and BLE sensor MACs are always hidden. This is the exact text; nothing else is sent. Failed manual uploads are not queued for automatic retry.
@@ -5040,3 +5040,33 @@ ELM CAN: предыдущий ответ pending истёк; требуется 
 ELM CAN: ЭБУ не завершил ответ за {} мс; требуется переподключение	ELM CAN: ECU did not complete its response within {} ms; reconnect required
 Опрос: link={}; fast={}; readLimit={}; addresses={}/{}; watch={}; internal={}; RR-polled={}; RR-available={}	Polling: link={}; fast={}; readLimit={}; addresses={}/{}; watch={}; internal={}; RR-polled={}; RR-available={}
 кбит	kbit
+// ui\LogSettingsScreens.kt data\Updater.kt flash\FirmwareFlasher.kt data\Backup.kt ssm\LearnedValues.kt ssm\Elm327.kt
+Создаю резервную копию…	Creating a backup…
+Создаю копию…	Creating a copy…
+Восстанавливаю данные. Не закрывайте приложение до завершения.	Restoring the data. Don't close the app until it's done.
+Восстанавливаю копию…	Restoring the backup…
+Восстанавливаю…	Restoring…
+Отменяю	Cancelling
+Отменяю…	Cancelling…
+Устанавливаю…	Installing…
+Скачивание завершено, установка отменена; файл сохранён	Download finished, the install was cancelled; the file is kept
+Отменяю скачивание…	Cancelling the download…
+Уже выполняется другая прошивка. Дождитесь её завершения.	Another flash is already running. Wait for it to finish.
+Не удалось сохранить базу перед созданием резервной копии	Couldn't save the database before making the backup
+Недопустимое имя файла в резервной копии: {}	Invalid file name in the backup: {}
+В резервной копии слишком много файлов	Too many files in the backup
+Резервная копия превышает допустимый размер	The backup is larger than allowed
+Это не резервная копия SubiDash Light или база данных повреждена	This is not a SubiDash Light backup, or the database is damaged
+Не удалось перезапустить SubiDash Light	Couldn't restart SubiDash Light
+Не удалось сохранить текущую базу перед восстановлением	Couldn't save the current database before the restore
+Не удалось подготовить базу к восстановлению	Couldn't prepare the database for the restore
+Резервная копия содержит слишком много файлов	The backup contains too many files
+В резервной копии есть недопустимый файл: {}	The backup has an invalid file: {}
+В резервной копии повторяется файл: {}	A file repeats in the backup: {}
+Недопустимый путь в резервной копии	Invalid path in the backup
+Не удалось удалить новый файл при откате восстановления	Couldn't delete a new file while rolling back the restore
+Не удалось определить папку для восстановления	Couldn't find the folder to restore into
+Не удалось создать папку для восстановления	Couldn't create the folder to restore into
+Не удалось атомарно заменить файл при восстановлении	Couldn't swap a file atomically during the restore
+Связь с адаптером прервалась во время чтения; показаны уже полученные значения	The adapter link dropped during the read; the values already received are shown
+ELM CAN: предыдущий обмен оставил неизвестную границу ответа; требуется переподключение	ELM CAN: the previous exchange left the response boundary unknown; reconnect required

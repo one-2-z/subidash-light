@@ -74,16 +74,19 @@ already has.
   terminal refusal. Existing nullable APIs remain compatibility projections;
   K-line legacy exchanges retain the raw negative payload.
 - `SsmClient.readDetailed()` / `readBlockDetailed()` and Learning now consume
-  typed outcomes. Retry, adaptive split and proven-chunk retry are limited to
-  `TIMEOUT`, explicit `ECU_SILENT`, and legacy `UNKNOWN`; passive/busy line,
-  adapter no-ACK/refusal, malformed data, ECU NRC, pending timeout and I/O
-  failure do not trigger retry or split. Split reads remain atomic: if any
+  typed outcomes. Adaptive split (the request-size learning) is limited to
+  `TIMEOUT`, explicit `ECU_SILENT`, and legacy `UNKNOWN`. The one repeat of a
+  proven chunk covers a corrupt K-line frame as well (`allowsReadRepeat`): the
+  unit answered, the line garbled it, and a read is harmless to ask again, as
+  it was in 0.68. Passive/busy line, adapter no-ACK/refusal, corrupt CAN data,
+  ECU NRC, pending timeout and I/O failure do not trigger retry or split.
+  Split reads remain atomic: if any
   later chunk fails, no partial bytes are returned. Learning's CAN NRC `0x12`
   evidence is per exchange, not a mutable `lastNrc` read after the operation.
 - `SsmClient.initDetailed()` now uses the same typed contract. The legacy
   `init()` remains an `EcuInit?` projection and still propagates transport I/O
   exceptions. Its one extra K-line engine-ECU attempt is limited to
-  `TIMEOUT`/`ECU_SILENT`/`UNKNOWN`; NRC, malformed identity, adapter refusal,
+  `TIMEOUT`/`ECU_SILENT`/`UNKNOWN` and a corrupt K-line frame; NRC, malformed identity,
   passive/busy line, pending timeout and CAN misses are not resent. The SSM
   `writeDetailed()` now uses the typed exchange contract for B8 and accepts
   only an exact `F8` plus one echoed byte. Its nullable `write()` compatibility
@@ -97,15 +100,22 @@ already has.
   without resending the request, using one absolute pending deadline. Native
   K-line reports `PENDING_TIMEOUT`; ELM K-line and ELM CAN retire the ELM link
   and report a transport failure when the prompt/response boundary is no
-  longer trustworthy. ELM no-prompt command timeout (including ATSH setup and
-  optional one-frame count negotiation) is never treated as retryable ECU
-  silence and never triggers a second request. A prompt-delimited `NO DATA`
+  longer trustworthy. ELM no-prompt command timeout (ATSH setup, and the one-frame
+  count once it is in use) is never treated as retryable ECU silence and never
+  triggers a second request. The one exception is the first count probe: a clone
+  that gives no prompt to the digit is asked once more without it, as in 0.68
+  (one address, a read), and the link is retired only if that gets no prompt
+  either. A prompt-delimited `NO DATA`
   remains explicit ECU silence.
 - Native K-line ordinary timeout remains retryable to preserve silent-ECU and
   line-recovery behavior. Before the next request it quarantines late frames
   until 50 ms quiet or a 250 ms monotonic hard cap. Receive callbacks timestamp
-  before taking the inbox lock; inbox reset, request-boundary publication and
-  write are atomic with respect to receive enqueueing. Pending timeout,
+  before taking the inbox lock; inbox reset and request-boundary publication are
+  atomic with respect to receive enqueueing. The write itself runs outside the
+  lock: the OpenPort's transmit waits for a reply that only the reader thread
+  parses, after our own echo records. With the lock held across the write every
+  K-line request of an OpenPort 2.0 timed out after 2.5 s and retired the
+  transport (a regression test drives the real `OpenPort2` parser). Pending timeout,
   cancellation after request start, and post-request I/O failure retire the
   K-line transport. An interrupted or unsuccessful K-line stream-stop also
   retires the transport, so a later exchange cannot assume a still-streaming
@@ -181,7 +191,12 @@ already has.
   `exchangeId` is rejected until a new `OpenPort2` is created by a full USB
   reopen. The failed exchange returns null once so Automatic mode can advance
   to K-line; K-line operations on the same adapter are not blocked. A clean
-  terminal ECU NRC is not treated as incomplete. An initial explicit J2534
+  terminal ECU NRC is not treated as incomplete, and neither is a fully sent
+  request the ECU never answered: that is ordinary silence on a healthy CAN car
+  (an OpenPort field trace of 0.62 has six such timeouts in 42 s, each followed
+  by a request answered at once), and retiring on each tore the session down.
+  Only a response that began and did not finish leaves the boundary uncertain.
+  An initial explicit J2534
   no-ACK (before request acceptance) remains a null result so K-line fallback
   for non-CAN vehicles is preserved.
 - `commandUntil` also poisons that physical CAN stream on write failure,
@@ -877,3 +892,58 @@ do not describe static analysis as runtime validation.
   `bigFirmwareIsCurrent`; the manifest source hash and all seven committed
   image hashes matched. No Arduino build, firmware writes, ADB, USB, ECU or
   vehicle operations were performed.
+
+## Review of the branch against field behaviour (2026-12-19)
+
+A read-only review of the transport, session, Learning, log, backup and UI
+changes against the released 0.68 and the testers' traces, then corrections.
+Nothing was run on hardware; JVM tests and CI only.
+
+- **OpenPort 2.0 on the K-line did not work at all:** the request was written
+  with the inbox lock held, and the adapter's reply to its own transmit is
+  parsed by the USB reader thread, which needs that lock for the echo records
+  that come before the reply. Every request timed out and retired the
+  transport. The bookkeeping stays under the lock, the write does not.
+- **OpenPort CAN was retired on every unanswered request.** Ordinary silence
+  after a fully sent request no longer retires the receive stream; a response
+  that began and did not finish, a request that could not be sent whole, a
+  pending timeout and exceptions still do.
+- **A corrupt K-line frame gets its one repeat back** (init, a proven chunk,
+  the Learning step-down), as in 0.68. Over CAN and for refusals nothing is
+  resent. Request-size learning is not started by a corrupt frame.
+- **The first ELM count probe may time out without retiring the link:** the
+  plain request is tried once, as in 0.68. A missing prompt at any other moment
+  still retires the transport.
+- **The Learning detour from CAN to the K-line keeps the last values** on the
+  dash for 12 s (`LEARNING_DETOUR_HOLD_MS`). Without it the detour's
+  «connecting» cleared the gauges after 2 s as a lost link and could queue an
+  «ECU silent» log upload.
+- A retired K-line is reopened on the bus the ever-growing `busIdx` names
+  (`busIdx % buses.size`); before, after a bus rotation it reopened the whole
+  adapter under a «CAN exchange incomplete» message.
+- Learning: an adapter failure in the middle of a read is asked once more
+  before the partial reading is shown, as a closed link always was.
+- `DtcScreen` no longer logs «read failed» when the screen is simply left
+  (`CancellationException` is rethrown).
+- Report texts tell the truth again: the saved exchange log does include the
+  VIN and adapter MAC (the hint said they were hidden); the automatic upload
+  stays anonymized (its hint said identifiers were included); a log file over
+  the receiver's limit is said with its size, not «could not read the file».
+- Before Android 10 a report that cannot go into the public Downloads (no
+  storage permission is asked for anywhere) is saved into the app's own
+  external Download folder instead of failing.
+- Routing: arriving clears the route through `clear()`, so a rebuild still in
+  flight cannot bring it back. Updater: a cancel that wins right before the
+  install handoff always ends with «file kept», never a stuck «cancelling».
+- English: every display string of the branch has its line in `en.tsv` again
+  (29 were missing, 3 described the old identifier policy).
+
+- **Not changed, for the owner to decide:** the restore of a backup is not
+  sealed against a service restarted mid-restore or a late preferences write
+  (suspected, not reproduced); flashers catch `Exception` only, so an `Error`
+  leaves `FlashState.Working`; the Learning detour starts on any CAN NRC `0x12`,
+  even for a refused second bank only.
+- **Validation:** no Gradle build was run on the reviewing host; the corrections
+  are compiled and tested by GitHub Actions on the `upgrade-review` branch.
+  Vehicle checks still required: OpenPort 2.0 K-line and CAN, an ELM327 on CAN,
+  and «Обучение» over CAN with the K-line detour.

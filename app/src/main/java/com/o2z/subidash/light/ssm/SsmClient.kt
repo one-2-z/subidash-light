@@ -468,17 +468,24 @@ abstract class KLineTransport @JvmOverloads constructor(
         lastTxMs = System.currentTimeMillis()
     }
 
-    /** Atomically clear stale receive bytes and begin the new request before the reader can enqueue more data. */
-    private fun sendExchange(packet: ByteArray): Long = synchronized(lock) {
-        inbox.reset()
-        val nowMs = System.currentTimeMillis()
-        sent.addLast(packet to nowMs)
-        while (sent.size > SENT_KEPT) sent.removeFirst()
-        rememberOwn(packet, nowMs)
-        activeRequestStartNanos = System.nanoTime()
+    /**
+     * Atomically clear stale receive bytes and begin the new request before the reader can enqueue more data. The
+     * write itself is outside the lock: the OpenPort's transmit waits for a reply that only the reader thread
+     * parses, and that thread needs this lock for the echo records that come before it.
+     */
+    private fun sendExchange(packet: ByteArray): Long {
+        val nowMs = synchronized(lock) {
+            inbox.reset()
+            val now = System.currentTimeMillis()
+            sent.addLast(packet to now)
+            while (sent.size > SENT_KEPT) sent.removeFirst()
+            rememberOwn(packet, now)
+            activeRequestStartNanos = System.nanoTime()
+            now
+        }
         writeRaw(packet)
         lastTxMs = System.currentTimeMillis()
-        nowMs
+        return nowMs
     }
 
     @Synchronized
@@ -823,9 +830,9 @@ class SsmClient(val transport: SsmTransport) {
     fun initDetailed(dest: Int = ECU): SsmExchangeResult {
         val (cmd, ok) = if (transport.isCan) 0xAA to 0xEA else 0xBF to 0xFF
         // The engine ECU gets one extra K-line attempt after a safe miss: just woken up, it may let the first request
-        // pass unanswered. Do not resend a refusal, malformed reply, passive/busy line, pending timeout or I/O error.
+        // pass unanswered. Do not resend a refusal, passive/busy line, pending timeout or I/O error.
         var result = transport.exchangeDetailed(dest, byteArrayOf(cmd.toByte()))
-        if (result !is SsmExchangeResult.Reply && !transport.isCan && dest == ECU && result.allowsReadRetry()) {
+        if (result !is SsmExchangeResult.Reply && !transport.isCan && dest == ECU && result.allowsReadRepeat(kline = true)) {
             result = transport.exchangeDetailed(dest, byteArrayOf(cmd.toByte()))
         }
         if (result !is SsmExchangeResult.Reply) return result
@@ -960,7 +967,7 @@ class SsmClient(val transport: SsmTransport) {
             if (dest == ECU && addresses.size > provenChunk) provenChunk = addresses.size
             return first
         }
-        if (!first.allowsReadRetry()) return first
+        if (!first.allowsReadRepeat(kline = !transport.isCan)) return first
         if (dest != ECU || addresses.size > provenChunk || transport.passive || transport.maxReadAddrs <= MIN_SPLIT) return first
         return readOnceDetailed(addresses, dest, checkCancelled)
     }

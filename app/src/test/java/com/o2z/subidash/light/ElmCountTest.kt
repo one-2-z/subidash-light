@@ -91,14 +91,15 @@ class ElmCountTest {
         assertEquals("BF40", f.sent.last())
     }
 
-    @Test fun aCloneThatHangsWithoutPromptIsRetiredWithoutResending() {
+    @Test fun aCloneThatHangsOnTheCountIsAskedOnceMoreWithoutIt() {
+        // As it always was: one address, a read, harmless to repeat. Retiring here reconnected the adapter for good,
+        // every new connection hanging on the digit again.
         val f = FakeElm { if (it == "A800000008 1") null else if (it.startsWith("A8")) "E880" else "OK" }
         val t = f.transport(commandTimeoutMs = 10L)
-        val result = t.exchangeDetailed(0x10, read08)
-        assertTrue(result is SsmExchangeResult.TransportFailure)
-        assertTrue(t.retired)
-        assertTrue(t.exchangeDetailed(0x10, read08) is SsmExchangeResult.TransportFailure)
-        assertEquals(listOf("A800000008 1"), reads(f))
+        assertArrayEquals(e880, t.exchange(0x10, read08))
+        assertArrayEquals(e880, t.exchange(0x10, read08))
+        assertTrue(!t.retired)
+        assertEquals(listOf("A800000008 1", "A800000008", "A800000008"), reads(f))
     }
 
     @Test fun responsePendingWaitsForLaterOutputWithoutResendingTheRequest() {
@@ -197,21 +198,26 @@ class ElmCountTest {
     }
 
     @Test fun elmCanCommandTimeoutRetiresInsteadOfRetryingAnUncertainRequest() {
+        // The count is taken already: a later missing prompt is not the clone of the first probe, nothing is resent.
+        var asks = 0
+        val f = FakeElm { if (it.startsWith("A8")) { asks++; if (asks == 1) "E880" else null } else "OK" }
+        val transport = f.transport(commandTimeoutMs = 10L)
+        assertArrayEquals(e880, transport.exchange(SsmClient.ECU, read08))
+        val result = transport.exchangeDetailed(SsmClient.ECU, read08)
+        assertTrue(result is SsmExchangeResult.TransportFailure)
+        assertTrue(transport.retired)
+        assertTrue(transport.exchangeDetailed(SsmClient.ECU, read08) is SsmExchangeResult.TransportFailure)
+        assertEquals(listOf("A800000008 1", "A800000008 1"), reads(f))
+    }
+
+    @Test fun aSilentAdapterOnBothTriesRetiresTheTransport() {
         val f = FakeElm { if (it.startsWith("A8")) null else "OK" }
         val transport = f.transport(commandTimeoutMs = 10L)
         val result = transport.exchangeDetailed(SsmClient.ECU, read08)
         assertTrue(result is SsmExchangeResult.TransportFailure)
         assertTrue(transport.retired)
         assertTrue(transport.exchangeDetailed(SsmClient.ECU, read08) is SsmExchangeResult.TransportFailure)
-        assertEquals(listOf("A800000008 1"), reads(f))
-    }
-
-    @Test fun elmCanCountNegotiationDoesNotResendAfterMissingPrompt() {
-        val f = FakeElm { if (it.startsWith("A8")) null else "OK" }
-        val transport = f.transport(commandTimeoutMs = 10L)
-        val result = transport.exchangeDetailed(SsmClient.ECU, read08)
-        assertTrue(result is SsmExchangeResult.TransportFailure)
-        assertEquals(listOf("A800000008 1"), reads(f))
+        assertEquals(listOf("A800000008 1", "A800000008"), reads(f))
     }
 
     @Test fun elmKLineHeaderSetupTimeoutIsNotClassifiedAsEcuSilence() {

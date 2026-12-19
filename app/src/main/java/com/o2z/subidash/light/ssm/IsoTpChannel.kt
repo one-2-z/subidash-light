@@ -33,6 +33,7 @@ internal class IsoTpChannel(
         if (body.isEmpty() || body.size > MAX_MESSAGE_SIZE) return SsmExchangeResult.Malformed("ISO-TP payload length outside 1..$MAX_MESSAGE_SIZE")
         val deadline = nowNanos() + timeoutMs * NANOS_PER_MILLI
         var requestStarted = false
+        var responseStarted = false
         var incompleteReported = false
         var exchangeFailure: SsmExchangeResult? = null
         fun reportIncomplete() {
@@ -52,10 +53,11 @@ internal class IsoTpChannel(
                 expectedSid = body[0].toInt() and 0xFF,
                 deadlineNanos = deadline,
                 receive = { until ->
-                    receiveMessage(txId, rxId, until) { exchangeFailure = it }
+                    receiveMessage(txId, rxId, until, { responseStarted = true }) { exchangeFailure = it }
                 },
                 nowNanos = nowNanos,
                 onNegative = { negative ->
+                    responseStarted = true
                     when (negative) {
                         is SsmCanResponse.Negative.Pending -> pendingSeen = true
                         is SsmCanResponse.Negative.Refused -> terminalResult = SsmExchangeResult.EcuRefused(negative.requestSid, negative.code)
@@ -70,7 +72,10 @@ internal class IsoTpChannel(
             } else {
                 exchangeFailure ?: SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT)
             }
-            if (failure !is SsmExchangeResult.EcuRefused) reportIncomplete()
+            // A request the ECU never answered at all is ordinary silence: a healthy CAN car drops a block read now
+            // and then and answers the next request at once. Only a response that began and did not finish can still
+            // have frames on their way, and leaves this stream's boundary uncertain.
+            if (failure !is SsmExchangeResult.EcuRefused && responseStarted) reportIncomplete()
             return failure
         } catch (e: Exception) {
             // Adapter/receive exceptions after an accepted request are incomplete transactions too.
@@ -208,12 +213,14 @@ internal class IsoTpChannel(
         txId: Int,
         rxId: Int,
         deadline: Long,
+        onFrame: () -> Unit,
         onFailure: (SsmExchangeResult) -> Unit,
     ): ByteArray? {
         val first = receive(rxId, deadline) ?: run {
             onFailure(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT))
             return null
         }
+        onFrame()
         if (first.isEmpty()) {
             onFailure(SsmExchangeResult.Malformed("empty ISO-TP response frame"))
             return null

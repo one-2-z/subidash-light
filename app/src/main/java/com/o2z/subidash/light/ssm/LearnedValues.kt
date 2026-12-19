@@ -280,7 +280,7 @@ object LearnedValues {
         if (wholeResult is SsmExchangeResult.TransportFailure) return null
         wholeResult.bytesOrThrow()?.let { checkCancelled(); return it }
         checkCancelled()
-        if (!wholeResult.allowsReadRetry()) return null
+        if (!wholeResult.allowsReadRepeat(kline = !c.transport.isCan)) return null
         var last = minOf(a.size, c.transport.maxReadAddrs.coerceAtLeast(1))
         steps@ for (step in steps) {
             if (step >= last) continue
@@ -295,7 +295,7 @@ object LearnedValues {
                 if (partResult is SsmExchangeResult.TransportFailure) return null
                 val part = partResult.bytesOrThrow()
                 if (part == null) {
-                    if (!partResult.allowsReadRetry()) return null
+                    if (!partResult.allowsReadRepeat(kline = !c.transport.isCan)) return null
                     continue@steps
                 }
                 out.write(part)
@@ -377,7 +377,7 @@ object LearnedValues {
             noteResult(result)
             var raw = if (result is SsmExchangeResult.TransportFailure) null else result.bytesOrThrow()
             checkCancelled()
-            if (raw == null && result.allowsReadRetry()) {
+            if (raw == null && result.allowsReadRepeat(kline = !client.transport.isCan)) {
                 result = client.readDetailed(addrs, checkCancelled = checkCancelled)
                 noteResult(result)
                 raw = if (result is SsmExchangeResult.TransportFailure) null else result.bytesOrThrow()

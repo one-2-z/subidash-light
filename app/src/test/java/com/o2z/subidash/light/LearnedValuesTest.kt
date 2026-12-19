@@ -84,6 +84,18 @@ class LearnedValuesTest {
         }
     }
 
+    /** The first answer to a read of more than [many] addresses comes back with its checksum off. */
+    private class CorruptFirst(private val delegate: FakeEcu, private val many: Int) : SsmTransport by delegate {
+        var corrupted = 0
+        override fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult {
+            if (body[0] == 0xA8.toByte() && (body.size - 2) / 3 > many && corrupted == 0) {
+                corrupted++
+                return SsmExchangeResult.Malformed("K-line response checksum mismatch")
+            }
+            return delegate.exchangeDetailed(dest, body)
+        }
+    }
+
     private fun MutableMap<Int, Int>.float(addr: Int, v: Float) {
         val b = java.lang.Float.floatToIntBits(v)
         for (k in 0 until 4) this[addr + k] = (b shr (24 - 8 * k)) and 0xFF
@@ -259,6 +271,23 @@ class LearnedValuesTest {
             assertEquals(-1.0546875, t[1][1], 1e-9)
             assertEquals(1.0, r.iam!!, 1e-9)
         }
+    }
+
+    /** A garbled frame on the K-line is one lost answer, as a silent one: the list is asked in parts, the axis is not lost. */
+    @Test fun aCorruptFrameOnTheKLineCostsNoAxis() {
+        val (mem, params, axes) = table16()
+        val kline = CorruptFirst(FakeEcu(mem), many = 4)
+        val r = LearnedValues.read(SsmClient(kline), init, params, axes)
+        assertEquals(1, kline.corrupted)
+        assertNotNull(r.rpmStarts)
+        assertNotNull(r.flkc)
+
+        // over CAN it is final
+        val can = CorruptFirst(FakeEcu(mem, can = true), many = 4)
+        val c = LearnedValues.read(SsmClient(can), init, params, axes)
+        assertEquals(1, can.corrupted)
+        assertNull(c.rpmStarts)
+        assertNull(c.flkc)
     }
 
     /** One address that doesn't answer (a second bank, a parameter from a neighbouring ROM) costs that cell, not the whole reading. */

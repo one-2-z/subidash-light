@@ -1,7 +1,11 @@
 package com.o2z.subidash.light
 
 import com.hoho.android.usbserial.driver.UsbSerialPort
+import com.o2z.subidash.light.ssm.KLineTransport
+import com.o2z.subidash.light.ssm.Op2KLineTransport
 import com.o2z.subidash.light.ssm.OpenPort2
+import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.SsmExchangeResult
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,6 +21,34 @@ class OpenPort2RecordTest {
     private fun record(proto: Int, body: ByteArray) = byteArrayOf('a'.code.toByte(), 'r'.code.toByte(), ('0' + proto).code.toByte(), body.size.toByte()) + body
 
     private fun bytes(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
+
+    @Test fun aKLineTransmitIsAnsweredWhileItsEchoIsParsedByTheReaderThread() {
+        // The adapter answers a transmit with our own echo records first and its «aro» only after them, and all of it
+        // is parsed by the USB reader thread. With the inbox lock held across the write the reader could not get
+        // through: every request of an OpenPort 2.0 on the K-line timed out after 2.5 s and retired the transport.
+        val read = byteArrayOf(0xA8.toByte(), 0x00, 0x00, 0x00, 0x08)
+        val request = KLineTransport.packet(SsmClient.ECU, read)
+        val answer = byteArrayOf(0x80.toByte(), 0xF0.toByte(), SsmClient.ECU.toByte(), 2, 0xE8.toByte(), 0x5A, 0)
+        answer[answer.lastIndex] = KLineTransport.checksum(answer, answer.lastIndex)
+        lateinit var op2: OpenPort2
+        val port = java.lang.reflect.Proxy.newProxyInstance(
+            UsbSerialPort::class.java.classLoader, arrayOf(UsbSerialPort::class.java),
+        ) { _, method, args ->
+            if (method.name != "write") throw UnsupportedOperationException(method.name)
+            val cmd = String(args!![0] as ByteArray, Charsets.US_ASCII).substringBefore("\r\n")
+            Thread {
+                if (cmd.startsWith("att3")) op2.feed(record(3, bytes(0x20) + request) + record(3, bytes(0x00) + answer))
+                op2.feed("aro ${cmd.substringAfterLast(' ')}\r\n".toByteArray(Charsets.US_ASCII))
+            }.start()
+            null
+        } as UsbSerialPort
+        op2 = OpenPort2(port)
+        val transport = Op2KLineTransport(op2)
+        transport.open()
+        val result = transport.exchangeDetailed(SsmClient.ECU, read)
+        assertTrue(result is SsmExchangeResult.Reply)
+        assertArrayEquals(answer.copyOfRange(4, 6), (result as SsmExchangeResult.Reply).bytes)
+    }
 
     @Test fun kLineRecordsHaveNoTimestamp() {
         val op2 = OpenPort2(port)

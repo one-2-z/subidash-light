@@ -71,6 +71,14 @@ internal fun SsmExchangeResult.allowsReadRetry(): Boolean = when (this) {
     else -> false
 }
 
+/**
+ * [allowsReadRetry], and on the K-line a frame that came back whole but corrupt (its checksum off): the unit has
+ * answered, the line garbled it, and a read is harmless to ask once more. It is no evidence of a request-size
+ * limit, so it does not start the step-down of [SsmClient.read].
+ */
+internal fun SsmExchangeResult.allowsReadRepeat(kline: Boolean): Boolean =
+    allowsReadRetry() || (kline && this is SsmExchangeResult.Malformed)
+
 /** Compatibility projection for the existing nullable SsmClient APIs; I/O failures remain exceptions. */
 internal fun SsmExchangeResult.bytesOrThrow(includeNegativeResponse: Boolean = false): ByteArray? = when (this) {
     is SsmExchangeResult.Reply -> bytes

@@ -128,10 +128,10 @@ class Elm327(private val input: InputStream, private val output: OutputStream, p
     }
 }
 
-/** SSM over CAN through an ELM327: 500 kbit/s 11-bit (ATSP6), ECU 7E0/7E8, TCU 7E1/7E9. */
 /** No answer within the time: the adapter or the car is slow or silent, the link itself may still be up. */
 class ElmTimeout(message: String) : IOException(message)
 
+/** SSM over CAN through an ELM327: 500 kbit/s 11-bit (ATSP6), ECU 7E0/7E8, TCU 7E1/7E9. */
 class ElmCanTransport @JvmOverloads constructor(
     private val elm: Elm327,
     private val pendingResponseTimeoutMs: Long = PENDING_RESPONSE_TIMEOUT_MS,
@@ -207,11 +207,19 @@ class ElmCanTransport @JvmOverloads constructor(
         }
         val one = oneFrame(body) && countTaken != false
         val plain = { elm.cmd(Elm327.hex(body), commandTimeoutMs) }
-        var r = elm.cmd(Elm327.hex(body) + if (one) " 1" else "", commandTimeoutMs)
+        var r = try {
+            elm.cmd(Elm327.hex(body) + if (one) " 1" else "", commandTimeoutMs)
+        } catch (e: ElmTimeout) {
+            // The first probe only (countTaken is still null): a clone that hangs on the count digit is asked once more
+            // without it, as it always was. One address, a read, harmless to repeat; any other missing prompt means the
+            // adapter's command boundary is unknown, and [exchangeDetailed] retires the transport for it.
+            if (one && countTaken == null) "" else throw e
+        }
         if (one && countTaken == null) {
             when {
-                // A prompt-level refusal or no answer only with the digit: once without it. A missing prompt
-                // is handled as an uncertain adapter boundary by exchangeDetailed and must never be resent.
+                // No prompt at all, a refusal, or no answer only with the digit: once without it. An answer then puts it
+                // down to the digit (a clone that hangs on it, or takes it but gives up too soon); none either and the
+                // ECU is just silent, the digit tried again later
                 r.trim() == "?" || Elm327.isError(r) -> {
                     val refused = r.trim() == "?"
                     r = plain()
@@ -250,39 +258,35 @@ class ElmCanTransport @JvmOverloads constructor(
                 val queued = ArrayDeque(responses.drop(1))
                 var terminalRefusal = false
                 var malformedFollowUp = false
-                val final = try {
-                    SsmCanResponse.awaitFinal(
-                        expectedSid = negative.requestSid,
-                        deadlineNanos = deadline,
-                        receive = { until ->
-                            while (queued.isEmpty()) {
-                                if (until - System.nanoTime() <= 0) break
-                                val block = elm.awaitUnsolicited(until) ?: break
-                                // SEARCHING/NO DATA/adapter chatter is not the final ECU response.
-                                // Keep waiting within the same deadline rather than treating noise as silence.
-                                queued.addAll(parseAll(block))
+                val final = SsmCanResponse.awaitFinal(
+                    expectedSid = negative.requestSid,
+                    deadlineNanos = deadline,
+                    receive = { until ->
+                        while (queued.isEmpty()) {
+                            if (until - System.nanoTime() <= 0) break
+                            val block = elm.awaitUnsolicited(until) ?: break
+                            // SEARCHING/NO DATA/adapter chatter is not the final ECU response.
+                            // Keep waiting within the same deadline rather than treating noise as silence.
+                            queued.addAll(parseAll(block))
+                        }
+                        queued.removeFirstOrNull()
+                    },
+                    nowNanos = System::nanoTime,
+                    onNegative = { next ->
+                        when (next) {
+                            is SsmCanResponse.Negative.Pending -> SsmTrace.log("ELM CAN: response still pending (NRC 78)")
+                            is SsmCanResponse.Negative.Refused -> {
+                                terminalRefusal = true
+                                lastNrc = next.code
+                                SsmTrace.log("ELM CAN: ECU refused SID %02X (NRC %02X)".format(next.requestSid, next.code))
                             }
-                            queued.removeFirstOrNull()
-                        },
-                        nowNanos = System::nanoTime,
-                        onNegative = { next ->
-                            when (next) {
-                                is SsmCanResponse.Negative.Pending -> SsmTrace.log("ELM CAN: response still pending (NRC 78)")
-                                is SsmCanResponse.Negative.Refused -> {
-                                    terminalRefusal = true
-                                    lastNrc = next.code
-                                    SsmTrace.log("ELM CAN: ECU refused SID %02X (NRC %02X)".format(next.requestSid, next.code))
-                                }
-                                is SsmCanResponse.Negative.Malformed -> {
-                                    malformedFollowUp = true
-                                    SsmTrace.log("ELM CAN: malformed pending follow-up: ${next.reason}")
-                                }
+                            is SsmCanResponse.Negative.Malformed -> {
+                                malformedFollowUp = true
+                                SsmTrace.log("ELM CAN: malformed pending follow-up: ${next.reason}")
                             }
-                        },
-                    )
-                } catch (e: Exception) {
-                    throw e
-                }
+                        }
+                    },
+                )
                 if (final != null || terminalRefusal) return final
                 // The ELM prompt is an AT-command boundary, not a guarantee that the ECU
                 // cannot send a late frame. Retire this transport so no later command can

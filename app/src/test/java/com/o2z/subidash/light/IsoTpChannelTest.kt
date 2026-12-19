@@ -239,12 +239,41 @@ class IsoTpChannelTest {
         assertArrayEquals(byteArrayOf(0xE8.toByte(), 0x80.toByte()), f.channel.exchange(tx, rx, byteArrayOf(0xA8.toByte())))
     }
 
-    @Test fun incompleteResponseAfterRequestTransmissionSignalsTransportRetirement() {
+    @Test fun aRequestTheEcuNeverAnsweredIsOrdinarySilenceAndDoesNotRetire() {
+        // A healthy CAN car lets a request pass in silence now and then and answers the next one at once (an OpenPort
+        // field trace of 0.62: six such timeouts in 42 s). Retiring on each tore the session down every time.
+        val single = FakeIsoTp()
+        var retired = false
+        val result = single.channel.exchangeDetailed(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true })
+        assertEquals(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT), result)
+        assertFalse(retired)
+
+        // the block read of that trace: the flow control came, every frame went out, then nothing
+        val block = FakeIsoTp()
+        block.received += block.fc()
+        retired = false
+        assertNull(block.channel.exchange(tx, rx, ByteArray(140) { it.toByte() }, onIncomplete = { retired = true }))
+        assertEquals(21, block.sent.size) // the First Frame and its 20 Consecutive Frames, all sent
+        assertFalse(retired)
+    }
+
+    @Test fun aResponseThatBeganAndDidNotFinishSignalsTransportRetirement() {
+        // The First Frame came and the rest never did: more of it may still be on its way
+        val stopped = FakeIsoTp()
+        stopped.received += byteArrayOf(0x10, 0x0E, 1, 2, 3, 4, 5, 6)
+        var retired = false
+        val result = stopped.channel.exchangeDetailed(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true })
+        assertEquals(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT), result)
+        assertTrue(retired)
+    }
+
+    @Test fun aRequestThatCouldNotBeSentWholeSignalsTransportRetirement() {
+        // The First Frame is on the bus and the ECU waits for the rest: the stream's state is not known any more
         val f = FakeIsoTp()
         var retired = false
-        assertNull(f.channel.exchange(tx, rx, byteArrayOf(0xA8.toByte()), onIncomplete = { retired = true }))
+        assertNull(f.channel.exchange(tx, rx, ByteArray(15) { it.toByte() }, onIncomplete = { retired = true }))
         assertTrue(retired)
-        assertEquals(1, f.sent.size)
+        assertEquals(1, f.sent.size) // the First Frame only
     }
 
     @Test fun unacknowledgedInitialTransmitDoesNotRetireTheTransport() {

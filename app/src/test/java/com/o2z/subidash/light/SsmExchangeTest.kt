@@ -153,7 +153,6 @@ class SsmExchangeTest {
         val outcomes = listOf(
             refused,
             SsmExchangeResult.AdapterRefused(9, "adapter refused"),
-            SsmExchangeResult.Malformed("bad init frame"),
             SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PASSIVE),
             SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.STREAM_BUSY),
             SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK),
@@ -164,6 +163,19 @@ class SsmExchangeTest {
             assertEquals(expected, SsmClient(transport).initDetailed())
             assertEquals(1, transport.calls)
         }
+        // a corrupt frame is asked again on the K-line only: over CAN it is final
+        val corrupt = SsmExchangeResult.Malformed("K-line response checksum mismatch")
+        val canTransport = Scripted(ArrayDeque(listOf(corrupt, validInit)), isCan = true)
+        assertEquals(corrupt, SsmClient(canTransport).initDetailed())
+        assertEquals(1, canTransport.calls)
+    }
+
+    @Test fun kLineInitAsksOnceMoreAfterACorruptFrame() {
+        // as it always did before the typed outcomes: the unit answered, the line garbled its frame
+        val corrupt = SsmExchangeResult.Malformed("K-line response checksum mismatch")
+        val transport = Scripted(ArrayDeque(listOf(corrupt, validInit)), isCan = false)
+        assertTrue(SsmClient(transport).init() != null)
+        assertEquals(2, transport.calls)
     }
 
     @Test fun initRejectsMalformedPositiveIdentityWithoutRetry() {
@@ -274,6 +286,39 @@ class SsmExchangeTest {
         val client = SsmClient(transport).also { it.presetReadLimit(8) }
         assertArrayEquals(ByteArray(8) { (it + 1).toByte() }, client.read(eight))
         assertEquals(2, transport.calls)
+    }
+
+    @Test fun aCorruptKLineFrameIsAskedOnceMoreLikeASilentOne() {
+        val values = byteArrayOf(0xE8.toByte()) + ByteArray(8) { (it + 1).toByte() }
+        val corrupt = SsmExchangeResult.Malformed("K-line response checksum mismatch")
+        // a read the unit has answered as many addresses before
+        val kline = Scripted(ArrayDeque(listOf(corrupt, values)), isCan = false)
+        val client = SsmClient(kline).also { it.presetReadLimit(8) }
+        assertArrayEquals(ByteArray(8) { (it + 1).toByte() }, client.read(eight))
+        assertEquals(2, kline.calls)
+
+        // the first long request: nothing says the unit takes that many, so it is not asked twice
+        val unproven = Scripted(ArrayDeque(listOf(corrupt, values)), isCan = false)
+        assertEquals(corrupt, SsmClient(unproven).readDetailed(eight))
+        assertEquals(1, unproven.calls)
+
+        // and it is no evidence of a request-size limit: two in a row teach nothing, no shorter requests follow
+        val sixteen = IntArray(16) { it + 1 }
+        val stubborn = Scripted(ArrayDeque(listOf(corrupt, corrupt)), isCan = false)
+        val client = SsmClient(stubborn)
+        assertEquals(corrupt, client.readDetailed(sixteen))
+        assertEquals(corrupt, client.readDetailed(sixteen))
+        assertEquals(0, client.ecuReadLimit)
+        assertEquals(2, stubborn.calls)
+    }
+
+    @Test fun aCorruptCanFrameIsFinal() {
+        val values = byteArrayOf(0xE8.toByte()) + ByteArray(8) { (it + 1).toByte() }
+        val corrupt = SsmExchangeResult.Malformed("CAN response checksum mismatch")
+        val transport = Scripted(ArrayDeque(listOf(corrupt, values)))
+        val client = SsmClient(transport).also { it.presetReadLimit(8) }
+        assertEquals(corrupt, client.readDetailed(eight))
+        assertEquals(1, transport.calls)
     }
 
     @Test fun splitReadDiscardsEarlierChunksWhenALaterChunkFails() {

@@ -340,9 +340,6 @@ class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
                 SsmTrace.log("CAN: incomplete ISO-TP transaction; retiring receive stream to prevent late-frame crossover")
             },
         ).also { if (it is SsmExchangeResult.NoResponse) SsmTrace.log("CAN: ${it.reason} before final response") }
-            .let { result ->
-                if (result is SsmExchangeResult.Reply) classifySsmResponse(body, result.bytes) else result
-            }
         } catch (e: IOException) {
             SsmTrace.log("CAN transport failure: $e")
             return SsmExchangeResult.TransportFailure(e)

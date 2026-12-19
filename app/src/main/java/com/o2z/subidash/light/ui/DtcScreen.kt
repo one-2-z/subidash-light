@@ -44,6 +44,7 @@ import com.o2z.subidash.light.service.EcuLink
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.SsmTrace
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -361,10 +362,12 @@ fun DtcScreen() {
                     r.isEmpty() -> "Ошибок нет"
                     else -> "Найдено: ${r.size}"
                 }
-            } catch (t: Throwable) {
+            } catch (e: CancellationException) {
+                throw e // the screen was left: not a failed read
+            } catch (e: Throwable) {
                 if (generation == readGeneration) {
-                    SsmTrace.log("DTC read failed: ${t.javaClass.simpleName}")
-                    status = com.o2z.subidash.light.data.Failure.text(t, "Не удалось прочитать")
+                    SsmTrace.log("DTC read failed: ${e.javaClass.simpleName}")
+                    status = com.o2z.subidash.light.data.Failure.text(e, "Не удалось прочитать")
                 }
             } finally {
                 if (generation == readGeneration) busy = false
@@ -556,9 +559,11 @@ fun DtcScreen() {
                                         if (generation != readGeneration) return@launch
                                         tests = t
                                         testsStatus = if (t == null) "Блок не отдаёт результаты тестов" else ""
-                                    } catch (t: Throwable) {
+                                    } catch (e: CancellationException) {
+                                        throw e // the screen was left: not a failed read
+                                    } catch (e: Throwable) {
                                         if (generation == readGeneration) {
-                                            SsmTrace.log("Mode 06 read failed: ${t.javaClass.simpleName}")
+                                            SsmTrace.log("Mode 06 read failed: ${e.javaClass.simpleName}")
                                             tests = null
                                             testsStatus = "Не удалось прочитать результаты тестов"
                                         }

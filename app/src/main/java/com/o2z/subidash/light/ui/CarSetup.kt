@@ -356,7 +356,7 @@ internal fun ExchangeLogSettings() {
         }
     }
     ActionButton("Сохранить в Загрузки", true) { saveReport() }
-    SettingHint("В сохранённом отчёте VIN и Bluetooth MAC скрыты; IP и USB serial скрываются всегда. Подробные кадры SSM, ROM и ошибки остаются.")
+    SettingHint("В сохранённом отчёте есть VIN и Bluetooth MAC; IP и USB serial скрываются всегда. Подробные кадры SSM, ROM и ошибки остаются.")
     if (saved.isNotEmpty()) { Spacer(Modifier.height(4.dp)); T(saved, 11.sp, C.Sub) }
     Spacer(Modifier.height(8.dp))
     ActionButton("Очистить журнал", true) { SsmTrace.clear(); saved = "" }

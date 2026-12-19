@@ -284,7 +284,8 @@ object Updater {
                 }
                 val file = f.getOrNull() ?: return@launch
                 if (!runGate.beginInstall(operationId) { isActive }) {
-                    if (!isActive) _state.update { s ->
+                    // Cancelled on the way here: the cancel has won the gate, the coroutine may not have noticed yet
+                    _state.update { s ->
                         if (s.operationId == operationId) s.copy(apk = file, progress = null, cancelable = false,
                             failed = false, status = "Скачивание завершено, установка отменена; файл сохранён") else s
                     }

@@ -162,10 +162,9 @@ object Routing {
         val at = r.along[bestI] + (r.along[bestI + 1] - r.along[bestI]) * bestT
         val left = (r.lengthM - at).coerceAtLeast(0.0)
         if (metres(lat, lon, r.dest.lat, r.dest.lon) < 40.0 || left < 25.0) {
+            // cleared the way [clear] does it: a rebuild still on its way must not bring the route back
+            clear { com.o2z.subidash.light.data.Repo.settings.navDest = "" }
             status.value = "вы приехали"
-            route.value = null
-            progress.value = null
-            com.o2z.subidash.light.data.Repo.settings.navDest = ""
             return
         }
         // off the line for a few fixes in a row: build it again from here, at most every 15 s

@@ -174,12 +174,14 @@ object SsmTrace {
                 put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Subidash")
             }) ?: return null
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(text) } ?: return null
-        } else {
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Subidash")
-            dir.mkdirs()
-            File(dir, name).writeBytes(text)
+            return "Download/Subidash/$name"
         }
-        "Download/Subidash/$name"
+        // Before Android 10 the public folder takes a storage permission that is asked for nowhere: then the app's own
+        // external one (Android/data/<pkg>/files/Download), which needs none
+        val public = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Subidash")
+        val dir = if (public.mkdirs() || public.isDirectory) public else ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return null
+        File(dir, name).writeBytes(text)
+        dir.path + "/" + name
     }.getOrNull()
 }
 

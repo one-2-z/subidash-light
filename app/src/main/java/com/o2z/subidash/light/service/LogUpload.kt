@@ -24,7 +24,6 @@ object LogUpload {
     const val LOG_ENDPOINT = "https://script.google.com/macros/s/AKfycbz-2fh5hL6fi6g8OJknPb1UDK3c9ohT3KUtW6-yY4JnMlcpUPa7hpFAOOeeEnLUcEg1/exec"
     /** Off until the person turns it on. */
     const val DEFAULT_ENABLED = false
-    /** The receiver refuses a body above this. */
     /** The receiver refuses a body above this (tools/log-upload/Code.gs: MAX_BASE64_CHARS, 5 MB since 0.52). */
     const val MAX_BODY = 5 * 1024 * 1024
     private const val HOUR = 3_600_000L
@@ -311,7 +310,13 @@ object LogUpload {
     /** The «Логи» button: the file goes to the same receiver, with the same key, as the exchange log does. */
     fun sendFile(ctx: Context, file: java.io.File): Result {
         val url = endpointOf(LOG_ENDPOINT) ?: return Result(false, "адрес приёма не задан")
-        val p = runCatching { prepareFile(file) }.getOrElse { return Result(false, "не удалось прочитать файл журнала") }
+        val p = try {
+            prepareFile(file)
+        } catch (e: Exception) {
+            // over the limit: said with its size; whatever else is the matter with the file is not shown
+            val said = com.o2z.subidash.light.data.Failure.kind(e) == com.o2z.subidash.light.data.Failure.Kind.OWN
+            return Result(false, if (said) com.o2z.subidash.light.data.Failure.text(e) else "не удалось прочитать файл журнала")
+        }
         return send(Http, url, DeviceId.get(ctx), DeviceId.key(ctx), p)
     }
 

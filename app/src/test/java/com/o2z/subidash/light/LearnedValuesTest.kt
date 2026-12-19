@@ -408,6 +408,47 @@ class LearnedValuesTest {
         assertNull(result.flkc)
     }
 
+    /** Over CAN the K-line detour is asked for only when something the reading needs was refused. */
+    @Test fun aRefusalOfOnlyTheSpareValuesIsNoReasonForTheKlineDetour() {
+        val (mem, params, axes) = table16()
+        // the second A/F bank, when the first one is there too
+        val secondBank = mapOf("E62" to 0x2300, "E63" to 0x2301, "E64" to 0x2302, "E65" to 0x2303)
+        val firstBank = mapOf("E13" to 0x2200, "E14" to 0x2201, "E15" to 0x2202, "E16" to 0x2203)
+        val m = HashMap(mem); for ((id, a) in secondBank + firstBank) m[a] = 20
+        val secondOnly = FakeEcu(m, can = true, refused = { it in 0x2300..0x2303 })
+        val r = LearnedValues.read(SsmClient(secondOnly), init, params + firstBank.mapValues { (id, a) -> param(id, a, 1, "", "x") } +
+            secondBank.mapValues { (id, a) -> param(id, a, 1, "", "x") }, axes)
+        assertEquals(listOf(20.0, 20.0, 20.0, 20.0), r.afBanks[0])
+        assertEquals(listOf(null, null, null, null), r.afBanks[1])
+        assertNotNull(r.flkc)
+        assertEquals(false, r.canRefused)
+
+        // the first bank refused: that is a reason
+        val firstRefused = FakeEcu(m, can = true, refused = { it in 0x2200..0x2203 })
+        val f = LearnedValues.read(SsmClient(firstRefused), init, params + firstBank.mapValues { (id, a) -> param(id, a, 1, "", "x") }, axes)
+        assertEquals(true, f.canRefused)
+    }
+
+    /** The table read at a guessed address (0x14 after a 32-bit IAM, no E173) is no reason either; at its own it is. */
+    @Test fun aRefusalOfTheGuessedTableIsNoReasonForTheKlineDetour() {
+        val iam = 0xFF2538
+        val mem = HashMap<Int, Int>()
+        mem.float(iam, 0.875f)
+        listOf(2000f, 2800f, 3600f).forEachIndexed { i, v -> mem.float(821940 + i * 4, v) }
+        listOf(1.15f, 1.9f, 4.0f).forEachIndexed { i, v -> mem.float(821924 + i * 4, v) }
+        val base = param("E31", iam, 4, "float", "x")
+        val axes = LearnedValues.Axes("X", 32, null, LearnedValues.Axis(821940, 3, "float", 1.0), LearnedValues.Axis(821924, 3, "float", 1.0))
+        val guessed = FakeEcu(mem, can = true, refused = { it > iam + 4 })
+        val g = LearnedValues.read(SsmClient(guessed), init, mapOf("E31" to base), axes)
+        assertNull(g.flkc)
+        assertEquals(false, g.canRefused)
+
+        val own = FakeEcu(mem, can = true, refused = { it > iam + 4 })
+        val o = LearnedValues.read(SsmClient(own), init, mapOf("E31" to base, "E173" to param("E173", iam - 512, 4, "float", "x")), axes)
+        assertNull(o.flkc)
+        assertEquals(true, o.canRefused)
+    }
+
     @Test fun allLearningScalarsRefusedWithCanNrc12StillReturnRecoveryHint() {
         val (mem, params, axes) = table16()
         val iam = params.getValue("E1").addr

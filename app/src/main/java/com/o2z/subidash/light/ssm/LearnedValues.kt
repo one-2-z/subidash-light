@@ -356,11 +356,19 @@ object LearnedValues {
         var asked = 0
         var scalarAnswered = 0
         var canRefused = false
+        /** The request going out is for what the reading does without: its refusal is no reason for the K-line detour. */
+        var spareAsk = false
         var transportFailure: java.io.IOException? = null
         fun noteResult(result: SsmExchangeResult) {
-            if (client.transport.isCan && result is SsmExchangeResult.EcuRefused && result.nrc == 0x12) canRefused = true
+            if (client.transport.isCan && !spareAsk && result is SsmExchangeResult.EcuRefused && result.nrc == 0x12) canRefused = true
             if (result is SsmExchangeResult.TransportFailure) transportFailure = result.error
         }
+        // Over CAN the detour to the K-line (LearningTab) is worth while only for what the reading needs: a refusal of
+        // the second A/F bank alone, or of the table guessed 0x14 after IAM (no E173 in the definitions), is left be
+        val bankLists = listOf(listOf("E44", "E45", "E46", "E47"), listOf("E13", "E14", "E15", "E16"), listOf("E62", "E63", "E64", "E65"))
+            .filter { ids -> ids.all { it in params } }
+        val spareBank = bankLists.firstOrNull { it[0] == "E62" }?.takeIf { bankLists.size > 1 }?.toSet().orEmpty()
+
         fun value(id: String): Double? {
             checkCancelled()
             // Once the adapter reports a real I/O failure, don't send more requests over the suspect link.
@@ -371,6 +379,7 @@ object LearnedValues {
             // one more try: a single missed answer (an ELM327 under load) is not a dead ECU
             // and one address that never answers (a second bank's, one taken from a neighbouring ROM) costs that value only
             val addrs = p.addresses
+            spareAsk = id in spareBank
             val t0 = clock()
             var how = "group"
             var result = client.readDetailed(addrs, checkCancelled = checkCancelled)
@@ -420,8 +429,7 @@ object LearnedValues {
         // the gauge's source first (P90), then the table's own (E31, or the 16-bit E1: 16 = full advance)
         val iamRead = (if ("P90" in params) value("P90") else null)
             ?: if (iam32 != null) value("E31") else value("E1")?.let { it / 16.0 }
-        val banksRead = listOf(listOf("E44", "E45", "E46", "E47"), listOf("E13", "E14", "E15", "E16"), listOf("E62", "E63", "E64", "E65"))
-            .filter { ids -> ids.all { it in params } }
+        val banksRead = bankLists
             // a 32-bit ROM may list the 16-bit ones too: keep the first bank #1 found and bank #2
             .let { found -> listOfNotNull(found.firstOrNull { it[0] != "E62" }, found.firstOrNull { it[0] == "E62" }) }
             .map { ids -> ids.map { value(it) } }
@@ -469,6 +477,7 @@ object LearnedValues {
             // the bytes around IAM and the trims: a report then shows where they really lie (ROM 5242164007: its addresses give other memory)
             val words = listOf("E31", "E1", "E44", "E45", "E46", "E47", "E13", "E14", "E15", "E16").mapNotNull { params[it]?.addresses?.firstOrNull() }
             val lo = words.minOrNull(); val hi = words.maxOrNull()
+            spareAsk = false
             if (transportFailure == null && lo != null && hi != null && hi - lo <= 0x100) readAll(client, IntArray(hi - lo + 1) { lo + it }, STEPS, expired, checkCancelled, ::noteResult)?.let {
                 SsmTrace.log("learning: raw %06X…%06X: ${it.joinToString(" ") { byte -> "%02X".format(byte.toInt() and 0xFF) }}", keep = true)
             }
@@ -501,6 +510,8 @@ object LearnedValues {
             // the table's own address when the ROM lists it (E173): the offset from IAM differs between ROMs
             val base = if (iam32 != null) params["E173"]?.addr ?: (iam32.addr + 0x14) else iam16!!.addr + 2
             // unreadable (in one frame, in 16 addresses, in 4): the IAM and the A/F trims stay, the driver is told which part failed
+            // the table has an address of its own in the definitions, or the 16-bit one does; else its address is a guess
+            spareAsk = iam32 != null && params["E173"] == null
             val cells = try {
                 if (iam32 != null) {
                     // floats, each followed by its check copy: every 8 bytes
@@ -541,6 +552,7 @@ object LearnedValues {
                 why = "not a table"
             } else flkc = cells?.chunked(cols)
         }
+            spareAsk = false
         if (transportFailure != null) {
             if (rpmLimits == null || loadLimits == null) {
                 if (ax?.rpm != null || ax?.load != null) axesError = axesError ?: TRANSPORT_ERROR_MSG

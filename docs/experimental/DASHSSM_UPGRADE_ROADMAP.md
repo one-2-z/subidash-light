@@ -923,6 +923,10 @@ Nothing was run on hardware; JVM tests and CI only.
   adapter under a «CAN exchange incomplete» message.
 - Learning: an adapter failure in the middle of a read is asked once more
   before the partial reading is shown, as a closed link always was.
+- The Learning detour to the K-line is asked for only when a refusal of CAN hits
+  what the reading needs: IAM, the first A/F bank, the axes, or the table at its
+  own address. A refused second bank, or the table at the guessed address
+  (0x14 after IAM without `E173`), no longer starts it.
 - `DtcScreen` no longer logs «read failed» when the screen is simply left
   (`CancellationException` is rethrown).
 - Report texts tell the truth again: the saved exchange log does include the
@@ -941,8 +945,7 @@ Nothing was run on hardware; JVM tests and CI only.
 - **Not changed, for the owner to decide:** the restore of a backup is not
   sealed against a service restarted mid-restore or a late preferences write
   (suspected, not reproduced); flashers catch `Exception` only, so an `Error`
-  leaves `FlashState.Working`; the Learning detour starts on any CAN NRC `0x12`,
-  even for a refused second bank only.
+  leaves `FlashState.Working`.
 - **Validation:** no Gradle build was run on the reviewing host; the corrections
   are compiled and tested by GitHub Actions on the `upgrade-review` branch.
   Vehicle checks still required: OpenPort 2.0 K-line and CAN, an ELM327 on CAN,

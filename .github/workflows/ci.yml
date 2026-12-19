@@ -134,7 +134,7 @@ jobs:
       - name: R8 mapping в артефакты
         uses: actions/upload-artifact@v6
         with:
-          name: subidash-0.68-r8-mapping
+          name: subidash-0.69-upgrade-r8-mapping
           path: app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
           retention-days: 30

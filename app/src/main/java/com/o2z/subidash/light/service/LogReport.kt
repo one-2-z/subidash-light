@@ -9,7 +9,7 @@ import com.o2z.subidash.light.ssm.SsmTrace
 
 /**
  * The support report shared/saved by the user: app/device context, current link and poll plan, then the bounded trace.
- * VIN and Bluetooth MAC are hidden by default; only the manual upload preview can explicitly include them.
+ * VIN and the configured Bluetooth adapter MAC are included in user-requested reports; automatic uploads stay redacted.
  */
 object LogReport {
     private val macAddress = Regex("(?i)^[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}$")
@@ -17,10 +17,10 @@ object LogReport {
     fun header(carTitle: String, gearbox: String, adapter: String, bus: String, found: String, msg: String, rom: String?) =
         "Машина: «$carTitle», коробка $gearbox; адаптер $adapter, шина $bus; найден: ${found.ifEmpty { "—" }}; связь: $msg; ROM ${rom ?: "—"}"
 
-    /** The car's VIN for an explicitly opted-in report; empty when the unit gave none. */
+    /** The car's VIN for a report; empty when the unit gave none. */
     fun vinPart(): String = Repo.vin.value.takeIf { it.isNotBlank() }?.let { "; VIN $it" } ?: ""
 
-    /** Values known to this install; vehicle and Bluetooth identifiers are omitted only after explicit opt-in. */
+    /** Values known to this install; vehicle and configured adapter identifiers are retained in user-requested reports. */
     fun knownFrom(
         carTitle: String,
         carSub: String,
@@ -31,7 +31,7 @@ object LogReport {
         canBtAddress: String = "",
         canTcpHost: String = "",
         vin: String = "",
-        includeIdentifiers: Boolean = false,
+        includeIdentifiers: Boolean = true,
     ): Set<String> {
         val values = mutableListOf(
             carTitle, carSub, wifiHost, wifiHost.substringBefore(':'), wifiHost.substringBeforeLast(':').removeSurrounding("[", "]"),
@@ -46,7 +46,7 @@ object LogReport {
         return values.filter { it.isNotBlank() }.toSet()
     }
 
-    fun known(includeIdentifiers: Boolean = false): Set<String> {
+    fun known(includeIdentifiers: Boolean = true): Set<String> {
         val s = Repo.settings
         return knownFrom(
             carTitle = s.carTitle,
@@ -62,8 +62,8 @@ object LogReport {
         )
     }
 
-    /** A manual opt-in may reveal only the configured adapter MACs, never arbitrary BLE sensor addresses in the trace. */
-    fun allowedMacs(includeIdentifiers: Boolean = false): Set<String> = if (!includeIdentifiers) emptySet() else
+    /** Only configured adapter MACs are retained, never arbitrary BLE sensor addresses in the trace. */
+    fun allowedMacs(includeIdentifiers: Boolean = true): Set<String> = if (!includeIdentifiers) emptySet() else
         setOf(Repo.settings.btAddress, CanConfig.btAddress).filter { it.isNotBlank() }.toSet()
 
     private fun ids(values: Collection<String>): String {
@@ -82,14 +82,14 @@ object LogReport {
             "internal=${ids(internal)}; RR-polled=${ids(rr)}; RR-available=${Repo.rrAvailable.value.size}"
     }
 
-    fun headerNow(includeIdentifiers: Boolean = false): String {
+    fun headerNow(includeIdentifiers: Boolean = true): String {
         val s = Repo.settings
         return header(s.carTitle, s.gearbox, s.adapter, s.bus, Repo.adapterFound.value, Repo.linkMessage.value, Repo.ecuInit.value?.romId) +
             "\n" + pollPart() + if (includeIdentifiers) vinPart() else ""
     }
 
     /** The text of the file. Seconds on a slow unit for a full log: not on the main thread. */
-    fun text(ctx: Context, includeIdentifiers: Boolean = false): String {
+    fun text(ctx: Context, includeIdentifiers: Boolean = true): String {
         // The device's pairing/upload key must be scrubbed from old trace lines as well as current report fields.
         val known = known(includeIdentifiers) + DeviceId.key(ctx)
         val redactIdentifiers = !includeIdentifiers

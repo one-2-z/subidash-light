@@ -65,13 +65,13 @@ fun LogUploadBlock() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(Repo.settings.logUploadEnabled) }
-    var includeIdentifiers by remember { mutableStateOf(false) }
+    var includeIdentifiers by remember { mutableStateOf(true) }
     var preview by remember { mutableStateOf<LogUpload.Prepared?>(null) }
     var result by remember { mutableStateOf("") }
     val known = LogUpload.canManual(LogUpload.LOG_ENDPOINT)
     SwitchRow(
         "Отправлять журнал разработчику", "Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще 3 раз в час и 15 раз в сутки. " +
-            "VIN и MAC адаптера по умолчанию скрыты; IP, USB serial и адреса BLE-датчиков скрываются всегда. Название машины, место, голос и названия треков также убираются.",
+            "VIN и MAC адаптера включены в отчёт по умолчанию; IP, USB serial и адреса BLE-датчиков скрываются всегда. Название машины, место, голос и названия треков также убираются.",
         on, if (on && !known) "адрес приёма не задан" else null,
     ) {
         on = it; Repo.settings.logUploadEnabled = it
@@ -80,7 +80,7 @@ fun LogUploadBlock() {
     }
     SwitchRow(
         "Включать VIN и Bluetooth MAC в ручной отчёт",
-        "Выключено по умолчанию. Включает только VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.",
+        "Включено по умолчанию. Выключите, если хотите скрыть VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.",
         includeIdentifiers,
     ) { includeIdentifiers = it; preview = null }
     DeviceIdLine()

@@ -382,7 +382,7 @@ class LogUploadTest {
     @Test fun knownValuesIncludeTheBluetoothName() {
         val k = com.o2z.subidash.light.service.LogReport.knownFrom(
             "Мой Форестер", "", "OBDII-Vasya", "192.168.0.10:35000",
-            btAddress = "02:00:00:00:00:01", vin = "JF1SG5LS59H012345",
+            btAddress = "02:00:00:00:00:01", vin = "JF1SG5LS59H012345", includeIdentifiers = false,
         )
         assertTrue("OBDII-Vasya" in k && "192.168.0.10" in k && "Мой Форестер" in k)
         assertTrue("JF1SG5LS59H012345" in k && "02:00:00:00:00:01" in k)
@@ -406,11 +406,11 @@ class LogUploadTest {
         assertTrue(text("service/LogReport.kt").contains("btName = s.btName"))
     }
 
-    @Test fun reportIdentifierOptInNeverIncludesNetworkIpOrUsbSerial() {
+    @Test fun reportCanHideIdentifiersWithoutRevealingNetworkIpOrUsbSerial() {
         val vin = "JF1SG5LS59H012345"
         val mac = "02:00:00:00:00:01"
         val header = "VIN $vin BT $mac IP 192.168.0.10:35000 USB 1A86:7523/serial-ABC123"
-        val privateKnown = com.o2z.subidash.light.service.LogReport.knownFrom("", "", "", "", btAddress = mac, vin = vin)
+        val privateKnown = com.o2z.subidash.light.service.LogReport.knownFrom("", "", "", "", btAddress = mac, vin = vin, includeIdentifiers = false)
         val redacted = LogUpload.prepare("sys", header, "trace $vin $mac", privateKnown)
         assertFalse(redacted.text.contains(vin) || redacted.text.contains(mac))
         assertFalse(redacted.text.contains("192.168.0.10") || redacted.text.contains("serial-ABC123"))
@@ -419,6 +419,11 @@ class LogUploadTest {
         val manual = LogUpload.prepare("sys", header, "trace $vin $mac", optedIn, allowedMacs = setOf(mac), redactVin = false)
         assertTrue(manual.text.contains(vin) && manual.text.contains(mac))
         assertFalse(manual.text.contains("192.168.0.10") || manual.text.contains("serial-ABC123"))
+
+        val defaults = com.o2z.subidash.light.service.LogReport.knownFrom("", "", "", "", btAddress = mac, vin = vin)
+        val defaultManual = LogUpload.prepare("sys", header, "trace $vin $mac", defaults,
+            allowedMacs = setOf(mac), redactVin = false)
+        assertTrue("VIN and adapter MAC are included by default", defaultManual.text.contains(vin) && defaultManual.text.contains(mac))
     }
 
     @Test fun realFormatsThroughThePollRing() {
@@ -465,20 +470,21 @@ class LogUploadTest {
         val tr = text("ssm/SsmTrace.kt")
         assertFalse("no unscrubbed report builder left", tr.contains("private fun report("))
         val lr = text("service/LogReport.kt")
-        // the saved report includes poll configuration and redacts identifiers by default
-        assertTrue(lr.contains("fun text(ctx: Context, includeIdentifiers: Boolean = false)"))
+        // the saved report includes VIN and configured adapter MAC by default
+        assertTrue(lr.contains("fun text(ctx: Context, includeIdentifiers: Boolean = true)"))
         assertTrue(lr.contains("known(includeIdentifiers) + DeviceId.key(ctx)"))
         assertTrue(lr.contains("allowedMacs = macAllowlist, redactVin = redactIdentifiers"))
         assertTrue(lr.contains("if (includeIdentifiers) vinPart()"))
         val lu = text("service/LogUpload.kt")
         // the upload goes through the same scrub, with the key never in the text
-        assertTrue(lu.contains("fun prepareNow(ctx: Context, includeIdentifiers: Boolean = false): Prepared"))
+        assertTrue(lu.contains("fun prepareNow(ctx: Context, includeIdentifiers: Boolean = true): Prepared"))
         assertTrue(lu.contains("known(includeIdentifiers) + DeviceId.key(ctx)"))
         assertTrue(lu.contains("DeviceId.get(ctx)"))
         assertTrue(lu.contains("if (includeIdentifiers) LogReport.vinPart()"))
         val uiUpload = text("ui/LogUploadUi.kt")
         assertTrue(uiUpload.contains("LogUpload.prepareNow(ctx, includeIdentifiers)"))
-        assertTrue(uiUpload.contains("mutableStateOf(false)"))
+        assertTrue(uiUpload.contains("mutableStateOf(true)"))
+        assertTrue("automatic uploads remain redacted", lu.contains("prepareNow(ctx, includeIdentifiers = false)"))
     }
 
     @Test fun updaterReadsTheGithubReleases() {

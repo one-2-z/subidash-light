@@ -268,20 +268,20 @@ object LogUpload {
         return State(s.logUploadEnabled, LOG_ENDPOINT, parseHistory(s.logUploadHistory))
     }
 
-    fun known(includeIdentifiers: Boolean = false): Set<String> = LogReport.known(includeIdentifiers)
+    fun known(includeIdentifiers: Boolean = true): Set<String> = LogReport.known(includeIdentifiers)
 
     /** The header of every report, the manual one too: the device id first, so that the owner finds the unit. */
     fun header(id: String, carTitle: String, gearbox: String, adapter: String, bus: String, found: String, msg: String, rom: String?) =
         "ID устройства: $id. Машина: «$carTitle», коробка $gearbox; адаптер $adapter, шина $bus; найден: ${found.ifEmpty { "—" }}; связь: $msg; ROM ${rom ?: "—"}"
 
-    fun headerNow(ctx: Context, includeIdentifiers: Boolean = false): String {
+    fun headerNow(ctx: Context, includeIdentifiers: Boolean = true): String {
         val s = Repo.settings
         return header(DeviceId.get(ctx), s.carTitle, s.gearbox, s.adapter, s.bus, Repo.adapterFound.value, Repo.linkMessage.value, Repo.ecuInit.value?.romId) +
             "\n" + LogReport.pollPart() + if (includeIdentifiers) LogReport.vinPart() else ""
     }
 
-    /** The same text is previewed and sent. Identifiers are included only after an explicit manual-preview opt-in. */
-    fun prepareNow(ctx: Context, includeIdentifiers: Boolean = false): Prepared {
+    /** The same text is previewed and sent. VIN and configured adapter MACs are included by default. */
+    fun prepareNow(ctx: Context, includeIdentifiers: Boolean = true): Prepared {
         val redactIdentifiers = !includeIdentifiers
         val macAllowlist = LogReport.allowedMacs(includeIdentifiers)
         return prepare(
@@ -337,7 +337,7 @@ object LogUpload {
                     if (canAuto(st, now)) {
                         if (!onlyPending) SsmTrace.log("log upload: $why", keep = true)
                         runAuto(Http, st, now, DeviceId.get(ctx), DeviceId.key(ctx), dir(ctx), onlyPending,
-                            { Repo.settings.logUploadHistory = it.joinToString(",") }) { prepareNow(ctx) }
+                            { Repo.settings.logUploadHistory = it.joinToString(",") }) { prepareNow(ctx, includeIdentifiers = false) }
                     }
                 } catch (t: Throwable) {
                 } finally {

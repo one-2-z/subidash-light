@@ -69,7 +69,7 @@ class LogScrubTest {
     }
 
     @Test fun defaultReportKnowsTheVinHexBytesToo() {
-        val known = com.o2z.subidash.light.service.LogReport.knownFrom("", "", "", "", vin = vin)
+        val known = com.o2z.subidash.light.service.LogReport.knownFrom("", "", "", "", vin = vin, includeIdentifiers = false)
         val out = LogScrub.scrub("RX $vinHex", known)
         assertFalse(out.contains(vinHex))
     }

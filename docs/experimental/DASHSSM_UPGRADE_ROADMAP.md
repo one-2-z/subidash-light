@@ -1,6 +1,6 @@
 # SubiDash Light — DashSSM-inspired upgrade roadmap
 
-**Status:** prioritized P0–P2 implementation complete; route/backup/transport, updater/restore and flash-lifecycle reliability follow-ups implemented; debug build and lint succeed; the optional BigScreen firmware source/manifest test is quarantined pending a verified firmware rebuild
+**Status:** prioritized P0–P2 implementation complete; route/backup/transport, updater/restore and flash-lifecycle reliability follow-ups implemented; debug build and lint succeed; BigScreen firmware source/manifest integrity test is enabled with LF-normalized source hashing
 **Working branch:** `subidash-light-upgrade`
 **Baseline:** `8bbdb425c0862cbd124330e902ece779dd8aa49a` (`v0.68`)
 **Created:** 2026-12-18
@@ -309,10 +309,11 @@ already has.
   `LogReport` (save to Downloads), and `SsmTrace` (bounded event/poll/gap
   rings, including retained run/exit context). A second diagnostics screen
   would duplicate it; the work here strengthens that path instead.
-- **Implemented privacy corrections:** saved and automatic support reports
-  redact VIN and MAC addresses by default; the manual preview has an explicit
-  opt-in for VIN and only the configured adapter MACs. Other BLE sensor MACs,
-  IPv4/IPv6 endpoints and USB serial suffixes remain redacted even with opt-in.
+- **Implemented privacy policy (updated 2026-12-19):** saved and manual
+  support reports include VIN and only configured adapter MACs by default;
+  the manual preview can turn them off. Other BLE sensor MACs, IPv4/IPv6
+  endpoints and USB serial suffixes remain redacted. Automatic reports always
+  redact identifiers and their retry queue accepts only redacted payloads.
   The device upload key is added to the saved-report scrub set; upload failure
   logs retain only exception type, never a throwable message or authenticated
   URL. Manual CSV-file upload remains a separate explicit action whose dialog
@@ -829,21 +830,18 @@ do not describe static analysis as runtime validation.
   It was not installed or launched. No ADB, USB, ECU, vehicle or Arduino
   firmware operations were performed.
 
-## BigScreen firmware integrity test quarantine (2026-12-19)
+## BigScreen firmware integrity test: CRLF false alarm resolved (2026-12-19)
 
-- `BigScreenTest.bigFirmwareIsCurrent` is excluded centrally through the
-  existing `staleTests` Gradle filter in `app/build.gradle.kts`. The test source
-  remains unchanged (no `@Ignore`), and the other BigScreen tests continue to
-  execute. This is a quarantine, not a claim that the firmware mismatch was
-  fixed.
-- Reason: `manifest-big.json` still records the prior source hash while the
-  current ESP32 sketch sources differ. Correct resolution requires rebuilding
-  and verifying all seven firmware images and the manifest together. A
-  manifest-only hash edit remains prohibited; no Arduino build was authorized
-  or performed.
-- Validation after quarantine: `:app:testDebugUnitTest` **BUILD SUCCESSFUL**;
-  1410 tests executed, 0 failures/errors. `BigScreenTest` still ran its other
-  13 tests. `git diff --check` passed.
+- The apparent source mismatch was a checkout line-ending artifact, not a
+  changed sketch: the manifest's `236b4fc5…` hash matches the repository LF
+  bytes; the `8e59ed07…` value was produced by hashing the same two files with
+  CRLF. No firmware rebuild or manifest edit is needed for this correction.
+- Removed the Gradle quarantine for `BigScreenTest.bigFirmwareIsCurrent`.
+  The test hashes LF-normalized bytes, matching the existing `EspBoxTest`
+  approach. `.gitattributes` pins both `hardware/usbscreen/bigscreen/bigscreen.ino`
+  and `big_boards.h` to LF on checkout.
+- The integrity test continues to verify all seven committed images against
+  their manifest entries; no image or manifest bytes are changed here.
 
 ## GitHub Actions failure and deterministic ESP image fixture (2026-12-19)
 
@@ -861,3 +859,21 @@ do not describe static analysis as runtime validation.
   1410 tests, 0 failures, 0 errors; `git diff --check` passed. A green GitHub
   Actions run for the fix is still required; local Windows success alone does
   not close the CI failure.
+
+## Upgrade build identity and report identifiers (2026-12-19)
+
+- The experimental branch now uses `versionName = "0.69-upgrade"` and
+  `versionCode = 69`, so it installs over the released 0.68 while remaining
+  distinguishable in Android package metadata and tester logs.
+- Added the missing 0.68 user-facing changelog (media/Zaycev, Internet Radio,
+  queue/favourites, artwork bounds and CI mapping diagnostics), plus a concise
+  0.69-upgrade entry for the reliability work.
+- Saved and manual support reports now include VIN and configured adapter MACs
+  by default, with a manual opt-out. Arbitrary BLE sensor MACs, IP addresses
+  and USB serials remain scrubbed. Automatic reports explicitly request
+  `includeIdentifiers = false`; their pending/retry privacy boundary is intact.
+- **Validation:** `:app:testDebugUnitTest` **BUILD SUCCESSFUL**; 1411 tests,
+  0 failures, 0 errors, 0 skipped. `BigScreenTest` ran all 14 tests including
+  `bigFirmwareIsCurrent`; the manifest source hash and all seven committed
+  image hashes matched. No Arduino build, firmware writes, ADB, USB, ECU or
+  vehicle operations were performed.

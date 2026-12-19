@@ -23,8 +23,8 @@ android {
         // no longer supported; the owner's head unit is Android 9. The way back for API 23 would be tools:overrideLibrary for that one library.
         minSdk = 24
         targetSdk = 34
-        versionCode = 68
-        versionName = "0.68"
+        versionCode = 69
+        versionName = "0.69-upgrade"
         // Yandex Music's code sign-in («Войти с телефона») needs the official app's OAuth client secret. It is not in this
         // public repo: put yandexClientSecret=… into ~/.gradle/gradle.properties; without it that way in isn't offered
         // (the sign-in on Yandex's page and a pasted token need no secret)
@@ -100,26 +100,6 @@ android {
     // JVM unit tests call Android stubs indirectly through libraries (media3 PlaybackException constructs itself using
     // SystemClock.elapsedRealtime). Default-value the Android layer so those tests work without Robolectric.
     testOptions { unitTests.isReturnDefaultValues = true }
-}
-
-// Tests that rotted before CI existed. The suite was never run on release builds (BUILD_DOCKER_AGP9.md: "tests and lint
-// are not needed"), and the 0.65 working tree - the source the releases were cut from - already had exactly these 30 red
-// (checked 2026-12-14 on the v0.65 tag with the compile fixes applied: 1347 tests, 30 failures, none of them new in
-// 0.66; the two LearnedValuesTest ones were the tests' own slips and are back in). Most are wiring checks that read main-code text and assert patterns that have since moved (LogUploadTest,
-// FailureTest, RunTrailTest, Round1Test, SettingsMapTest), the rest follow features that changed (PaletteTest since the
-// 0.59 retheme, RoadSceneTest, BuiltInPresetsTest, CarKindTest, RoundCoverTest) or read files that are gone
-// (UpdaterResumeTest: kg.forester.sg). The EspBoxTest/FlashTest image ones came back on 2026-12-14: the shipped images
-// were rebuilt from the sketch, and the sketch's hash (in the manifests, the build scripts and the tests) is now
-// line-ending independent - the old manifests hashed a CRLF working copy, so every fresh checkout (CI included) failed them.
-// Quarantined in this one list - not with @Ignore in the files, so the tests stay as the previous author wrote them -
-// so that a push that breaks something new still goes red. Take them back one by one as they are rewritten.
-// BigScreenTest.bigFirmwareIsCurrent is quarantined until the ESP32 firmware is
-// rebuilt from the current sketch and its seven images/manifest are verified.
-// Do not update the manifest hash alone: that would claim unrebuilt binaries
-// correspond to the current source. The remaining BigScreen tests still run.
-val staleTests = listOf("BigScreenTest.bigFirmwareIsCurrent")
-tasks.withType<Test>().configureEach {
-    filter { staleTests.forEach { excludeTestsMatching("com.o2z.subidash.light.$it") } }
 }
 
 // The APK is named after the app: subidash-light-<version>.apk, one per ABI subidash-light-<version>-arm64-v8a.apk. AGP 9 has no

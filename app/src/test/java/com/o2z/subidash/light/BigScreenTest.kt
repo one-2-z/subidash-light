@@ -25,6 +25,10 @@ import java.security.MessageDigest
 class BigScreenTest {
     private val MAX = 131072
 
+    /** Firmware source hashes are defined over LF bytes, independent of core.autocrlf on the checkout. */
+    private fun lf(file: File) = file.readBytes().toString(Charsets.ISO_8859_1)
+        .replace("\r\n", "\n").toByteArray(Charsets.ISO_8859_1)
+
     /** The board's side of the wire: P rectangles written into its picture, J counted (its pixels are the app's encoder's). */
     private class Panel(val w: Int, val h: Int) {
         val px = IntArray(w * h)
@@ -245,7 +249,7 @@ class BigScreenTest {
     @Test fun bigFirmwareIsCurrent() {
         val dir = File("../hardware/usbscreen/bigscreen")
         val manifest = JSONObject(File("../hardware/usbscreen/bin/manifest-big.json").readText())
-        val src = MessageDigest.getInstance("SHA-256").digest(File(dir, "bigscreen.ino").readBytes() + File(dir, "big_boards.h").readBytes())
+        val src = MessageDigest.getInstance("SHA-256").digest(lf(File(dir, "bigscreen.ino")) + lf(File(dir, "big_boards.h")))
             .joinToString("") { "%02x".format(it) }
         assertEquals("bigscreen.ino or big_boards.h changed: run hardware/usbscreen/bigscreen/build-big.sh", manifest.getString("src_sha256"), src)
         val files = manifest.getJSONObject("files")

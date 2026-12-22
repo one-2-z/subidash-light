@@ -1,5 +1,6 @@
 package com.o2z.subidash.light.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -602,12 +603,20 @@ private fun OwnFirmware(board: BoxBoard) {
     val asset = if (esp) com.o2z.subidash.light.flash.FirmwareFlasher.espAsset(board) else com.o2z.subidash.light.flash.FirmwareFlasher.specs.getValue(board).asset
     val ext = if (esp) ".bin" else ".hex"
     val limit = if (esp) com.o2z.subidash.light.flash.FirmwareCheck.MAX_BIN else com.o2z.subidash.light.flash.FirmwareCheck.MAX_FILE
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun copy(asset: String, uri: android.net.Uri?) {
         if (uri == null) return
-        msg = runCatching {
-            ctx.assets.open(asset).use { i -> ctx.contentResolver.openOutputStream(uri)!!.use { i.copyTo(it) } }
-            "Сохранено: ${fileName(ctx, uri)}"
-        }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        msg = if (asset.endsWith(".bin")) "Скачиваю…" else ""
+        scope.launch {
+            msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val b = if (asset.endsWith(".bin")) com.o2z.subidash.light.flash.Firmware.bytes(ctx.applicationContext, asset)
+                        else ctx.assets.open(asset).use { it.readBytes() }
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(b) }
+                    "Сохранено: ${fileName(ctx, uri)}"
+                }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it, it.message ?: "")}" }
+            }
+        }
     }
     val saveHex = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { copy(asset, it) }
@@ -759,7 +768,7 @@ private fun FlashGuide(onNext: () -> Unit) {
         }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
     }
     T("Прошивка платы: ${board.title}", 18.sp, weight = FontWeight.SemiBold)
-    SettingHint("Плата подключена к USB магнитолы, компьютер не нужен. Прошивка уже лежит в приложении.")
+    SettingHint("Плата подключена к USB магнитолы, компьютер не нужен. Прошивка для ESP32 скачивается при первом использовании: нужен интернет.")
     Spacer(Modifier.height(8.dp))
     Hint(Lucide.CircleCheck, "Прошивают один раз. Прошивка одна на любые датчики: плата не знает, что где подключено, она отдаёт сырые " +
         "показания всех входов, а в градусы и бары их пересчитывает приложение. Выходы, дисплеи и пины термопар приложение само " +

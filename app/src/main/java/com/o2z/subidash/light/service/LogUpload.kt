@@ -83,9 +83,10 @@ object LogUpload {
 
     private fun gz(t: String) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(t.toByteArray(Charsets.UTF_8)) } }.toByteArray()
 
-    fun prepare(sys: String, header: String, lines: String, known: Set<String>): Prepared {
-        val head = LogScrub.scrub("$sys\n$header\n\n", known)
-        var body = LogScrub.scrub(lines, known)
+    fun prepare(sys: String, header: String, lines: String, known: Set<String>, includeIds: Boolean = false): Prepared {
+        fun clean(t: String) = LogScrub.scrub(t, known).let { if (includeIds) it else LogScrub.hideIds(it) }
+        val head = clean("$sys\n$header\n\n")
+        var body = clean(lines)
         var p = Prepared(head + body, gz(head + body))
         // too long (as the text the receiver gets, base64): the oldest lines go, the end of the log shows the failure
         while (p.payload.length > MAX_BODY && body.isNotEmpty()) {
@@ -243,7 +244,7 @@ object LogUpload {
     }
 
     /** The text that will go, exactly: for the preview, the upload and the manual send and save. */
-    fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx))
+    fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx), Repo.settings.logUploadIncludeIds)
 
     private fun dir(ctx: Context) = File(ctx.cacheDir, "log-upload")
 
@@ -251,11 +252,12 @@ object LogUpload {
     fun forget(ctx: Context) = clearPending(dir(ctx))
 
     /**
-     * A log file of the «Логи» tab, sent as it is written: no cut, no scrub (the header with the address and the VIN is what
-     * the diagnosis needs). A file over the receiver's limit is refused here with its size, not cut at the start.
+     * A log file of the «Логи» tab, sent as it is written: no cut, no scrub except the VIN and Bluetooth addresses
+     * when the box is not ticked. A file over the receiver's limit is refused here with its size, not cut at the start.
      */
-    fun prepareFile(file: java.io.File): Prepared {
-        val text = file.readText(Charsets.UTF_8)
+    fun prepareFile(file: java.io.File, includeIds: Boolean = false): Prepared {
+        val raw = file.readText(Charsets.UTF_8)
+        val text = if (includeIds) raw else LogScrub.hideIds(raw)
         val p = Prepared(text, gz(text))
         if (p.payload.length > MAX_BODY) error("файл ${p.payload.length / (1024 * 1024)} МБ в base64, больше лимита ${MAX_BODY / (1024 * 1024)} МБ")
         return p
@@ -264,7 +266,7 @@ object LogUpload {
     /** The «Логи» button: the file goes to the same receiver, with the same key, as the exchange log does. */
     fun sendFile(ctx: Context, file: java.io.File): Result {
         val url = endpointOf(LOG_ENDPOINT) ?: return Result(false, "адрес приёма не задан")
-        val p = runCatching { prepareFile(file) }.getOrElse { return Result(false, com.o2z.subidash.light.data.Failure.text(it, "файл не читается")) }
+        val p = runCatching { prepareFile(file, Repo.settings.logUploadIncludeIds) }.getOrElse { return Result(false, com.o2z.subidash.light.data.Failure.text(it, "файл не читается")) }
         return send(Http, url, DeviceId.get(ctx), DeviceId.key(ctx), p)
     }
 

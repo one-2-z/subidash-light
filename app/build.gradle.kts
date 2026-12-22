@@ -1,6 +1,8 @@
 import java.io.File
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -51,8 +53,6 @@ android {
         }
     }
 
-    // the SensorBox sketch ships inside the app (assets/sensorbox/sensorbox.ino): saved from Настройки → «Доп датчики»
-    sourceSets["main"].assets.srcDir("../hardware")
     // a local arduino-cli compile leaves build/ (elf, map: tens of MB) next to the sketches: never into the APK
     androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:<dir>build"
 
@@ -102,20 +102,44 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
-// Tests that rotted before CI existed. The suite was never run on release builds (BUILD_DOCKER_AGP9.md: "tests and lint
-// are not needed"), and the 0.65 working tree - the source the releases were cut from - already had exactly these 30 red
-// (checked 2026-12-14 on the v0.65 tag with the compile fixes applied: 1347 tests, 30 failures, none of them new in
-// 0.66; the two LearnedValuesTest ones were the tests' own slips and are back in). Most are wiring checks that read main-code text and assert patterns that have since moved (LogUploadTest,
-// FailureTest, RunTrailTest, Round1Test, SettingsMapTest), the rest follow features that changed (PaletteTest since the
-// 0.59 retheme, RoadSceneTest, BuiltInPresetsTest, CarKindTest, RoundCoverTest) or read files that are gone
-// (UpdaterResumeTest: kg.forester.sg). The EspBoxTest/FlashTest image ones came back on 2026-12-14: the shipped images
-// were rebuilt from the sketch, and the sketch's hash (in the manifests, the build scripts and the tests) is now
-// line-ending independent - the old manifests hashed a CRLF working copy, so every fresh checkout (CI included) failed them.
-// Quarantined in this one list - not with @Ignore in the files, so the tests stay as the previous author wrote them -
-// so that a push that breaks something new still goes red. Take them back one by one as they are rewritten.
-val staleTests = emptyList<String>()
-tasks.withType<Test>().configureEach {
-    filter { staleTests.forEach { excludeTestsMatching("com.o2z.subidash.light.$it") } }
+// From ../hardware the APK gets only what HardwareAssets copies; the .bin images are downloaded by the app (Firmware.kt)
+// and checked against the SHA-256 written here.
+abstract class HardwareAssets : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val source: DirectoryProperty
+    @get:Input abstract val ref: Property<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun run() {
+        files.sync {
+            from(source) { include("sensorbox/sensorbox.ino", "sensorbox/sensors-catalog.json", "sensorbox/hex/*.hex") }
+            into(output)
+        }
+        val root = source.get().asFile
+        val bins = root.walk().filter { it.isFile && it.extension == "bin" && it.parentFile.name == "bin" }
+            .map { f ->
+                val sha = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+                "$sha ${f.relativeTo(root).invariantSeparatorsPath}"
+            }.sorted().toList()
+        output.get().file("firmware.txt").asFile.writeText((listOf(ref.get()) + bins).joinToString("\n", postfix = "\n"))
+    }
+}
+
+// the commit whose images the app will download: it has to be pushed
+val firmwareRef = providers.environmentVariable("GITHUB_SHA").orElse(
+    providers.exec { commandLine("git", "rev-parse", "HEAD"); isIgnoreExitValue = true }
+        .standardOutput.asText.map { it.trim().ifEmpty { "main" } },
+)
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<HardwareAssets>("${variant.name}HardwareAssets") {
+            source.set(rootProject.layout.projectDirectory.dir("hardware"))
+            ref.set(firmwareRef)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, HardwareAssets::output)
+    }
 }
 
 // The APK is named after the app: subidash-light-<version>.apk, one per ABI subidash-light-<version>-arm64-v8a.apk. AGP 9 has no

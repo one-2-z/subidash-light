@@ -1,5 +1,6 @@
 package com.o2z.subidash.light.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -228,6 +229,19 @@ private fun ScreenFlash(id: String) {
     val m = ScreenModel.of(cfg.model)
     var msg by remember { mutableStateOf("") }
     val working = st is FlashState.Working
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun saveBin(path: String, uri: android.net.Uri) {
+        msg = "Скачиваю…"
+        scope.launch {
+            msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val b = com.o2z.subidash.light.flash.Firmware.bytes(ctx.applicationContext, path)
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(b) }
+                    "Сохранено"
+                }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it, it.message ?: "")}" }
+            }
+        }
+    }
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.DisposableEffect(working) { view.keepScreenOn = working; onDispose { view.keepScreenOn = false } }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -240,22 +254,16 @@ private fun ScreenFlash(id: String) {
     val save = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri == null || m == null) return@rememberLauncherForActivityResult
-        msg = runCatching {
-            ctx.assets.open(m.asset).use { i -> ctx.contentResolver.openOutputStream(uri)!!.use { i.copyTo(it) } }
-            "Сохранено"
-        }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        saveBin(m.asset, uri)
     }
     val savePre3 = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val asset = m?.assetPre3
         if (uri == null || asset == null) return@rememberLauncherForActivityResult
-        msg = runCatching {
-            ctx.assets.open(asset).use { i -> ctx.contentResolver.openOutputStream(uri)!!.use { i.copyTo(it) } }
-            "Сохранено"
-        }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        saveBin(asset, uri)
     }
     T("Прошивка экрана", 16.sp, weight = FontWeight.SemiBold)
-    if (m?.selfFlash != false) SettingHint("Один раз для новой платы и после обновлений приложения. Прошивка лежит в приложении, компьютер не нужен.")
+    if (m?.selfFlash != false) SettingHint("Один раз для новой платы и после обновлений приложения. При первой прошивке нужен интернет, компьютер не нужен.")
     Spacer(Modifier.height(6.dp))
     if (m != null && !m.selfFlash) {
         // a P4: its loader needs what only a computer's esptool does; the images are here to take there

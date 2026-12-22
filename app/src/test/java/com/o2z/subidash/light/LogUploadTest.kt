@@ -352,7 +352,7 @@ class LogUploadTest {
         assertTrue(lr.contains("+ vinPart()"))
         val lu = text("service/LogUpload.kt")
         // the upload goes through the same scrub, with the key never in the text
-        assertTrue(lu.contains("fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx))"))
+        assertTrue(lu.contains("fun prepareNow(ctx: Context): Prepared = prepare(SsmTrace.sysLine(ctx), headerNow(ctx), SsmTrace.lines(), known() + DeviceId.key(ctx), Repo.settings.logUploadIncludeIds))"))
         assertTrue(lu.contains("DeviceId.get(ctx)"))
         // the VIN is the header's: its reading is kept out of the log (C1), and the owner tells a car by it
         assertTrue(lu.contains("+ LogReport.vinPart()"))

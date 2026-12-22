@@ -281,8 +281,9 @@ fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? 
         title = { T("Отправить лог разработчику?", 19.sp, weight = FontWeight.SemiBold) },
         text = {
             Column {
-                T("${file.name} (${fileSize(file.length())}) уйдёт разработчику как есть: с адресом, VIN и всем журналом, без очистки. " +
+                T("${file.name} (${fileSize(file.length())}) уйдёт разработчику целиком, вместе с адресами и местами в нём. " +
                     "Так и нужно для разбора. Отправляйте только тому, кому доверяете.", 15.sp)
+                IncludeIdsBox()
                 // the log of the drive that is still going: what is written by now goes, the recording goes on
                 if (writing) {
                     Spacer(Modifier.height(8.dp))

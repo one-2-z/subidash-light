@@ -515,6 +515,11 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("logUploadEnabled", false)
         set(v) = p.edit().putBoolean("logUploadEnabled", v).apply()
 
+    /** VIN and Bluetooth addresses go with a log only when the person ticked the box: off by default. */
+    var logUploadIncludeIds: Boolean
+        get() = p.getBoolean("logUploadIncludeIds", false)
+        set(v) = p.edit().putBoolean("logUploadIncludeIds", v).apply()
+
     /** Times of the automatic sends (comma-separated, ms): the hour and day limits read them. */
     var logUploadHistory: String
         get() = p.getString("logUploadHistory", "")!!

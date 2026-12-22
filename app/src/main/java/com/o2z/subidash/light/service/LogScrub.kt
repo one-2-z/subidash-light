@@ -2,8 +2,8 @@ package com.o2z.subidash.light.service
 
 /**
  * Takes what is private out of a log before it leaves the unit (the upload and the preview before it, one text for
- * both). What stays: ROM ID, capability bytes, SSM frames, errors, versions, and since 0.64 the VIN and the addresses
- * of devices: while the app is tried by a few testers, the owner tells a car and a unit by them.
+ * both). What stays: ROM ID, capability bytes, SSM frames, errors, versions, and, only if the person
+ * allows it at sending (see [hideIds]), the VIN and the addresses of devices.
  *
  * Two ways at once, since the log is free text: the values the app knows are private ([known]: the car's name, the
  * adapter's name) are cut out wherever they are, and the shapes of private things (an IP address, coordinates, what
@@ -49,6 +49,12 @@ object LogScrub {
         for ((re, to) in rules) s = re.replace(s, to)
         return s
     }
+
+    private val vin = Regex("(?i)(?<![A-Z0-9])(?=[A-Z0-9]{0,16}[A-Z])(?=[A-Z0-9]{0,16}[0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])")
+    private val mac = Regex("(?i)(?<![0-9A-F:])(?:[0-9A-F]{2}:){5}[0-9A-F]{2}(?![0-9A-F:])")
+
+    /** The VIN and Bluetooth addresses, cut out unless the person ticked the box at sending. Nothing else is touched. */
+    fun hideIds(text: String): String = mac.replace(vin.replace(text, "[VIN]"), "[MAC]")
 
     private val broadcast = Regex("(?m)^([ \\t]*\\S+ bt: broadcast \\S+ )(.*)$")
 }

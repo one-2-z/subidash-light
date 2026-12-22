@@ -65,7 +65,7 @@ object EspFlasher {
         var done: String? = null
         val before = UsbScreen.online.value.keys
         try {
-            val img = custom ?: ctx.assets.open(model.asset).use { it.readBytes() }
+            val img = custom ?: Firmware.bytes(ctx, model.asset)
             checkImage(img)?.let { throw IllegalStateException(it) }
             progress(0.01f, "Ищу экран на USB")
             val d = target(usb, screenId)

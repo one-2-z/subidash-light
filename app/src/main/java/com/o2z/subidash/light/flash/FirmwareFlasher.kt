@@ -101,7 +101,7 @@ object FirmwareFlasher {
         SensorBoxLink.pauseForFlash(true)
         var written: String? = null
         try {
-            val img = custom ?: ctx.assets.open(espAsset(board)).use { it.readBytes() }
+            val img = custom ?: Firmware.bytes(ctx, espAsset(board))
             // the image's own header says which chip it is for: a file for another board does not go onto this one
             EspFlasher.checkImage(img, board.chipId)?.let { throw IllegalStateException(it) }
             Thread.sleep(800) // the box loop closes its session

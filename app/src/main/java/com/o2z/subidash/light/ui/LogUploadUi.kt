@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +62,29 @@ fun DeviceIdLine(modifier: Modifier = Modifier) {
     }
 }
 
+/** The box at sending: VIN and Bluetooth addresses. It is kept, so the automatic sends follow it too. */
+@Composable
+fun IncludeIdsBox(enabled: Boolean = true, onChange: (Boolean) -> Unit = {}) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(Repo.settings.logUploadIncludeIds) }
+    fun flip() {
+        on = !on
+        Repo.settings.logUploadIncludeIds = on
+        // a kept failed send may still hold them
+        if (!on) LogUpload.forget(ctx)
+        onChange(on)
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = LocalMinTap.current).clip(RoundedCornerShape(10.dp))
+            .toggleable(value = on, enabled = enabled, role = Role.Checkbox) { flip() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = on, onCheckedChange = null, enabled = enabled)
+        Spacer(Modifier.width(8.dp))
+        T("Передавать VIN и Bluetooth-адреса (в том числе при автоотправке)", 13.sp, C.Text, modifier = Modifier.weight(1f))
+    }
+}
+
 /** The switch of the upload, the id, and the button that shows the exact text before it goes. */
 @Composable
 fun LogUploadBlock() {
@@ -67,10 +93,11 @@ fun LogUploadBlock() {
     var on by remember { mutableStateOf(Repo.settings.logUploadEnabled) }
     var preview by remember { mutableStateOf<LogUpload.Prepared?>(null) }
     var result by remember { mutableStateOf("") }
+    var preparing by remember { mutableStateOf(false) }
     val known = LogUpload.canManual(LogUpload.LOG_ENDPOINT)
     SwitchRow(
         "Отправлять журнал разработчику", "Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще раза в час и 5 раз в сутки. " +
-            "Номер машины (VIN), адреса адаптера и датчиков, название машины, место, голос и названия треков из него убираются.",
+            "Название машины, место, голос и названия треков из него убираются. VIN и Bluetooth-адреса передаются, только если отмечена галочка при отправке.",
         on, if (on && !known) "адрес приёма не задан" else null,
     ) {
         on = it; Repo.settings.logUploadEnabled = it
@@ -96,11 +123,20 @@ fun LogUploadBlock() {
             LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().scrollCue(listed, C.CardHi).clip(RoundedCornerShape(10.dp)).background(C.CardHi).padding(8.dp), state = listed) {
                 items(lines.size) { i -> T(lines[i], 11.sp, C.Text) }
             }
+            IncludeIdsBox(enabled = !preparing) {
+                preparing = true
+                scope.launch {
+                    val next = withContext(Dispatchers.IO) { LogUpload.prepareNow(ctx) }
+                    // the sheet may have been closed meanwhile
+                    if (preview != null) preview = next
+                    preparing = false
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) { ActionButton("Отмена", true) { preview = null } }
                 Box(Modifier.weight(1f)) {
-                    ActionButton("Отправить", true) {
+                    ActionButton("Отправить", !preparing) {
                         preview = null; result = "Отправляю…"
                         scope.launch {
                             val r = withContext(Dispatchers.IO) { LogUpload.sendNow(ctx, p) }

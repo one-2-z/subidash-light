@@ -1,6 +1,7 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.service.LogScrub
+import com.o2z.subidash.light.service.LogUpload
 import com.o2z.subidash.light.ssm.SsmTrace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,4 +71,10 @@ class LogScrubTest {
     // ---- when it may go
 
 
+
+    @Test fun idsAreHiddenUnlessTheBoxIsTicked() {
+        val line = "12:00:00.001 vin JF1BL5KS58G000001, adapter 00:1D:A5:68:98:8B, ROM 5242164007"
+        assertEquals("12:00:00.001 vin [VIN], adapter [MAC], ROM 5242164007", LogScrub.hideIds(line))
+        assertEquals(line, LogUpload.prepare("", "", line, emptySet(), includeIds = true).text.trim())
+    }
 }

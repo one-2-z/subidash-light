@@ -485,7 +485,7 @@ ESP32-S3 прошивается через свой USB: если на плат�
 Лучше прошивать, когда плата воткнута в магнитолу напрямую, без пассивного хаба.	Better flash with the board plugged directly into the head unit, without a passive hub.
 Сохранено. Перекиньте файл на компьютер	Saved. Move the file to a computer
 Прошивка платы: {}	Board firmware: {}
-Плата подключена к USB магнитолы, компьютер не нужен. Прошивка уже лежит в приложении.	The board is connected to the head unit's USB, no computer needed. The firmware is already in the app.
+Плата подключена к USB магнитолы, компьютер не нужен. Прошивка для ESP32 скачивается при первом использовании: нужен интернет.	The board is connected to the head unit's USB, no computer needed. The ESP32 firmware is downloaded on first use: internet is needed.
 Прошивают один раз. Прошивка одна на любые датчики: плата не знает, что где подключено, она отдаёт сырые показания всех входов, а в градусы и бары их пересчитывает приложение. Выходы, дисплеи и пины термопар приложение само передаёт плате при каждом подключении. Поменяли датчик или настройку — перепрошивать не нужно. Нужно только когда вышла новая версия прошивки: приложение напишет об этом здесь и в шаге слева.	It is flashed once. One firmware serves any sensors: the board doesn't know what is connected where, it gives raw readings of all inputs, and the app converts them to degrees and bars. The app itself passes outputs, displays and thermocouple pins to the board at each connection. Changed a sensor or setting: no reflash needed. Only when a new firmware version is out: the app will say so here and in the step on the left.
 Модуль термопары TC0 и дисплей на I2C плата ищет при включении: после того как подключили их, переткните USB платы (у дисплея есть кнопка «Найти ещё раз»).	The board looks for the TC0 thermocouple module and an I2C display at power-up: after connecting them, replug the board's USB (the display has a “Search again” button).
 Не получается с магнитолы? Прошить с компьютера	Can't do it from the head unit? Flash from a computer
@@ -1965,7 +1965,7 @@ EL-подсветка	EL backlight
 Плата экрана	Screen board
 не выбрана	not selected
 Прошивка экрана	Screen firmware
-Один раз для новой платы и после обновлений приложения. Прошивка лежит в приложении, компьютер не нужен.	Once for a new board and after app updates. The firmware is in the app, no computer needed.
+Один раз для новой платы и после обновлений приложения. При первой прошивке нужен интернет, компьютер не нужен.	Once for a new board and after app updates. The first flash needs internet, no computer needed.
 Сначала выберите плату	First choose the board
 Прошить экран	Flash screen
 Своя прошивка (.bin)…	Own firmware (.bin)…
@@ -2556,7 +2556,7 @@ RPM \ нагрузка г/об	RPM \ load g/rev
 ID устройства	Device ID
 Скопировано	Copied
 Отправлять журнал разработчику	Send the log to the developer
-Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще раза в час и 5 раз в сутки. Номер машины (VIN), адреса адаптера и датчиков, название машины, место, голос и названия треков из него убираются.	If the ECU link is lost with the engine running, the log goes by itself: no more than once an hour and 5 times a day. The car number (VIN), adapter and sensor addresses, car name, place, voice and track names are removed from it.
+Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще раза в час и 5 раз в сутки. Название машины, место, голос и названия треков из него убираются. VIN и Bluetooth-адреса передаются, только если отмечена галочка при отправке.	If the ECU link is lost with the engine running, the log goes by itself: no more than once an hour and 5 times a day. The car name, place, voice and track names are removed from it. The VIN and Bluetooth addresses are sent only if the box is ticked at sending.
 Назовите этот ID разработчику, и он найдёт ваши журналы. Нажмите на него, чтобы скопировать.	Tell this ID to the developer and he will find your logs. Tap it to copy.
 Показать и отправить разработчику	Show and send to the developer
 Вот что уйдёт	This is what goes
@@ -4881,7 +4881,7 @@ ATF, ОЖ, масло, муфта полного привода и блокир�
 Свой USB, прошивается с магнитолы. CAN (приём), 1 аналоговый вход, частотный вход, 3 выхода, экраны по I2C, с модулем ADS1115 ещё 4 точных входа. Пины 3,3 В: датчики 5 В через делитель 100k/150k	Own USB, flashed from the head unit. CAN (receive), 1 analog input, a frequency input, 3 outputs, screens on I2C, and with an ADS1115 module 4 more precise inputs. 3.3 V pins: 5 V sensors go through a 100k/150k divider
 Отправить разработчику	Send to the developer
 Отправить лог разработчику?	Send the log to the developer?
-{} ({}) уйдёт разработчику как есть: с адресом, VIN и всем журналом, без очистки. Так и нужно для разбора. Отправляйте только тому, кому доверяете.	{} ({}) goes to the developer as it is: with the address, the VIN and the whole log, uncleaned. That is what the analysis needs. Send it only to someone you trust.
+{} ({}) уйдёт разработчику целиком, вместе с адресами и местами в нём. Так и нужно для разбора. Отправляйте только тому, кому доверяете.	{} ({}) will go to the developer in full, with the addresses and places in it. That is what the analysis needs. Send it only to someone you trust.
 Лог отправлен разработчику	The log was sent to the developer
 Не отправилось: {}	Not sent: {}
 Сохранено: Загрузки/SubiDash Light/{}	Saved: Downloads/SubiDash Light/{}
@@ -4923,3 +4923,7 @@ zaycev.net не отвечает, попробуйте позже	zaycev.net doe
 Зайцев · без регистрации	Zaycev · no account needed
 Популярное за день	Popular today
 Без входа	No sign-in
+Передавать VIN и Bluetooth-адреса (в том числе при автоотправке)	Send the VIN and Bluetooth addresses (automatic sends too)
+Нет такой прошивки: {}	No such firmware: {}
+Не удалось скачать прошивку: проверьте интернет	Could not download the firmware: check the internet
+Контрольная сумма прошивки не сошлась	The firmware checksum does not match

@@ -1,32 +1,20 @@
 package com.o2z.subidash.light.service
 
 import android.annotation.SuppressLint
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
-import android.os.Looper
 import com.hoho.android.usbserial.driver.CdcAcmSerialDriver
 import com.hoho.android.usbserial.driver.FtdiSerialDriver
 import com.hoho.android.usbserial.driver.ProbeTable
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
-import com.o2z.subidash.light.MainActivity
-import com.o2z.subidash.light.R
 import com.o2z.subidash.light.data.GpsFix
 import com.o2z.subidash.light.data.LinkState
 import com.o2z.subidash.light.data.afterLinkLoss
@@ -103,6 +91,8 @@ class EcuService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val codeWatch = CodeWatch()
+    private val gps by lazy { GpsSource(this) }
+    private val notification by lazy { EcuNotification(this) }
     /** Tells a fault on a running engine from a key-off: then the log goes by itself (see LogUpload). */
     private val faultWatch = FaultWatch()
     private var pollJob: Job? = null
@@ -182,7 +172,7 @@ class EcuService : Service() {
             SensorBoxLink.wake()
         }) {
             scope.launch(Dispatchers.Main) {
-                runCatching { startGps() }
+                runCatching { gps.start() }
                 // the head unit's launcher comes up on the same wake: let it settle before covering it
                 delay(3000)
                 WakeWatch.openApp(this@EcuService)
@@ -196,7 +186,7 @@ class EcuService : Service() {
         com.o2z.subidash.light.RunTrail.note("service: create")
         Repo.init(this)
         // first: the system gives a started service a few seconds for it, and a weak unit may spend them on what follows
-        startInForeground()
+        notification.startInForeground()
         SsmTrace.init(this)
         // a send that failed last time, kept for the next start (the new process's log is empty, so nothing else)
         LogUpload.auto(this, "start", onlyPending = true)
@@ -208,7 +198,7 @@ class EcuService : Service() {
         // the feature switched in the settings: the sensor follows
         scope.launch { Repo.featureVersion.collect { Motion.start(this@EcuService) } }
         scope.launch { linkLossWatch() }
-        startGps()
+        gps.start()
         battery // restore the last battery readings for the UI right away
         guard.analyzer = RulesHost.create(this)
         guard.ctx = applicationContext
@@ -223,7 +213,7 @@ class EcuService : Service() {
         wakeWatch.start(scope)
         scope.launch { headUnitWatch() }
         scope.launch(Dispatchers.Main) {
-            while (isActive) { delay(30_000); runCatching { gpsWatchdog() } }
+            while (isActive) { delay(30_000); runCatching { gps.watchdog() } }
         }
         scope.launch {
             while (isActive) {
@@ -249,7 +239,7 @@ class EcuService : Service() {
         }
         when (intent?.action) {
             ACTION_RESET_TRIP -> scope.launch { tracker.resetTrip() }
-            ACTION_START_GPS -> startGps()
+            ACTION_START_GPS -> gps.start()
             ACTION_RELEASE -> releaseAdapter()
             ACTION_RECONNECT -> reconnectAdapter()
             ACTION_EXIT -> {
@@ -302,7 +292,7 @@ class EcuService : Service() {
         logger?.close()
         scope.cancel()
         Motion.stop()
-        stopGps()
+        gps.stop()
         super.onDestroy()
     }
 
@@ -321,7 +311,7 @@ class EcuService : Service() {
             // the last values must not stay on the screen as if they were live
             Repo.live.value = EcuSnapshot()
             Repo.tcu.value = null
-            refreshNotification()
+            notification.refresh()
         }
     }
 
@@ -361,7 +351,7 @@ class EcuService : Service() {
         scope.launch {
             old?.join()
             pollJob = scope.launch { pollLoop() }
-            refreshNotification()
+            notification.refresh()
         }
     }
 
@@ -1605,7 +1595,7 @@ class EcuService : Service() {
         } else if (logger != null && !engineRuns) {
             logger?.close(); logger = null; Repo.logFile.value = null
         }
-        updateNotification()
+        notification.update()
     }
 
     /**
@@ -2417,20 +2407,7 @@ class EcuService : Service() {
 
     // ---- GPS ----
 
-    @Volatile private var lastGpsFixMs = 0L
-    @Volatile private var gpsSats = 0
-    @Volatile private var gpsCn0: Float? = null
-    @Volatile private var gpsStartedMs = 0L
-    private var gpsShownMs = 0L
-
-    /** The fixes come here, not on the main thread: there a busy screen held them up and the other way round. */
-    private var gpsThread: android.os.HandlerThread? = null
-    private val gpsLooper: Looper
-        @Synchronized get() = (gpsThread ?: android.os.HandlerThread("gps").also { it.start(); gpsThread = it }).looper
-
     // for a log sent from a car whose map goes in steps: how the receiver takes its fixes, how they get here, what it is
-    private val gpsTaken = GapLog("gps taken", 1500) { SsmTrace.gap(it) }
-    private val gpsArrived = GapLog("gps arrived", 1500) { SsmTrace.gap(it) }
     private val sampleGaps = GapLog("ecu sample", 500) { SsmTrace.gap(it) }
     // how late the values reach the screen (see AgeLog): the stream's last frame arrival, and the timings of the sample in hand
     private val sampleAge = AgeLog { SsmTrace.gap(it) }
@@ -2438,224 +2415,6 @@ class EcuService : Service() {
     private var sampleRecvMs = 0L
     private var sampleQueueMs = -1L
     private var sampleReadMs = -1L
-    private var gpsSourceLogged = ""
-
-    private val gpsListener = object : LocationListener {
-        override fun onLocationChanged(l: Location) {
-            val now = System.currentTimeMillis()
-            lastGpsFixMs = now
-            Repo.gpsStatus.value = ""
-            gpsTaken.tick(l.elapsedRealtimeNanos / 1_000_000)
-            gpsArrived.tick(android.os.SystemClock.elapsedRealtime())
-            // the time the fix was taken, not when it got here: it gets here 50–300 ms late, unevenly, and the run timer
-            // counts between fixes
-            val age = (android.os.SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
-            val source = "${l.provider}, speed ${l.hasSpeed()}, bearing ${l.hasBearing()}, late ${age > 1000}"
-            if (source != gpsSourceLogged) {
-                gpsSourceLogged = source
-                SsmTrace.gap("gps fix from $source" + if (age > 1000) ", age ${age.coerceIn(0L, 3000L)} ms" else "")
-            }
-            val fix = GpsFix(
-                speedKmh = if (l.hasSpeed()) l.speed * 3.6f else 0f,
-                altitudeM = l.altitude,
-                accuracyM = if (l.hasAccuracy()) l.accuracy else 99f,
-                satellites = (l.extras?.getInt("satellites") ?: 0).takeIf { it > 0 } ?: gpsSats,
-                timeMs = now - age.coerceIn(0L, 3000L),
-                bearing = if (l.hasBearing()) l.bearing else null,
-                lat = l.latitude, lon = l.longitude, cn0 = gpsCn0, speedKnown = l.hasSpeed(),
-                arrivedMs = android.os.SystemClock.elapsedRealtime(),
-            )
-            // the screens a couple of times a second (a 10 Hz receiver would redraw them ten times a second)
-            if (now - gpsShownMs >= 450) { gpsShownMs = now; Repo.gps.value = fix }
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-        override fun onProviderEnabled(provider: String) { gpsCheck() }
-        override fun onProviderDisabled(provider: String) { gpsCheck() }
-    }
-
-    /** Position from the network while GPS has nothing (indoors, just woken up): for the map only, no speed. */
-    private val netListener = object : LocationListener {
-        override fun onLocationChanged(l: Location) {
-            if (System.currentTimeMillis() - lastGpsFixMs < 30_000) return
-            Repo.gps.value = GpsFix.fromNetwork(
-                l.latitude, l.longitude, l.altitude, l.accuracy, l.hasAccuracy(), gpsSats,
-                System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime(),
-            )
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {}
-    }
-
-    /** Satellites seen, the ones in the fix and their signal (dB-Hz), from either listener below. */
-    private fun onSatellites(seen: Int, used: List<Float>) {
-        gpsSats = used.size
-        gpsCn0 = used.sortedDescending().take(4).takeIf { it.size == 4 }?.average()?.toFloat()
-        Repo.gnssSats.value = gpsSats to seen
-        if (System.currentTimeMillis() - lastGpsFixMs > 5000) {
-            Repo.gpsStatus.value = "ищу спутники: видно $seen, в решении $gpsSats"
-        }
-    }
-
-    // GnssStatus is Android 7.0+: the field is created only there, since on Android 6 the class itself is missing
-    private val gnssCallback: Any? by lazy {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) null else object : android.location.GnssStatus.Callback() {
-            override fun onSatelliteStatusChanged(status: android.location.GnssStatus) {
-                val n = status.satelliteCount
-                onSatellites(n, (0 until n).filter { status.usedInFix(it) }.map { status.getCn0DbHz(it) })
-            }
-        }
-    }
-
-    /** Android 6: the old GpsStatus listener, the same numbers (SNR in place of C/N0). */
-    @Suppress("DEPRECATION")
-    private val gpsStatusListener = android.location.GpsStatus.Listener { event ->
-        if (event != android.location.GpsStatus.GPS_EVENT_SATELLITE_STATUS) return@Listener
-        @SuppressLint("MissingPermission")
-        val sats = runCatching { (getSystemService(Context.LOCATION_SERVICE) as LocationManager).getGpsStatus(null)?.satellites?.toList() }.getOrNull() ?: return@Listener
-        onSatellites(sats.size, sats.filter { it.usedInFix() }.map { it.snr })
-    }
-
-    @Suppress("DEPRECATION")
-    @SuppressLint("MissingPermission")
-    private fun satellitesListen(lm: LocationManager, on: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val cb = gnssCallback as android.location.GnssStatus.Callback
-            if (on) runCatching { lm.registerGnssStatusCallback(cb, android.os.Handler(gpsLooper)) }
-            else runCatching { lm.unregisterGnssStatusCallback(cb) }
-        } else {
-            if (on) runCatching { lm.addGpsStatusListener(gpsStatusListener) } else runCatching { lm.removeGpsStatusListener(gpsStatusListener) }
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun startGps() {
-        if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            Repo.gpsStatus.value = "нет разрешения на геолокацию: откройте приложение и разрешите"
-            return
-        }
-        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        runCatching { lm.removeUpdates(gpsListener) }
-        runCatching { lm.removeUpdates(netListener) }
-        satellitesListen(lm, false)
-        runCatching {
-            // as often as the receiver gives (most 1 Hz, some 5–10 Hz): the run timer goes by GPS from 4 Hz on
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 100L, 0f, gpsListener, gpsLooper)
-        }.onFailure { SsmTrace.log("gps: $it") }
-        satellitesListen(lm, true)
-        if (lm.allProviders.contains(LocationManager.NETWORK_PROVIDER)) runCatching {
-            lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10_000L, 0f, netListener, gpsLooper)
-        }
-        gpsStartedMs = System.currentTimeMillis()
-        gpsCheck()
-        SsmTrace.log("gps started, providers ${lm.allProviders}, enabled ${lm.getProviders(true)}")
-    }
-
-    @Synchronized
-    private fun stopGps() {
-        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        runCatching { lm.removeUpdates(gpsListener) }
-        runCatching { lm.removeUpdates(netListener) }
-        satellitesListen(lm, false)
-        gpsThread?.quitSafely()
-        gpsThread = null
-    }
-
-    /** Why there is no position, for the GPS card and the mini-map. */
-    private fun gpsCheck() {
-        if (System.currentTimeMillis() - lastGpsFixMs < 5000) return
-        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        Repo.gpsStatus.value = when {
-            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ->
-                "нет разрешения на геолокацию: откройте приложение и разрешите"
-            !lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> "геолокация выключена в настройках Android"
-            // keep the satellite count from GnssStatus, but never a stale "no permission" / "switched off"
-            else -> Repo.gpsStatus.value.takeIf { it.startsWith("ищу") } ?: "ищу спутники…"
-        }
-    }
-
-    /**
-     * Called every half minute: re-subscribes when GPS has been silent for a minute (after the head unit's sleep
-     * the GPS module comes back, but the old subscription often stays dead) and refreshes the status text.
-     */
-    private fun gpsWatchdog() {
-        if (Repo.settings.demo) return
-        val now = System.currentTimeMillis()
-        if (now - lastGpsFixMs > 60_000 && now - gpsStartedMs > 60_000) {
-            SsmTrace.log("gps silent for a minute, re-subscribing")
-            startGps()
-        } else gpsCheck()
-    }
-
-    // ---- notification ----
-
-    private fun startInForeground() {
-        val nm = getSystemService(NotificationManager::class.java)
-        // Android 7.1 (some head units claim 13 and run 7.1 underneath) has no channels
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "ЭБУ", NotificationManager.IMPORTANCE_LOW))
-        val n = buildNotification("Подключение…")
-        if (Build.VERSION.SDK_INT >= 29) {
-            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            }
-            // Android 14+ refuses some types (e.g. microphone when started at boot): keep the USB part at least.
-            try {
-                startForeground(1, n, type)
-            } catch (e: Exception) {
-                runCatching { startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) }
-            }
-        } else {
-            startForeground(1, n)
-        }
-    }
-
-    private var lastNotifMs = 0L
-    private fun refreshNotification() {
-        lastNotifMs = 0L
-        updateNotification()
-    }
-
-    private fun updateNotification() {
-        val now = System.currentTimeMillis()
-        if (now - lastNotifMs < 5000) return
-        lastNotifMs = now
-        val t = Repo.trip.value
-        val text = if (Repo.adapterReleased.value) "Адаптер отпущен для другой программы"
-        else t.instPer100?.let { com.o2z.subidash.light.data.DistanceUnits.consumptionText(it) } ?: "%.1f л/ч".format(t.instLh)
-        getSystemService(NotificationManager::class.java).notify(1, buildNotification(text))
-    }
-
-    private fun buildNotification(text: String): Notification {
-        val pi = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-        )
-        @Suppress("DEPRECATION")
-        return (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this))
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(com.o2z.subidash.light.data.tr(text))
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentIntent(pi)
-            .setOngoing(true)
-            .apply {
-                // another diagnostic app (BTSSM…) wants the same adapter: let it go from here, and take it back
-                if (!Repo.settings.demo) {
-                    val (label, action) = if (Repo.adapterReleased.value) "Подключиться" to ACTION_RECONNECT else "Отпустить адаптер" to ACTION_RELEASE
-                    addAction(Notification.Action.Builder(null, com.o2z.subidash.light.data.tr(label), PendingIntent.getService(
-                        this@EcuService, 2, Intent(this@EcuService, EcuService::class.java).setAction(action),
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                    )).build())
-                }
-            }
-            .addAction(Notification.Action.Builder(null, com.o2z.subidash.light.data.I18n.pick("Выход", "Exit"), PendingIntent.getService(
-                this, 1, Intent(this, EcuService::class.java).setAction(ACTION_EXIT), PendingIntent.FLAG_IMMUTABLE
-            )).build())
-            .build()
-    }
 
     companion object {
         /** The charts' step (see addHistory): every sample of the plain polling, every third of the fast poll. */
@@ -2737,94 +2496,3 @@ class EcuService : Service() {
         }
     }
 }
-
-/**
- * Stream restarts each ECU (by ROM) let pass in silence, the line live. A Legacy BP had 104 of 117 stream drops right
- * after a restart (the transmission read in between), one restart in seven, the ECU mute each time until the line was
- * held low. Once: the transmission far less often ([tcuGapMs]); [MAX] times: plain requests for that ROM, which kept
- * its line up far better. An ECU that streams through it all keeps the stream as it was.
- *
- * One mute counts once: the restarts that follow it with no frame in between ([streamed]) are the same silence (a KKL
- * cable on a 4244307006 had two counted 1.6 s apart, and its stream was gone at once).
- *
- * The count lasts a drive: the connections that follow each other less than [DRIVE_GAP_MS] apart. Within it the off
- * decision holds through cable reopens, a service restart or an app relaunch (the Legacy BP's log of 2026-11-16 had
- * 12 session restarts in 65 min, each one starting the 25-address stream afresh before falling back to plain
- * requests); [load] and [save] carry it, with the time of the last connection. The next drive tries the stream again:
- * kept for good (1.0-beta12) it cost Enderold's 572 its fast poll for every drive after one mute in one of them, at
- * 2 rows a second instead of 10. [load] is only called from the constructor; [clock] is the wall clock (the drive
- * spans app restarts), one that went back ends the drive.
- */
-internal class StreamRestarts(
-    load: () -> Map<String, Long> = { emptyMap() },
-    private val save: (Map<String, Long>) -> Unit = { },
-    private val clock: () -> Long = { System.currentTimeMillis() },
-    /** Grows when the owner asks to try the stream once more (the Fast Poll switch on again): the counts go. */
-    private val retries: () -> Int = { 0 },
-) {
-    private var retriesSeen = retries()
-
-    /** [n] silent restarts this drive, the ECU last seen at [atMs] (a connection or a counted restart). */
-    private class Count(val n: Int, val atMs: Long)
-    private val counts = java.util.concurrent.ConcurrentHashMap<String, Count>().also { m ->
-        load().forEach { (rom, at) -> if (rom.isNotBlank()) m[rom] = Count(MAX, at) }
-    }
-    /** ROMs whose last counted restart has had no frame since. */
-    private val mute = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>()) // newKeySet needs API 24
-
-    /** This drive's count for [rom], null when there is none or the drive is over (the entry goes then). */
-    private fun count(rom: String, now: Long): Count? {
-        val c = counts[rom] ?: return null
-        if (now - c.atMs in 0 until DRIVE_GAP_MS) return c
-        counts.remove(rom); mute.remove(rom)
-        if (c.n >= MAX) persist()
-        return null
-    }
-
-    private fun persist() = save(counts.filterValues { it.n >= MAX }.mapValues { it.value.atMs })
-
-    /**
-     * Asked once per connection: true while this drive's restarts have fallen silent [MAX] times. A connection inside
-     * the drive moves its end on, so an ECU that keeps going mute stays on plain requests to the end of it.
-     */
-    fun off(rom: String): Boolean {
-        retries().let { if (it != retriesSeen) { retriesSeen = it; counts.clear(); mute.clear() } }
-        val now = clock()
-        val c = count(rom, now) ?: return false
-        counts[rom] = Count(c.n, now)
-        if (c.n < MAX) return false
-        persist()
-        return true
-    }
-
-    /** A frame came on the stream: the next silent restart is another mute. */
-    fun streamed(rom: String) { mute.remove(rom) }
-
-    /**
-     * No frame since the stream was started again ([run] 0) though it ran in this connection ([frameSeen]), and our
-     * start and stop came back off a live line ([ignored], see KLineTransport.ignoredRequests: not the ignition off).
-     * Returns how many such mutes this ROM has had this drive, 0 when this restart is not one or the same mute goes on.
-     * On the [MAX]-th one the ROM is saved so a service restart or an app relaunch inside the drive doesn't try the
-     * stream again.
-     */
-    fun silent(rom: String, run: Int, frameSeen: Boolean, ignored: Int): Int {
-        if (run > 0 || !frameSeen || ignored < 2) return 0
-        val now = clock()
-        val n = (count(rom, now)?.n ?: 0) + 1
-        if (!mute.add(rom)) return 0
-        counts[rom] = Count(n, now)
-        if (n == MAX) persist()
-        return n
-    }
-
-    fun tcuGapMs(rom: String, tcuEvery: Int) = EcuService.fastTcuGapMs(tcuEvery, counts[rom]?.n ?: 0)
-
-    companion object {
-        const val MAX = 2
-        /** No connection to the ROM this long: the car stood, the next connection is another drive. */
-        const val DRIVE_GAP_MS = 30 * 60_000L
-    }
-}
-
-/** See [EcuService.tcuMiss]. */
-internal enum class TcuMiss { NONE, DROP_FWD, BACK_OFF }

@@ -4,29 +4,23 @@ import com.o2z.subidash.light.ui.Palette
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The 0.57-ui.1 experimental redesign: two flat, minimal palettes, plus the later TestUI theme. */
+/** The dark minimal palette and the alternate dark TestUI theme. */
 class MinimalUiTest {
-    @Test fun theMinimalPairAndTestUIAreOffered() {
-        assertEquals(listOf("mdark", "mlight", "testui"), Palette.all.map { it.id })
+    @Test fun onlyDarkPalettesAreOffered() {
+        assertEquals(listOf("mdark", "testui"), Palette.all.map { it.id })
     }
 
-    @Test fun bothAreFlatThinAndSixteenDp() {
-        for (p in listOf(Palette.MINIMAL_DARK, Palette.MINIMAL_LIGHT)) {
-            assertTrue(p.id, p.thin)
-            assertNull(p.id, p.iconFill)
-            assertEquals(p.id, 16f, p.corner.value, 0.01f)
-            assertEquals(p.id, 0f, p.border.alpha, 0.001f) // no visible border: flat cards
-        }
-    }
-
-    @Test fun darkIsDarkAndLightIsLight() {
+    @Test fun minimalPaletteIsDarkAndFlat() {
         assertEquals(1f, Palette.MINIMAL_DARK.hair.alpha, 0.001f) // white hair marks a dark theme (see Palette.dark)
-        assertNotEquals(1f, Palette.MINIMAL_LIGHT.hair.red) // not pure white: a dark-text hair marks a light theme
+        assertTrue(Palette.MINIMAL_DARK.thin)
+        assertNull(Palette.MINIMAL_DARK.iconFill)
+        assertEquals(16f, Palette.MINIMAL_DARK.corner.value, 0.01f)
+        assertEquals(0f, Palette.MINIMAL_DARK.border.alpha, 0.001f)
     }
 
     @Test fun byIdDefaultsToMinimalDark() {
         assertEquals(Palette.MINIMAL_DARK, Palette.byId(null))
         assertEquals(Palette.MINIMAL_DARK, Palette.byId("neon")) // an old saved id falls back, not to Неон any more
-        assertEquals(Palette.MINIMAL_LIGHT, Palette.byId("mlight"))
+        assertEquals(Palette.MINIMAL_DARK, Palette.byId("mlight")) // a previously saved light theme falls back to dark
     }
 }

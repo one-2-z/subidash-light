@@ -535,10 +535,10 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         }
     }
     fun openMedia() { Repo.openScreen.value = System.nanoTime() to "Media" }
-    // the player's background without a picture: the old dark gradient, or the chosen palette's card colour (its card of «Мой экран» and the home cluster)
+    // The empty player surface follows the selected palette's main background colour.
     val minimal = C.palette.isMinimal
-    // EXPERIMENTAL (0.57-ui.3): on the minimal palettes the card is the theme's own, more see-through; the old dark plate elsewhere
-    val plateBg = if (minimal) Brush.verticalGradient(listOf(C.Card.copy(alpha = 0.6f), C.Card.copy(alpha = 0.6f)))
+    val alternateDark = C.palette.id == Palette.TESTUI.id
+    val plateBg = if (minimal || alternateDark) Brush.verticalGradient(listOf(C.Bg, C.Bg))
         else if (com.o2z.subidash.light.data.Repo.settings.plateOf("player") == "palette") Brush.verticalGradient(listOf(C.CardHi, C.Card))
         else Brush.verticalGradient(listOf(Color(0xFF262B3B), Color(0xFF12141B)))
     BoxWithConstraints(
@@ -567,6 +567,49 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
                     },
                     contentScale = ContentScale.Crop,
                 )
+            } else if (alternateDark) {
+                Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                // A small, upscaled copy adds a restrained blur at the cover's perimeter; the centre stays crisp.
+                val softened = remember(art) {
+                    runCatching { android.graphics.Bitmap.createScaledBitmap(art, 24, 24, true).asImageBitmap() }.getOrNull()
+                }
+                if (softened != null) {
+                    Image(
+                        softened, null,
+                        Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.horizontalGradient(colorStops = arrayOf(
+                                    0f to Color.Black.copy(alpha = 0.72f), 0.12f to Color.Black.copy(alpha = 0.48f),
+                                    0.3f to Color.Transparent, 0.7f to Color.Transparent,
+                                    0.88f to Color.Black.copy(alpha = 0.48f), 1f to Color.Black.copy(alpha = 0.72f),
+                                )),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
+                        contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    )
+                    Image(
+                        softened, null,
+                        Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.verticalGradient(colorStops = arrayOf(
+                                    0f to Color.Black.copy(alpha = 0.55f), 0.14f to Color.Black.copy(alpha = 0.28f),
+                                    0.3f to Color.Transparent, 0.7f to Color.Transparent,
+                                    0.88f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.72f),
+                                )),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
+                        contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    )
+                }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    colorStops = arrayOf(0f to Color.Transparent, 0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f)),
+                )))
             } else {
                 Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 // from the middle down the picture goes dark: the words and the buttons stand on it

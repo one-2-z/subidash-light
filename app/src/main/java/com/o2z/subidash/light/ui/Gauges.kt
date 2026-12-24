@@ -161,7 +161,7 @@ private fun themedDial(st: DialStyle): DialStyle {
     return when (C.palette.id) {
         // EXPERIMENTAL (0.57-ui.1): one flat minimal arc, no plate, no scale marks, coloured by the chosen accent
         // EXPERIMENTAL (0.57-ui.1): no needle, thicker arc (see the stroke calc below), bigger centered number
-        Palette.MINIMAL_DARK.id, Palette.MINIMAL_LIGHT.id, Palette.TESTUI.id -> st.copy(
+        Palette.MINIMAL_DARK.id, Palette.TESTUI.id -> st.copy(
             arc = arc, face = listOf(C.Card, C.Card, C.Card), rim = Color.Transparent, track = C.Track, red = C.Red,
             tickMajor = Color.Transparent, tickMinor = Color.Transparent, numbers = Color.Transparent,
             value = C.Ink, unit = C.Sub, needle = Color.Transparent, numberScale = 1.45f, minimal = true,

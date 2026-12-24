@@ -168,8 +168,8 @@ data class Palette(
 
     private val dark get() = hair == Color.White
 
-    /** EXPERIMENTAL (0.57-ui.3): one of the two minimal palettes. */
-    val isMinimal: Boolean get() = id == "mdark" || id == "mlight"
+    /** EXPERIMENTAL (0.57-ui.3): the minimal palette. */
+    val isMinimal: Boolean get() = id == "mdark"
 
     private fun deepen(c: Color, min: Float): Color {
         fun rgb(x: Color) = (((x.red * 255 + 0.5f).toInt()) shl 16) or (((x.green * 255 + 0.5f).toInt()) shl 8) or (x.blue * 255 + 0.5f).toInt()
@@ -218,7 +218,7 @@ data class Palette(
         )
 
 
-        // EXPERIMENTAL (0.57-ui.1): the only two palettes offered in this build, replacing Неон/Светлая and the rest.
+        // The dark minimal palette and the alternate dark look.
         val MINIMAL_DARK = Palette(
             "mdark", "Тёмная",
             bg = Color(0xFF0B0F17), bgTop = Color(0xFF0B0F17), card = Color(0xFF151B27), cardHi = Color(0xFF1C2433),
@@ -230,18 +230,6 @@ data class Palette(
             stageTop = Color(0xFF1C2433), stageFoot = Color(0xFF0B0F17),
             thin = true, corner = 16.dp, cornerSmall = 16.dp, hueFollows = true,
         )
-        val MINIMAL_LIGHT = Palette(
-            "mlight", "Светлая",
-            bg = Color(0xFFEFF2F7), bgTop = Color(0xFFEFF2F7), card = Color(0xFFFFFFFF), cardHi = Color(0xFFF4F7FB),
-            sheet = Color.White, border = Color(0x00000000), track = Color(0xFFE2E7EF),
-            text = Color(0xFF14181F), sub = Color(0xFF5A6575),
-            gray = Color(0xFF5A6575), blue = Color(0xFF1A5FBE), green = Color(0xFF0D7539), orange = Color(0xFF9A570C),
-            red = Color(0xFFD03333), yellow = Color(0xFF8A6E12), ink = Color(0xFF14181F), hair = Color(0xFF14181F), onAccent = Color.White,
-            overlay = Color(0xF7EFF2F7), veil = Color(0xEEEFF2F7), railTop = Color(0xFFEFF2F7), railFoot = Color(0xFFEFF2F7),
-            stageTop = Color(0xFF1C2433), stageFoot = Color(0xFF0B0F17),
-            thin = true, corner = 16.dp, cornerSmall = 16.dp, hueFollows = true,
-        )
-
         /**
          * The alternate dark theme: the dark SubieScope telemetry look, its tokens spelled out in
          * ui/theme/SubieColors.kt (the reference components there draw with the same base values).
@@ -278,15 +266,15 @@ data class Palette(
 
 
 
-        // The two minimal palettes, plus the alternate dark SubieScope look (ui/theme).
-        val all = listOf(MINIMAL_DARK, MINIMAL_LIGHT, TESTUI)
+        // The minimal dark palette and the alternate dark SubieScope look (ui/theme).
+        val all = listOf(MINIMAL_DARK, TESTUI)
 
         fun byId(id: String?): Palette = all.firstOrNull { it.id == id } ?: MINIMAL_DARK
     }
 }
 
 /**
- * The background of the whole window for this palette. Неон and Светлая: the plain vertical gradient. Студия and Полночь: a few
+ * The background of the whole window for this palette. Неон: the plain vertical gradient. Студия and Полночь: a few
  * gradients drawn once, per size, into one bitmap the size of the screen, then only copied: no blur, nothing per frame.
  * [flat] (the Low tier): one colour.
  */

@@ -75,6 +75,10 @@ android {
         fatal += "NewApi"
     }
     buildTypes {
+        debug {
+            // Keep the developer build installable beside the separately signed production app.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

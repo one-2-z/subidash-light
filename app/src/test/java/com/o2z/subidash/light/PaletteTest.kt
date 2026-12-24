@@ -77,8 +77,8 @@ class PaletteTest {
     @Test fun darkIsTheDefaultAndAnUnknownIdFallsBackToIt() {
         assertSame(Palette.MINIMAL_DARK, Palette.byId(null))
         assertSame(Palette.MINIMAL_DARK, Palette.byId("what"))
-        assertEquals(listOf("mdark", "mlight", "testui"), Palette.all.map { it.id })
-        assertEquals(listOf("Тёмная", "Светлая", "Другая тёмная"), Palette.all.map { it.title })
+        assertEquals(listOf("mdark", "testui"), Palette.all.map { it.id })
+        assertEquals(listOf("Тёмная", "Другая тёмная"), Palette.all.map { it.title })
     }
 
     @Test fun textReadsInEveryTheme() {
@@ -159,15 +159,24 @@ class PaletteTest {
         assertFalse("a lazy list must not catch the theme that was on at its first read", Regex("\\bC\\.[A-Z]").containsMatchIn(core))
     }
 
-    // ---------------------------------------------------------------- the three themes
+    // ---------------------------------------------------------------- the two dark themes
 
-    @Test fun threeThemesInTheChooserAndInEnglish() {
-        assertEquals(3, Palette.all.size)
-        assertEquals(3, Palette.all.map { it.id }.toSet().size)
+    @Test fun onlyDarkThemesRemainInTheChooserAndInEnglish() {
+        assertEquals(2, Palette.all.size)
+        assertEquals(2, Palette.all.map { it.id }.toSet().size)
         val en = java.io.File("src/main/assets/i18n/en.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
-        assertEquals(listOf("Dark", "Light", "Alternate dark"), Palette.all.map { en[it.title] })
+        assertEquals(listOf("Dark", "Alternate dark"), Palette.all.map { en[it.title] })
         // all dark looks use the driver's chosen hue, including the alternate dark palette
         for (p in Palette.all) assertTrue(p.id, p.hueFollows)
+    }
+
+    @Test fun alternateDarkPlayerUsesItsBackgroundAndSoftensOnlyTheCoverEdges() {
+        val player = text("HomeWidgets.kt")
+        assertTrue(player.contains("val alternateDark = C.palette.id == Palette.TESTUI.id"))
+        assertTrue(player.contains("if (minimal || alternateDark) Brush.verticalGradient(listOf(C.Bg, C.Bg))"))
+        assertTrue(player.contains("Bitmap.createScaledBitmap(art, 24, 24, true)"))
+        assertTrue(player.contains("Brush.horizontalGradient(colorStops = arrayOf("))
+        assertTrue(player.contains("0.3f to Color.Transparent, 0.7f to Color.Transparent"))
     }
 
     @Test fun testUiIsExactlyTheReferenceTokens() {

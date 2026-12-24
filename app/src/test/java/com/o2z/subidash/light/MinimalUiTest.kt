@@ -4,10 +4,10 @@ import com.o2z.subidash.light.ui.Palette
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The 0.57-ui.1 experimental redesign: only two flat, minimal palettes, nothing else offered. */
+/** The 0.57-ui.1 experimental redesign: two flat, minimal palettes, plus the later TestUI theme. */
 class MinimalUiTest {
-    @Test fun onlyTwoPalettesAreOffered() {
-        assertEquals(listOf("mdark", "mlight"), Palette.all.map { it.id })
+    @Test fun theMinimalPairAndTestUIAreOffered() {
+        assertEquals(listOf("mdark", "mlight", "testui"), Palette.all.map { it.id })
     }
 
     @Test fun bothAreFlatThinAndSixteenDp() {

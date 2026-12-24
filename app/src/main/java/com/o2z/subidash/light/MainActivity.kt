@@ -197,6 +197,7 @@ class MainActivity : ComponentActivity() {
                 },
             ) {
                 ScaledDensity {
+                    com.o2z.subidash.light.ui.theme.SubieTheme {
                     com.o2z.subidash.light.ui.SmoothRoot()
                     Box(Modifier.fillMaxSize()) {
                         // the «CarPulse» picture goes up first, so it is on the screen while the app itself is being
@@ -208,6 +209,7 @@ class MainActivity : ComponentActivity() {
                             if (setup) com.o2z.subidash.light.ui.FirstRunSetup { setup = false }
                         }
                         com.o2z.subidash.light.ui.StartSplash(appOn) { appOn = true }
+                    }
                     }
                 }
             }

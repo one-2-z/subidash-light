@@ -77,8 +77,8 @@ class PaletteTest {
     @Test fun darkIsTheDefaultAndAnUnknownIdFallsBackToIt() {
         assertSame(Palette.MINIMAL_DARK, Palette.byId(null))
         assertSame(Palette.MINIMAL_DARK, Palette.byId("what"))
-        assertEquals(listOf("mdark", "mlight"), Palette.all.map { it.id })
-        assertEquals(listOf("Тёмная", "Светлая"), Palette.all.map { it.title })
+        assertEquals(listOf("mdark", "mlight", "testui"), Palette.all.map { it.id })
+        assertEquals(listOf("Тёмная", "Светлая", "TestUI"), Palette.all.map { it.title })
     }
 
     @Test fun textReadsInEveryTheme() {
@@ -159,14 +159,44 @@ class PaletteTest {
         assertFalse("a lazy list must not catch the theme that was on at its first read", Regex("\\bC\\.[A-Z]").containsMatchIn(core))
     }
 
-    // ---------------------------------------------------------------- the four more themes
+    // ---------------------------------------------------------------- the three themes
 
-    @Test fun twoThemesInTheChooserAndInEnglish() {
-        assertEquals(2, Palette.all.size)
-        assertEquals(2, Palette.all.map { it.id }.toSet().size)
+    @Test fun threeThemesInTheChooserAndInEnglish() {
+        assertEquals(3, Palette.all.size)
+        assertEquals(3, Palette.all.map { it.id }.toSet().size)
         val en = java.io.File("src/main/assets/i18n/en.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
-        assertEquals(listOf("Dark", "Light"), Palette.all.map { en[it.title] })
-        for (p in Palette.all) assertTrue(p.id, p.hueFollows)
+        assertEquals(listOf("Dark", "Light", "TestUI"), Palette.all.map { en[it.title] })
+        // the minimal pair takes the driver's hue; TestUI keeps its own (the reference's accent blue)
+        for (p in Palette.all - Palette.TESTUI) assertTrue(p.id, p.hueFollows)
+        assertFalse(Palette.TESTUI.hueFollows)
+    }
+
+    @Test fun testUiIsExactlyTheReferenceTokens() {
+        val p = Palette.TESTUI
+        assertColor("Background", 0xFF080B10, p.bg)
+        assertColor("SurfaceCard", 0xFF141820, p.card)
+        assertColor("SurfaceCardElevated", 0xFF191E28, p.cardHi)
+        assertColor("SurfaceButtonSecondary", 0xFF1D232E, p.idleFill ?: p.cardHi)
+        assertColor("BorderSubtle", 0xFF242B37, p.border)
+        assertColor("AccentBlue", 0xFF5B9BFF, p.blue)
+        assertColor("AccentGreen", 0xFF34D399, p.green)
+        assertColor("AccentAmber", 0xFFF59E0B, p.orange)
+        assertColor("AccentRedSoft", 0xFFF87171, p.red)
+        assertColor("AccentAmberLight", 0xFFFBBF24, p.yellow)
+        assertColor("TextPrimary", 0xFFF3F4F6, p.text)
+        assertColor("TextSecondary", 0xFF9CA3AF, p.sub)
+        assertColor("TextMuted", 0xFF6B7280, p.gray)
+        assertColor("AccentBlueTrack", 0xFF222A38, p.track)
+        assertColor("AccentBlueDark", 0xFF1E3252, p.activeFill ?: p.cardHi)
+        // the accent is the theme's own, the reference's blue for icons and graphs, the bright one for buttons
+        assertEquals(Color(0xFF5B9BFF), p.accentFor(AccentTheme.BLUE.theme).main)
+        assertEquals(Color(0xFF4D8DF6), p.accentFor(AccentTheme.BLUE.theme).deep)
+        assertEquals(14f, p.corner.value, 0f)
+        assertEquals(12f, p.cornerSmall.value, 0f)
+        assertEquals(16f, p.cornerCap!!.value, 0f)
+        assertFalse(p.thin)
+        assertFalse(p.race)
+        assertEquals(Palette.TitleCase.UPPER, p.titleCase)
     }
 
     @Test fun aSheetOfNineChoicesStaysOneScroller() {

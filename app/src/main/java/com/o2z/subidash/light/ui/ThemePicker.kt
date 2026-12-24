@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -39,9 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Icon
 import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Palette
+import com.composables.icons.lucide.X
 import com.o2z.subidash.light.data.Repo
 
 /** Palette icon for the top bar: opens the [ThemeDialog]. */
@@ -66,7 +69,39 @@ fun ThemeDialog(onClose: () -> Unit) {
         GlassSwitch()
         Spacer(Modifier.height(14.dp))
         AccentSection()
+        if (C.palette.id == Palette.TESTUI.id) {
+            Spacer(Modifier.height(10.dp))
+            TestUiDemoEntry()
+        }
     }
+}
+
+/** While TestUI is the look: opens the reference dashboard (ui/components) over the dialog, live in the theme's colours. */
+@Composable
+private fun TestUiDemoEntry() {
+    var open by remember { mutableStateOf(false) }
+    if (open) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { open = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                Modifier.fillMaxSize().background(C.Bg)
+                    .clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) { open = false },
+            ) {
+                com.o2z.subidash.light.ui.components.SubieDashboardDemo()
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(12.dp).size(44.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(C.Card)
+                        .clickable { open = false },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.X, "Закрыть пример", tint = C.Text, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
+    }
+    com.o2z.subidash.light.ui.components.SecondaryButton("Показать дашборд TestUI", Modifier.fillMaxWidth()) { open = true }
 }
 
 /** EXPERIMENTAL (0.57-ui.5): the frosted-glass look on or off. */

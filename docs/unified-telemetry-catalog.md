@@ -106,8 +106,9 @@ The initial Kotlin foundation is intentionally additive:
 - `activeobd_ssm2_catalog_3_8_6.json` is a byte-preserved export from the recovered evidence workspace (SHA-256 recorded in code and asserted by a golden unit test). It is data metadata, not copied ActiveOBD implementation code. The golden test also asserts 37 distinct formula literals. Missing `unitLabel` and an explicitly empty `unitLabel` remain distinct; missing `diesel` remains null.
 - `activeobd-ssm2-crosswalk.md` records all 14 direct capture matches against EcuParams/RomRaider plus the separate non-direct `7E1` correlations and the exact unresolved boundaries.
 - `UnifiedTelemetryCatalogTest` verifies literal ordered address closure and decode, ECU/TCU namespace isolation, target-3 behavior, duplicate-ID compatibility, provenance/evidence separation and opaque ActiveOBD metadata import.
+- `CapturedSsmDecoderComparisonTest` replays captured single-byte values from ROM `6202154007` through the existing `EcuParams` and bundled RomRaider standard decoders. It covers the unambiguous single-byte candidates, keeps the D0/F9 collisions unresolved, treats `7E1/1C` as numeric-only with no endpoint assignment, and deliberately asserts no MAF value without a paired `13+14` sample.
 
-The ActiveOBD SSM2 metadata importer is deliberately non-pollable. Fourteen captured register keys have direct A8/E8 evidence; the remainder retain static metadata only until endpoint/availability and post-processing rules are established. This slice is not wired into the polling loop.
+The ActiveOBD SSM2 metadata importer is deliberately non-pollable. Fourteen captured register keys have direct A8/E8 evidence; the remainder retain static metadata only until endpoint/availability and post-processing rules are established. The initial single-byte decoder comparison verifies SubiDash's existing decoder outputs on recorded capture inputs; it does not prove ActiveOBD executes its descriptor formulas. This slice is not wired into the polling loop.
 
 ## 8. Migration gates
 
@@ -115,7 +116,7 @@ The ActiveOBD SSM2 metadata importer is deliberately non-pollable. Fourteen capt
 2. **Provenance propagation:** attach source artifact/version/hash and evidence references to each definition without changing selection or decoding.
 3. **Resolver parity:** route current RomRaider results through the catalog adapter and assert byte-for-byte ordered address parity, target isolation, formula closure and legacy/global precedence.
 4. **ActiveOBD import:** add only a family whose ID, endpoint, protocol, raw layout, address/request mapping and formula semantics are individually evidenced. Unknown fields stay unknown and such entries remain non-pollable.
-5. **Decoder parity:** compare raw vectors and calculated outputs against existing RomRaider/EcuParams/TcuParams implementations before any consumer migrates.
+5. **Decoder parity:** initial single-byte captured-input comparison is complete for the documented candidates. The gate remains open until ActiveOBD formula-consumer/post-processing semantics are proven, the MAF pair/cardinality is established, and D0/F9 plus `7E1` endpoint ambiguities are resolved before any affected consumer migrates.
 6. **Consumer migration:** move watch, logging and diagnostics behind the catalog one at a time; preserve cache invalidation by endpoint + ROM + catalogue revision.
 7. **Scheduler changes:** only after parity and measured adapter/vehicle traces. Keep `STREAM_MULTI_PID → STREAM_SINGLE_PID → SlowPoll` as the intended fallback ordering; do not infer transport capability from a descriptor source.
 8. **Hardware gate:** validate selected stream modes, request cadence, ECU/TCU identity and actual values on a physical adapter/vehicle. JVM replay is not hardware confirmation.

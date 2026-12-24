@@ -57,7 +57,7 @@ The header `7E1` module role remains unnamed. Numeric equality with TCU addresse
 2. Use `UnifiedTelemetryCatalog.candidateDefinitionsForActiveObdSsm2()` for exact register-address candidates only. Preserve collisions (`P65`/`P89`, `P90`/`P153`) and partial-byte overlap (`P12` at `13+14`) rather than selecting a convenient match.
 3. Keep the single `7E1/1C` direct match endpoint-unassigned. Keep the other `7E1` values as correlations/candidates until module identity is proven.
 4. Preserve RomRaider's current ROM/capability filtering and ECU/TCU target separation. No poll-list or decoder changes are authorized by this crosswalk alone.
-5. SubiDash protocol regression tests now pin the captured single-key A8 vector, its own three-byte-per-address multi-key encoding, exact E8 length and raw-byte order (`SsmExchangeTest`). These tests confirm SubiDash behavior only; they do not claim ActiveOBD multi-address parity. Next safe validation is raw-vector comparison through the existing `EcuParams`/RomRaider decoders. Multi-address protocol changes require their own evidence and tests.
+5. SubiDash protocol regression tests pin the captured single-key A8 vector, its own three-byte-per-address multi-key encoding, exact E8 length and raw-byte order (`SsmExchangeTest`). The initial captured single-byte comparison through existing `EcuParams`/RomRaider decoders is documented in section 5. These tests confirm SubiDash behavior on recorded inputs only; they do not claim ActiveOBD formula/post-processing parity or multi-address parity. Multi-address protocol changes require their own evidence and tests.
 
 ## 5. Decoder comparison — captured single-byte values
 

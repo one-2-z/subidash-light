@@ -1263,7 +1263,6 @@ class EcuService : Service() {
                 if (openedKline is com.o2z.subidash.light.ssm.KLineTransport && !openedKline.listenOnly) {
                     delay(LISTEN_FIRST_MS)
                 }
-                Repo.linkHoldUntil.value = learningDetourHold.klineReady(System.currentTimeMillis())
                 val klineClient = SsmClient(openedKline)
                 temporaryClient = klineClient
                 request.result.ensureActive()
@@ -1272,6 +1271,7 @@ class EcuService : Service() {
                     klineClient.init()
                 }
                 request.result.ensureActive()
+                Repo.linkHoldUntil.value = learningDetourHold.klineReady(System.currentTimeMillis())
                 val retryInit = rawInit?.let { com.o2z.subidash.light.data.EcuCaps.apply(it) } ?: return true to null
                 if (!sameLearningEcu(currentInit, retryInit)) {
                     SsmTrace.log("learning: K-line retry saw a different ECU identity; keeping the CAN snapshot", keep = true)

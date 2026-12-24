@@ -23,12 +23,12 @@ class LearningRecoveryLifecycleTest {
     private fun ecu(rom: String = "52421A4007", ssm: String = "A21002") =
         EcuInit(ssm, rom, ByteArray(8))
 
-    @Test fun aSlowKlineOpenGetsTheBoundedOverallWindowBeforeTheReadPhaseStarts() {
+    @Test fun aSlowKlineOpenAndInitGetTheBoundedOverallWindowBeforeTheReadPhaseStarts() {
         val hold = LearningDetourHold()
         val start = 1_000_000L
 
         assertEquals(start + 35_000L, hold.begin(start))
-        // A slow open/listen phase took 20 s; the next phase gets its own window, capped by the total deadline.
+        // A slow open, listen and blocking init took 20 s; the read phase gets its own window, capped by total.
         assertEquals(start + 32_000L, hold.klineReady(start + 20_000L))
         assertEquals(LearningDetourHold.Phase.KLINE, hold.phase)
     }
@@ -50,7 +50,8 @@ class LearningRecoveryLifecycleTest {
         hold.begin(start)
         hold.klineReady(start + 2_000L)
 
-        assertEquals(start + 27_000L, hold.beginCanRestore(start + 12_000L))
+        // A single blocking CAN open/init is covered by the remaining overall window before retries refresh it.
+        assertEquals(start + 35_000L, hold.beginCanRestore(start + 12_000L))
         assertEquals(start + 35_000L, hold.canRestoreProgress(start + 24_000L))
         assertEquals(start + 35_000L, hold.canRestoreProgress(start + 36_000L))
     }
@@ -167,16 +168,22 @@ class LearningRecoveryLifecycleTest {
         }
     }
 
-    @Test fun callerTimeoutDoesNotCancelTheSessionOwnersCanRestorePhase() {
+    @Test fun callerTimeoutDoesNotCancelTheSessionOwnersCanRestorePhase() = runBlocking {
         val hold = LearningDetourHold()
         val start = 6_000_000L
         hold.begin(start)
         hold.beginCanRestore(start + 8_000L)
         val request = EcuLink.LearningRecoveryRequest(ecu(), CompletableDeferred())
+        EcuLink.learningRecovery = request
 
         // The UI waiter may time out, but the session still owns the adapter and must finish restoring CAN.
-        request.result.cancel()
-        assertEquals(LearningDetourHold.Phase.CAN_RESTORE, hold.phase)
-        assertEquals(start + 35_000L, hold.canRestoreProgress(start + 20_000L))
+        try {
+            assertNull(EcuLink.awaitLearningRecovery(request, 10L))
+            assertTrue(request.result.isCancelled)
+            assertEquals(LearningDetourHold.Phase.CAN_RESTORE, hold.phase)
+            assertEquals(start + 35_000L, hold.canRestoreProgress(start + 20_000L))
+        } finally {
+            if (EcuLink.learningRecovery === request) EcuLink.learningRecovery = null
+        }
     }
 }

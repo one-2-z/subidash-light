@@ -27,14 +27,14 @@ internal class LearningDetourHold(
         return hardDeadlineMs
     }
 
-    /** Called once K-line has opened and the initial listen-only observation is over. */
+    /** Called after the K-line init has returned; the initial hard window also covers a slow blocking init. */
     fun klineReady(nowMs: Long): Long = phaseDeadline(Phase.KLINE, nowMs, klinePhaseMs)
 
     /** Learning's cancellation/progress checks keep a slow but active read from expiring its phase window. */
     fun klineProgress(nowMs: Long): Long = phaseDeadline(Phase.KLINE, nowMs, klinePhaseMs)
 
     /** Always attempt to restore CAN after a started detour, even if the K-line read failed or was cancelled. */
-    fun beginCanRestore(nowMs: Long): Long = phaseDeadline(Phase.CAN_RESTORE, nowMs, canRestorePhaseMs)
+    fun beginCanRestore(nowMs: Long): Long = phaseDeadline(Phase.CAN_RESTORE, nowMs, maxTotalMs)
 
     /** Refresh on each session-loop retry while CAN is being reopened and initialized. */
     fun canRestoreProgress(nowMs: Long): Long = phaseDeadline(Phase.CAN_RESTORE, nowMs, canRestorePhaseMs)

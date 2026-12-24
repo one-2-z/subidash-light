@@ -94,7 +94,7 @@ private fun android.content.Context.findHostWindow(): android.view.Window? {
     var ctx: android.content.Context = this
     while (ctx is android.content.ContextWrapper) {
         if (ctx is android.app.Activity) return ctx.window
-        ctx = ctx.base
+        ctx = ctx.baseContext
     }
     return null
 }

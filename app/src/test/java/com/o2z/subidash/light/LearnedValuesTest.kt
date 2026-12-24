@@ -745,7 +745,8 @@ class LearnedValuesTest {
         val result = LearnedValues.read(SsmClient(ecu), init, params, axes)
 
         assertTrue("the required RPM-axis NRC 0x12 must request the owning session's K-line recovery", result.canRefused)
-        assertEquals(1, result.afBanks.size)
+        assertEquals(2, result.afBanks.size)
+        assertNull(result.afBanks[1][0]) // the optional E62 bank remains a partial value, not a recovery trigger
     }
 
     /**

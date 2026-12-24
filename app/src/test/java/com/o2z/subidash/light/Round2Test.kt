@@ -181,7 +181,7 @@ class Round2Test {
     // ---- I5, S2, D1
     @Test fun backAlsoSetsTheScreenAndTheParagraphsAreOneLine() {
         val m = src("MainActivity.kt")
-        assertTrue(m.contains("picked = Screen.Home; screen = Screen.Home"))
+        assertTrue(m.contains("BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }"))
         val long = Regex("(?:T|FitText)\\(\\s*((?:\"(?:[^\"\\\\]|\\\\.)*\"\\s*\\+\\s*)*\"(?:[^\"\\\\]|\\\\.){61,}\")[^\\n]*?(?:11|12|13)\\.sp, C\\.Sub")
         val bad = long.findAll(src("ui/CarSetup.kt")).map { it.value.take(70) }.toList()
         assertTrue(bad.toString(), bad.isEmpty())

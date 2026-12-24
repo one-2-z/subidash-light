@@ -138,7 +138,8 @@ class Round1Test {
     // ---- I5
     @Test fun backStepsBackEverywhere() {
         val m = src("MainActivity.kt")
-        assertTrue(m.contains("BackHandler(enabled = picked != Screen.Home)"))
+        assertTrue(m.contains("BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }"))
+        assertFalse("navigation must not keep a second picked screen", m.contains("var picked by"))
         assertTrue(src("ui/MediaScreen.kt").contains("BackHandler"))
         assertTrue(src("ui/HomeEditor.kt").contains("BackHandler"))
         assertTrue(src("ui/HomeScreen.kt").contains("BackHandler"))

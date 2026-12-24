@@ -17,7 +17,7 @@ The capture-backed profile contains 20 positive `(ATSH header, A8 address)` keys
 | `7E0 / 000014` | 1 · `F8` | Mass Air Flow, `/100`, `rsize=2` | `EcuParams.MAF_L`; RomRaider `P12` starts at `13`, length 2 (`13+14`) | **Partial overlap only.** `14` is the low byte of SubiDash's two-byte MAF read. Capture key `13` is unresolved; the two samples are not proven to belong to one read. No final MAF value or `rsize`→response-width inference. |
 | `7E0 / 000029` | 1 · `00` | Accelerator Pedal Travel, `/255*100` | `EcuParams.PEDAL`; RomRaider `P30`, target 3, `29` | Exact address/formula parity |
 | `7E0 / 00003A` | 1 · `00` | Alternator Duty, `*1` | `EcuParams.ALT_DUTY`; RomRaider `P46`, target 1, `3A` | Exact address parity; raw-value parity for this sample |
-| `7E0 / 0000D0` | 372 · `40..44` | A/F Correction #3, `-64/128*10` | No `EcuParams` field. RomRaider has `P65` (16-bit, different formula) and `P89` (32-bit, matching formula), both at `D0` | **Unresolved definition collision.** ActiveOBD arithmetic matches `P89`, not `P65`; evidence does not select the applicable RomRaider variant. |
+| `7E0 / 0000D0` | 372 · `40..44` | A/F Correction #3, `-64/128*10` | No `EcuParams` field. RomRaider has `P65` (named “16-bit ECU”) and `P89` (named “32-bit ECU”), both at `D0`, both bundled as one-byte reads but with different formulas | **Unresolved definition collision.** ActiveOBD descriptor-derived arithmetic matches `P89`, not `P65`; evidence does not select the applicable RomRaider variant. The IDs' labels do not establish the read width. |
 | `7E0 / 0000F9` | 48 · `10` | IAM, `/16` | RomRaider `P90` and `P153`, both at `F9` with `/16` but different labels | Address/formula candidates; semantic label remains ambiguous. |
 | `7E0 / 00010A` | 1 · `00` | Memorized Cruise Speed, `*1` | RomRaider `P82`, target 1, `10A` | Exact address/raw formula candidate; unit is km/h in RomRaider |
 | `7E0 / 000113` | 227 · `52..62` | Oil Temperature, `-40` | RomRaider `P122`, target 1, `113`, `x-40` | Exact address/formula parity; candidate range 42–58 °C |
@@ -59,9 +59,40 @@ The header `7E1` module role remains unnamed. Numeric equality with TCU addresse
 4. Preserve RomRaider's current ROM/capability filtering and ECU/TCU target separation. No poll-list or decoder changes are authorized by this crosswalk alone.
 5. SubiDash protocol regression tests now pin the captured single-key A8 vector, its own three-byte-per-address multi-key encoding, exact E8 length and raw-byte order (`SsmExchangeTest`). These tests confirm SubiDash behavior only; they do not claim ActiveOBD multi-address parity. Next safe validation is raw-vector comparison through the existing `EcuParams`/RomRaider decoders. Multi-address protocol changes require their own evidence and tests.
 
-## 5. Evidence references
+## 5. Decoder comparison — captured single-byte values
+
+The 2026-12-21 capture profile contains the exact single-byte E8 data values used by `CapturedSsmDecoderComparisonTest`. The test replays those observed bytes through SubiDash's existing `EcuParams` and bundled RomRaider standard decoders. It verifies the application's conversion behavior; it does **not** establish that ActiveOBD executes its static `formula` field. The ActiveOBD ARM32 trace still ends at raw-byte folding, before any proven descriptor-formula post-processing.
+
+| A8 key | Captured raw data | RomRaider candidate(s) | Decoder comparison | Boundary |
+|---|---:|---|---|---|
+| `7E0/08` | `57..68` | P2 `x-40`; `EcuParams.COOLANT` | Same one-byte conversion; captured endpoints decode to 47..64 °C | Decoder behavior tested; ActiveOBD formula execution unknown |
+| `7E0/0A` | `92` | P4 `(x-128)*100/128`; `EcuParams.AF_LEARN` | Same arithmetic as the descriptor-derived interpretation | Decoder behavior tested; formula execution unknown |
+| `7E0/11` | `9B..AB` | P10 `(x-128)/2`; `EcuParams.TIMING` | Same one-byte conversion; captured endpoints decode to 13.5..21.5° | Decoder behavior tested; formula execution unknown |
+| `7E0/12` | `3B` | P11 `x-40`; `EcuParams.INTAKE` | Same one-byte conversion; decodes to 19 °C | Decoder behavior tested; formula execution unknown |
+| `7E0/14` | `F8` | P12 `x/100`, two bytes at `13+14`; `EcuParams.MAF_H/MAF_L` | **Not comparable as a complete value:** capture key `14` is only the low byte; key `13` was a separate sample, not a proven paired response | No MAF value asserted; response width and pairing remain unknown |
+| `7E0/29` | `00` | P30 `x*100/255`; `EcuParams.PEDAL` | Same one-byte conversion | Decoder behavior tested; formula execution unknown |
+| `7E0/3A` | `00` | P46 `x`; `EcuParams.ALT_DUTY` | Identity conversion | Decoder behavior tested; formula execution unknown |
+| `7E0/D0` | `40..44` | P65 `(x-128)*100/128`; P89 `x*0.078125-5` | P89 matches the descriptor-derived arithmetic; P65 does not | Both candidates retained; capture does not select a ROM/ECU variant |
+| `7E0/F9` | `10` | P90 `x/16`; P153 `x/16` | Both decode to 1.0 | Semantic label remains ambiguous; neither candidate selected |
+| `7E0/10A` | `00` | P82 `x` | Identity conversion | Decoder behavior tested; descriptor unit is not specified |
+| `7E0/113` | `52..62` | P122 `x-40` | Same one-byte conversion; captured endpoints decode to 42..58 °C | Decoder behavior tested; formula execution unknown |
+| `7E0/11E` | `01` | P127 `x` | Identity conversion | Decoder behavior tested; semantic label is source metadata |
+| `7E0/199` | `80` | P91 `x*0.25-32` | Algebraically equivalent to `(x-128)/4`; decodes to 0° | Decoder behavior tested; formula execution unknown |
+| `7E1/1C` | `AE` | P17 `x*8/100`; `EcuParams.BATTERY` | Same arithmetic (`x*0.08`); decodes to 13.92 V | Numeric decoder only; `7E1` endpoint role remains UNKNOWN |
+
+`CapturedSsmDecoderComparisonTest` is intentionally limited to the captured single-byte vectors. It tests the shared standard `EcuParams`/RomRaider conversions, both unresolved D0/F9 candidate definitions without selecting one, and the incomplete MAF layout without manufacturing a two-byte sample. The `7E1/1C` test checks only numeric conversion and does not route the value to ECU or TCU. The test evidence is `APPLICATION_TEST` over `LIVE_CAPTURE` input; it is not a new live ECU test.
+
+The bundled base asset gives both P65 and P89 `addr=D0`, `len=1`, `bit=-1`, and empty storage type. Their display names distinguish “16-bit ECU” and “32-bit ECU” variants, but the imported definitions currently read one byte in both cases. Do not silently reinterpret the display labels as a byte-width declaration.
+
+The capture identifies ROM `6202154007` / SSM `A21002`. These results do not validate ROM-specific extended definitions for `52421A4007`; that ROM has a separate evidence history. The compared rows above are bundled standard definitions, not extended per-ROM RAM definitions. No active polling list, decoder runtime, endpoint assignment, or ROM selection was changed.
+
+For timestamp provenance, the separate `activeobd-rfcomm-transcript-2026-12-21.csv` has 15,599 records. Its E8 response text was reassembled across RFCOMM fragments through the next ELM prompt while tracking the last acknowledged ATSH header. The reconstructed sample counts for all 13 direct `7E0` keys exactly match the profile arrays and this crosswalk (2,093 samples total). The CSV is ELM ASCII over RFCOMM, not raw CAN; it supplies per-request TX/RX timestamps but does not link individual samples to the un-timestamped dashboard XML's sample cursors. The single direct `7E1/1C` request/reply is separately recorded as TX/RX CSV lines 128–129 at 19:42:51.672–19:42:51.710 and remains endpoint-unassigned.
+
+## 6. Evidence references
 
 - `ReverseAOBD/evidence/a8-capture-to-sensor-mapping-2026-12-21.md:5-15,17-32,34-60`
+- `ReverseAOBD/experiments/capabilities-emulation/activeobd-trace/src/com/rea/obdsim/CapturedSsmProfile6202154007.java:7-114` — exact ELM-level raw sample arrays from the real-car HCI capture
+- `ReverseAOBD/diagnostics/samsung/activeobd-rfcomm-transcript-2026-12-21.csv` — timestamped RFCOMM TX/RX records; E8 fragments must be reassembled through the ELM prompt
 - `ReverseAOBD/evidence/ssm2-ecuReg-a8-e8-wire-path-2026-12-21.md:63-103`
 - `ReverseAOBD/evidence/ssm2-runtime-parser-fold-arm32-2026-12-21.txt`
 - `ReverseAOBD/evidence/activeobd-obd-info-item-catalog-2026-12-21.json`

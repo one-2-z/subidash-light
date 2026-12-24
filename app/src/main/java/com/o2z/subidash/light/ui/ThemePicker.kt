@@ -76,7 +76,7 @@ fun ThemeDialog(onClose: () -> Unit) {
     }
 }
 
-/** While TestUI is the look: opens the reference dashboard (ui/components) over the dialog, live in the theme's colours. */
+/** While the alternate dark look is selected: opens the reference dashboard over the dialog. */
 @Composable
 private fun TestUiDemoEntry() {
     var open by remember { mutableStateOf(false) }
@@ -101,7 +101,7 @@ private fun TestUiDemoEntry() {
             }
         }
     }
-    com.o2z.subidash.light.ui.components.SecondaryButton("Показать дашборд TestUI", Modifier.fillMaxWidth()) { open = true }
+    com.o2z.subidash.light.ui.components.SecondaryButton("Показать пример дашборда", Modifier.fillMaxWidth()) { open = true }
 }
 
 /** EXPERIMENTAL (0.57-ui.5): the frosted-glass look on or off. */

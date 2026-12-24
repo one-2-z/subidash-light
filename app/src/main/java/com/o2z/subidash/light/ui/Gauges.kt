@@ -161,7 +161,7 @@ private fun themedDial(st: DialStyle): DialStyle {
     return when (C.palette.id) {
         // EXPERIMENTAL (0.57-ui.1): one flat minimal arc, no plate, no scale marks, coloured by the chosen accent
         // EXPERIMENTAL (0.57-ui.1): no needle, thicker arc (see the stroke calc below), bigger centered number
-        Palette.MINIMAL_DARK.id, Palette.MINIMAL_LIGHT.id -> st.copy(
+        Palette.MINIMAL_DARK.id, Palette.MINIMAL_LIGHT.id, Palette.TESTUI.id -> st.copy(
             arc = arc, face = listOf(C.Card, C.Card, C.Card), rim = Color.Transparent, track = C.Track, red = C.Red,
             tickMajor = Color.Transparent, tickMinor = Color.Transparent, numbers = Color.Transparent,
             value = C.Ink, unit = C.Sub, needle = Color.Transparent, numberScale = 1.45f, minimal = true,
@@ -292,7 +292,7 @@ private fun DialBody(
                     val sp = with(d) { (maxWidth / 3.1f).toSp() }
                     if (!style.hideValue) {
                         // EXPERIMENTAL (0.57-ui.5): the minimal palettes write the dial's number in SemiBold Roboto (Black was too heavy, T() too thin)
-                        if (C.palette.isMinimal) androidx.compose.material3.Text(text, Modifier.align(Alignment.Center), style.value, fontSize = sp,
+                        if (style.minimal) androidx.compose.material3.Text(text, Modifier.align(Alignment.Center), style.value, fontSize = sp,
                             fontWeight = FontWeight.SemiBold, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, maxLines = 1, softWrap = false)
                         else T(text, sp, style.value, FontWeight.Bold, maxLines = 1, modifier = Modifier.align(Alignment.Center))
                     }
@@ -360,7 +360,7 @@ private fun DrawScope.drawPeakMarks(range: Pair<Float, Float>, min: Float, max: 
     if (a1 > a0) drawArc(Color.White.copy(alpha = 0.22f), a0, a1 - a0, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2),
         style = Stroke(r * 0.022f, cap = StrokeCap.Round))
     // EXPERIMENTAL (0.59-ui.7): a short bar across the track, as on the arc, instead of a triangle
-    val sw = r * (if (C.palette.isMinimal) 0.14f else if (st.minimal) 0.035f else 0.07f)
+    val sw = r * (if (st.minimal) 0.14f else 0.07f)
     fun mark(deg: Float, col: Color) {
         drawLine(col, pt(deg, arcR - sw * 0.75f), pt(deg, arcR + sw * 0.75f), strokeWidth = r * 0.03f, cap = StrokeCap.Round)
     }
@@ -390,8 +390,7 @@ internal fun DrawScope.drawDial(
     // EXPERIMENTAL (0.59-ui.6): in «Макс.» the arc fills the block, nearly top to bottom
     val arcR = if (band != null) r * 0.80f else r * (if (com.o2z.subidash.light.data.Repo.settings.clusterSize == 3) 0.93f else 0.86f)
     // EXPERIMENTAL (0.57-ui.1): about twice the usual thickness on the two minimal palettes
-    val stroke = r * (if (C.palette.id == Palette.MINIMAL_DARK.id || C.palette.id == Palette.MINIMAL_LIGHT.id) 0.14f
-        else if (st.minimal) 0.035f else 0.07f)
+    val stroke = r * (if (st.minimal) 0.14f else 0.07f)
     fun needle() {
         if (st.needle.alpha <= 0f) return
         val na = ang(v)
@@ -437,10 +436,10 @@ internal fun DrawScope.drawDial(
     } else if (base) {
         // EXPERIMENTAL (0.57-ui.3): the empty track of the minimal palettes has round ends, like the lit arc over it
         if (st.track.alpha > 0f) drawArc(st.track, start, sweep, false, tl, sz,
-            style = Stroke(if (st.readout?.segments == false) 2f else stroke, cap = if (C.palette.isMinimal) StrokeCap.Round else StrokeCap.Butt))
+            style = Stroke(if (st.readout?.segments == false) 2f else stroke, cap = if (st.minimal) StrokeCap.Round else StrokeCap.Butt))
         // EXPERIMENTAL (0.59.2): the trip's min and max under the arc ends, as SubieScope prints them
         // EXPERIMENTAL (0.57-ui.4): the minimal palettes draw no red zone on the scale
-        if (redFrom != null && !C.palette.isMinimal) {
+        if (redFrom != null && !st.minimal) {
             drawArc(st.red.copy(alpha = if (st.minimal) 0.5f else 0.6f), ang(redFrom), ang(max) - ang(redFrom), false, tl, sz, style = Stroke(stroke))
         }
     }
@@ -474,7 +473,7 @@ internal fun DrawScope.drawDial(
         if (x > max + minor * 0.01f) break
         val major = i % 2 == 1 // ticks alternate major/minor from [min], which is a multiple of [step]
         val a = ang(x)
-        val red = redFrom != null && x >= redFrom && !C.palette.isMinimal
+        val red = redFrom != null && x >= redFrom && !st.minimal
         val col = if (red && band == null) st.red
             else if (major) st.tickMajor else st.tickMinor
         val tickR = if (band != null) arcR - r * 0.13f else arcR
@@ -497,7 +496,7 @@ internal fun DrawScope.drawDial(
     for (m in ownMarks.indices) {
         val x = ownMarks[m]
         val a = ang(x)
-        val red = redFrom != null && x >= redFrom && !C.palette.isMinimal
+        val red = redFrom != null && x >= redFrom && !st.minimal
         val tickR = if (band != null) arcR - r * 0.13f else arcR
         drawLine(if (red && band == null) st.red else st.tickMajor, pt(a, tickR - stroke * 0.9f), pt(a, tickR - stroke * 2.6f), 2.5f)
         val p = pt(a, if (band != null) arcR else arcR - stroke * (if (st.minimal) 5.5f else 3.9f))

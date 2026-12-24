@@ -78,7 +78,7 @@ class PaletteTest {
         assertSame(Palette.MINIMAL_DARK, Palette.byId(null))
         assertSame(Palette.MINIMAL_DARK, Palette.byId("what"))
         assertEquals(listOf("mdark", "mlight", "testui"), Palette.all.map { it.id })
-        assertEquals(listOf("Тёмная", "Светлая", "Тестовая"), Palette.all.map { it.title })
+        assertEquals(listOf("Тёмная", "Светлая", "Другая тёмная"), Palette.all.map { it.title })
     }
 
     @Test fun textReadsInEveryTheme() {
@@ -165,10 +165,9 @@ class PaletteTest {
         assertEquals(3, Palette.all.size)
         assertEquals(3, Palette.all.map { it.id }.toSet().size)
         val en = java.io.File("src/main/assets/i18n/en.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
-        assertEquals(listOf("Dark", "Light", "TestUI"), Palette.all.map { en[it.title] })
-        // the minimal pair takes the driver's hue; TestUI keeps its own (the reference's accent blue)
-        for (p in Palette.all - Palette.TESTUI) assertTrue(p.id, p.hueFollows)
-        assertFalse(Palette.TESTUI.hueFollows)
+        assertEquals(listOf("Dark", "Light", "Alternate dark"), Palette.all.map { en[it.title] })
+        // all dark looks use the driver's chosen hue, including the alternate dark palette
+        for (p in Palette.all) assertTrue(p.id, p.hueFollows)
     }
 
     @Test fun testUiIsExactlyTheReferenceTokens() {
@@ -188,15 +187,28 @@ class PaletteTest {
         assertColor("TextMuted", 0xFF6B7280, p.gray)
         assertColor("AccentBlueTrack", 0xFF222A38, p.track)
         assertColor("AccentBlueDark", 0xFF1E3252, p.activeFill ?: p.cardHi)
-        // the accent is the theme's own, the reference's blue for icons and graphs, the bright one for buttons
-        assertEquals(Color(0xFF5B9BFF), p.accentFor(AccentTheme.BLUE.theme).main)
-        assertEquals(Color(0xFF4D8DF6), p.accentFor(AccentTheme.BLUE.theme).deep)
+        // the accent follows the driver's selection rather than forcing the reference blue
+        assertEquals(AccentTheme.BLUE.theme.main, p.accentFor(AccentTheme.BLUE.theme).main)
+        assertEquals(AccentTheme.BLUE.theme.deep, p.accentFor(AccentTheme.BLUE.theme).deep)
+        assertEquals(AccentTheme.GREEN.theme.main, p.accentFor(AccentTheme.GREEN.theme).main)
         assertEquals(14f, p.corner.value, 0f)
         assertEquals(12f, p.cornerSmall.value, 0f)
         assertEquals(16f, p.cornerCap!!.value, 0f)
         assertFalse(p.thin)
         assertFalse(p.race)
         assertEquals(Palette.TitleCase.UPPER, p.titleCase)
+    }
+
+    @Test fun alternateDarkKeepsTheMinimalDarkGaugeDesign() {
+        val g = text("Gauges.kt")
+        val theme = g.substring(g.indexOf("private fun themedDial"), g.indexOf("internal val SegmentFont"))
+        assertTrue("alternate dark uses the minimal dial style", theme.contains("Palette.TESTUI.id -> st.copy("))
+        assertTrue("the minimal dial hides the needle", theme.contains("needle = Color.Transparent"))
+        assertTrue("the minimal dial uses a larger centred value", theme.contains("numberScale = 1.45f, minimal = true"))
+        val drawing = g.substring(g.indexOf("internal fun DrawScope.drawDial"), g.indexOf("private val DialPaint"))
+        assertTrue("minimal dials use the thick dark-theme arc", drawing.contains("if (st.minimal) 0.14f else 0.07f"))
+        assertTrue("minimal dials keep rounded arc ends", drawing.contains("if (st.minimal) StrokeCap.Round else StrokeCap.Butt"))
+        assertFalse("dial drawing follows the dial style, not a palette id", drawing.contains("C.palette.isMinimal"))
     }
 
     @Test fun aSheetOfNineChoicesStaysOneScroller() {

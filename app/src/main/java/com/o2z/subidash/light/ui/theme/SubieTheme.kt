@@ -10,11 +10,9 @@ import com.o2z.subidash.light.ui.C
 import com.o2z.subidash.light.ui.Palette
 
 /**
- * The TestUI theme: a Material 3 wrapper over the app content, active while the TestUI palette is
- * chosen. The scheme is a plain [darkColorScheme] built from [SubieColors] — the dynamic (wallpaper)
- * palette is never consulted, so the telemetry screens keep their exact colours on every device and
- * Android version. The other palettes are passed through untouched, so switching to TestUI (and back)
- * changes nothing outside the theme layer.
+ * The alternate dark theme: a Material 3 wrapper over the app content, active while its palette is
+ * chosen. The scheme uses the palette's fixed dark surfaces and the driver's selected accent — the
+ * dynamic (wallpaper) palette is never consulted. The other palettes are passed through untouched.
  */
 @Composable
 fun SubieTheme(content: @Composable () -> Unit) {
@@ -23,7 +21,7 @@ fun SubieTheme(content: @Composable () -> Unit) {
         return
     }
     MaterialTheme(
-        colorScheme = SubieColorScheme,
+        colorScheme = subieColorScheme(),
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes,
     ) {
@@ -32,43 +30,44 @@ fun SubieTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** The Material 3 colours, mapped from the SubieScope tokens. */
-private val SubieColorScheme = darkColorScheme(
-    primary = SubieColors.AccentBlueBright,
+/** Material 3 colours follow the same user-selected accent as the rest of the interface. */
+@Composable
+private fun subieColorScheme() = darkColorScheme(
+    primary = C.Violet,
     onPrimary = SubieColors.White,
-    primaryContainer = SubieColors.AccentBlueDark,
-    onPrimaryContainer = SubieColors.TextPrimary,
-    secondary = SubieColors.AccentBlue,
+    primaryContainer = C.Purple,
+    onPrimaryContainer = C.Text,
+    secondary = C.theme.second,
     onSecondary = SubieColors.White,
-    secondaryContainer = SubieColors.AccentBlueDark,
-    onSecondaryContainer = SubieColors.TextPrimary,
-    tertiary = SubieColors.AccentGreen,
-    onTertiary = SubieColors.Background,
+    secondaryContainer = C.Purple,
+    onSecondaryContainer = C.Text,
+    tertiary = C.Green,
+    onTertiary = C.Bg,
     tertiaryContainer = SubieColors.AccentGreenDark,
     onTertiaryContainer = SubieColors.AccentGreen,
-    background = SubieColors.Background,
-    onBackground = SubieColors.TextPrimary,
-    surface = SubieColors.SurfaceCard,
-    onSurface = SubieColors.TextPrimary,
-    surfaceVariant = SubieColors.SurfaceButtonSecondary,
-    onSurfaceVariant = SubieColors.TextSecondary,
-    surfaceContainerLowest = SubieColors.Background,
-    surfaceContainerLow = SubieColors.SurfaceCard,
-    surfaceContainer = SubieColors.SurfaceCard,
-    surfaceContainerHigh = SubieColors.SurfaceCardElevated,
-    surfaceContainerHighest = SubieColors.SurfaceCardElevated,
-    surfaceDim = SubieColors.Background,
-    surfaceBright = SubieColors.SurfaceCardElevated,
-    inverseSurface = SubieColors.TextPrimary,
-    inverseOnSurface = SubieColors.Background,
-    inversePrimary = SubieColors.AccentBlue,
-    outline = SubieColors.BorderSubtle,
-    outlineVariant = SubieColors.AccentBlueTrack,
-    error = SubieColors.AccentRedSoft,
-    onError = SubieColors.Background,
-    errorContainer = SubieColors.AccentRedBg,
-    onErrorContainer = SubieColors.AccentRedSoft,
-    scrim = SubieColors.Background,
+    background = C.Bg,
+    onBackground = C.Text,
+    surface = C.Card,
+    onSurface = C.Text,
+    surfaceVariant = C.CardHi,
+    onSurfaceVariant = C.Sub,
+    surfaceContainerLowest = C.Bg,
+    surfaceContainerLow = C.Card,
+    surfaceContainer = C.Card,
+    surfaceContainerHigh = C.CardHi,
+    surfaceContainerHighest = C.CardHi,
+    surfaceDim = C.Bg,
+    surfaceBright = C.CardHi,
+    inverseSurface = C.Text,
+    inverseOnSurface = C.Bg,
+    inversePrimary = C.theme.second,
+    outline = C.Border,
+    outlineVariant = C.Track,
+    error = C.Red,
+    onError = C.Bg,
+    errorContainer = C.Red.copy(alpha = 0.18f),
+    onErrorContainer = C.Red,
+    scrim = C.Bg,
 )
 
 /** The status and the navigation bar take the theme's own colours ([SubieColors.Background] / [SubieColors.SurfaceNavBar]). */

@@ -243,15 +243,15 @@ data class Palette(
         )
 
         /**
-         * The TestUI theme: the dark SubieScope telemetry look, its tokens spelled out in
-         * ui/theme/SubieColors.kt (the components there draw with the same values). Its accent is its
-         * own — the blue of the reference arcs and graphs — so the driver's chosen hue waits for the
-         * other themes. The red is the soft error shade (the hard REC red stays in SubieColors for the
+         * The alternate dark theme: the dark SubieScope telemetry look, its tokens spelled out in
+         * ui/theme/SubieColors.kt (the reference components there draw with the same base values).
+         * The accent follows the driver's chosen interface colour, just like the original dark theme.
+         * The red is the soft error shade (the hard REC red stays in SubieColors for the
          * recording dot); the yellow is the amber tick of the gauges; the cards are flat, with subtle
          * borders, 14 dp corners, and the section titles in caps over the secondary shade.
          */
         val TESTUI = Palette(
-            "testui", "Тестовая",
+            "testui", "Другая тёмная",
             bg = Color(0xFF080B10), bgTop = Color(0xFF080B10), card = Color(0xFF141820), cardHi = Color(0xFF191E28),
             sheet = Color(0xFF141820), border = Color(0xFF242B37), track = Color(0xFF222A38),
             text = Color(0xFFF3F4F6), sub = Color(0xFF9CA3AF),
@@ -259,14 +259,12 @@ data class Palette(
             red = Color(0xFFF87171), yellow = Color(0xFFFBBF24), ink = Color(0xFFF3F4F6), hair = Color.White, onAccent = Color.White,
             overlay = Color(0xF0141820), veil = Color(0xE6080B10), railTop = Color(0xFF080B10), railFoot = Color(0xFF080B10),
             stageTop = Color(0xFF191E28), stageFoot = Color(0xFF080B10),
-            accentFill = listOf(Color(0xFF4D8DF6), Color(0xFF4D8DF6)),
             iconFill = Color(0xFF1D232E), iconRound = false,
-            corner = 14.dp, cornerSmall = 12.dp, hueFollows = false,
+            corner = 14.dp, cornerSmall = 12.dp, hueFollows = true,
             activeFill = Color(0xFF1E3252), activeText = Color(0xFFF3F4F6),
             idleFill = Color(0xFF1D232E),
             titleCase = TitleCase.UPPER, titleTracking = 0.06f, titleColor = Color(0xFF9CA3AF),
             cornerCap = 16.dp, highlight = Color(0xFFFBBF24),
-            ownAccent = UiTheme(Color(0xFF5B9BFF), Color(0xFF4D8DF6), Color(0xFF5B9BFF)),
         )
 
 
@@ -280,7 +278,7 @@ data class Palette(
 
 
 
-        // EXPERIMENTAL (0.57-ui.1): the two minimal palettes, plus TestUI (the SubieScope look, ui/theme)
+        // The two minimal palettes, plus the alternate dark SubieScope look (ui/theme).
         val all = listOf(MINIMAL_DARK, MINIMAL_LIGHT, TESTUI)
 
         fun byId(id: String?): Palette = all.firstOrNull { it.id == id } ?: MINIMAL_DARK

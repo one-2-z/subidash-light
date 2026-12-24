@@ -3,7 +3,7 @@ package com.o2z.subidash.light.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * The colour tokens of the TestUI theme (the SubieScope reference look, a dark automotive
+ * The colour tokens of the alternate dark theme (the SubieScope reference look, a dark automotive
  * telemetry palette). Every shade the theme uses comes from here: no hex values in the screens.
  * The app-wide [com.o2z.subidash.light.ui.Palette.TESTUI] maps the same values onto the palette
  * slots the rest of the app reads, so both ways of drawing stay in step.

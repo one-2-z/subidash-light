@@ -1,0 +1,5 @@
+# Exact ELM-level AA response captured in the real 2026-12-21 Samsung S21 BR/EDR SPP session.
+# Source: REA/rea-work/ReverseAOBD/experiments/capabilities-emulation/activeobd-trace/src/com/rea/obdsim/CapturedSsmProfile6202154007.java, AA_7E0.
+# Original HCI source SHA-256: BD45362351BFB45A907FC2BFB3D172E04FC2618E3E0B7B426CF65423878F6155.
+# Header 7E0; response length 0x69 (105 bytes), identity prefix 9 bytes, capabilities 96 bytes; trailing indexed padding excluded by the production ELM parser.
+AA	069|0:EAA210026202|1:154007F3FAC98C|2:020602A8000000|3:66CE54FDB80000|4:6F200000000000|5:DC00005D1FB080|6:F0241F02407B00|7:F5C18C00000001|8:E3F18000810000|9:00000000000000|A:00000000000000|B:00000000000000|C:00000000000000|D:00000000000000|E:00000000000000|F:00000000000000

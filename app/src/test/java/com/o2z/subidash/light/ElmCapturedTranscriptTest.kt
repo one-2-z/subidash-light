@@ -19,8 +19,10 @@ import java.security.MessageDigest
 class ElmCapturedTranscriptTest {
     private fun hexBytes(value: String) = value.trim().split(Regex("\\s+")).map { it.toInt(16).toByte() }.toByteArray()
 
-    private fun replayInit(): com.o2z.subidash.light.ssm.EcuInit {
-        val adapter = CapturedAdapter(capture())
+    private fun replayInit(aaResponse: String? = null): com.o2z.subidash.light.ssm.EcuInit {
+        val replies = capture().toMutableMap()
+        if (aaResponse != null) replies["AA"] = aaResponse
+        val adapter = CapturedAdapter(replies)
         val elm = Elm327(adapter.input, adapter.output, Closeable { })
         elm.open()
         val transport = ElmCanTransport(elm)
@@ -66,6 +68,9 @@ class ElmCapturedTranscriptTest {
                 split[0] to split[1]
             }
     }
+
+    private fun capturedAa(resource: String): String = javaClass.getResourceAsStream(resource)!!
+        .bufferedReader().useLines { lines -> lines.first { it.isNotBlank() && !it.startsWith("#") }.substringAfter('\t') }
 
     @Test fun capturedAaAndFirstA8SnapshotReplayThroughProductionTransport() {
         val adapter = CapturedAdapter(capture())
@@ -140,6 +145,55 @@ class ElmCapturedTranscriptTest {
         assertEquals("C0A19F079FA0401103F4EAEB276C01F2100C64A60AF606DCD87C9C113CE842CC", rowHash)
         assertEquals(63, legacy.second.size)
         assertEquals("13332AE247917416D935B63F411F70FA15489C6E20C5469112E765A27F75AB22", addressHash)
+        assertEquals(definitions.map { it.id }, catalog.ecu.entries.map { it.id })
+        assertEquals(legacy.first.map { it.id }, migrated.first.map { it.id })
+        assertArrayEquals(legacy.second, migrated.second)
+    }
+
+    @Test fun captured6202154007EcuInitProducesStableBundledAvailabilityAndCatalogOrder() {
+        val init = replayInit(capturedAa("/elm/6202154007-aa-2026-12-21.tsv"))
+        assertEquals("A21002", init.ssmId)
+        assertEquals("6202154007", init.romId)
+        assertArrayEquals(
+            hexBytes("""
+                F3 FA C9 8C 02 06 02 A8 00 00 00 66 CE 54 FD B8
+                00 00 6F 20 00 00 00 00 00 DC 00 00 5D 1F B0 80
+                F0 24 1F 02 40 7B 00 F5 C1 8C 00 00 00 01 E3 F1
+                80 00 81 00 00 00 00 00 00 00 00 00 00 00 00 00
+                00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+                00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+            """),
+            init.capabilities,
+        )
+
+        val base = RomRaider.parseBase(File("src/main/assets/romraider_ssm.json").readText())
+        val definitions = RomRaider.availableBaseFrom(
+            init = init,
+            tcu = false,
+            profile = "stock",
+            definitions = base.first,
+            byRom = base.second,
+            baseRoms = base.second.keys,
+        )
+        val catalog = UnifiedTelemetryCatalog.fromResolvedRomRaider(
+            ecuRomId = init.romId,
+            ecuSsmId = init.ssmId,
+            ecuDefinitions = definitions,
+        )
+        val selectedIds = definitions.map { it.id }.toSet()
+        val legacy = RomRaider.watchSelection(definitions, selectedIds)
+        val migrated = catalog.ecu.watchSelection(selectedIds)
+        val orderedRows = definitions.joinToString("\n") {
+            listOf(it.id, it.kind.name, it.target, it.addr, it.len, it.bit, it.deps.joinToString(",")).joinToString("|")
+        }
+        val orderedAddresses = legacy.second.joinToString(",")
+        val rowHash = MessageDigest.getInstance("SHA-256").digest(orderedRows.toByteArray()).joinToString("") { "%02X".format(it) }
+        val addressHash = MessageDigest.getInstance("SHA-256").digest(orderedAddresses.toByteArray()).joinToString("") { "%02X".format(it) }
+
+        assertEquals(139, definitions.size)
+        assertEquals("C80939C1F391696340004685E7B885D5F103CD7D41FCFBCC9028CEC7A53A9EE7", rowHash)
+        assertEquals(191, legacy.second.size)
+        assertEquals("C310CB83B0A07B225FF28EBF44B16B47D43BF6211AF8489E7EE7DAF9D59B43BF", addressHash)
         assertEquals(definitions.map { it.id }, catalog.ecu.entries.map { it.id })
         assertEquals(legacy.first.map { it.id }, migrated.first.map { it.id })
         assertArrayEquals(legacy.second, migrated.second)

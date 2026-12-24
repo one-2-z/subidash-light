@@ -18,11 +18,15 @@ internal class LearningDetourHold(
 
     var phase: Phase = Phase.IDLE
         private set
+    /** Session-owned restoration remains required even if the UI waiter's Deferred times out or is cancelled. */
+    var requiresCanRestore: Boolean = false
+        private set
     private var hardDeadlineMs = 0L
 
     /** Start conservatively: even a slow synchronous adapter open gets the bounded overall window. */
     fun begin(nowMs: Long): Long {
         phase = Phase.KLINE
+        requiresCanRestore = false
         hardDeadlineMs = nowMs + maxTotalMs
         return hardDeadlineMs
     }
@@ -34,7 +38,10 @@ internal class LearningDetourHold(
     fun klineProgress(nowMs: Long): Long = phaseDeadline(Phase.KLINE, nowMs, klinePhaseMs)
 
     /** Always attempt to restore CAN after a started detour, even if the K-line read failed or was cancelled. */
-    fun beginCanRestore(nowMs: Long): Long = phaseDeadline(Phase.CAN_RESTORE, nowMs, maxTotalMs)
+    fun beginCanRestore(nowMs: Long): Long {
+        requiresCanRestore = true
+        return phaseDeadline(Phase.CAN_RESTORE, nowMs, maxTotalMs)
+    }
 
     /** Refresh on each session-loop retry while CAN is being reopened and initialized. */
     fun canRestoreProgress(nowMs: Long): Long = phaseDeadline(Phase.CAN_RESTORE, nowMs, canRestorePhaseMs)
@@ -42,6 +49,7 @@ internal class LearningDetourHold(
     /** The caller releases the hold only after the ECU session has published CONNECTED again. */
     fun complete(): Long {
         phase = Phase.COMPLETE
+        requiresCanRestore = false
         return 0L
     }
 
@@ -49,6 +57,7 @@ internal class LearningDetourHold(
     fun fail(nowMs: Long): Long {
         if (phase == Phase.IDLE || phase == Phase.COMPLETE || phase == Phase.FAILED) return 0L
         phase = Phase.FAILED
+        requiresCanRestore = false
         return min(nowMs + failureGraceMs, hardDeadlineMs)
     }
 

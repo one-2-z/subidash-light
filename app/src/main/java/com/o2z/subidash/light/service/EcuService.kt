@@ -1311,9 +1311,11 @@ class EcuService : Service() {
         }
         // demo switched on: leave the car (the demo loop takes over)
         var activeLearningRecovery: EcuLink.LearningRecoveryRequest? = null
+        // Keep the initial hard window through the first blocking CAN open/init; refresh only between attempts.
+        var canRestoreAttempted = false
         try {
         while (scope.isActive && !Repo.settings.demo && SensorBoxLink.ecuLease?.permitted != false) {
-            if (pendingLearningRecovery != null) {
+            if (pendingLearningRecovery != null && learningDetourHold.requiresCanRestore && canRestoreAttempted) {
                 Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(System.currentTimeMillis())
             }
             retireBus(EcuLink.client)?.let { nextBus ->
@@ -1346,7 +1348,16 @@ class EcuService : Service() {
                 if (nextBus < 0) return
                 busIdx = nextBus
                 silentRounds = 0
+                if (pendingLearningRecovery != null) {
+                    canRestoreAttempted = true
+                    Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(System.currentTimeMillis())
+                }
                 continue
+            }
+            if (pendingLearningRecovery != null) {
+                // The first potentially slow CAN open/init has now returned; retries get a shorter refreshed window.
+                canRestoreAttempted = true
+                Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(System.currentTimeMillis())
             }
             if (answer == null && activeTransport.passive) continue
             // no answer to the diagnostics, but the bus talks by itself: show what it says

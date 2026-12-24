@@ -53,6 +53,7 @@ class LearningRecoveryLifecycleTest {
         // A single blocking CAN open/init is covered by the remaining overall window before retries refresh it.
         assertEquals(start + 35_000L, hold.beginCanRestore(start + 12_000L))
         assertEquals(start + 35_000L, hold.canRestoreProgress(start + 24_000L))
+        assertEquals(start + 35_000L, hold.canRestoreProgress(start + 28_000L))
         assertEquals(start + 35_000L, hold.canRestoreProgress(start + 36_000L))
     }
 
@@ -62,12 +63,14 @@ class LearningRecoveryLifecycleTest {
         failed.begin(start)
         assertEquals(start + 12_000L, failed.fail(start + 10_000L))
         assertEquals(LearningDetourHold.Phase.FAILED, failed.phase)
+        assertFalse(failed.requiresCanRestore)
 
         val restored = LearningDetourHold()
         restored.begin(start)
         restored.beginCanRestore(start + 5_000L)
         assertEquals(0L, restored.complete())
         assertEquals(LearningDetourHold.Phase.COMPLETE, restored.phase)
+        assertFalse(restored.requiresCanRestore)
         assertEquals(0L, restored.fail(start + 6_000L))
     }
 
@@ -92,6 +95,8 @@ class LearningRecoveryLifecycleTest {
         // CAN is then reopened slowly; the second phase receives a fresh window.
         deadline = hold.beginCanRestore(start + 25_000L)
         assertFalse(loss.due(LinkState.CONNECTING, start + 30_000L, deadline))
+        deadline = hold.canRestoreProgress(start + 30_000L)
+        assertFalse(loss.due(LinkState.CONNECTING, start + 34_000L, deadline))
         assertTrue(loss.due(LinkState.CONNECTING, deadline, deadline))
     }
 
@@ -181,6 +186,7 @@ class LearningRecoveryLifecycleTest {
             assertNull(EcuLink.awaitLearningRecovery(request, 10L))
             assertTrue(request.result.isCancelled)
             assertEquals(LearningDetourHold.Phase.CAN_RESTORE, hold.phase)
+            assertTrue(hold.requiresCanRestore)
             assertEquals(start + 35_000L, hold.canRestoreProgress(start + 20_000L))
         } finally {
             if (EcuLink.learningRecovery === request) EcuLink.learningRecovery = null

@@ -114,8 +114,16 @@ object EcuLink {
             else { learningRecovery = request; true }
         }
         if (!queued) return null
+        return awaitLearningRecovery(request, LEARNING_RECOVERY_TIMEOUT_MS)
+    }
+
+    /** Kept separate so the timeout/cancellation ownership can be exercised without a 30-second test. */
+    internal suspend fun awaitLearningRecovery(
+        request: LearningRecoveryRequest,
+        timeoutMs: Long,
+    ): LearnedValues.Result? {
         return try {
-            withTimeoutOrNull(30_000) { request.result.await() }
+            withTimeoutOrNull(timeoutMs) { request.result.await() }
         } finally {
             withContext(NonCancellable) {
                 if (!request.result.isCompleted) request.result.cancel()
@@ -1174,6 +1182,7 @@ class EcuService : Service() {
         var muteHold = false
         var transport: SsmTransport? = null
         var transportKline = true
+        val learningDetourHold = LearningDetourHold()
         /**
          * A retired exchange poisons its response stream. Unpublish before close; reopen K-line on the same bus,
          * while retired CAN may fall back to K-line or reopen the adapter in explicit CAN mode.
@@ -1212,7 +1221,7 @@ class EcuService : Service() {
         ): Pair<Boolean, LearnedValues.Result?> {
             if (!currentTransport.isCan || (currentTransport !is Op2CanTransport && currentTransport !is ElmCanTransport) ||
                 currentTransport.retired || buses.none { it } || Repo.settings.lineShared ||
-                !request.init.romId.equals(currentInit.romId, true) || !request.init.ssmId.equals(currentInit.ssmId, true)) {
+                !sameLearningEcu(request.init, currentInit)) {
                 return false to null
             }
             val originalBusIdx = busIdx
@@ -1237,7 +1246,7 @@ class EcuService : Service() {
                 // The detour holds the adapter for seconds, and CAN is opened anew after it: the last values stay on
                 // the dash meanwhile, as with a mute ECU brought back. Said «connecting» without that, two seconds
                 // cleared them as a lost link and, with the engine running, could queue an «ECU silent» log upload.
-                Repo.linkHoldUntil.value = System.currentTimeMillis() + LEARNING_DETOUR_HOLD_MS
+                Repo.linkHoldUntil.value = learningDetourHold.begin(System.currentTimeMillis())
                 Repo.link.value = LinkState.CONNECTING
                 Repo.linkMessage.value = "CAN отказал чтение Learning (NRC 12), пробую K-line"
                 SsmTrace.log("learning: explicit CAN NRC 12, opening a temporary K-line session", keep = true)
@@ -1254,6 +1263,7 @@ class EcuService : Service() {
                 if (openedKline is com.o2z.subidash.light.ssm.KLineTransport && !openedKline.listenOnly) {
                     delay(LISTEN_FIRST_MS)
                 }
+                Repo.linkHoldUntil.value = learningDetourHold.klineReady(System.currentTimeMillis())
                 val klineClient = SsmClient(openedKline)
                 temporaryClient = klineClient
                 request.result.ensureActive()
@@ -1263,14 +1273,17 @@ class EcuService : Service() {
                 }
                 request.result.ensureActive()
                 val retryInit = rawInit?.let { com.o2z.subidash.light.data.EcuCaps.apply(it) } ?: return true to null
-                if (!retryInit.romId.equals(currentInit.romId, true) || !retryInit.ssmId.equals(currentInit.ssmId, true)) {
+                if (!sameLearningEcu(currentInit, retryInit)) {
                     SsmTrace.log("learning: K-line retry saw a different ECU identity; keeping the CAN snapshot", keep = true)
                     return true to null
                 }
                 val recovered = EcuLink.mutex.withLock {
                     request.result.ensureActive()
                     EcuLink.client = klineClient
-                    LearnedValues.read(this@EcuService, klineClient, retryInit, checkCancelled = { request.result.ensureActive() })
+                    LearnedValues.read(this@EcuService, klineClient, retryInit, checkCancelled = {
+                        request.result.ensureActive()
+                        Repo.linkHoldUntil.value = learningDetourHold.klineProgress(System.currentTimeMillis())
+                    })
                 }
                 SsmTrace.log("learning: K-line retry finished", keep = true)
                 return true to recovered
@@ -1292,6 +1305,7 @@ class EcuService : Service() {
                     if (transport === temporaryTransport) transport = null
                     transportKline = buses.getOrNull(originalBusIdx) ?: false
                     busIdx = originalBusIdx
+                    Repo.linkHoldUntil.value = learningDetourHold.beginCanRestore(System.currentTimeMillis())
                 }
             }
         }
@@ -1299,6 +1313,9 @@ class EcuService : Service() {
         var activeLearningRecovery: EcuLink.LearningRecoveryRequest? = null
         try {
         while (scope.isActive && !Repo.settings.demo && SensorBoxLink.ecuLease?.permitted != false) {
+            if (pendingLearningRecovery != null) {
+                Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(System.currentTimeMillis())
+            }
             retireBus(EcuLink.client)?.let { nextBus ->
                 if (nextBus < 0) return
                 busIdx = nextBus
@@ -1409,7 +1426,7 @@ class EcuService : Service() {
             val capsSeen = Repo.capsVersion.value
             val init = com.o2z.subidash.light.data.EcuCaps.apply(answer)
             pendingLearningRecovery?.let { (request, recovered) ->
-                val sameEcu = activeTransport.isCan && request.init.romId.equals(init.romId, true) && request.init.ssmId.equals(init.ssmId, true)
+                val sameEcu = restoredLearningCanMatches(activeTransport.isCan, request.init, init)
                 if (EcuLink.learningRecovery === request) EcuLink.learningRecovery = null
                 request.result.complete(recovered.takeIf { sameEcu })
                 SsmTrace.log(if (sameEcu && recovered != null) "learning: original CAN session restored after K-line retry"
@@ -1425,6 +1442,9 @@ class EcuService : Service() {
             Repo.ecuInit.value = init
             runCatching { carFromEcu(init.romId) }
             Repo.link.value = LinkState.CONNECTED
+            if (learningDetourHold.phase == LearningDetourHold.Phase.CAN_RESTORE) {
+                Repo.linkHoldUntil.value = learningDetourHold.complete()
+            }
             val car = com.o2z.subidash.light.ssm.EcuIds.car(this, init.romId)
             Repo.linkMessage.value = "ROM ${init.romId}" + (car?.let { " ($it)" } ?: "") + " · ${client.transport.name}"
             RomRaider.load(this)
@@ -1753,15 +1773,17 @@ class EcuService : Service() {
         }
         } finally {
             withContext(NonCancellable) {
+                if (learningDetourHold.phase == LearningDetourHold.Phase.KLINE ||
+                    learningDetourHold.phase == LearningDetourHold.Phase.CAN_RESTORE) {
+                    Repo.linkHoldUntil.value = learningDetourHold.fail(System.currentTimeMillis())
+                }
                 EcuLink.mutex.withLock {
                     val pending = pendingLearningRecovery
                     val active = activeLearningRecovery
                     val queued = EcuLink.learningRecovery
                     EcuLink.learningRecovery = null
                     // A K-line snapshot is published only after the original session reopens and the same ECU is verified.
-                    pending?.first?.result?.complete(null)
-                    active?.result?.complete(null)
-                    if (queued !== pending?.first && queued !== active) queued?.result?.complete(null)
+                    completeLearningRecoveryRequests(pending?.first, active, queued)
                 }
             }
         }
@@ -3004,12 +3026,6 @@ class EcuService : Service() {
 
         /** A freshly opened K-line only listens this long: another tester or gauge polling is heard before our init. */
         private const val LISTEN_FIRST_MS = 1000L
-
-        /**
-         * How long a Learning read's detour from CAN to the K-line keeps the last values on the dash: a second of
-         * listening, the init and up to 8 s of reading, then the CAN session is opened anew (see LINK_RECOVERY_MS).
-         */
-        private const val LEARNING_DETOUR_HOLD_MS = 12_000L
 
         /**
          * Consecutive USB write-timeouts the pollLoop puts up with before it resets the USB device on the next pass.

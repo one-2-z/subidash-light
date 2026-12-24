@@ -535,12 +535,11 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         }
     }
     fun openMedia() { Repo.openScreen.value = System.nanoTime() to "Media" }
-    // The empty player surface follows the selected palette's main background colour.
+    // The player plate must use the app's actual background in every theme,
+    // rather than a separate dark gradient or the optional card palette.
     val minimal = C.palette.isMinimal
     val alternateDark = C.palette.id == Palette.TESTUI.id
-    val plateBg = if (minimal || alternateDark) Brush.verticalGradient(listOf(C.Bg, C.Bg))
-        else if (com.o2z.subidash.light.data.Repo.settings.plateOf("player") == "palette") Brush.verticalGradient(listOf(C.CardHi, C.Card))
-        else Brush.verticalGradient(listOf(Color(0xFF262B3B), Color(0xFF12141B)))
+    val plateBg = Brush.verticalGradient(listOf(C.Bg, C.Bg))
     BoxWithConstraints(
         Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(plateBg),
     ) {
@@ -556,22 +555,22 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         if (art != null) {
             val img = remember(art) { art.asImageBitmap() }
             if (minimal) {
-                // EXPERIMENTAL (0.57-ui.3): the cover melts into the card at its edges (a mask of soft alpha ramps, no blur API
-                // needed: this works on Android 9 too), and the lower part is clear, so the words stand on the card, not on a dark plate
+                // The cover softens only at its side edges. Keep the artwork visible
+                // beneath the track information and transport controls as well.
                 Image(
                     img, null,
                     Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
                         drawContent()
                         drawRect(Brush.horizontalGradient(colorStops = arrayOf(0f to Color.Transparent, 0.2f to Color.Black, 0.8f to Color.Black, 1f to Color.Transparent)), blendMode = BlendMode.DstIn)
-                        drawRect(Brush.verticalGradient(colorStops = arrayOf(0f to Color.Transparent, 0.16f to Color.Black, 0.4f to Color.Black, 0.82f to Color.Transparent, 1f to Color.Transparent)), blendMode = BlendMode.DstIn)
                     },
                     contentScale = ContentScale.Crop,
                 )
             } else if (alternateDark) {
                 Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                // A small, upscaled copy adds a restrained blur at the cover's perimeter; the centre stays crisp.
+                // A low-resolution copy is enlarged beneath a soft edge mask: only the
+                // perimeter is blurred, while the cover's centre remains sharp.
                 val softened = remember(art) {
-                    runCatching { android.graphics.Bitmap.createScaledBitmap(art, 24, 24, true).asImageBitmap() }.getOrNull()
+                    runCatching { android.graphics.Bitmap.createScaledBitmap(art, 32, 32, true).asImageBitmap() }.getOrNull()
                 }
                 if (softened != null) {
                     Image(
@@ -607,15 +606,8 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                     )
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    colorStops = arrayOf(0f to Color.Transparent, 0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f)),
-                )))
             } else {
                 Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                // from the middle down the picture goes dark: the words and the buttons stand on it
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    colorStops = arrayOf(0f to Color.Transparent, 0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f)),
-                )))
             }
         } else {
             Icon(if (now?.source == "fm") Lucide.Radio else Lucide.Music, null, tint = playerInk().copy(alpha = 0.18f),

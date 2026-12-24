@@ -187,18 +187,25 @@ class UnifiedTelemetryCatalogTest {
               "1": {"title":"Coolant Temperature","alias":"Coolant","exportable":true,"valueType":"temperature","unitLabel":"°C","decimalPrec":0,
                     "SSM2":{"ecuReg":"000008","rsize":1,"bytenr":1,"bitnr":7,"formula":"-40"}},
               "2": {"title":"MAF","alias":"MAF","exportable":true,"valueType":"other","unitLabel":"g/s","decimalPrec":2,
-                    "SSM2":{"ecuReg":"000014","rsize":2,"bytenr":2,"bitnr":5,"formula":"/100"}}
+                    "SSM2":{"ecuReg":"000014","rsize":2,"bytenr":2,"bitnr":5,"formula":"/100"}},
+              "3": {"title":"A/F Correction #3","alias":"A/F Corr #3","exportable":true,"valueType":"other","unitLabel":"%","decimalPrec":3,
+                    "SSM2":{"ecuReg":"0000D0","rsize":1,"bytenr":8,"bitnr":4,"formula":"-64/128*10"}}
             }
             """.trimIndent(),
         )
         val catalog = UnifiedTelemetryCatalog.fromResolvedRomRaider(
             ecuRomId = "52421A4007",
             ecuSsmId = "A21002",
-            ecuDefinitions = emptyList(),
+            ecuDefinitions = listOf(
+                param("P2", 1, 0x08, "x-40"),
+                param("P12", 1, 0x13, "x/100", len = 2),
+                param("P65", 1, 0xD0, "(x-128)*100/128", len = 2),
+                param("P89", 1, 0xD0, "x*0.078125-5", len = 4),
+            ),
             activeObdSsm2 = activeObd,
         )
 
-        assertEquals(2, catalog.activeObdSsm2!!.descriptors.size)
+        assertEquals(3, catalog.activeObdSsm2!!.descriptors.size)
         val coolant = catalog.activeObdSsm2.findByRegister(0x000008)!!
         assertEquals("000008", coolant.ecuRegHex)
         assertEquals("-40", coolant.formula)
@@ -213,7 +220,10 @@ class UnifiedTelemetryCatalogTest {
         assertEquals(1, maf.captureMatch.sampleCount)
         assertEquals(0xF8, maf.captureMatch.rawMin)
         assertNull(catalog.find(TelemetryEndpoint.ECU, "000008"))
-        assertEquals(0, catalog.ecu.entries.size)
+        assertEquals(listOf("P2"), catalog.candidateDefinitionsForActiveObdSsm2(1).map { it.id })
+        assertEquals(listOf("P12"), catalog.candidateDefinitionsForActiveObdSsm2(2).map { it.id })
+        assertEquals(listOf("P65", "P89"), catalog.candidateDefinitionsForActiveObdSsm2(3).map { it.id })
+        assertEquals(0, catalog.ecu.readAddressesFor(emptySet()).size)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -237,6 +247,7 @@ class UnifiedTelemetryCatalogTest {
         val catalog = ActiveObdSsm2Catalog.parse(String(bytes, StandardCharsets.UTF_8))
         assertEquals(164, catalog.descriptors.size)
         assertEquals(164, catalog.descriptors.map { it.ecuReg }.distinct().size)
+        assertEquals(37, catalog.descriptors.map { it.formula }.distinct().size)
         assertEquals(14, catalog.captureMatchedCount)
         assertEquals(151, catalog.descriptors.count { it.exportable })
         assertEquals(13, catalog.descriptors.count { !it.exportable })

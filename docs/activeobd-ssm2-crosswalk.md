@@ -1,0 +1,68 @@
+# ActiveOBD 3.8.6 SSM2 → SubiDash crosswalk
+
+**Status:** evidence crosswalk; no runtime imports or poll-list changes  
+**Source:** `ReverseAOBD/evidence/a8-capture-to-sensor-mapping-2026-12-21.md`  
+**Vehicle evidence:** ROM `6202154007`, SSM ID `A21002`, ELM SPP/RFCOMM terminal capture
+
+## 1. What is directly joined
+
+The capture-backed profile contains 20 positive `(ATSH header, A8 address)` keys. Fourteen directly equal an ActiveOBD SSM2 `ecuReg` after zero-extension: 13 under header `7E0`, one under `7E1`. The table below keeps that header as raw capture context; it does not assign the `7E1` module to ECU or TCU.
+
+| Header / `ecuReg` | Samples and raw bytes | ActiveOBD item | SubiDash candidate | Assessment |
+|---|---:|---|---|---|
+| `7E0 / 000008` | 226 · `57..68` | Coolant Temperature, `-40` | `EcuParams.COOLANT`; RomRaider `P2`, target 1, `08`, `x-40` | Exact address and decoder-formula parity; derived range 47–64 °C |
+| `7E0 / 00000A` | 359 · `92` | A/F Learning #1, `-128/128*100` | `EcuParams.AF_LEARN`; RomRaider `P4`, target 1, `0A` | Exact address/formula parity; descriptor arithmetic gives 14.0625%, replay dashboard has shown 14.1% |
+| `7E0 / 000011` | 191 · `9B..AB` | Ignition Timing, `-128/2` | `EcuParams.TIMING`; RomRaider `P10`, target 1, `11` | Exact address/formula parity; candidate arithmetic 13.5–21.5° |
+| `7E0 / 000012` | 1 · `3B` | Intake Air Temperature, `-40` | `EcuParams.INTAKE`; RomRaider `P11`, target 1, `12` | Exact address/formula parity; candidate arithmetic 19 °C |
+| `7E0 / 000014` | 1 · `F8` | Mass Air Flow, `/100`, `rsize=2` | `EcuParams.MAF_L`; RomRaider `P12` starts at `13`, length 2 (`13+14`) | **Partial overlap only.** `14` is the low byte of SubiDash's two-byte MAF read. Capture key `13` is unresolved; the two samples are not proven to belong to one read. No final MAF value or `rsize`→response-width inference. |
+| `7E0 / 000029` | 1 · `00` | Accelerator Pedal Travel, `/255*100` | `EcuParams.PEDAL`; RomRaider `P30`, target 3, `29` | Exact address/formula parity |
+| `7E0 / 00003A` | 1 · `00` | Alternator Duty, `*1` | `EcuParams.ALT_DUTY`; RomRaider `P46`, target 1, `3A` | Exact address parity; raw-value parity for this sample |
+| `7E0 / 0000D0` | 372 · `40..44` | A/F Correction #3, `-64/128*10` | No `EcuParams` field. RomRaider has `P65` (16-bit, different formula) and `P89` (32-bit, matching formula), both at `D0` | **Unresolved definition collision.** ActiveOBD arithmetic matches `P89`, not `P65`; evidence does not select the applicable RomRaider variant. |
+| `7E0 / 0000F9` | 48 · `10` | IAM, `/16` | RomRaider `P90` and `P153`, both at `F9` with `/16` but different labels | Address/formula candidates; semantic label remains ambiguous. |
+| `7E0 / 00010A` | 1 · `00` | Memorized Cruise Speed, `*1` | RomRaider `P82`, target 1, `10A` | Exact address/raw formula candidate; unit is km/h in RomRaider |
+| `7E0 / 000113` | 227 · `52..62` | Oil Temperature, `-40` | RomRaider `P122`, target 1, `113`, `x-40` | Exact address/formula parity; candidate range 42–58 °C |
+| `7E0 / 00011E` | 275 · `01` | VVL Lift Mode, `*1` | RomRaider `P127`, target 1, `11E` | Exact address/raw-value candidate |
+| `7E0 / 000199` | 390 · `80` | FLKC, `-128/4` | RomRaider `P91`, target 1, `199`, `x*0.25-32` | Algebraically equivalent formula candidate; raw sample gives 0° |
+| `7E1 / 00001C` | 1 · `AE` | Battery Voltage (ECU-side), `*2/25` | `EcuParams.BATTERY`; RomRaider `P17`, target 3, `1C`, `x*8/100` | Exact address/formula parity (13.92 V); **header role remains UNKNOWN** despite the descriptor's display title. |
+
+`EcuParams` decoder parity is exact for `08`, `0A`, `11`, `12`, `29`, `3A`, and `1C`. The `1C` match is still under `7E1`, so this does not authorize routing it to the ECU endpoint. SubiDash has no fixed `EcuParams` decoder for `D0`, `F9`, `10A`, `113`, `11E`, or `199`; RomRaider candidates are listed above.
+
+## 2. Non-direct `7E1` correlations — not SSM2 joins
+
+| Header / address | Capture | Candidate | Independent SubiDash definitions | Boundary |
+|---|---:|---|---|---|
+| `7E1 / 0000004D` | 666 · `0A` | AWD clutch duty, `0A / 2 = 5%` | Global 45-row UI catalog ID `0x3ED`; `TcuParams.TRANSFER` at `4D` `/2`; RomRaider `P97`, target 2, `4D` `/2` | Strong numerical/dashboard correlation, not a direct `SSM2.ecuReg` join or proven serializer mapping |
+| `7E1 / 00000056` | 225 · `5C..60` | ATF temperature, `raw - 50 = 42..46 °C` | Global catalog ID `0x3EB` “CVT Oil”; `TcuParams.ATF_NEW` at `56`; RomRaider `P104`, target 2, `56`, `x-50` | Strong numerical/dashboard correlation, not a direct SSM2 join. The UI label `CVT Oil` means ATF temperature; it does not prove the vehicle has a CVT. |
+| `7E1 / 00000048` | 1 · `00` | Unresolved positive key | Numeric overlap with TCU front-speed address and RomRaider `P93`, target 2 | Candidate only; no name or endpoint assignment |
+| `7E1 / 0000004C` | 1 · `00` | Unresolved positive key | Numeric overlap with TCU lock-up-duty address and RomRaider `P96`, target 2 | Candidate only; no name or endpoint assignment |
+| `7E1 / 0000004F` | 1 · `20` | Unresolved positive key | Numeric overlap with TCU turbine-RPM address and RomRaider `P99`, target 2 | Candidate only; no name or endpoint assignment |
+| `7E0 / 00000013` | 1 · `01` | Unresolved positive key | Numeric overlap with MAF high byte / RomRaider `P12` start address | Candidate only; not a direct ActiveOBD descriptor join and not proven paired with `14` |
+
+The header `7E1` module role remains unnamed. Numeric equality with TCU addresses is not sufficient to label it TCU. Likewise, the global 45-row catalog marks `0x3EB` and `0x3ED` wire mappings UNKNOWN; do not assign `56` or `4D` from catalog IDs or aliases.
+
+## 3. Evidence limits
+
+- The HCI snoop is real-car SPP/RFCOMM terminal traffic, not raw CAN/ISO-TP. A8 commands and E8 replies are observed as ELM text; raw CAN payloads are inferred from those commands.
+- The 14 direct joins establish per-key equality between captured A8 address words and SSM2 `ecuReg` values. They do not close every descriptor-instance → request-object → native TX edge.
+- Descriptor formula strings are static metadata. The 164-row table contains 37 unique literal formulas, but no parser/evaluator was found and ARM32 tracing does not connect `bytenr`, `bitnr`, or `formula` to post-processing. Formula execution is UNKNOWN for all 14 capture-matched rows; arithmetic in this document is an inferred interpretation, not a confirmed ECU engineering value.
+- `rsize` is used in upstream range/cache eligibility, not as the E8 response width. E8 parser count comes from the selected address-list length.
+- Dashboard values are replayed from captured samples. Per-address sample cursors are not timestamped, so matching displayed values are not proof of simultaneous samples.
+- ActiveOBD's 2,990 captured A8 transactions are all single-address. Multi-address serialization stride is UNKNOWN. A single-key `A8 00 00 01 13` vector matches SubiDash's single-address request, but do not infer multi-address parity.
+- ActiveOBD accepts a positive E8 response, extracts the selected-list byte count and folds raw bytes big-endian. SubiDash preserves ordered raw bytes and requires exactly the requested count; this is a stricter local contract, not byte-for-byte parser parity.
+- ActiveOBD A8 01 behavior is UNKNOWN. SubiDash A8 01 streaming remains a K-Line-only capability; ELM CAN reads one address per request, while OpenPort CAN uses ISO-TP for multi-address payloads.
+
+## 4. Integration decisions
+
+1. Keep the 164-row ActiveOBD SSM2 catalog as metadata. Do not add its rows to `Watch`, `EcuParams`, `TcuParams`, `FastPoll` or `SlowPoll` automatically.
+2. Use `UnifiedTelemetryCatalog.candidateDefinitionsForActiveObdSsm2()` for exact register-address candidates only. Preserve collisions (`P65`/`P89`, `P90`/`P153`) and partial-byte overlap (`P12` at `13+14`) rather than selecting a convenient match.
+3. Keep the single `7E1/1C` direct match endpoint-unassigned. Keep the other `7E1` values as correlations/candidates until module identity is proven.
+4. Preserve RomRaider's current ROM/capability filtering and ECU/TCU target separation. No poll-list or decoder changes are authorized by this crosswalk alone.
+5. Next safe validation: compare exact raw vectors through the existing SubiDash `EcuParams`/RomRaider decoders, and separately test A8 single-address framing. Multi-address protocol changes require their own evidence and tests.
+
+## 5. Evidence references
+
+- `ReverseAOBD/evidence/a8-capture-to-sensor-mapping-2026-12-21.md:5-15,17-32,34-60`
+- `ReverseAOBD/evidence/ssm2-ecuReg-a8-e8-wire-path-2026-12-21.md:63-103`
+- `ReverseAOBD/evidence/ssm2-runtime-parser-fold-arm32-2026-12-21.txt`
+- `ReverseAOBD/evidence/activeobd-obd-info-item-catalog-2026-12-21.json`
+- SubiDash `EcuParams.kt:83-108,147-180`, `TcuParams.kt:46-110`, `RomRaider.kt:277-313,350-367,438-459`, `SsmClient.kt:975-1015`

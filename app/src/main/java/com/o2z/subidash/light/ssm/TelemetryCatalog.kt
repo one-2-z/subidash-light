@@ -125,6 +125,19 @@ data class UnifiedTelemetryCatalog(
         TelemetryEndpoint.TCU -> tcu?.find(id)
     }
 
+    /**
+     * Returns address-equality candidates only. This deliberately preserves endpoint and ID collisions and does not
+     * infer an ActiveOBD header's ECU/TCU role or make any candidate eligible for polling.
+     */
+    fun candidateDefinitionsByAddress(address: Int): List<TelemetryCatalogEntry> =
+        ecu.entries.filter { address in it.definition.addresses } +
+            tcu?.entries.orEmpty().filter { address in it.definition.addresses }
+
+    fun candidateDefinitionsForActiveObdSsm2(recordIndex: Int): List<TelemetryCatalogEntry> {
+        val descriptor = activeObdSsm2?.findByRecordIndex(recordIndex) ?: return emptyList()
+        return candidateDefinitionsByAddress(descriptor.ecuReg)
+    }
+
     companion object {
         /**
          * Wraps already-resolved RomRaider lists. This does not select parameters, change precedence, or schedule reads;

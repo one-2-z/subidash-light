@@ -1,6 +1,40 @@
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+
+abstract class PrepareHardwareAssetsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceFiles: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val hardwareRoot: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun prepare() {
+        val root = hardwareRoot.get().asFile
+        val output = outputDirectory.get().asFile
+        output.deleteRecursively()
+        sourceFiles.files.forEach { source ->
+            val relative = source.relativeTo(root)
+            val target = File(output, relative.path)
+            target.parentFile.mkdirs()
+            source.copyTo(target, overwrite = true)
+        }
+    }
+}
 
 plugins {
     id("com.android.application")
@@ -51,8 +85,39 @@ android {
         }
     }
 
-    // the SensorBox sketch ships inside the app (assets/sensorbox/sensorbox.ino): saved from Настройки → «Доп датчики»
-    sourceSets["main"].assets.srcDir("../hardware")
+    // Only files the app opens at runtime belong in APK assets. Large ESP images are downloaded on demand;
+    // the manifests stay embedded as the trusted size/SHA-256 catalogue for those downloads.
+    val generatedHardwareAssets = layout.buildDirectory.dir("generated/hardwareAssets/main")
+    val prepareHardwareAssets = tasks.register<PrepareHardwareAssetsTask>("prepareHardwareAssets") {
+        hardwareRoot.set(layout.projectDirectory.dir("../hardware"))
+        outputDirectory.set(generatedHardwareAssets)
+        sourceFiles.from(fileTree("../hardware") {
+            include("sensorbox/sensorbox.ino", "sensorbox/sensors-catalog.json")
+            include("sensorbox/hex/sensorbox-*.hex")
+            include("sensorbox/bin/manifest.json")
+            include("usbscreen/bin/manifest.json", "usbscreen/bin/manifest-big.json")
+        })
+    }
+    androidComponents.onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(prepareHardwareAssets) { it.outputDirectory }
+    }
+    val verifyHardwareAssets = tasks.register("verifyHardwareAssets") {
+        dependsOn(prepareHardwareAssets)
+        doLast {
+            val root = generatedHardwareAssets.get().asFile
+            val actual = root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toSet()
+            val expected = setOf(
+                "sensorbox/sensorbox.ino", "sensorbox/sensors-catalog.json",
+                "sensorbox/hex/sensorbox-nano.hex", "sensorbox/hex/sensorbox-uno.hex",
+                "sensorbox/hex/sensorbox-32u4.hex", "sensorbox/hex/sensorbox-mega.hex",
+                "sensorbox/bin/manifest.json", "usbscreen/bin/manifest.json", "usbscreen/bin/manifest-big.json",
+            )
+            check(actual == expected) {
+                "Unexpected hardware assets. Missing=${expected - actual}; extra=${actual - expected}"
+            }
+        }
+    }
+    tasks.named("preBuild").configure { dependsOn(verifyHardwareAssets) }
     // a local arduino-cli compile leaves build/ (elf, map: tens of MB) next to the sketches: never into the APK
     androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:<dir>build"
 

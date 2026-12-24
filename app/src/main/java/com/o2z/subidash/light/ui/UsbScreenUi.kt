@@ -32,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import com.o2z.subidash.light.flash.EspFlasher
 import com.o2z.subidash.light.flash.FlashState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /*
@@ -225,6 +227,7 @@ private fun ScreenFlash(id: String) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val cfg = UsbScreen.screens.collectAsStateWithLifecycle().value[id] ?: UsbScreen.cfgOf(id)
     val st by EspFlasher.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val m = ScreenModel.of(cfg.model)
     var msg by remember { mutableStateOf("") }
     val working = st is FlashState.Working
@@ -240,22 +243,34 @@ private fun ScreenFlash(id: String) {
     val save = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri == null || m == null) return@rememberLauncherForActivityResult
-        msg = runCatching {
-            ctx.assets.open(m.asset).use { i -> ctx.contentResolver.openOutputStream(uri)!!.use { i.copyTo(it) } }
-            "Сохранено"
-        }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        msg = "Загружаю и проверяю прошивку…"
+        scope.launch {
+            msg = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val bytes = com.o2z.subidash.light.flash.FirmwareAssets.bytes(ctx, m.asset)
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                }
+                "Сохранено"
+            }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        }
     }
     val savePre3 = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val asset = m?.assetPre3
         if (uri == null || asset == null) return@rememberLauncherForActivityResult
-        msg = runCatching {
-            ctx.assets.open(asset).use { i -> ctx.contentResolver.openOutputStream(uri)!!.use { i.copyTo(it) } }
-            "Сохранено"
-        }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        msg = "Загружаю и проверяю прошивку…"
+        scope.launch {
+            msg = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val bytes = com.o2z.subidash.light.flash.FirmwareAssets.bytes(ctx, asset)
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                }
+                "Сохранено"
+            }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        }
     }
     T("Прошивка экрана", 16.sp, weight = FontWeight.SemiBold)
-    if (m?.selfFlash != false) SettingHint("Один раз для новой платы и после обновлений приложения. Прошивка лежит в приложении, компьютер не нужен.")
+    if (m?.selfFlash != false) SettingHint("Один раз для новой платы и после обновлений приложения. Прошивка загрузится при первом использовании и останется доступна офлайн.")
     Spacer(Modifier.height(6.dp))
     if (m != null && !m.selfFlash) {
         // a P4: its loader needs what only a computer's esptool does; the images are here to take there

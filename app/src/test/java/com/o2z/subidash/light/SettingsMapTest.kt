@@ -1,6 +1,7 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ui.SETTINGS_TABS
+import com.o2z.subidash.light.ui.settingsTabs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,6 +67,12 @@ class SettingsMapTest {
         for (t in SETTINGS_TABS.dropLast(1)) assertTrue(t.id, t.id in shared || screen.contains("\"${t.id}\" ->"))
         // Back goes to the first tab, then out
         assertTrue(screen.contains("BackHandler(enabled = tab != 0) { tab = 0 }"))
+    }
+
+    @Test fun advancedSensorSettingsAreHiddenUntilEnabled() {
+        assertFalse(settingsTabs(false).any { it.id == "sensors" })
+        assertTrue(settingsTabs(true).any { it.id == "sensors" })
+        assertEquals(SETTINGS_TABS.size - 1, settingsTabs(false).size)
     }
 
     @Test fun theTabsAreOneScrollingLine() {

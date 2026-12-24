@@ -214,6 +214,11 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("homeTipSeen", false)
         set(v) = p.edit().putBoolean("homeTipSeen", v).apply()
 
+    /** Exposes the advanced «Датчики и экраны» settings tab through the developer menu. */
+    var showSensorSettings: Boolean
+        get() = p.getBoolean("showSensorSettings", false)
+        set(v) = p.edit().putBoolean("showSensorSettings", v).apply()
+
     /** What the bottom bar shows: "id:bar,…" (see BottomBarCfg); "" = nothing. */
     var bottomBar: String
         get() = p.getString("bottomBar", null) ?: com.o2z.subidash.light.ui.BottomBarCfg.DEFAULT

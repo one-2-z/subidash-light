@@ -35,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +75,7 @@ import com.o2z.subidash.light.data.WIRE_BLACK
 import com.o2z.subidash.light.data.WIRE_RED
 import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 
 /**
  * Настройки → «Датчики и экраны»: the SensorBox (an Arduino with sensors on the head unit's USB). The left side is the
@@ -602,12 +604,20 @@ private fun OwnFirmware(board: BoxBoard) {
     val asset = if (esp) com.o2z.subidash.light.flash.FirmwareFlasher.espAsset(board) else com.o2z.subidash.light.flash.FirmwareFlasher.specs.getValue(board).asset
     val ext = if (esp) ".bin" else ".hex"
     val limit = if (esp) com.o2z.subidash.light.flash.FirmwareCheck.MAX_BIN else com.o2z.subidash.light.flash.FirmwareCheck.MAX_FILE
+    val scope = rememberCoroutineScope()
     fun copy(asset: String, uri: android.net.Uri?) {
         if (uri == null) return
-        msg = runCatching {
-            ctx.assets.open(asset).use { i -> ctx.contentResolver.openOutputStream(uri)!!.use { i.copyTo(it) } }
-            "Сохранено: ${fileName(ctx, uri)}"
-        }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        msg = "Подготавливаю файл…"
+        scope.launch {
+            msg = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val bytes = if (asset.endsWith(".bin")) com.o2z.subidash.light.flash.FirmwareAssets.bytes(ctx, asset)
+                        else ctx.assets.open(asset).use { it.readBytes() }
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                }
+                "Сохранено: ${fileName(ctx, uri)}"
+            }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
+        }
     }
     val saveHex = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { copy(asset, it) }

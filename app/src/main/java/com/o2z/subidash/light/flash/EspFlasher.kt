@@ -78,7 +78,9 @@ object EspFlasher {
         var done: String? = null
         val before = UsbScreen.online.value.keys
         try {
-            val img = custom ?: ctx.assets.open(model.asset).use { it.readBytes() }
+            val img = custom ?: FirmwareAssets.bytes(ctx, model.asset) { f ->
+                progress(f * 0.06f, "Загружаю и проверяю прошивку экрана ${(f * 100).toInt()} %")
+            }
             checkImage(img)?.let { throw IllegalStateException(it) }
             progress(0.01f, "Ищу экран на USB")
             val d = target(usb, screenId)
@@ -88,8 +90,10 @@ object EspFlasher {
             done = "Записано и проверено (MD5): ${img.size / 1024} КБ."
         } catch (e: Exception) {
             SsmTrace.log("esp flash failed: $e")
-            state.value = FlashState.Failed(com.o2z.subidash.light.data.Failure.link(e, "Прошить не вышло") +
-                ". Если плата не отвечает: зажмите на ней BOOT, нажмите и отпустите RST (или вставьте USB с зажатой BOOT), отпустите BOOT и прошейте ещё раз")
+            val why = if (e is FirmwareAssets.DownloadException) e.userMessage
+                else com.o2z.subidash.light.data.Failure.link(e, "Прошить не вышло") +
+                    ". Если плата не отвечает: зажмите на ней BOOT, нажмите и отпустите RST (или вставьте USB с зажатой BOOT), отпустите BOOT и прошейте ещё раз"
+            state.value = FlashState.Failed(why)
         } finally {
             held.forEach { ScreenLink.pauseForFlash(it, false) }
             held.clear()

@@ -50,7 +50,7 @@ class UsbByteLink(private val port: UsbSerialPort) : ByteLink, Closeable {
 }
 
 /**
- * «Прошить плату» in the app: the SensorBox firmware shipped in the assets goes onto the board through its own
+ * «Прошить плату» in the app: the SensorBox firmware is verified and cached on demand, then goes onto the board through its own
  * bootloader. The box loop lets go of the board for the time, the ECU loop never gets it, fuses and the bootloader
  * stay untouched, so whatever goes wrong a second attempt starts over.
  */
@@ -110,10 +110,13 @@ object FirmwareFlasher {
         val held = HashSet<String>()
         // the screen loop must not ask the board meanwhile (the box loop is paused, the ECU loop never takes an Espressif board)
         fun hold(n: String) { held += n; com.o2z.subidash.light.service.ScreenLink.pauseForFlash(n, true) }
-        SensorBoxLink.pauseForFlash(true)
         var written: String? = null
         try {
-            val img = custom ?: ctx.assets.open(espAsset(board)).use { it.readBytes() }
+            val img = custom ?: FirmwareAssets.bytes(ctx, espAsset(board)) { f ->
+                progress(f * 0.06f, "Загружаю и проверяю прошивку ${(f * 100).toInt()} %")
+            }
+            // Do not interrupt the live SensorBox session while the firmware is still downloading.
+            SensorBoxLink.pauseForFlash(true)
             // the image's own header says which chip it is for: a file for another board does not go onto this one
             EspFlasher.checkImage(img, board.chipId)?.let { throw IllegalStateException(it) }
             Thread.sleep(800) // the box loop closes its session
@@ -131,8 +134,10 @@ object FirmwareFlasher {
             progress(0.99f, "Жду, что ответит плата с новой прошивкой")
         } catch (e: Exception) {
             SsmTrace.log("flash failed: $e")
-            state.value = FlashState.Failed(com.o2z.subidash.light.data.Failure.link(e, "Прошить не вышло") +
-                ". Если плата не отвечает: зажмите на ней BOOT, нажмите и отпустите RST (или вставьте USB с зажатой BOOT), отпустите BOOT и прошейте ещё раз")
+            val why = if (e is FirmwareAssets.DownloadException) e.userMessage
+                else com.o2z.subidash.light.data.Failure.link(e, "Прошить не вышло") +
+                    ". Если плата не отвечает: зажмите на ней BOOT, нажмите и отпустите RST (или вставьте USB с зажатой BOOT), отпустите BOOT и прошейте ещё раз"
+            state.value = FlashState.Failed(why)
         } finally {
             held.forEach { com.o2z.subidash.light.service.ScreenLink.pauseForFlash(it, false) }
             SensorBoxLink.pauseForFlash(false)

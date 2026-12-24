@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
@@ -321,6 +322,8 @@ private fun LiveGroup(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 @Composable
 fun SettingsScreen() {
     var tab by remember { mutableStateOf(0) }
+    var showSensorSettings by remember { mutableStateOf(Repo.settings.showSensorSettings) }
+    val tabs = remember(showSensorSettings) { settingsTabs(showSensorSettings) }
     // Back from a tab goes to the first one, then out; it was out to Home at once
     androidx.activity.compose.BackHandler(enabled = tab != 0) { tab = 0 }
     val tabsScroll = androidx.compose.foundation.rememberScrollState()
@@ -328,18 +331,18 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize()) {
         // one line that scrolls: on a 7" screen two lines of tabs left a panel no room
         Row(Modifier.fillMaxWidth().horizontalScroll(tabsScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SETTINGS_TABS.forEachIndexed { i, t ->
+            tabs.forEachIndexed { i, t ->
                 Chip(t.title, tab == i, { tab = i }, t.icon, Modifier.keepInView(tab == i))
             }
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.weight(1f)) {
-            when (SETTINGS_TABS[tab].id) {
+            when (tabs[tab].id) {
                 "look" -> AppearanceSettings()
                 "car" -> CarAdapterSettings()
                 "features" -> FeatureSettings()
                 "sensors" -> ExtraSensorSettings()
-                else -> SystemSettings()
+                else -> SystemSettings { showSensorSettings = it }
             }
         }
     }
@@ -356,6 +359,10 @@ val SETTINGS_TABS = listOf(
     SettingsTab("system", "Система", Lucide.Cog),
     SettingsTab("sensors", "Датчики и экраны", Lucide.Cpu),
 )
+
+/** The advanced hardware settings are available only after enabling them in «Разработчик». */
+fun settingsTabs(showSensorSettings: Boolean): List<SettingsTab> =
+    if (showSensorSettings) SETTINGS_TABS else SETTINGS_TABS.filterNot { it.id == "sensors" }
 
 /** A heading inside a settings panel, with the room above it. */
 @Composable
@@ -522,7 +529,7 @@ internal fun FuelSettings() {
 
 /** «Система»: how the app lives on the unit, its copy and version, the exchange log for reports. */
 @Composable
-private fun SystemSettings() {
+private fun SystemSettings(onShowSensorSettingsChanged: (Boolean) -> Unit) {
     val s = Repo.settings
     val init by Repo.ecuInit.collectAsStateWithLifecycle()
     val msg by Repo.linkMessage.collectAsStateWithLifecycle()
@@ -552,7 +559,7 @@ private fun SystemSettings() {
         Spacer(Modifier.width(12.dp))
         Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            UpdateSettings()
+            UpdateSettings(onShowSensorSettingsChanged)
             Spacer(Modifier.height(10.dp))
             SettingsSection("Журнал обмена")
             ExchangeLogSettings()
@@ -1044,7 +1051,7 @@ private fun ThermostatSetting() {
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun UpdateSettings() {
+private fun UpdateSettings(onShowSensorSettingsChanged: (Boolean) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val s = Repo.settings
     val current = remember { com.o2z.subidash.light.data.Updater.current(ctx) }
@@ -1055,7 +1062,45 @@ private fun UpdateSettings() {
     val status = st.status
     T("Обновление приложения", 16.sp)
     Spacer(Modifier.height(6.dp))
-    InfoRow("Установлена версия", current)
+    var versionTaps by remember { mutableStateOf(0) }
+    var lastVersionTapAt by remember { mutableStateOf(0L) }
+    var developerMenu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable {
+            val now = android.os.SystemClock.uptimeMillis()
+            versionTaps = if (now - lastVersionTapAt > 2_000L) 1 else versionTaps + 1
+            lastVersionTapAt = now
+            if (versionTaps >= 5) {
+                versionTaps = 0
+                lastVersionTapAt = 0L
+                developerMenu = true
+            }
+        }.padding(vertical = 6.dp),
+    ) {
+        T("Установлена версия", 14.sp, C.Sub, modifier = Modifier.weight(1f))
+        T(current, 14.sp)
+    }
+    if (developerMenu) {
+        var showSensors by remember { mutableStateOf(s.showSensorSettings) }
+        AlertDialog(
+            onDismissRequest = { developerMenu = false },
+            title = { T("Разработчик", 18.sp, C.Text, androidx.compose.ui.text.font.FontWeight.SemiBold) },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        T("Датчики и экраны", 14.sp)
+                        T("Показывать расширенные настройки оборудования", 12.sp, C.Sub)
+                    }
+                    Switch(showSensors, {
+                        showSensors = it
+                        s.showSensorSettings = it
+                        onShowSensorSettingsChanged(it)
+                    }, colors = SwitchDefaults.colors(checkedTrackColor = C.Purple))
+                }
+            },
+            confirmButton = { Chip("Готово", false, { developerMenu = false }) },
+        )
+    }
     Spacer(Modifier.height(6.dp))
     // wraps: side by side they didn't fit the panel with a bigger system font, and the button was cut off
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -351,19 +351,34 @@ object RomRaider {
                       profile: String = com.o2z.subidash.light.data.Repo.settings.loggerProfile): List<RrParam> {
         val rom = init.romId.uppercase()
         val defs = resolveForRom(load(ctx), scopedByRom[rom].orEmpty())
+        val cb = if (useCarberry(profile, rom, tcu)) carberry(ctx) else emptyList()
+        return availableBaseFrom(init, tcu, profile, defs, byRom, baseRoms, cb)
+    }
+
+    /** Pure availability resolver used by the Context-backed loader and captured-init regression tests. */
+    internal fun availableBaseFrom(
+        init: EcuInit,
+        tcu: Boolean,
+        profile: String,
+        definitions: List<RrParam>,
+        byRom: Map<String, List<RrParam>>,
+        baseRoms: Set<String>,
+        carberryDefinitions: List<RrParam> = emptyList(),
+    ): List<RrParam> {
+        val rom = init.romId.uppercase()
         fun forUnit(t: Int) = if (tcu) t == 2 else t == 1 || t == 3
-        val std = defs.filter { p ->
+        val std = definitions.filter { p ->
             forUnit(p.target) && p.expr != null && when (p.kind) {
                 RrParam.Kind.SWITCH -> capOk(p, init)
                 else -> p.addr >= 0 && capOk(p, init)
             }
         }
         val ids = std.map { it.id }.toSet()
-        val calculated = defs.filter { p ->
+        val calculated = definitions.filter { p ->
             forUnit(p.target) && p.kind == RrParam.Kind.STD && p.addr < 0 && p.expr != null && p.deps.all { it in ids }
         }
         val stock = if (tcu) emptyList() else extendedForRom(rom, byRom, baseRoms)
-        val ext = if (useCarberry(profile, rom, tcu)) withCarberry(stock, carberry(ctx)) else stock
+        val ext = if (useCarberry(profile, rom, tcu)) withCarberry(stock, carberryDefinitions) else stock
         return std + calculated + ext
     }
 

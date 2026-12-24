@@ -1253,7 +1253,7 @@ class EcuService : Service() {
 
                 request.result.ensureActive()
                 if (Repo.settings.lineShared) return true to null
-                val openedKline = open(true)
+                val openedKline = openLearningRecoveryResource(request.result, { open(true) }) { it.close() }
                 temporaryTransport = openedKline
                 transport = openedKline
                 transportKline = true

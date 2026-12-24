@@ -3,6 +3,8 @@ package com.o2z.subidash.light.service
 import com.o2z.subidash.light.data.LINK_LOSS_MS
 import com.o2z.subidash.light.ssm.EcuInit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlin.math.min
 
 internal const val LEARNING_RECOVERY_TIMEOUT_MS = 30_000L
@@ -76,6 +78,23 @@ internal fun sameLearningEcu(expected: EcuInit, actual: EcuInit): Boolean =
 /** A matching identity on K-line is not proof that the original CAN session was restored. */
 internal fun restoredLearningCanMatches(isCan: Boolean, expected: EcuInit, actual: EcuInit): Boolean =
     isCan && sameLearningEcu(expected, actual)
+
+/** A synchronous adapter open cannot be interrupted; if its waiter was cancelled while blocked, close on return. */
+internal fun <T> openLearningRecoveryResource(
+    request: CompletableDeferred<*>,
+    open: () -> T,
+    close: (T) -> Unit,
+): T {
+    request.ensureActive()
+    val resource = open()
+    try {
+        request.ensureActive()
+    } catch (cancelled: CancellationException) {
+        runCatching { close(resource) }
+        throw cancelled
+    }
+    return resource
+}
 
 /** Session shutdown must resolve every request state, including a request already moved out of the shared queue. */
 internal fun completeLearningRecoveryRequests(vararg requests: EcuLink.LearningRecoveryRequest?) {

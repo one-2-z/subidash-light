@@ -5,6 +5,7 @@ import com.o2z.subidash.light.service.LearningDetourHold
 import com.o2z.subidash.light.service.completeLearningRecoveryRequests
 import com.o2z.subidash.light.service.sameLearningEcu
 import com.o2z.subidash.light.service.restoredLearningCanMatches
+import com.o2z.subidash.light.service.openLearningRecoveryResource
 import com.o2z.subidash.light.data.LinkLoss
 import com.o2z.subidash.light.data.LinkState
 import com.o2z.subidash.light.ssm.EcuInit
@@ -171,6 +172,21 @@ class LearningRecoveryLifecycleTest {
         } finally {
             if (EcuLink.learningRecovery === request) EcuLink.learningRecovery = null
         }
+    }
+
+    @Test fun cancellationDuringBlockingKlineOpenClosesTheTransportAsSoonAsOpenReturns() {
+        val request = CompletableDeferred<com.o2z.subidash.light.ssm.LearnedValues.Result?>()
+        var closes = 0
+        val error = runCatching {
+            openLearningRecoveryResource(request, {
+                // Model cancellation arriving while the synchronous adapter open is blocked.
+                request.cancel()
+                "temporary-kline"
+            }) { closes++ }
+        }.exceptionOrNull()
+
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(1, closes)
     }
 
     @Test fun callerTimeoutDoesNotCancelTheSessionOwnersCanRestorePhase() = runBlocking {

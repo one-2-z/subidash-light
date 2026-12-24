@@ -12,6 +12,8 @@ import com.o2z.subidash.light.ssm.EcuInit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
@@ -174,7 +176,7 @@ class LearningRecoveryLifecycleTest {
         }
     }
 
-    @Test fun cancellationDuringBlockingKlineOpenClosesTheTransportAsSoonAsOpenReturns() {
+    @Test fun requestCancellationDuringBlockingKlineOpenClosesTheTransportAsSoonAsOpenReturns() = runBlocking {
         val request = CompletableDeferred<com.o2z.subidash.light.ssm.LearnedValues.Result?>()
         var closes = 0
         val error = runCatching {
@@ -186,6 +188,23 @@ class LearningRecoveryLifecycleTest {
         }.exceptionOrNull()
 
         assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(1, closes)
+    }
+
+    @Test fun sessionCancellationDuringBlockingKlineOpenAlsoClosesTheTransport() = runBlocking {
+        val request = CompletableDeferred<com.o2z.subidash.light.ssm.LearnedValues.Result?>()
+        var closes = 0
+        val openingSession = launch {
+            val sessionJob = coroutineContext[Job]!!
+            runCatching {
+                openLearningRecoveryResource(request, {
+                    sessionJob.cancel()
+                    "temporary-kline"
+                }) { closes++ }
+            }
+        }
+
+        openingSession.join()
         assertEquals(1, closes)
     }
 

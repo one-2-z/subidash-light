@@ -4,6 +4,7 @@ import com.o2z.subidash.light.data.LINK_LOSS_MS
 import com.o2z.subidash.light.ssm.EcuInit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlin.math.min
 
@@ -80,14 +81,16 @@ internal fun restoredLearningCanMatches(isCan: Boolean, expected: EcuInit, actua
     isCan && sameLearningEcu(expected, actual)
 
 /** A synchronous adapter open cannot be interrupted; if its waiter was cancelled while blocked, close on return. */
-internal fun <T> openLearningRecoveryResource(
+internal suspend fun <T> openLearningRecoveryResource(
     request: CompletableDeferred<*>,
     open: () -> T,
     close: (T) -> Unit,
 ): T {
+    currentCoroutineContext().ensureActive()
     request.ensureActive()
     val resource = open()
     try {
+        currentCoroutineContext().ensureActive()
         request.ensureActive()
     } catch (cancelled: CancellationException) {
         runCatching { close(resource) }

@@ -1099,6 +1099,13 @@ private fun UpdateSettings(onShowSensorSettingsChanged: (Boolean) -> Unit) {
                 }
             },
             confirmButton = { Chip("Готово", false, { developerMenu = false }) },
+            // Material's default surface follows the platform light colour scheme, not SubiDash's
+            // selected palette. Keep this popup in the same theme as the rest of the settings UI.
+            colors = androidx.compose.material3.AlertDialogDefaults.colors(
+                containerColor = C.Sheet,
+                titleContentColor = C.Text,
+                textContentColor = C.Text,
+            ),
         )
     }
     Spacer(Modifier.height(6.dp))

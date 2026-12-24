@@ -507,7 +507,13 @@ fun App() {
         com.o2z.subidash.light.data.NavMenu.afterHiding(screen.name, menuShown.map { it.name })?.let { screen = Screen.valueOf(it) }
     }
     val opened by Repo.openScreen.collectAsState()
-    LaunchedEffect(opened) { opened?.let { (_, name) -> screenRestored(name)?.let { screen = it } } }
+    LaunchedEffect(opened) {
+        val request = opened ?: return@LaunchedEffect
+        // Navigation requests are events, not durable state. Consume each one exactly once so a
+        // stale request (often Media from a player card) cannot replay when the UI is recomposed.
+        screenRestored(request.second)?.let { screen = it }
+        if (Repo.openScreen.value == request) Repo.openScreen.value = null
+    }
     com.o2z.subidash.light.ui.ThemeSizes()
     // one for the app's life on the screen: only its "known" is read out here, the strip reads the rest
     val mini = remember { com.o2z.subidash.light.ui.MiniPlayerState.shared }
@@ -525,30 +531,25 @@ fun App() {
         if (maxWidth < 900.dp) {
             var menu by remember { mutableStateOf(false) }
             val phone = isPhone(ctx)
-            // the driver's panel first, whatever was open in the wide layout; a screen only when asked for from the menu
-            var picked by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf(Screen.Home) }
-            // Back from a screen picked in a narrow window goes to the driver's panel; the App's own handler would only set
-            // `screen`, which nothing here shows, and leave this one on the screen
-            androidx.activity.compose.BackHandler(enabled = picked != Screen.Home) { picked = Screen.Home; screen = Screen.Home }
-            LaunchedEffect(opened) { opened?.let { (_, name) -> screenRestored(name)?.let { picked = it } } }
+            // `screen` is the sole navigation state in both layouts. A second `picked` state used
+            // to drift from it after theme/configuration recompositions and could show another page.
+            androidx.activity.compose.BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
             // a screen with the «Плеер» card on keeps the strip away; the driver's panel has no such card
-            val narrowCard = com.o2z.subidash.light.ui.playerCardOnScreen(if (!phone && picked != Screen.Home) picked.name else "")
-            val narrowSlot = com.o2z.subidash.light.service.miniSlot(miniWhere, onMedia = !phone && picked == Screen.Media, editingFree = false, shown = mini.known,
+            val narrowCard = com.o2z.subidash.light.ui.playerCardOnScreen(if (!phone && screen != Screen.Home) screen.name else "")
+            val narrowSlot = com.o2z.subidash.light.service.miniSlot(miniWhere, onMedia = !phone && screen == Screen.Media, editingFree = false, shown = mini.known,
                 playerCard = narrowCard)
             Column(Modifier.fillMaxSize()) {
-                if (narrowSlot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { picked = Screen.Media; screen = Screen.Media }
+                if (narrowSlot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { screen = Screen.Media }
                 Box(Modifier.weight(1f)) {
-                    if (picked != Screen.Home) NarrowScreen(picked) { menu = true }
+                    if (screen != Screen.Home) NarrowScreen(screen) { menu = true }
                     else com.o2z.subidash.light.ui.CompactScreen(com.o2z.subidash.light.ui.compactChrome(phone)) { menu = true }
                 }
-                if (narrowSlot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { picked = Screen.Media; screen = Screen.Media }
+                if (narrowSlot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { screen = Screen.Media }
             }
             if (menu) PhoneMenu(onClose = { menu = false }) { s ->
                 menu = false
                 screen = s
-                // the screen shown is `picked`: it must follow the choice on a phone too, or the menu does nothing but
-                // return to the driver's panel. A phone turns on its side for a full screen, which is laid out for landscape
-                picked = s
+                // A phone turns on its side for a full screen, which is laid out for landscape.
                 if (phone && s != Screen.Home) (ctx as? android.app.Activity)?.requestedOrientation =
                     android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }

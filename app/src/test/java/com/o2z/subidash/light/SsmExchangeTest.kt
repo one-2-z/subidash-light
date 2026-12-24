@@ -80,12 +80,14 @@ class SsmExchangeTest {
     ) : SsmTransport {
         override val name = "scripted"
         var calls = 0
+        val sentBodies = mutableListOf<ByteArray>()
 
         override fun exchange(dest: Int, body: ByteArray): ByteArray? =
             throw AssertionError("SsmClient should use the typed exchange API")
 
         override fun exchangeDetailed(dest: Int, body: ByteArray): SsmExchangeResult {
             calls++
+            sentBodies += body.copyOf()
             return outcomes.removeFirst()
         }
 
@@ -263,6 +265,46 @@ class SsmExchangeTest {
         val result = SsmClient(transport).readDetailed(eight)
         assertTrue(result is SsmExchangeResult.Malformed)
         assertEquals(1, transport.calls)
+    }
+
+    @Test fun singleAddressA8BodyMatchesTheCapturedActiveObdRegisterVector() {
+        val transport = Scripted(
+            ArrayDeque(listOf(SsmExchangeResult.Reply(byteArrayOf(0xE8.toByte(), 0x52)))),
+        )
+        val result = SsmClient(transport).readDetailed(intArrayOf(0x000113))
+
+        assertArrayEquals(byteArrayOf(0x52), (result as SsmExchangeResult.Reply).bytes)
+        assertArrayEquals(
+            byteArrayOf(0xA8.toByte(), 0x00, 0x00, 0x01, 0x13),
+            transport.sentBodies.single(),
+        )
+    }
+
+    @Test fun multiAddressA8BodyKeepsThreeBigEndianBytesPerAddress() {
+        val transport = Scripted(
+            ArrayDeque(listOf(SsmExchangeResult.Reply(byteArrayOf(0xE8.toByte(), 0x52, 0x53)))),
+        )
+        val result = SsmClient(transport).readDetailed(intArrayOf(0x000113, 0x000114))
+
+        assertArrayEquals(byteArrayOf(0x52, 0x53), (result as SsmExchangeResult.Reply).bytes)
+        assertArrayEquals(
+            byteArrayOf(0xA8.toByte(), 0x00, 0x00, 0x01, 0x13, 0x00, 0x01, 0x14),
+            transport.sentBodies.single(),
+        )
+    }
+
+    @Test fun a8ReadRejectsAnExtraE8SuffixAndKeepsRawByteOrder() {
+        val extra = Scripted(
+            ArrayDeque(listOf(SsmExchangeResult.Reply(byteArrayOf(0xE8.toByte(), 0x11, 0x22, 0x33)))),
+        )
+        assertTrue(SsmClient(extra).readDetailed(intArrayOf(0x08, 0x09)) is SsmExchangeResult.Malformed)
+        assertEquals(1, extra.calls)
+
+        val ordered = Scripted(
+            ArrayDeque(listOf(SsmExchangeResult.Reply(byteArrayOf(0xE8.toByte(), 0x01, 0x13)))),
+        )
+        val reply = SsmClient(ordered).readDetailed(intArrayOf(0x08, 0x09)) as SsmExchangeResult.Reply
+        assertArrayEquals(byteArrayOf(0x01, 0x13), reply.bytes)
     }
 
     @Test fun passiveAndAdapterNoAckOutcomesDoNotTriggerReadRetry() {

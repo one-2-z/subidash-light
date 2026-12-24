@@ -14,6 +14,7 @@ import com.o2z.subidash.light.ssm.UnifiedTelemetryCatalog
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -60,6 +61,43 @@ class UnifiedTelemetryCatalogTest {
         assertEquals(0.6, decoded["P200"]!!, 0.000001)
         assertSame(load, catalog.find(TelemetryEndpoint.ECU, "P200")!!.definition)
         assertNull(catalog.tcu)
+    }
+
+    @Test fun catalogWatchSelectionMatchesLegacyResolverByteForByteAndInOrder() {
+        val rpm = param("P8", 1, 0x0E, "x/4", len = 2)
+        val maf = param("P12", 1, 0x13, "x/100", len = 2)
+        val load = param("P200", 1, -1, "P12*60/P8").copy(deps = listOf("P8", "P12"))
+        val duplicate = param("P8", 1, 0x40)
+        val resolved = listOf(rpm, maf, load, duplicate)
+        val selectedIds = setOf("P200", "P8")
+        val legacy = RomRaider.watchSelection(resolved, selectedIds)
+        val catalog = UnifiedTelemetryCatalog.fromResolvedRomRaider(
+            ecuRomId = "52421A4007",
+            ecuSsmId = "A21002",
+            ecuDefinitions = resolved,
+        )
+
+        val migrated = catalog.ecu.watchSelection(selectedIds)
+        assertEquals(legacy.first, migrated.first)
+        assertArrayEquals(legacy.second, migrated.second)
+        assertEquals(listOf(0x0E, 0x0F, 0x40, 0x13, 0x14), migrated.second.toList())
+
+        val tcuSpeed = param("P8", 2, 0x4F, "x/2", len = 2)
+        val tcuGear = param("P_GEAR", 2, -1, "P8*2").copy(deps = listOf("P8"))
+        val tcuDefinitions = listOf(tcuSpeed, tcuGear)
+        val tcuCatalog = UnifiedTelemetryCatalog.fromResolvedRomRaider(
+            ecuRomId = "52421A4007",
+            ecuSsmId = "A21002",
+            ecuDefinitions = resolved,
+            tcuRomId = "1234567890",
+            tcuSsmId = "B00001",
+            tcuDefinitions = tcuDefinitions,
+        ).tcu!!
+        val tcuLegacy = RomRaider.watchSelection(tcuDefinitions, setOf("P_GEAR"))
+        val tcuMigrated = tcuCatalog.watchSelection(setOf("P_GEAR"))
+        assertEquals(tcuLegacy.first, tcuMigrated.first)
+        assertArrayEquals(tcuLegacy.second, tcuMigrated.second)
+        assertEquals(listOf(0x4F, 0x50), tcuMigrated.second.toList())
     }
 
     @Test fun ecuAndTcuMayReuseAnIdWithoutSharingNamespaces() {

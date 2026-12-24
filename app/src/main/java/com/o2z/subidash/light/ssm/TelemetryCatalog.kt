@@ -102,10 +102,15 @@ class TelemetryEndpointCatalog(
 
     fun find(id: String): TelemetryCatalogEntry? = byId[id]
 
+    /** Selects the same ordered definitions and dependency-address closure as the legacy Watch resolver. */
+    fun watchSelection(selectedIds: Set<String>): Pair<List<RrParam>, IntArray> {
+        val selected = entries.filter { it.id in selectedIds }.map { it.definition }
+        return selected to RomRaider.readList(selected, entries.map { it.definition })
+    }
+
     /** Resolves selected IDs and their dependencies only against this endpoint's definitions. */
     fun readAddressesFor(selectedIds: Set<String>): List<Int> {
-        val selected = entries.filter { it.id in selectedIds }.map { it.definition }
-        return RomRaider.readList(selected, entries.map { it.definition }).toList()
+        return watchSelection(selectedIds).second.toList()
     }
 }
 

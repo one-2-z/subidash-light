@@ -43,6 +43,9 @@ import com.o2z.subidash.light.ssm.Obd2
 import com.o2z.subidash.light.ssm.ObdLink
 import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrParam
+import com.o2z.subidash.light.ssm.TelemetryCatalogEntry
+import com.o2z.subidash.light.ssm.TelemetryEndpoint
+import com.o2z.subidash.light.ssm.TelemetryEndpointCatalog
 import org.json.JSONObject
 import com.o2z.subidash.light.ssm.UsbStreams
 import com.o2z.subidash.light.ssm.OpenPort13
@@ -2344,6 +2347,8 @@ class EcuService : Service() {
         private var avail: List<RrParam> = emptyList()
         /** Definitions available for this live ROM only; formula dependencies must not resolve against another ROM. */
         private var all: List<RrParam> = emptyList()
+        /** Endpoint-local catalog over the exact resolver output; UNKNOWN provenance is safer than guessed origins. */
+        private var catalog: TelemetryEndpointCatalog? = null
         private var addrs = IntArray(0)
         private var version = -1
         private var fails = 0
@@ -2385,6 +2390,7 @@ class EcuService : Service() {
             if (!tcu) invalidateChangedCustomValues(init.romId, com.o2z.subidash.light.data.CustomParams.listForRom(init.romId))
             avail = nextAvail
             all = avail
+            catalog = endpointCatalog(init, avail)
             if (!tcu) activeRomId = nextRomId
             custom = Repo.customVersion.value
             defsSeen = Repo.defsVersion.value
@@ -2400,7 +2406,7 @@ class EcuService : Service() {
             // A new transport/unit must not display the previous unit's cached SSM values.
             Repo.rrValues.value = RomRaider.evictWatchValues(Repo.rrValues.value, avail)
             avail = emptyList(); params = emptyList(); addrs = IntArray(0)
-            all = emptyList(); init = null; internal = emptySet(); answers = false; fails = 0; version = -1
+            all = emptyList(); catalog = null; init = null; internal = emptySet(); answers = false; fails = 0; version = -1
             activeRomId = null
             if (tcu) tcuAvail = emptyList() else ecuAvail = emptyList()
             publishWatch()
@@ -2445,6 +2451,7 @@ class EcuService : Service() {
                 defsSeen = Repo.defsVersion.value
                 avail = nextAvail
                 all = avail
+                catalog = init?.let { endpointCatalog(it, avail) }
                 if (tcu) tcuAvail = avail else ecuAvail = avail
                 tickVe()
                 version = -1
@@ -2453,13 +2460,26 @@ class EcuService : Service() {
             version = Repo.watchVersion.value
             internal = Repo.internalWatch.value
             val ids = Repo.settings.watchIds + internal
-            val selection = RomRaider.watchSelection(avail, ids)
+            val selection = catalog?.watchSelection(ids) ?: RomRaider.watchSelection(avail, ids)
             params = selection.first
             addrs = selection.second
             fails = 0
             answers = false
             publishWatch()
             return true
+        }
+
+        private fun endpointCatalog(init: EcuInit, definitions: List<RrParam>): TelemetryEndpointCatalog? {
+            val endpoint = if (tcu) TelemetryEndpoint.TCU else TelemetryEndpoint.ECU
+            return runCatching {
+                TelemetryEndpointCatalog(
+                    endpoint = endpoint,
+                    romId = init.romId.uppercase(),
+                    ssmId = init.ssmId,
+                    entries = definitions.map { TelemetryCatalogEntry(endpoint, it) },
+                )
+            }.onFailure { SsmTrace.log("telemetry catalog: ${if (tcu) "TCU" else "ECU"} snapshot unavailable: ${it.message}") }
+                .getOrNull()
         }
 
         /**

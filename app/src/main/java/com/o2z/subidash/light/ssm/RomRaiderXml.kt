@@ -353,6 +353,12 @@ object RomRaiderXml {
     class Merged(
         val all: List<RrParam>, val byRom: Map<String, List<RrParam>>, val stats: List<Stats>,
         val scopedByRom: Map<String, List<RrParam>> = emptyMap(),
+        /** Final source filename for each global definition; "база" denotes the bundled RomRaider JSON. */
+        val globalSources: Map<String, String> = emptyMap(),
+        /** Final source filename for each extended definition, scoped by the ROM whose address it supplies. */
+        val extendedSourcesByRom: Map<String, Map<String, String>> = emptyMap(),
+        /** Final source filename for each standard/switch override scoped to a ROM. */
+        val scopedSourcesByRom: Map<String, Map<String, String>> = emptyMap(),
     )
 
     /**
@@ -442,7 +448,15 @@ object RomRaiderXml {
             Stats(added, replaced, same, std, ext, overrides, scoped)
         }
         val byRom = if (touched.isEmpty()) baseByRom else HashMap(baseByRom).apply { touched.forEach { (rom, m) -> put(rom, m.values.toList()) } }
-        return Merged(all.values.toList(), byRom, stats, scopedTouched.mapValues { it.value.values.toList() })
+        return Merged(
+            all = all.values.toList(),
+            byRom = byRom,
+            stats = stats,
+            scopedByRom = scopedTouched.mapValues { it.value.values.toList() },
+            globalSources = stdSource.toMap(),
+            extendedSourcesByRom = extSource.mapValues { it.value.toMap() },
+            scopedSourcesByRom = scopedSource.mapValues { it.value.toMap() },
+        )
     }
 
     private fun named(p: RrParam, base: RrParam?, file: String): RrParam {

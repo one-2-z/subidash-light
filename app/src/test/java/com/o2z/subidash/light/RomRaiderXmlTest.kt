@@ -163,6 +163,13 @@ class RomRaiderXmlTest {
         assertEquals("база", st.overrides["P7"])
         assertEquals("база", st.overrides["E51 · ROMB"])
         assertNull(st.overrides["E51 · ROMC"])
+        // The merge already knows the final source of every row; expose that lineage without guessing from IDs or descriptions.
+        assertEquals("mine.xml", m.globalSources["P7"])
+        assertEquals("база", m.globalSources["P8"])
+        assertEquals("mine.xml", m.globalSources["P900"])
+        assertEquals("база", m.extendedSourcesByRom["ROMA"]?.get("E51"))
+        assertEquals("mine.xml", m.extendedSourcesByRom["ROMB"]?.get("E51"))
+        assertEquals("mine.xml", m.extendedSourcesByRom["ROMC"]?.get("E51"))
         assertEquals(0xFF4DC0, m.byRom["ROMA"]!!.single().addr)
         assertEquals(0xFF4EB4, m.byRom["ROMB"]!!.single().addr)
         assertEquals("Давление, 4 байта", m.byRom["ROMC"]!!.single().name)
@@ -197,6 +204,10 @@ class RomRaiderXmlTest {
         assertEquals(setOf("P7", "S20"), merged.stats.single().ids("52421A4007"))
         assertEquals(setOf("P7"), merged.stats.single().ids("52521A4007"))
         assertTrue(merged.stats.single().ids("6202154007").isEmpty())
+        assertEquals("rom-specific.xml", merged.scopedSourcesByRom["52421A4007"]?.get("P7"))
+        assertEquals("rom-specific.xml", merged.scopedSourcesByRom["52521A4007"]?.get("P7"))
+        assertEquals("база", merged.globalSources["P7"])
+        assertEquals("база", merged.globalSources["S20"])
     }
 
     @Test fun laterGlobalDefinitionOverridesEarlierRomScopedDefinition() {
@@ -212,6 +223,8 @@ class RomRaiderXmlTest {
 
         assertTrue(merged.scopedByRom["52421A4007"].orEmpty().none { it.id == "P7" })
         assertEquals(0x30, RomRaider.resolveForRom(merged.all, merged.scopedByRom["52421A4007"].orEmpty()).single().addr)
+        assertEquals("global.xml", merged.globalSources["P7"])
+        assertTrue(merged.scopedSourcesByRom.values.none { "P7" in it })
     }
 
     @Test fun duplicateIdsAndConflictingRomMappingsAreReportedWithoutChangingLastWinsOrder() {

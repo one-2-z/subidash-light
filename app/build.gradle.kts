@@ -58,7 +58,7 @@ android {
         minSdk = 24
         targetSdk = 34
         versionCode = 69
-        versionName = "0.69-upgrade"
+        versionName = "0.69"
         // Yandex Music's code sign-in («Войти с телефона») needs the official app's OAuth client secret. It is not in this
         // public repo: put yandexClientSecret=… into ~/.gradle/gradle.properties; without it that way in isn't offered
         // (the sign-in on Yandex's page and a pasted token need no secret)

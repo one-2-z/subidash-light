@@ -248,64 +248,27 @@ fun logLabel(name: String): String {
 }
 
 /**
- * Saves the file to «Загрузки/SubiDash Light», shares it, sends it to the developer, and (with [onDeleted]) deletes it
- * after a confirmation; the log being written right now can be sent whole (what is buffered goes to the disk first) but
- * not deleted.
+ * Saves or shares the file, and (with [onDeleted]) deletes it after a confirmation.
  */
 @Composable
 fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val writing = com.o2z.subidash.light.data.Repo.logFile.collectAsStateWithLifecycle().value == file.name
     var ask by remember(file) { mutableStateOf(false) }
-    var sending by remember(file) { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
     if (small) {
         IconTap(Lucide.Download, "Скачать", { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); saveLog(ctx, file) }, tint = C.Text)
         IconTap(Lucide.Share2, "Поделиться", { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); shareLog(ctx, file) }, tint = C.Text)
-        IconTap(Lucide.Send, "Отправить разработчику", { sending = "ask" }, tint = C.Text)
         if (onDeleted != null) IconTap(Lucide.Trash2, "Удалить", { ask = true }, tint = C.Text, enabled = !writing)
     } else {
         Chip("Скачать", false, { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); saveLog(ctx, file) }, Lucide.Download)
         Spacer(Modifier.width(6.dp))
         Chip("Поделиться", false, { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); shareLog(ctx, file) }, Lucide.Share2)
         Spacer(Modifier.width(6.dp))
-        Chip("Отправить разработчику", false, { sending = "ask" }, Lucide.Send)
         if (onDeleted != null && !writing) {
             Spacer(Modifier.width(6.dp))
             Chip("Удалить", false, { ask = true }, Lucide.Trash2)
         }
     }
-    if (sending == "ask") CarAlertDialog(
-        onDismissRequest = { sending = "" },
-        containerColor = C.Card, titleContentColor = C.Text, textContentColor = C.Text,
-        title = { T("Отправить лог разработчику?", 19.sp, weight = FontWeight.SemiBold) },
-        text = {
-            Column {
-                T("${file.name} (${fileSize(file.length())}) уйдёт разработчику как есть: с адресом, VIN и всем журналом, без очистки. " +
-                    "Так и нужно для разбора. Отправляйте только тому, кому доверяете.", 15.sp)
-                // the log of the drive that is still going: what is written by now goes, the recording goes on
-                if (writing) {
-                    Spacer(Modifier.height(8.dp))
-                    T("Запись ещё идёт: уйдёт всё, что записано к этому моменту.", 14.sp, C.Sub)
-                }
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton({
-                sending = "send"
-                scope.launch {
-                    val r = withContext(Dispatchers.IO) {
-                        // the logger buffers up to 20 lines: the file on the disk must have all of them
-                        com.o2z.subidash.light.service.CsvLogger.flushOpen()
-                        com.o2z.subidash.light.service.LogUpload.sendFile(ctx, file)
-                    }
-                    sending = ""
-                    android.widget.Toast.makeText(ctx, if (r.ok) "Лог отправлен разработчику" else "Не отправилось: ${r.reason}", android.widget.Toast.LENGTH_LONG).show()
-                }
-            }) { T("Отправить", 15.sp, C.Violet) }
-        },
-        dismissButton = { androidx.compose.material3.TextButton({ sending = "" }) { T("Отмена", 15.sp, C.Sub) } },
-    )
     if (ask) CarAlertDialog(
         onDismissRequest = { ask = false },
         containerColor = C.Card, titleContentColor = C.Text, textContentColor = C.Text,

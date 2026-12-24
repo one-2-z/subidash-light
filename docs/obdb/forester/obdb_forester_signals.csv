@@ -1,0 +1,204 @@
+tx,rx,mode,pid,request,freq_s,timeout,years,debug_only,id,name,group,metric,bix,bits,signed,mul,div,add,min,max,unit,nullmin,map,fmt_other,signal_other
+746,748,22,1032,22 1032,1,,to 2014;only 2017,,FORESTER_STEER_ANGLE_746,"Steering wheel angle, v2",Control,,0,8,yes,5,,,-640,635,degrees,,,{},{}
+753,75B,22,1022,22 1022,15,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TP_FL,Front left tire pressure,Tires,frontLeftTirePressure,0,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TP_FR,Front right tire pressure,Tires,frontRightTirePressure,8,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TP_RR,Rear right tire pressure,Tires,rearRightTirePressure,16,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TP_RL,Rear left tire pressure,Tires,rearLeftTirePressure,24,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1028,22 1028,86400,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TID1,Tire 1 id,Tires,,0,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,86400,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TID2,Tire 2 id,Tires,,24,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,86400,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TID3,Tire 3 id,Tires,,48,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,86400,64,"from 2027;to 2014;only 2017,2018",,FORESTER_TID4,Tire 4 id,Tires,,72,24,,,,,,16777215,scalar,,,{},{}
+7A2,7A8,22,10A6,22 10A6,0.25,64,"from 2027;to 2015;only 2017,2018,2019,2020,2021,2022,2023,2024",,FORESTER_ACC_POS,Accelerator pedal position,Control,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7A8,22,1135,22 1135,0.5,64,from 2017;to 2015,,FORESTER_12V_C,12V battery current,Battery,,0,8,,,,-128,-128,127,milliamps,,,{},{}
+7A2,7A8,22,1136,22 1136,1,64,from 2017;to 2015,,FORESTER_12V_T,12V battery temperature,Battery,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7A8,22,12ED,22 12ED,0.25,64,from 2027;to 2022;only 2024,,FORESTER_MAF_AVG,"Mass air flow, average",Engine,,0,16,,,100,,,655.35,gramsPerSecond,,,{},{}
+7A2,7AA,22,0023,22 0023,1,,,yes,FORESTER_FRP,Fuel rail pressure,Fuel,,0,16,,,,,,65535,kilopascal,,,{},{}
+7A2,7AA,22,003C,22 003C,1,,,yes,FORESTER_EGT_AT_CATALYST_INLET,"Exhaust gas temperature, catalyst inlet",Engine,,0,16,,,,,,65535,celsius,,,{},{}
+7A2,7AA,22,003E,22 003E,1,,,yes,FORESTER_EGT_DPF_INLET,Exhaust gas temperature at DPF inlet,Engine,,0,16,,,,,,65535,celsius,,,{},{}
+7A2,7AA,22,10A1,22 10A1,1,,from 2019;to 2015;only 2017,,FORESTER_MAF_VOLTAGE,Mass airflow sensor voltage,Battery,,0,8,,,50,,,5.1,volts,,,{},{}
+7A2,7AA,22,10A4,22 10A4,1,,,yes,FORESTER_FUEL_INJECTOR_2_PULSE_WIDTH,Fuel injector #2 pulse width,Fuel,,0,8,,,3.90625,,,65.28,milliseconds,,,{},{}
+7A2,7AA,22,10A5,22 10A5,1,,"from 2026;to 2015;only 2017,2018,2019,2020,2021,2022,2023,2024",,FORESTER_ODO_7A2_10A5,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,{},{}
+7A2,7AA,22,10A7,22 10A7,1,,,yes,FORESTER_FUEL_T,Fuel temperature,Engine,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,10AB,22 10AB,1,,,yes,FORESTER_RADIATOR_FAN,Radiator fan control,ECU,,0,8,,,,,,200,percent,,,{},{}
+7A2,7AA,22,10AC,22 10AC,1,,,yes,FORESTER_PRIMARY_BOOST_CTRL,Primary boost control,Engine,,0,8,,20,51,,,100,percent,,,{},{}
+7A2,7AA,22,10AE,22 10AE,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_CPC_VALVE_DUTY_CYCLE,Canister purge control valve duty cycle,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B1,22 10B1,1,,"from 2027;to 2015;only 2017,2018,2019,2020,2021,2022,2023,2024",,FORESTER_EGR_STEPS,Exhaust gas recirculation steps,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,10B2,22 10B2,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_ALTERNATOR_DUTY,Alternator duty,ECU,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,10B3,22 10B3,1,,,yes,FORESTER_FUEL_PUMP_DUTY,Fuel pump duty,Fuel,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B4,22 10B4,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_INTAKE_VVT_ADVANCE_RIGHT,Intake VVT advance angle right,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,10B5,22 10B5,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2024",,FORESTER_INTAKE_VVT_ADVANCE_LEFT,Intake VVT advance angle left,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,10B6,22 10B6,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2024",,FORESTER_OCV_DUTY_RIGHT,Oil control valve duty right,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B7,22 10B7,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_OCV_DUTY_LEFT,Oil control valve duty left,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10BE,22 10BE,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_A_F_SENSOR_1,A/F sensor #1,ECU,,0,8,,1.99,255,,,1.99,scalar,,,{},{}
+7A2,7AA,22,10D2,22 10D2,1,,,yes,FORESTER_EWG_VALVE_POSITION_SENSOR_LEARNING_CLOSED,Electric waste gate valve position sensor learning value at fully-closed position,Engine,,0,8,,39.8,255,-10,-10,29,millimeters,,,{},{}
+7A2,7AA,22,10D3,22 10D3,1,,,yes,FORESTER_EWG_VALVE_REQUEST_POSITION,Electric waste gate valve request position value,ECU,,0,16,,40,65535,-10,-10,30,millimeters,,,{},{}
+7A2,7AA,22,10D4,22 10D4,1,,,yes,FORESTER_EWG_VALVE_ACTUAL_POSITION,Electric waste gate valve actual position value,ECU,,0,16,,40,65535,-10,-10,30,millimeters,,,{},{}
+7A2,7AA,22,10DE,22 10DE,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_THROTTLE_MOTOR_DUTY,Throttle motor duty,ECU,,0,8,,0.784,,-100,-100,99.92,percent,,,{},{}
+7A2,7AA,22,10E3,22 10E3,1,,"from 2027;to 2015;only 2017,2020,2021,2022,2023,2024",,FORESTER_CRUISE_VSS_T,"Cruise speed, set",Cruise control,cruiseSetSpeed,0,8,,,,,,255,kilometersPerHour,,,{},{}
+7A2,7AA,22,10E5,22 10E5,1,,"from 2027;to 2015;only 2017,2018,2019,2020,2021,2022,2023,2024",,FORESTER_ODO_7A2_10E5,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,{},{}
+7A2,7AA,22,10E6,22 10E6,1,,,yes,FORESTER_FUEL_TANK_AIR_PRESSURE,Fuel tank air pressure,Fuel,,0,16,,,100,,,655,unknown,,,{},{}
+7A2,7AA,22,10E8,22 10E8,1,,from 2026;to 2024,,FORESTER_OSV_DUTY_RIGHT,"Oil supply value, duty right",ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10E9,22 10E9,1,,,yes,FORESTER_OSV_DUTY_LEFT,"Oil supply value, duty left",ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10EE,22 10EE,1,,from 2027;to 2024,,FORESTER_EXHAUST_OCV_DUTY_RIGHT,Exhaust OCV duty right,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10EF,22 10EF,1,,from 2027;to 2024,,FORESTER_EXHAUST_OCV_DUTY_LEFT,Exhaust OCV duty left,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,110B,22 110B,1,,from 2027;to 2022;only 2024,,FORESTER_ROUGHNESS_MONITOR_1,Roughness monitor #1,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110C,22 110C,1,,from 2027;to 2024,,FORESTER_ROUGHNESS_MONITOR_2,Roughness monitor #2,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110D,22 110D,1,,"from 2027;to 2015;only 2017,2018,2019,2020,2021,2022,2023,2024",,FORESTER_ROUGHNESS_MONITOR_3,Roughness monitor #3,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110E,22 110E,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_ROUGHNESS_MONITOR_4,Roughness monitor #4,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1116,22 1116,1,,from 2026;to 2024,,FORESTER_FINAL_INJECTION_AMOUNT_MM_ST,Final injection amount,ECU,,0,16,,,,,,65535,scalar,,,{},{}
+7A2,7AA,22,1118,22 1118,1,,from 2026;to 2024,,FORESTER_TARGET_INTAKE_MANIFOLD_PRESSURE,Target intake manifold pressure,ECU,,0,8,,,,,,50,kilopascal,,,{},{}
+7A2,7AA,22,111B,22 111B,1,,,yes,FORESTER_EGR_TARGET_VALVE_OPENING_ANGLE,Exhaust gas recirculation target valve opening angle,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,111C,22 111C,1,,,yes,FORESTER_EGR_VALVE_OPENING_ANGLE,Exhaust gas recirculation valve opening angle,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,111F,22 111F,1,,,yes,FORESTER_INLET_AIR_T_AFTER_AIR_FILTER,"Inlet air temperature, after air filter",Engine,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,1121,22 1121,1,,"from 2027;to 2015;only 2017,2018,2019,2020,2021,2022,2024",,FORESTER_TARGET_ENGINE_SPEED,Target engine speed,Movement,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,112A,22 112A,1,,,yes,FORESTER_MILEAGE_AFTER_INJECTOR_LEARNING,Mileage after injector learning,ECU,,0,16,,5,,,,327675,kilometers,,,{},{}
+7A2,7AA,22,112B,22 112B,1,,,yes,FORESTER_MILEAGE_AFTER_INJECTOR_REPLACEMENT,Mileage after injector replacement,ECU,,0,16,,5,,,,327675,kilometers,,,{},{}
+7A2,7AA,22,112C,22 112C,1,,,yes,FORESTER_INTERIOR_HEATER,Interior heater,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,112D,22 112D,1,,from 2026;to 2024,,FORESTER_QUANTITY_CORRECTION_1,Quantity correction cylinder #1,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,112E,22 112E,1,,,yes,FORESTER_QUANTITY_CORRECTION_2,Quantity correction cylinder #2,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,112F,22 112F,1,,,yes,FORESTER_QUANTITY_CORRECTION_3,Quantity correction cylinder #3,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1130,22 1130,1,,,yes,FORESTER_QUANTITY_CORRECTION_4,Quantity correction cylinder #4,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,114A,22 114A,1,,,yes,FORESTER_PRESSURE_DIFFERENCE_BETWEEN_DPF_INLET_AND_OUTLET,Pressure difference between DPF inlet and outlet,ECU,,0,8,,,,,,255,kilopascal,,,{},{}
+7A2,7AA,22,114B,22 114B,1,,,yes,FORESTER_ESTIMATED_CATALYST_T,Estimated catalyst temperature,Engine,,0,8,,5,,-40,-40,1235,celsius,,,{},{}
+7A2,7AA,22,114C,22 114C,1,,,yes,FORESTER_ESTIMATED_DPF_T,Estimated DPF temperature,Engine,,0,8,,5,,-40,-40,1235,celsius,,,{},{}
+7A2,7AA,22,114D,22 114D,1,,,yes,FORESTER_SOOT_ACCUMULATION_RATIO,Soot accumulation ratio,ECU,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,114E,22 114E,1,,,yes,FORESTER_OIL_DILUTION_RATIO,Oil dilution ratio,ECU,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,1156,22 1156,1,,,yes,FORESTER_RUNNING_DISTANCE_SINCE_LAST_DPF_REGENERATION,Running distance since last DPF regeneration,Trips,,0,16,,,,,,65535,kilometers,,,{},{}
+7A2,7AA,22,1157,22 1157,1,,,yes,FORESTER_DPF_REGENERATION_COUNT,Diesel particulate filter regeneration count,ECU,,0,16,,,,,,65535,scalar,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,from 2026;to 2024,,FORESTER_MQI_FLV_1_1,Micro-quantity-injection final learning value #1 cylinder #1,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,from 2026;to 2024,,FORESTER_MQI_FLV_2_1,Micro-quantity-injection final learning value #2 cylinder #1,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,from 2026;to 2024,,FORESTER_MQI_FLV_3_1,Micro-quantity-injection final learning value #3 cylinder #1,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,from 2026;to 2024,,FORESTER_MQI_FLV_4_1,Micro-quantity-injection final learning value #4 cylinder #1,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,from 2026;to 2024,,FORESTER_MQI_FLV_5_1,Micro-quantity-injection final learning value #5 cylinder #1,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,FORESTER_MQI_FLV_1_2,Micro-quantity-injection final learning value #1 cylinder #2,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,FORESTER_MQI_FLV_2_2,Micro-quantity-injection final learning value #2 cylinder #2,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,FORESTER_MQI_FLV_3_2,Micro-quantity-injection final learning value #3 cylinder #2,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,FORESTER_MQI_FLV_4_2,Micro-quantity-injection final learning value #4 cylinder #2,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,FORESTER_MQI_FLV_5_2,Micro-quantity-injection final learning value #5 cylinder #2,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,from 2026;to 2024,,FORESTER_MQI_FLV_1_3,Micro-quantity-injection final learning value #1 cylinder #3,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,from 2026;to 2024,,FORESTER_MQI_FLV_2_3,Micro-quantity-injection final learning value #2 cylinder #3,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,from 2026;to 2024,,FORESTER_MQI_FLV_3_3,Micro-quantity-injection final learning value #3 cylinder #3,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,from 2026;to 2024,,FORESTER_MQI_FLV_4_3,Micro-quantity-injection final learning value #4 cylinder #3,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,from 2026;to 2024,,FORESTER_MQI_FLV_5_3,Micro-quantity-injection final learning value #5 cylinder #3,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,FORESTER_MQI_FLV_1_4,Micro-quantity-injection final learning value #1 cylinder #4,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,FORESTER_MQI_FLV_2_4,Micro-quantity-injection final learning value #2 cylinder #4,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,FORESTER_MQI_FLV_3_4,Micro-quantity-injection final learning value #3 cylinder #4,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,FORESTER_MQI_FLV_4_4,Micro-quantity-injection final learning value #4 cylinder #4,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,FORESTER_MQI_FLV_5_4,Micro-quantity-injection final learning value #5 cylinder #4,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1161,22 1161,1,,,yes,FORESTER_INDIVIDUAL_PUMP_DIFFERENCE_LEARNING_VALUE,Individual pump difference learning value,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A2,7AA,22,1162,22 1162,1,,,yes,FORESTER_FINAL_MAIN_INJECTION_PERIOD,Final main injection period,ECU,,0,16,,,1000,,,65.535,milliseconds,,,{},{}
+7A2,7AA,22,1189,22 1189,1,,,yes,FORESTER_OIL_DILUTION_AMOUNT,Oil dilution amount,ECU,,0,8,,,200,,,1.275,scalar,,,{},{}
+7A2,7AA,22,11A1,22 11A1,1,,,yes,FORESTER_DPF_REGEN_CNT,Diesel particulate filter regeneration attempts,Engine,,0,16,,,,,,65535,scalar,,,{},{}
+7A2,7AA,22,11D0,22 11D0,1,,from 2027;to 2024,,FORESTER_KNOCKING_SIGNAL,Knocking signal,Control,,0,8,,,,,,255,degrees,,,{},{}
+7A2,7AA,22,122F,22 122F,1,,,yes,FORESTER_CLUTCH_SWITCH,Clutch switch,Control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1230,22 1230,1,,from 2017;to 2015,,FORESTER_STOP_LIGHT_SWITCH,Stop light switch,Lights,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1231,22 1231,1,,"from 2026;to 2015;only 2017,2018,2019,2020,2021,2022,2023,2024",,FORESTER_CC_SET_COAST_SWITCH,Cruise control set/coast switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1232,22 1232,1,,from 2019;to 2015;only 2017,,FORESTER_CC_RESUME_ACCELERATE_SWITCH,Cruise control resume/accelerate switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1233,22 1233,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2024",,FORESTER_BRAKE_SWITCH,Brake switch,Control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1234,22 1234,1,,"from 2024;to 2015;only 2017,2019,2020,2021,2022",,FORESTER_CC_MAIN_TOGGLE_SWITCH,Cruise control main toggle switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124A,22 124A,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_CC_CANCEL_SWITCH,Cruise control cancel switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124C,22 124C,1,,"from 2027;to 2015;only 2017,2019,2020,2021,2022,2023,2024",,FORESTER_OIL_LEVEL_SWITCH,Oil level switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124F,22 124F,1,,,yes,FORESTER_GLOW_RELAY_SWITCH,Glow relay switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1251,22 1251,1,,,yes,FORESTER_SUB_FUEL_PUMP_RELAY_SWITCH,Sub fuel pump relay switch,Fuel,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1254,22 1254,1,,from 2026;to 2024,,FORESTER_INJECTOR_LEARNING_SWITCH,Injector learning switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,125B,22 125B,1,,,yes,FORESTER_DPF_ACTIVE_REGENERATION_SWITCH,Diesel particulate filter active regeneration switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,129C,22 129C,1,,,yes,FORESTER_ENGINE_STARTING_TIME,Engine starting time,ECU,,0,16,,10,,,,655350,milliseconds,,,{},{}
+7A2,7AA,22,1314,22 1314,1,,"from 2027;to 2017;only 2020,2021,2022,2024",,FORESTER_MONITOR_1,Cylinder monitor #1,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1315,22 1315,1,,"from 2027;to 2017;only 2019,2020,2021,2022,2024",,FORESTER_MONITOR_2,Cylinder monitor #2,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1316,22 1316,1,,from 2027;to 2024,,FORESTER_MONITOR_3,Cylinder monitor #3,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1317,22 1317,1,,"from 2027;to 2017;only 2019,2020,2021,2022,2023,2024",,FORESTER_MONITOR_4,Cylinder monitor #4,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1321,22 1321,1,,from 2027;to 2024,,FORESTER_BAT_TERMINAL_VOLTAGE,Battery terminal voltage,Battery,starterBatteryVoltage,0,16,,,1000,,,65.535,volts,,,{},{}
+7A2,7AA,22,1322,22 1322,1,,"from 2027;to 2017;only 2019,2020,2021,2022,2023",,FORESTER_BAT_CHARGE_DISCHARGE_CURRENT,Battery charge/discharge current,Battery,,0,32,,10,10000,-2000,-2000,4292967.295,amps,,,{},{}
+7A2,7AA,22,1323,22 1323,1,,"from 2027;to 2017;only 2019,2020,2021,2022,2023,2024",,FORESTER_ESTIMATED_BAT_T,Estimated battery temperature,Battery,,0,16,,,2,-40,-40,32727.5,celsius,,,{},{}
+7A2,7AA,22,1324,22 1324,1,,from 2027;to 2024,,FORESTER_REMAINING_BAT_CAPACITY,Remaining battery capacity,Battery,stateOfCharge,0,16,,,10,,,100,percent,,,{},{}
+7A2,7AA,22,307A,22 307A,1,,,yes,FORESTER_INLET_AIR_T,Inlet air temperature,Engine,,0,8,,1.8,,-40,-30,300,fahrenheit,,,{},{}
+7A3,7AB,22,10C8,22 10C8,1,,from 2027;to 2024,,FORESTER_LOCK_UP_DUTY_RATIO,Lock up duty ratio,ECU,,0,8,,,2,,,127.5,percent,,,{},{}
+7A3,7AB,22,10C9,22 10C9,1,,,yes,FORESTER_TRANSFER_DUTY_RATIO,Transfer duty ratio,ECU,,0,8,,,2,,,127.5,percent,,,{},{}
+7A3,7AB,22,10CB,22 10CB,1,,from 2027;to 2024,,FORESTER_TURBINE_SPEED,Turbine speed,Movement,,0,8,,32,,,,8160,rpm,,,{},{}
+7A3,7AB,22,10D2,22 10D2,1,,from 2027;to 2024,,FORESTER_CVT_T,Continuously variable transmission temperature,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7A3,7AB,22,1138,22 1138,1,,from 2027;to 2024,,FORESTER_SECONDARY_PULLEY_SPEED,Secondary pulley speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7A3,7AB,22,113A,22 113A,1,,from 2027;to 2024,,FORESTER_ACTUAL_SECONDARY_PRESSURE,Actual secondary pressure,ECU,,0,16,,25.6,65535,,,25.6,unknown,,,{},{}
+7A3,7AB,22,113B,22 113B,1,,from 2027;to 2024,,FORESTER_SECONDARY_SET_CURRENT,Secondary set current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,113C,22 113C,1,,from 2027;to 2024,,FORESTER_SECONDARY_ACTUAL_CURRENT,Secondary actual current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,113D,22 113D,1,,from 2027;to 2024,,FORESTER_TARGET_GEAR_RATIO,Target gear ratio,Transmission,,0,8,,256,65535,,,0.9961089494,scalar,,,{},{}
+7A3,7AB,22,113E,22 113E,1,,from 2027;to 2024,,FORESTER_ACTUAL_GEAR_RATIO,Actual gear ratio,Transmission,,0,16,,256,65535,,,256,scalar,,,{},{}
+7A3,7AB,22,1141,22 1141,1,,from 2027;to 2024,,FORESTER_ACTUAL_PRIMARY_PRESSURE,Actual primary pressure,ECU,,0,16,,25.6,65535,,,25.6,unknown,,,{},{}
+7A3,7AB,22,1146,22 1146,1,,from 2027;to 2024,,FORESTER_PRIMARY_PULLEY_SPEED,Primary pulley speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7A3,7AB,22,1147,22 1147,1,,from 2027;to 2024,,FORESTER_FRONT_WHEEL_SPEED,Front wheel speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7A3,7AB,22,12B1,22 12B1,1,,from 2027;to 2024,,FORESTER_ACTUAL_LINE_PRESSURE,Actual line pressure,ECU,,0,16,,25.6,65535,,,25.6,unknown,,,{},{}
+7A3,7AB,22,12B2,22 12B2,1,,from 2027;to 2024,,FORESTER_LIN_SOLENOID_ACTUAL_CURRENT,Lin. solenoid actual current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,12B4,22 12B4,1,,from 2027;to 2024,,FORESTER_AWD_SOLENOID_SET_CURRENT,All-wheel drive solenoid set current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,12B5,22 12B5,1,,from 2027;to 2024,,FORESTER_AWD_SOLENOID_ACTUAL_CURRENT,All-wheel drive solenoid actual current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7B0,7B8,22,1024,22 1024,0.25,64,from 2027;to 2014;only 2017,,FORESTER_FR_VSS,Front right wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1025,22 1025,0.25,64,from 2027;to 2014;only 2017,,FORESTER_FL_VSS,Front left wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1026,22 1026,0.25,64,from 2027;to 2014;only 2017,,FORESTER_RR_VSS,Rear right wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1027,22 1027,0.25,64,from 2027;to 2014;only 2017,,FORESTER_RL_VSS,Rear left wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1029,22 1029,0.25,64,from 2027;to 2014;only 2017,,FORESTER_STEER_ANGLE,Steering wheel angle,Control,,0,16,yes,,,,-32767,32767,degrees,,,{},{}
+7E0,7E8,21,01,21 01,5,,,yes,FORESTER_EOT,Engine oil temperature,Engine,,224,8,,,,-40,,215,celsius,,,{},{}
+7E0,7E8,22,101E,22 101E,3600,,from 2023;to 2021,,FORESTER_TRIP_CNT,Trip counter,Engine,,0,16,,,,,,65535,scalar,,,{},{}
+7E0,7E8,22,10A3,22 10A3,1,,,yes,FORESTER_FUEL_INJ_1_WIDTH,Fuel injection 1 pulse width,Fuel,,0,8,,32,125,,,65.28,milliseconds,,,{},{}
+7E0,7E8,22,10AC,22 10AC,1,,,yes,FORESTER_PRIMARY_BOOST_CTRL_7E0,Primary boost control,Engine,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,10AF,22 10AF,1,,from 2023;to 2021,,FORESTER_TUMBLE_GEN_VLV_POS,Tumble generator valve position sensor right,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,10B0,22 10B0,1,,from 2023;to 2021,,FORESTER_TUMBLE_GEN_VLV_POS_SENS,Tumble generator valve position sensor left,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,10E5,22 10E5,15,64,from 2026;to 2014;only 2017,,FORESTER_ODO,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,{},{}
+7E0,7E8,22,10E7,22 10E7,1,,from 2017;to 2015,,FORESTER_EOT_V2,Engine oil temperature,Engine,engineOilTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,10EC,22 10EC,1,,from 2023;to 2021,,FORESTER_EXH_VVT_RETARD_ANG,Exhaust VVT retard angle right,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,10ED,22 10ED,1,,from 2023;to 2021,,FORESTER_EXH_VVT_RETARD_ANG_LEFT,Exhaust VVT retard angle left,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,11BE,22 11BE,3600,,from 2023;to 2021,,FORESTER_INT_VVT_CLEANING,Intake VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,11BF,22 11BF,3600,,from 2023;to 2021,,FORESTER_EXH_VVT_CLEANING,Exhaust VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,122F,22 122F,0.25,,,yes,FORESTER_CLUTCH_PRESSED,Clutch pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1233,22 1233,0.25,,"from 2024;to 2015;only 2017,2019,2020,2021",,FORESTER_BRAKE_PRESSED,Brake pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1275,22 1275,1,,from 2023;to 2021,,FORESTER_THROTTLE_MOTOR_V,Throttle motor voltage,Battery,,0,8,,2,25,,,20.4,volts,,,{},{}
+7E0,7E8,22,1276,22 1276,0.25,,from 2023;to 2021,,FORESTER_SUB_THROTTLE_SENS,Sub throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1277,22 1277,0.25,,from 2023;to 2021,,FORESTER_MAIN_THROTTLE_SENS,Main throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1278,22 1278,0.25,,from 2023;to 2021,,FORESTER_SUB_ACCEL_SENS,Sub accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1279,22 1279,0.25,,from 2023;to 2021,,FORESTER_MAIN_ACCEL_SENS,Main accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1289,22 1289,1,,from 2023;to 2021,,FORESTER_IDLE_MAF,Idle mass air flow,Engine,,0,16,,,100,,,655,gramsPerSecond,,,{},{}
+7E0,7E8,22,128A,22 128A,1,,from 2023;to 2021,,FORESTER_IDLE_MAF_FEEDBACK,Idle mass air flow feedback correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128B,22 128B,3600,,from 2023;to 2021,,FORESTER_IDLE_SPD_CTRL,Idle speed control learning value,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128C,22 128C,1,,from 2023;to 2021,,FORESTER_IDLE_AC_LOAD_CORR,Idle A/C load correction,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128D,22 128D,1,,from 2023;to 2021,,FORESTER_ELEC_LOAD_FEEDBACK,Electric load feedback value,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128E,22 128E,0.25,,from 2023;to 2021,,FORESTER_IDLE_DIRTY_THROTTLE,Idle dirty throttle correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128F,22 128F,1,,from 2023;to 2021,,FORESTER_INT_VVT_ADVANCE_TGT,"Intake VVT advance, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1290,22 1290,1,,from 2023;to 2021,,FORESTER_INT_VVT_ADVANCE_TGT_ANG,"Intake VVT advance, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1291,22 1291,1,,from 2023;to 2021,,FORESTER_EXH_VVT_RETARD_TGT,"Exhaust VVT retard, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1292,22 1292,1,,from 2023;to 2021,,FORESTER_EXH_VVT_RETARD_TGT_ANG,"Exhaust VVT retard, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1295,22 1295,3600,,from 2023;to 2021,,FORESTER_PURGE_DENSITY_LEARN,Purge density learn value,Engine,,0,8,,332,425,-100,-100,99.1999,percent,,,{},{}
+7E0,7E8,22,1298,22 1298,0.25,,from 2023;to 2021,,FORESTER_TRANS_TURBINE_SPD,Transmission turbine speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7E0,7E8,22,1299,22 1299,1,,from 2023;to 2021,,FORESTER_TRANS_LOCK_UP,Transmission lock-up,Engine,,0,8,,,,,,100,percent,,,{},{}
+7E0,7E8,22,12CE,22 12CE,5,,from 2023;to 2021,,FORESTER_AMBIENT_T_SENS_SIG,Ambient temperature for sensor signal,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,12D1,22 12D1,5,,from 2023;to 2021,,FORESTER_AMBIENT_T_CTRL,Ambient temperature for control,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,1352,22 1352,1,,from 2023;to 2021,,FORESTER_SPLIT_RAT_FUEL_INJ_1,Split ratio of fuel injection 1,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1353,22 1353,1,,from 2023;to 2021,,FORESTER_SPLIT_RAT_FUEL_INJ_2,Split ratio of fuel injection 2,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1354,22 1354,1,,from 2023;to 2021,,FORESTER_SPLIT_RAT_FUEL_INJ_3,Split ratio of fuel injection 3,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1355,22 1355,1,,from 2023;to 2021,,FORESTER_SPLIT_RAT_FUEL_INJ_4,Split ratio of fuel injection 4,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1357,22 1357,1,,from 2023;to 2021,,FORESTER_DIRECT_FUEL_INJ_TIME_1,Direct fuel injection time 1,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1358,22 1358,1,,from 2023;to 2021,,FORESTER_DIRECT_FUEL_INJ_TIME_2,Direct fuel injection time 2,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1359,22 1359,1,,from 2023;to 2021,,FORESTER_DIRECT_FUEL_INJ_TIME_3,Direct fuel injection time 3,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,135A,22 135A,1,,from 2023;to 2021,,FORESTER_DIRECT_FUEL_INJ_TIME_4,Direct fuel injection time 4,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E6,7EE,22,1052,22 1052,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_TORQUE_OUTPUT_ACTUAL,Drive motor torque output actual,ECU,,0,16,yes,10,100,,-3276.8,3276.7,newtonMeters,,,{},{}
+7E6,7EE,22,1055,22 1055,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_OUTPUT_POWER,Drive motor output power,ECU,,0,16,yes,,,,-32768,32767,watts,,,{},{}
+7E6,7EE,22,1057,22 1057,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_TORQUE_TARGET,Drive motor torque target,ECU,,0,16,yes,10,100,,-3276.8,3276.7,newtonMeters,,,{},{}
+7E6,7EE,22,1058,22 1058,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_SPEED,Drive motor speed,Movement,,0,16,yes,,,,-32768,32767,rpm,,,{},{}
+7E6,7EE,22,1059,22 1059,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_SPEED_TARGET,Drive motor speed target,Movement,,0,16,yes,,,,-32768,32767,rpm,,,{},{}
+7E6,7EE,22,105D,22 105D,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_TORQUE_UPPER_LIMIT,Drive motor torque upper limit,ECU,,0,8,yes,,,,-128,127,newtonMeters,,,{},{}
+7E6,7EE,22,105E,22 105E,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_TORQUE_LOWER_LIMIT,Drive motor torque lower limit,ECU,,0,8,yes,,,,-128,127,newtonMeters,,,{},{}
+7E6,7EE,22,1063,22 1063,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_INVERTER_INPUT_HV_SENSOR,Drive motor inverter input HV sensor,ECU,,0,16,,2500,10000,,,16383.75,volts,,,{},{}
+7E6,7EE,22,1065,22 1065,1,,from 2025;to 2023,,FORESTER_INVERTER_T_ESTIMATED,Inverter temperature estimated,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,1066,22 1066,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_INVERTER_T_A,Drive motor inverter temperature a,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,1067,22 1067,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_INVERTER_T_B,Drive motor inverter temperature b,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,1068,22 1068,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_INVERTER_T_C,Drive motor inverter temperature c,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,106D,22 106D,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_T_A,Drive motor temperature a,Engine,,0,8,,,,-55,-55,200,celsius,,,{},{}
+7E6,7EE,22,106E,22 106E,1,,from 2025;to 2023,,FORESTER_DRIVEMOTOR_T_B,Drive motor temperature b,Engine,,0,8,,,,-55,-55,200,celsius,,,{},{}
+7E7,7EF,22,1037,22 1037,1,,from 2025;to 2023,,FORESTER_12V_AUX_BAT_VOLTAGE,12V aux battery voltage,Battery,starterBatteryVoltage,0,8,,25.5,255,,,25.5,volts,,,{},{}
+7E7,7EF,22,1039,22 1039,1,,from 2025;to 2023,,FORESTER_12V_ENGINE_RESTART_BAT_VOLTAGE,12V engine restart battery voltage,Battery,,0,8,,25.5,255,,,25.5,volts,,,{},{}
+7E7,7EF,22,1077,22 1077,1,,from 2025;to 2023,,FORESTER_12V_ENGINE_RESTART_BAT_SOC,12V engine restart battery soc,Battery,starterBatteryStateOfCharge,0,8,,127.5,255,,,100,percent,,,{},{}
+7E7,7EF,22,1079,22 1079,1,,from 2025;to 2023,,FORESTER_12V_ENGINE_RESTART_BAT_T,12V engine restart battery temperature,Battery,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E7,7EF,22,2006,22 2006,1,,from 2026;to 2023,,FORESTER_ENGINE_TORQUE_TARGET,Engine torque target,ECU,,0,16,,,10,-1000,-1000,5553.5,newtonMeters,,,{},{}
+7E7,7EF,22,2012,22 2012,1,,from 2025;to 2023,,FORESTER_12V_CURRENT,12V engine restart battery current,Battery,,0,16,,,10,-2000,-2000,4553.5,amps,,,{},{}
+7E7,7EF,22,2014,22 2014,1,,from 2025;to 2023,,FORESTER_12V_SOC_CONTROL,12V engine restart battery soc control,Battery,,0,8,,127.5,255,,,100,percent,,,{},{}
+7E7,7EF,22,2034,22 2034,1,,from 2025;to 2023,,FORESTER_ELECTRIC_OIL_PUMP_SPEED,Electric oil pump speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7E7,7EF,22,2035,22 2035,1,,from 2025;to 2023,,FORESTER_ELECTRIC_OIL_PUMP_CURRENT,Electric oil pump current,ECU,,0,8,,,16,,,15.9375,amps,,,{},{}
+7E7,7EF,22,2061,22 2061,1,,from 2025;to 2023,,FORESTER_ENGINE_TORQUE_UPPER_ECM,Engine torque upper,ECU,,0,8,,408,255,,,408,newtonMeters,,,{},{}
+7E7,7EF,22,2062,22 2062,1,,from 2025;to 2023,,FORESTER_ENGINE_TORQUE_ACTUAL,Engine torque actual,ECU,,0,16,,,10,-1000,-1000,5553.5,newtonMeters,,,{},{}
+7E7,7EF,22,20E2,22 20E2,1,,from 2025;to 2023,,FORESTER_12V_AUX_BAT_T,12V aux battery temperature,Battery,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}

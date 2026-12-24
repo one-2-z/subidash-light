@@ -145,14 +145,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          awk '$0 == "## 0.69" { found=1; next } found && /^## / { exit } found { print }' CHANGELOG.md > "$RUNNER_TEMP/release_notes.txt"
+          test -s "$RUNNER_TEMP/release_notes.txt"
+          printf '\n---\n\nКонтрольные суммы SHA-256:\n' >> "$RUNNER_TEMP/release_notes.txt"
           {
             for apk in app/build/outputs/apk/release/*.apk; do
               name=$(basename "$apk")
               hash=$(sha256sum "$apk" | awk '{print $1}')
               echo "${name}: sha256: ${hash}"
             done
-          } > "$RUNNER_TEMP/release_notes.txt"
+          } >> "$RUNNER_TEMP/release_notes.txt"
           gh release create "${GITHUB_REF_NAME}" \
             app/build/outputs/apk/release/*.apk \
-            --title "SubiDash Light ${GITHUB_REF_NAME}" \
+            --title "SubiDash Light 0.69" \
             --notes-file "$RUNNER_TEMP/release_notes.txt"

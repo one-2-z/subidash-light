@@ -14,7 +14,15 @@ object EcuCaps {
     private fun all(): JSONObject = runCatching { JSONObject(Repo.settings.capsForced) }.getOrDefault(JSONObject())
 
     fun forced(romId: String): Set<Pair<Int, Int>> {
-        val a = all().optJSONArray(romId.uppercase()) ?: return emptySet()
+        return parseForced(Repo.settings.capsForced, romId)
+    }
+
+    internal fun rawForLiveRom(live: EcuInit?, raw: EcuInit?): EcuInit? =
+        raw?.takeIf { live != null && it.romId.equals(live.romId, ignoreCase = true) }
+
+    /** Pure parser so the exact-ROM boundary can be tested without Android preferences. */
+    internal fun parseForced(json: String, romId: String): Set<Pair<Int, Int>> {
+        val a = runCatching { JSONObject(json).optJSONArray(romId.uppercase()) }.getOrNull() ?: return emptySet()
         return List(a.length()) { a.getString(it) }.mapNotNull { s ->
             val b = s.substringBefore('.').toIntOrNull()
             val bit = s.substringAfter('.', "").toIntOrNull()
@@ -36,20 +44,28 @@ object EcuCaps {
 
     /** What the connected ECU says it lacks, in its own init (before the hand-set bits). */
     fun hidden(ctx: android.content.Context): List<Hidden> {
-        val init = Repo.ecuInitRaw.value ?: return emptyList()
-        return com.o2z.subidash.light.ssm.RomRaider.load(ctx)
+        val init = rawForLiveRom(Repo.ecuInit.value, Repo.ecuInitRaw.value) ?: return emptyList()
+        return hidden(init, com.o2z.subidash.light.ssm.RomRaider.load(ctx))
+    }
+
+    /** Capability report for one init/catalogue pair; callers must not mix the init from one ROM with another list. */
+    internal fun hidden(init: EcuInit, params: List<com.o2z.subidash.light.ssm.RrParam>): List<Hidden> = params
             .filter { p ->
                 p.kind == com.o2z.subidash.light.ssm.RrParam.Kind.STD && (p.target == 1 || p.target == 3) && p.addr >= 0 &&
-                    p.capByte - 8 in init.capabilities.indices && !init.supports(p.capByte, p.capBit)
+                    p.capByte - 8 in init.capabilities.indices && p.capBit in 0..7 && !init.supports(p.capByte, p.capBit)
             }
             .groupBy { it.capByte to it.capBit }
             .map { (k, ps) -> Hidden(k.first, k.second, ps.map { it.name }) }
             .sortedWith(compareBy({ it.byte }, { -it.bit }))
-    }
 
     /** [init] with this ROM's hand-set bits on (only in the bytes it sent: past them nothing is ruled out anyway). */
     fun apply(init: EcuInit): EcuInit {
-        val bits = forced(init.romId).filter { it.first - 8 in init.capabilities.indices && it.second in 0..7 }
+        return apply(init, forced(init.romId))
+    }
+
+    /** Applies only valid byte/bit pairs and never mutates the live init's capability array. */
+    internal fun apply(init: EcuInit, forced: Set<Pair<Int, Int>>): EcuInit {
+        val bits = forced.filter { it.first - 8 in init.capabilities.indices && it.second in 0..7 }
         if (bits.isEmpty()) return init
         val caps = init.capabilities.copyOf()
         for ((b, bit) in bits) caps[b - 8] = (caps[b - 8].toInt() or (1 shl bit)).toByte()

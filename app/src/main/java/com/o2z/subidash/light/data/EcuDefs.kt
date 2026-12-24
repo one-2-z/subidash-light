@@ -13,8 +13,9 @@ import java.io.File
  * as files in files/defs (they go into the backup with it); besides, every .xml put by a file manager into the open
  * folder Android/media/com.o2z.subidash.light/defs ([folder]) is read as it is, in the order of the names, before the loaded
  * ones. Listed in the settings in the order they apply: a later file wins.
- * RomRaider lays them over its base. A parameter under RomRaider's id (E51, P90…) is picked by the engine guard by
- * itself; one under an id of its own gets its role here ([roles]).
+ * RomRaider lays them over its base; standard parameters/switches are global unless their app-specific `rom` attribute
+ * limits them. A parameter under RomRaider's id (E51, P90…) is picked by the engine guard by itself; one under an id of
+ * its own gets a role here ([roles]).
  */
 object EcuDefs {
     /** [inFolder]: a file of the open folder, [file] its name there. */
@@ -57,6 +58,9 @@ object EcuDefs {
         "элементами parameter, ecuparam, switch (адреса и формулы для ЭБУ, которых нет в базе или где она ошибается).\n\n" +
         "В base/carpulse_base.xml лежит вся база приложения в том же формате: копируйте оттуда то, что надо поправить\n" +
         "(сама она не читается и обновляется с новой версией приложения).\n\n" +
+        "По умолчанию parameter и switch без атрибута rom остаются общими для всех прошивок (как в старых файлах).\n" +
+        "Чтобы ограничить такое переопределение, добавьте rom=\"52421A4007\"; несколько ROM можно перечислить через запятую.\n" +
+        "ecuparam уже задаёт ROM через вложенные ecu id=... и не требует этого атрибута.\n\n" +
         "Читаются все .xml этой папки (без подпапок), по порядку имён; позже по алфавиту главнее. Затем идут загруженные\n" +
         "в приложение файлы в порядке списка настроек: каждый следующий может заменить предыдущий и базу. Параметр без ecubyteindex/ecubit опрашивается, даже если ЭБУ при подключении\n" +
         "сказал, что его нет. Новый или изменённый файл подхватывается сам за несколько секунд; что вышло из каждого,\n" +
@@ -199,16 +203,43 @@ object EcuDefs {
         save(list().filter { it.file != e.file })
     }
 
-    /** Role → parameter id, for the engine guard (the driver's own addresses come before these). */
-    fun roles(): Map<String, String> = runCatching {
-        val o = JSONObject(Repo.settings.ecuDefRoles)
-        o.keys().asSequence().associateWith { o.getString(it) }.filterValues { it.isNotEmpty() }
+    /** Legacy role keys stay global; keys suffixed with @ROM override (or mask) that role for one ROM. */
+    fun roles(romId: String? = null): Map<String, String> = rolesFor(Repo.settings.ecuDefRoles, romId)
+
+    internal fun rolesFor(json: String, romId: String?): Map<String, String> = runCatching {
+        val o = JSONObject(json)
+        val out = o.keys().asSequence().filter { '@' !in it }
+            .associateWith { o.getString(it) }.filterValues { it.isNotEmpty() }.toMutableMap()
+        if (romId != null) {
+            val suffix = "@${romId.uppercase()}"
+            o.keys().asSequence().filter { it.endsWith(suffix) && it.length > suffix.length }.forEach { key ->
+                val role = key.removeSuffix(suffix)
+                val id = o.getString(key)
+                if (id.isEmpty()) out.remove(role) else out[role] = id
+            }
+        }
+        out
     }.getOrDefault(emptyMap())
 
-    fun setRole(role: String, id: String?) {
-        val o = runCatching { JSONObject(Repo.settings.ecuDefRoles) }.getOrDefault(JSONObject())
-        if (id == null) o.remove(role) else o.put(role, id)
-        Repo.settings.ecuDefRoles = o.toString()
+    /** New assignments are ROM-specific when made from a connected ECU; old keys remain global. */
+    fun setRole(role: String, id: String?, romId: String? = null) {
+        Repo.settings.ecuDefRoles = setRoleJson(Repo.settings.ecuDefRoles, role, id, romId)
         Repo.defsVersion.value++
+    }
+
+    internal fun setRoleJson(json: String, role: String, id: String?, romId: String?): String {
+        val o = runCatching { JSONObject(json) }.getOrDefault(JSONObject())
+        val key = if (romId.isNullOrBlank()) role else "$role@${romId.uppercase()}"
+        if (id != null) o.put(key, id)
+        else if (!romId.isNullOrBlank() && o.has(key)) o.remove(key) // remove this ROM's override and reveal any legacy fallback
+        else if (!romId.isNullOrBlank() && o.has(role)) o.put(key, "") // mask a legacy-global role on this ROM only
+        else o.remove(key)
+        return o.toString()
+    }
+
+    fun isLegacyGlobalRole(role: String, romId: String?): Boolean {
+        if (romId.isNullOrBlank()) return true
+        val o = runCatching { JSONObject(Repo.settings.ecuDefRoles) }.getOrDefault(JSONObject())
+        return !o.has("$role@${romId.uppercase()}") && o.has(role) && o.optString(role).isNotEmpty()
     }
 }

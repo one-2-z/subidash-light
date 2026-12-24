@@ -85,6 +85,10 @@ object LearnedValues {
         }
     }
 
+    /** A persisted reading is displayable only for the ECU ROM currently connected (or last known). */
+    internal fun onlyForRom(result: Result?, romId: String?): Result? =
+        result?.takeIf { romId.isNullOrBlank() || it.romId.equals(romId, ignoreCase = true) }
+
     /** [auto]: the count is not known, [count] values are read and the rising ones at the start kept. */
     internal data class Axis(val addr: Int, val count: Int, val storage: String, val mul: Double, val auto: Boolean = false) {
         val size get() = when (storage) { "float" -> 4; "uint16" -> 2; else -> 1 }
@@ -104,14 +108,14 @@ object LearnedValues {
     /**
      * ROMs whose axes can't be read from the unit over CAN. A 2007 Legacy (52421A4007, E2TB102L) over CAN answers 7F A8 12 to each axis
      * address in about 25 ms and nothing to a block (A0: NO DATA), while by K-line it gives them; so over CAN its axes are taken from the
-     * stock ROM image: 4.5/10/22 g/s, 1300…4400 rpm, 0.68…1.9 g/rev, 8 × 8 cells (what the car itself gave by K-line on 2026-12-12).
+     * stock ROM image: 4.5/10/22/60 g/s, 1300…4400 rpm, 0.68…1.9 g/rev, 8 × 8 cells (what the car itself gave by K-line on 2026-12-12).
      * Another car (a tuned ROM 6202154007, E2SB001K) answers the same way to the learning RAM; its axes are what its car gave by K-line on
      * 2026-12-13 (its image has them there too): the same, only rpm to 6400. Its table is still asked for in the RAM at IAM + 0x14.
      * A custom ROM with its axes moved would be shown with these over CAN.
      */
     private val FIXED: Map<String, FixedAxes> = mapOf(
         "52421A4007" to FixedAxes(
-            "E2TB102L", listOf(4.5, 10.0, 22.0),
+            "E2TB102L", listOf(4.5, 10.0, 22.0, 60.0),
             listOf(1300.0, 1800.0, 2400.0, 2800.0, 3200.0, 3600.0, 4400.0),
             listOf(0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9),
         ),
@@ -445,6 +449,9 @@ object LearnedValues {
         // an axis without its count: the rising run at its start, within what such an axis can be
         fun readAxis(a: Axis?, hi: Double): Pair<List<Double>?, Boolean> {
             if (a == null || transportFailure != null) return null to false
+            // Axis reads are required for this reading. A preceding optional E62–E65 refusal
+            // must not mask an NRC 0x12 here, otherwise the session owner skips K-line recovery.
+            spareAsk = false
             val raw = readAll(client, a.addresses, STEPS, expired, checkCancelled, ::noteResult) ?: return null to false
             val v = a.values(raw)
             return (if (!a.auto) v else EcuFlashDefs.risingRun(v, 0.0, hi)?.let { v.take(it) }) to true

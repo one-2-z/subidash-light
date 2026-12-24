@@ -66,7 +66,6 @@ fun ThemeDialog(onClose: () -> Unit) {
     }) {
         UiThemeChooser()
         Spacer(Modifier.height(8.dp))
-        GlassSwitch()
         Spacer(Modifier.height(14.dp))
         AccentSection()
         if (C.palette.id == Palette.TESTUI.id) {
@@ -102,15 +101,6 @@ private fun TestUiDemoEntry() {
         }
     }
     com.o2z.subidash.light.ui.components.SecondaryButton("Показать пример дашборда", Modifier.fillMaxWidth()) { open = true }
-}
-
-/** EXPERIMENTAL (0.57-ui.5): the frosted-glass look on or off. */
-@Composable
-fun GlassSwitch() {
-    var on by remember { mutableStateOf(Repo.settings.glass) }
-    SegSwitch(0, 1, "Матовое стекло", "Полупрозрачные карточки с светлой кромкой на цветном фоне. Без размытия, поэтому не нагружает магнитолу", on) {
-        on = it; Repo.settings.glass = it
-    }
 }
 
 /** The looks, each a small picture of itself, in rows as wide as they fit. Applied at once, nothing restarts. */

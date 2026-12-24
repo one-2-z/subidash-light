@@ -39,9 +39,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun EcuCapsDialog(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val raw by Repo.ecuInitRaw.collectAsStateWithLifecycle()
+    val live by Repo.ecuInit.collectAsStateWithLifecycle()
+    val defsVersion by Repo.defsVersion.collectAsStateWithLifecycle()
     Repo.capsVersion.collectAsStateWithLifecycle().value
-    val rom = raw?.romId ?: return
-    val hidden = remember(raw) { EcuCaps.hidden(ctx) }
+    val rom = EcuCaps.rawForLiveRom(live, raw)?.romId ?: return
+    val hidden = remember(raw, defsVersion) { EcuCaps.hidden(ctx) }
     val forced = EcuCaps.forced(rom)
     CarSheet(onClose, 720.dp, 600.dp, head = {
             Row(verticalAlignment = Alignment.CenterVertically) {

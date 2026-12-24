@@ -39,6 +39,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Wind
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.EcuLink
+import com.o2z.subidash.light.ssm.EngineId
 import com.o2z.subidash.light.ssm.LearnedValues
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.Dispatchers
@@ -65,10 +66,12 @@ internal fun LearningTab() {
     val scope = rememberCoroutineScope()
     val init by Repo.ecuInit.collectAsStateWithLifecycle()
     val obd by Repo.obdMode.collectAsStateWithLifecycle()
-    var result by remember {
-        mutableStateOf(runCatching { LearnedValues.Result.fromJson(JSONObject(Repo.settings.learnedLast)) }.getOrNull())
+    var result by remember(init?.romId) {
+        val last = runCatching { LearnedValues.Result.fromJson(JSONObject(Repo.settings.learnedLast)) }.getOrNull()
+        val currentRom = init?.romId ?: EngineId.saved(ctx)?.romId
+        mutableStateOf(LearnedValues.onlyForRom(last, currentRom))
     }
-    var status by remember { mutableStateOf(LearningReport.statusFor(result)) }
+    var status by remember(init?.romId) { mutableStateOf(LearningReport.statusFor(result)) }
     var busy by remember { mutableStateOf(false) }
     var reportStatus by remember { mutableStateOf("") }
     fun readNow() {

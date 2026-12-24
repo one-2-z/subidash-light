@@ -18,9 +18,9 @@ A lightweight Android dashboard for Subaru cars. It reads live data from the eng
 - **Media:** own player with an equalizer (or the head unit's own one), Bluetooth audio, Yandex Music, Zaycev streaming, FM radio, Internet Radio and a mini map.
 - **Extra sensors and displays:** SensorBox on an Arduino or ESP32 (ESP32-S3, ESP32-C3 SuperMini) with OLED, LCD, TM1637 and ST7735 displays, and USB colour screens.
 - **Head unit friendly:** it can be the unit's home screen, starts together with it, adapts to 1024×600 and 1280×720 screens and works on a phone in landscape.
-- **Optional log sending to the developer** (off by default, you see exactly what is sent) and **updates from GitHub releases** with a SHA-256 check.
+- **Local trip and diagnostic logs**: view, save, or share through Android's system share sheet. Logs are not sent to the developer. GitHub release updates are verified with SHA-256.
 - **Russian and English** interface, demo mode to try it without a car.
-- **Small:** about 12 MB.
+- **Small:** about 7.75 MB (universal 0.69 APK).
 
 ### What is not in Light
 

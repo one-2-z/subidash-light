@@ -285,9 +285,9 @@ internal fun ScreenSizeSettings() {
     T("Масштаб интерфейса", 15.sp)
     // a phone: from the whole layout on the screen up (MainActivity's ScaledDensity), text with it
     val phone = com.o2z.subidash.light.isPhone(ctx)
-    T(if (phone) "На телефоне «Авто» помещает весь экран магнитолы. Мелко: выберите больше, вырастут и шрифты. " +
+    SettingHint(if (phone) "На телефоне «Авто» помещает весь экран магнитолы. Мелко: выберите больше, вырастут и шрифты. " +
         "Размер шрифта Android тоже учитывается"
-        else "Весь экран магнитолы всегда помещается сам. Здесь можно сделать всё крупнее или мельче", 11.sp, C.Sub)
+        else "Весь экран магнитолы всегда помещается сам. Здесь можно сделать всё крупнее или мельче")
     Spacer(Modifier.height(6.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         (if (phone) listOf(0 to "Авто", 115 to "115%", 130 to "130%", 145 to "145%")
@@ -320,7 +320,7 @@ internal fun ScreenSizeSettings() {
     }
 }
 
-/** The exchange with the adapter, kept for reports: file, sending, saving, upload, clearing. */
+/** The exchange with the adapter, kept locally for reports: saving and clearing. */
 @Composable
 internal fun ExchangeLogSettings() {
     val s = Repo.settings
@@ -331,8 +331,6 @@ internal fun ExchangeLogSettings() {
         "Последние минуты обмена с адаптером приложение помнит всегда: если что-то не работает, нажмите " +
             "«Сохранить в Загрузки» и пришлите файл. Переключатель дополнительно " +
             "пишет всё в файл ${SsmTrace.path ?: "logs/ssm_trace.txt"}.", trace) { trace = it; s.traceEnabled = it }
-    Spacer(Modifier.height(8.dp))
-    LogUploadBlock()
     Spacer(Modifier.height(8.dp))
     // the scrubbed text made off the main thread (a full scrub of the log takes seconds on a slow unit), once per tap,
     // and whatever goes wrong shows a short error

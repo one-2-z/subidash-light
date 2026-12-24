@@ -50,18 +50,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun CustomParamsDialog(onClose: () -> Unit) {
     Repo.customVersion.collectAsStateWithLifecycle().value
+    val liveInit = Repo.ecuInit.collectAsStateWithLifecycle().value
+    val currentRomId = liveInit?.romId?.uppercase()
     val list = CustomParams.list()
     var editing by remember { mutableStateOf<CustomParam?>(null) }
     val e = editing
     if (e != null) {
-        CarSheet(onClose, 820.dp, 600.dp) { CustomParamForm(e, onDone = { editing = null }) }
+        CarSheet(onClose, 820.dp, 600.dp) { CustomParamForm(e, liveInit, onDone = { editing = null }) }
         return
     }
     CarSheet(onClose, 820.dp, 600.dp, head = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("Свои параметры ЭБУ", 18.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Chip("Добавить", false, {
-                    editing = CustomParam(CustomParams.newId(), "", 0, 4, "float", "x", "°", 2, "")
+                    editing = CustomParam(CustomParams.newId(), "", 0, 4, "float", "x", "°", 2, "", romId = currentRomId ?: "*")
                 }, Lucide.Plus)
                 Spacer(Modifier.width(8.dp))
                 Chip("Готово", true, onClose)
@@ -71,7 +73,8 @@ fun CustomParamsDialog(onClose: () -> Unit) {
             SettingHint("Для прошивок, которых нет в базе RomRaider: адрес в памяти ЭБУ, как в поле «Custom field» у BtSSM, или формула " +
                 "из других значений. Параметр появится на «Датчиках», в логе и в выборе виджетов. С ролью FBKC / FLKC / IAM / целевой наддув " +
                 "его использует и экран «Мониторинг» с предупреждениями о детонации, с ролью MAF, AFR, ОЖ и т. п. он заменит значение ЭБУ везде " +
-                "(старые ЭБУ JECS отдают их не все или не так).")
+                "(старые ЭБУ JECS отдают их не все или не так). Новые параметры привязываются к текущему ROM; старые записи без ROM-привязки " +
+                "остаются глобальными, пока вы явно не выберете для них ROM в редакторе.")
             Spacer(Modifier.height(10.dp))
             if (list.isEmpty()) T("Пока ничего не добавлено.", 14.sp, C.Sub)
             Column {
@@ -88,6 +91,7 @@ fun CustomParamsDialog(onClose: () -> Unit) {
                                 if (p.calculated) null else CustomParam.STORAGES.firstOrNull { it.first == p.storage }?.second,
                                 p.formula.takeIf { it != "x" }, p.units.ifBlank { null },
                                 CustomParam.ROLES.firstOrNull { it.first == p.role && p.role.isNotEmpty() }?.let { "роль: ${it.second}" },
+                                when (p.romId) { null -> "Все ROMы (legacy)"; "*" -> "Все ROMы"; else -> "ROM: ${p.romId}" },
                             ).joinToString(" · "), 12.sp, C.Sub, maxLines = 1)
                         }
                         var ask by remember(p.id) { mutableStateOf(false) }
@@ -105,7 +109,7 @@ fun CustomParamsDialog(onClose: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CustomParamForm(start: CustomParam, onDone: () -> Unit) {
+private fun CustomParamForm(start: CustomParam, liveInit: com.o2z.subidash.light.ssm.EcuInit?, onDone: () -> Unit) {
     var name by remember { mutableStateOf(start.name) }
     var addr by remember { mutableStateOf(if (start.addr == 0) "" else "%06X".format(start.addr)) }
     var len by remember { mutableStateOf(start.len) }
@@ -114,10 +118,17 @@ private fun CustomParamForm(start: CustomParam, onDone: () -> Unit) {
     var units by remember { mutableStateOf(start.units) }
     var dec by remember { mutableStateOf(start.decimals) }
     var role by remember { mutableStateOf(start.role) }
+    var romId by remember(start.id) { mutableStateOf(start.romId) }
     var calc by remember { mutableStateOf(start.calculated) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val currentRomId = liveInit?.romId?.uppercase()
     // what a formula may refer to: the base's parameters and the other own ones (not itself: no loops)
-    val known = remember { com.o2z.subidash.light.ssm.RomRaider.load(ctx).map { it.id }.toSet() + CustomParams.list().map { it.id } - start.id }
+    val known = remember(romId, start.id, Repo.customVersion.value, Repo.defsVersion.value, liveInit?.romId) {
+        val base = liveInit?.takeIf { !romId.isNullOrBlank() && romId != "*" && romId.equals(it.romId, ignoreCase = true) }
+            ?.let { com.o2z.subidash.light.ssm.RomRaider.availableBase(ctx, it, false) }
+            ?: com.o2z.subidash.light.ssm.RomRaider.load(ctx)
+        base.map { it.id }.toSet() + CustomParams.listForRom(romId).map { it.id } - start.id
+    }
     val addrInt = addr.trim().removePrefix("0x").removePrefix("0X").toIntOrNull(16)
     val expr = RrExpr.parse(formula.ifBlank { "x" })
     val unknown = expr?.refs?.firstOrNull { it !in known }
@@ -138,7 +149,7 @@ private fun CustomParamForm(start: CustomParam, onDone: () -> Unit) {
             Chip("Сохранить", error == null, {
                 if (error == null) {
                     CustomParams.put(start.copy(name = name.trim(), addr = if (calc) -1 else addrInt!!, len = len, storage = storage,
-                        formula = formula.trim().ifBlank { "x" }, units = units.trim(), decimals = dec, role = role))
+                        formula = formula.trim().ifBlank { "x" }, units = units.trim(), decimals = dec, role = role, romId = romId))
                     onDone()
                 }
             })
@@ -163,6 +174,20 @@ private fun CustomParamForm(start: CustomParam, onDone: () -> Unit) {
             Labeled("Тип") { CustomParam.STORAGES.forEach { (k, l) -> Chip(l, storage == k, { storage = k; if (k == "float") len = 4 }) } }
         }
         Labeled("Знаков после запятой") { (0..3).forEach { n -> Chip("$n", dec == n, { dec = n }) } }
+        Labeled("ROM") {
+            Chip("Все ROMы (legacy)", romId == null, { romId = null })
+            Chip("Все ROMы", romId == "*", { romId = "*" })
+            currentRomId?.let { id -> Chip("Текущий $id", romId.equals(id, ignoreCase = true), { romId = id }) }
+            start.romId?.takeIf { it != "*" && !it.equals(currentRomId, ignoreCase = true) }?.let { saved ->
+                Chip("Сохранённый $saved", romId.equals(saved, ignoreCase = true), { romId = saved })
+            }
+        }
+        if (liveInit != null && !romId.isNullOrBlank() && romId != "*" && !romId.equals(currentRomId, ignoreCase = true)) {
+            SettingHint("Редактируется параметр ROM $romId при подключенном $currentRomId. Проверка формулы использует общий каталог; runtime всё равно разрешает зависимости только из доступных параметров текущего ROM.")
+        }
+        if (romId.isNullOrBlank() || romId == "*") {
+            SettingHint("Глобальная область использует общий каталог для проверки формулы. При работе runtime разрешает зависимости только из параметров доступного текущего ROM.")
+        }
         Labeled("Роль") { CustomParam.ROLES.forEach { (k, l) -> Chip(l, role == k, { role = k }) } }
         Spacer(Modifier.height(6.dp))
         T(error ?: if (calc) "В формуле можно брать уже посчитанные значения: P8 — обороты, P12 — MAF г/с, P21 — впрыск мс, " +

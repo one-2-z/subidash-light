@@ -1,0 +1,71 @@
+tx,rx,mode,pid,request,freq_s,timeout,years,debug_only,id,name,group,metric,bix,bits,signed,mul,div,add,min,max,unit,nullmin,map,fmt_other,signal_other
+750,758,21,15,21 15,5,,,yes,TRIBECA_TP_2_FL,"Front left tire pressure, variant 2",Tires,frontLeftTirePressure,0,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,TRIBECA_TP_2_FR,"Front right tire pressure, variant 2",Tires,frontRightTirePressure,8,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,TRIBECA_TP_2_RL,"Rear left tire pressure, variant 2",Tires,rearLeftTirePressure,16,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,TRIBECA_TP_2_RR,"Rear right tire pressure, variant 2",Tires,rearRightTirePressure,24,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,TRIBECA_TP_2_SPARE,"Spare tire pressure, variant 2",Tires,,32,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,TRIBECA_TP_FL_750,Front left tire pressure,Tires,frontLeftTirePressure,0,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,TRIBECA_TP_FR_750,Front right tire pressure,Tires,frontRightTirePressure,8,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,TRIBECA_TP_RL_750,Rear left tire pressure,Tires,rearLeftTirePressure,16,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,TRIBECA_TP_RR_750,Rear right tire pressure,Tires,rearRightTirePressure,24,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,TRIBECA_TP_SPARE,Spare tire pressure,Tires,,32,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,16,21 16,5,96,,yes,TRIBECA_TT_RL,Rear left tire temperature,Tires,rearLeftTireTemperature,0,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,TRIBECA_TT_FR,Front right tire temperature,Tires,frontRightTireTemperature,8,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,TRIBECA_TT_FL,Front left tire temperature,Tires,frontLeftTireTemperature,16,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,TRIBECA_TT_RR,Rear right tire temperature,Tires,rearRightTireTemperature,24,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,TRIBECA_TT_SPARE,Spare tire temperature,Tires,,32,8,,,,-40,-40,215,celsius,-40,,{},{}
+7C0,7C8,21,29,21 29,1,,,yes,TRIBECA_FLI_VOL,"Fuel level, volume",Fuel,fuelTankLevel,0,8,,,2,,,127.5,liters,,,{},{}
+7E0,7E8,21,01,21 01,5,,,yes,TRIBECA_EOT,Engine oil temperature,Engine,engineOilTemperature,224,8,,,,-40,,215,celsius,,,{},{}
+7E0,7E8,21,21,21 21,5,,,yes,TRIBECA_CC_SPD,Cruise control speed,Cruise control,,8,8,,,,,,255,kilometersPerHour,,,{},{}
+7E0,7E8,21,51,21 51,1,,,yes,TRIBECA_PREV_TRIP_DST,Previous trip distance,Trips,,40,16,,,100,,,655.35,kilometers,,,{},{}
+7E0,7E8,21,51,21 51,1,,,yes,TRIBECA_VVTOT,Variable valve timing oil temperature,Engine,,56,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,21,51,21 51,1,,,yes,TRIBECA_EOT_7E0,Engine oil temperature,Engine,engineOilTemperature,72,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,0005,22 0005,5,,,yes,TRIBECA_ECT_7E0,Coolant temperature,Engine,engineCoolantTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,002F,22 002F,1,64,,yes,TRIBECA_FLI,Fuel level,Fuel,fuelTankLevel,0,8,,100,255,,,100,percent,,,{},{}
+7E0,7E8,22,101E,22 101E,3600,,,yes,TRIBECA_TRIP_CNT,Trip counter,Engine,,0,16,,,,,,65535,scalar,,,{},{}
+7E0,7E8,22,10A3,22 10A3,1,,,yes,TRIBECA_FUEL_INJ_1_WIDTH,Fuel injection 1 pulse width,Fuel,,0,8,,32,125,,,65.28,milliseconds,,,{},{}
+7E0,7E8,22,10AC,22 10AC,1,,,yes,TRIBECA_PRIMARY_BOOST_CTRL_7E0,Primary boost control,Engine,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,10AF,22 10AF,1,,,yes,TRIBECA_TUMBLE_GEN_VLV_POS,Tumble generator valve position sensor right,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,10B0,22 10B0,1,,,yes,TRIBECA_TUMBLE_GEN_VLV_POS_SENS,Tumble generator valve position sensor left,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,10E5,22 10E5,15,64,,yes,TRIBECA_ODO,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,{},{}
+7E0,7E8,22,10E7,22 10E7,5,,,yes,TRIBECA_EOT_V2,Engine oil temperature,Engine,engineOilTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,10EC,22 10EC,1,,,yes,TRIBECA_EXH_VVT_RETARD_ANG,Exhaust VVT retard angle right,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,10ED,22 10ED,1,,,yes,TRIBECA_EXH_VVT_RETARD_ANG_LEFT,Exhaust VVT retard angle left,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1149,22 1149,1,,,yes,TRIBECA_CUM_ASH_RAT_7E0,Cumulative ash ratio,Engine,,0,8,,,,,,255,percent,,,{},{}
+7E0,7E8,22,1155,22 1155,30,,,yes,TRIBECA_ESTIMATED_DIST_OIL_CHANGE,Estimated distance to oil change,Trips,,0,8,,100,,,,25500,kilometers,,,{},{}
+7E0,7E8,22,11BE,22 11BE,3600,,,yes,TRIBECA_INT_VVT_CLEANING,Intake VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,11BF,22 11BF,3600,,,yes,TRIBECA_EXH_VVT_CLEANING,Exhaust VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,122F,22 122F,0.25,,,yes,TRIBECA_CLUTCH_PRESSED,Clutch pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1233,22 1233,0.25,,,yes,TRIBECA_BRAKE_PRESSED,Brake pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1275,22 1275,1,,,yes,TRIBECA_THROTTLE_MOTOR_V,Throttle motor voltage,Battery,,0,8,,2,25,,,20.4,volts,,,{},{}
+7E0,7E8,22,1276,22 1276,0.25,,,yes,TRIBECA_SUB_THROTTLE_SENS,Sub throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1277,22 1277,0.25,,,yes,TRIBECA_MAIN_THROTTLE_SENS,Main throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1278,22 1278,0.25,,,yes,TRIBECA_SUB_ACCEL_SENS,Sub accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1279,22 1279,0.25,,,yes,TRIBECA_MAIN_ACCEL_SENS,Main accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1289,22 1289,1,,,yes,TRIBECA_IDLE_MAF,Idle mass air flow,Engine,,0,16,,,100,,,655,gramsPerSecond,,,{},{}
+7E0,7E8,22,128A,22 128A,1,,,yes,TRIBECA_IDLE_MAF_FEEDBACK,Idle mass air flow feedback correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128B,22 128B,3600,,,yes,TRIBECA_IDLE_SPD_CTRL,Idle speed control learning value,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128C,22 128C,1,,,yes,TRIBECA_IDLE_AC_LOAD_CORR,Idle A/C load correction,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128D,22 128D,1,,,yes,TRIBECA_ELEC_LOAD_FEEDBACK,Electric load feedback value,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128E,22 128E,0.25,,,yes,TRIBECA_IDLE_DIRTY_THROTTLE,Idle dirty throttle correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128F,22 128F,1,,,yes,TRIBECA_INT_VVT_ADVANCE_TGT,"Intake VVT advance, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1290,22 1290,1,,,yes,TRIBECA_INT_VVT_ADVANCE_TGT_ANG,"Intake VVT advance, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1291,22 1291,1,,,yes,TRIBECA_EXH_VVT_RETARD_TGT,"Exhaust VVT retard, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1292,22 1292,1,,,yes,TRIBECA_EXH_VVT_RETARD_TGT_ANG,"Exhaust VVT retard, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1295,22 1295,3600,,,yes,TRIBECA_PURGE_DENSITY_LEARN,Purge density learn value,Engine,,0,8,,332,425,-100,-100,99.1999,percent,,,{},{}
+7E0,7E8,22,1298,22 1298,0.25,,,yes,TRIBECA_TRANS_TURBINE_SPD,Transmission turbine speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7E0,7E8,22,1299,22 1299,1,,,yes,TRIBECA_TRANS_LOCK_UP,Transmission lock-up,Engine,,0,8,,,,,,100,percent,,,{},{}
+7E0,7E8,22,12CE,22 12CE,5,,,yes,TRIBECA_AMBIENT_T_SENS_SIG,Ambient temperature for sensor signal,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,12D1,22 12D1,5,,,yes,TRIBECA_AMBIENT_T_CTRL,Ambient temperature for control,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,1352,22 1352,1,,,yes,TRIBECA_SPLIT_RAT_FUEL_INJ_1,Split ratio of fuel injection 1,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1353,22 1353,1,,,yes,TRIBECA_SPLIT_RAT_FUEL_INJ_2,Split ratio of fuel injection 2,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1354,22 1354,1,,,yes,TRIBECA_SPLIT_RAT_FUEL_INJ_3,Split ratio of fuel injection 3,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1355,22 1355,1,,,yes,TRIBECA_SPLIT_RAT_FUEL_INJ_4,Split ratio of fuel injection 4,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1357,22 1357,1,,,yes,TRIBECA_DIRECT_FUEL_INJ_TIME_1,Direct fuel injection time 1,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1358,22 1358,1,,,yes,TRIBECA_DIRECT_FUEL_INJ_TIME_2,Direct fuel injection time 2,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1359,22 1359,1,,,yes,TRIBECA_DIRECT_FUEL_INJ_TIME_3,Direct fuel injection time 3,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,135A,22 135A,1,,,yes,TRIBECA_DIRECT_FUEL_INJ_TIME_4,Direct fuel injection time 4,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E1,7E9,22,1045,22 1045,1,,,yes,TRIBECA_CVT_LOCKUP_DUTY,Torque converter lock-up duty,Transmission,,0,8,,,2,,,127.5,percent,,,{},{}
+7E1,7E9,22,1065,22 1065,1,,,yes,TRIBECA_AWD_TRANSFER_DUTY,All-wheel-drive transfer clutch duty,Transmission,,0,8,,,2,,,127.5,percent,,,{},{}
+7E1,7E9,22,1067,22 1067,0.25,,,yes,TRIBECA_CVT_TURBINE_RPM,Turbine speed,Transmission,,0,8,,32,,,,8160,rpm,,,{},{}
+7E1,7E9,22,11CB,22 11CB,0.25,,,yes,TRIBECA_TURBINE_REVOLUTION,Turbine revolution speed,Movement,,0,16,,32,,,,2097120,rpm,,,{},{}

@@ -705,9 +705,8 @@ class LearnedValuesTest {
     }
 
     /**
-     * The 2007 Legacy over an ELM327 (its car, 2026-12-12): 7F A8 12 to each axis address, nothing to a block. Over CAN the axes are the stock
-     * ROM's and are not asked for (the memory holds 4 A/F limits, the stock image 3), the table is read from the RAM as before. By K-line the
-     * same unit gives its axes, and they are read (its car does: 4 limits there).
+     * The 2007 Legacy over an ELM327 (its car, 2026-12-12): the CAN fallback uses the four A/F limits from its stock image because its axes
+     * cannot be read over CAN. By K-line the same unit supplies those same four limits from its axes block.
      */
     @Test fun axesOfARomThatGivesNoCalibrationAreItsStockRoms() {
         val (mem, params, axes) = legacy2007()
@@ -715,7 +714,7 @@ class LearnedValuesTest {
         val ecu = FakeEcu(mem, maxReadAddrs = 1, can = true)
         val r = LearnedValues.read(SsmClient(ecu), car, params, axes)
         assertEquals("E2TB102L", r.cal)
-        assertEquals(listOf(0.0, 4.5, 10.0, 22.0), r.afStarts)
+        assertEquals(listOf(0.0, 4.5, 10.0, 22.0, 60.0), r.afStarts)
         assertEquals(listOf(0.0, 1300.0, 1800.0, 2400.0, 2800.0, 3200.0, 3600.0, 4400.0), r.rpmStarts)
         assertEquals(listOf(0.0, 0.68, 0.85, 1.0, 1.2, 1.5, 1.7, 1.9), r.loadStarts!!.map { Math.round(it * 100) / 100.0 })
         assertEquals(1.0, r.iam!!, 1e-6)
@@ -730,6 +729,23 @@ class LearnedValuesTest {
         val k = LearnedValues.read(SsmClient(FakeEcu(mem, maxReadAddrs = 1)), car, params, axes)
         assertEquals(listOf(0.0, 4.5, 10.0, 22.0, 60.0), k.afStarts!!.map { Math.round(it * 100) / 100.0 })
         assertEquals(-0.35, k.flkc!![1][1], 1e-6)
+    }
+
+    @Test fun requiredAxisCanRefusalIsNotHiddenByOptionalSecondBankRefusal() {
+        val (mem, baseParams, axes) = legacy2007()
+        val params = baseParams + (0 until 4).associate { i ->
+            "E${62 + i}" to param("E${62 + i}", 0x2200 + i, 1, "", "x")
+        }
+        val ecu = FakeEcu(
+            mem,
+            can = true,
+            refused = { it == 0x2200 || it == axes.rpm!!.addr },
+        )
+
+        val result = LearnedValues.read(SsmClient(ecu), init, params, axes)
+
+        assertTrue("the required RPM-axis NRC 0x12 must request the owning session's K-line recovery", result.canRefused)
+        assertEquals(1, result.afBanks.size)
     }
 
     /**

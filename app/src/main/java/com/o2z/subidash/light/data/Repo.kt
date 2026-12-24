@@ -1064,7 +1064,8 @@ object Repo {
             clusterSize.value = settings.clusterSize
             keepScreenOn.value = settings.keepScreenOn
             com.o2z.subidash.light.ui.C.applyPalette(settings.uiTheme)
-            com.o2z.subidash.light.ui.C.applyGlass(settings.glass)
+            // Frosted glass is deferred; ignore any value saved by an earlier experimental build.
+            settings.glass = false
             com.o2z.subidash.light.ui.C.applyTheme(settings.accentTheme)
             com.o2z.subidash.light.ssm.SsmTrace.enabled = settings.traceEnabled
             CustomGauges.init(ctx)

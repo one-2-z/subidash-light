@@ -88,9 +88,9 @@ class LogDirsTest {
         assertTrue(logger.contains("LogDirs.preface(romId, vin, car, gearbox)"))
         assertTrue(svc.contains("LogCtl.STOPPED -> if (logger != null)"))
         assertTrue(svc.contains("LogCtl.PAUSED -> logger?.flush()"))
-        // and the log being written can be sent
+        // logs stay local: saving/sharing is available, developer upload is not
         val view = File(dir, "ui/LogViewer.kt").readText()
-        assertFalse(view.lines().first { it.contains("IconTap(Lucide.Send") }.contains("enabled"))
+        assertFalse(view.contains("IconTap(Lucide.Send"))
         assertFalse(view.contains("if (!writing) Chip(\"Отправить разработчику\""))
         assertTrue(view.contains("CsvLogger.flushOpen()"))
     }

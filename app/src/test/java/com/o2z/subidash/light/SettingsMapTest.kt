@@ -75,10 +75,11 @@ class SettingsMapTest {
         assertEquals(SETTINGS_TABS.size - 1, settingsTabs(false).size)
     }
 
-    @Test fun theTabsAreOneScrollingLine() {
+    @Test fun theTabsHaveEqualWidths() {
         val src = File(ui, "LogSettingsScreens.kt").readText()
         val screen = src.substring(src.indexOf("fun SettingsScreen"), src.indexOf("class SettingsTab"))
-        assertTrue(screen.contains("horizontalScroll(tabsScroll)"))
+        assertTrue(screen.contains("Modifier.weight(1f)"))
+        assertFalse(screen.contains("horizontalScroll(tabsScroll)"))
         assertFalse("two lines of tabs took a 7\" panel's height", screen.contains("FlowRow"))
     }
 
@@ -98,7 +99,10 @@ class SettingsMapTest {
         assertTrue(chooser.contains("T(\"Размер экрана\""))
         assertEquals("look", SETTINGS_TABS.first().id)
         val src = File(ui, "LogSettingsScreens.kt").readText()
-        assertTrue(src.substring(src.indexOf("private fun AppearanceSettings"), src.indexOf("internal fun FuelSettings")).contains("ScreenSizeSettings()"))
+        val appearance = src.substring(src.indexOf("private fun AppearanceSettings"), src.indexOf("internal fun FuelSettings"))
+        assertTrue(appearance.contains("ScreenSizeSettings()"))
+        assertEquals("both appearance columns split the available width equally", 2, Regex("Panel\\(Modifier\\.weight\\(1f\\)").findAll(appearance).count())
+        assertFalse("frosted glass control is deferred", appearance.contains("GlassSwitch()"))
         // applied at once: read from a state, no restart anywhere near
         assertTrue(File("src/main/java/com/o2z/subidash/light/MainActivity.kt").readText().contains("val inches by Repo.screenInches.collectAsState()"))
         assertFalse(size.contains("recreate"))

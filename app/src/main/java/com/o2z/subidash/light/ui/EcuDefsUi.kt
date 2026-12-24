@@ -150,15 +150,20 @@ fun EcuDefsBlock() {
             )
         }
     }
-    val roles = remember(version) { EcuDefs.roles() }
+    val roles = remember(version, rom) { EcuDefs.roles(rom) }
     if (files.isEmpty() && roles.isEmpty()) return
     Spacer(Modifier.height(8.dp))
     roles.forEach { (role, id) ->
         val label = CustomParam.ROLES.firstOrNull { it.first == role }?.second ?: role
-        val p = files.firstNotNullOfOrNull { f -> f.defs?.let { d -> d.params.firstOrNull { it.id == id } ?: d.ext.firstOrNull { it.param.id == id }?.param } }
+        val p = files.firstNotNullOfOrNull { f -> f.defs?.let { d ->
+            d.params.firstOrNull { it.id == id }
+                ?: d.scoped.firstOrNull { it.param.id == id && rom != null && rom.uppercase() in it.roms }?.param
+                ?: d.ext.firstOrNull { it.param.id == id && (rom == null || rom.uppercase() in it.roms) }?.param
+        } }
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("$label: $id ${p?.name ?: "(нет в файлах)"}", 12.sp, if (p != null) C.Text else C.Orange, modifier = Modifier.weight(1f), maxLines = 1)
-            IconTap(Lucide.Trash2, "Убрать роль", { EcuDefs.setRole(role, null) }, tint = C.Sub, iconSize = 20.dp)
+            T("$label: $id ${p?.name ?: "(нет в файлах)"}" + if (EcuDefs.isLegacyGlobalRole(role, rom)) " · общая legacy" else " · ROM $rom",
+                12.sp, if (p != null) C.Text else C.Orange, modifier = Modifier.weight(1f), maxLines = 1)
+            IconTap(Lucide.Trash2, "Убрать роль для этого ROM", { EcuDefs.setRole(role, null, rom) }, tint = C.Sub, iconSize = 20.dp)
         }
     }
     Spacer(Modifier.height(4.dp))
@@ -177,6 +182,7 @@ private fun EcuDefRoleDialog(files: List<EcuDefs.Loaded>, rom: String?, onClose:
         val m = LinkedHashMap<String, RrParam>()
         files.mapNotNull { it.defs }.forEach { d ->
             d.params.forEach { m[it.id] = it }
+            d.scoped.filter { rom != null && rom.uppercase() in it.roms }.forEach { m[it.param.id] = it.param }
             d.ext.filter { rom == null || rom in it.roms }.forEach { m[it.param.id] = it.param }
         }
         m.values.toList()
@@ -191,7 +197,7 @@ private fun EcuDefRoleDialog(files: List<EcuDefs.Loaded>, rom: String?, onClose:
             Spacer(Modifier.height(6.dp))
     }) {
             SettingHint("Нужна, когда в файле давление, IAM, FBKC или FLKC под своим номером: приложение узнаёт их только по номерам RomRaider. " +
-                "Свой адрес из «Своих параметров» с той же ролью главнее.")
+                "Назначение сохраняется для ROM ${rom ?: "* (все)"}; старые назначения без ROM остаются общими. Свой адрес из «Своих параметров» с той же ролью главнее.")
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CustomParam.ROLES.filter { it.first.isNotEmpty() }.forEach { (k, l) -> Chip(l, role == k, { role = k }) }
@@ -213,7 +219,7 @@ private fun EcuDefRoleDialog(files: List<EcuDefs.Loaded>, rom: String?, onClose:
                 shown.forEach { p ->
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(10.dp)).background(C.CardHi)
-                            .clickable { EcuDefs.setRole(role, p.id); onClose() }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        .clickable { EcuDefs.setRole(role, p.id, rom); onClose() }.padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         T("${p.id} · ${p.name}", 14.sp, maxLines = 1)
                         T(listOf(p.unitsRu, if (p.kind == RrParam.Kind.EXT) "свой адрес у прошивки" else if (p.addr >= 0) "0x%06X".format(p.addr) else "формула")

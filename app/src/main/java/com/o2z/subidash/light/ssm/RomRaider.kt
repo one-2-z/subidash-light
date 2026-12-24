@@ -189,6 +189,8 @@ object RomRaider {
     @Volatile private var all: List<RrParam>? = null
     /** ROM id → extended parameters with that ROM's address. */
     @Volatile private var byRom: Map<String, List<RrParam>> = emptyMap()
+    /** Standard parameters/switches explicitly scoped by the driver's XML `rom` attribute. */
+    @Volatile private var scopedByRom: Map<String, List<RrParam>> = emptyMap()
     /** The CarBerry 4.2 logger channels (assets/carberry42_logger.json), read on first use. */
     @Volatile private var carberry: List<RrParam>? = null
 
@@ -259,6 +261,7 @@ object RomRaider {
                     ?: u.stats?.let { "added ${it.added}, replaced ${it.replaced}, same ${it.same}" }.orEmpty()))
             }
             byRom = m.byRom
+            scopedByRom = m.scopedByRom
             loaded = stamp
             all = m.all
             return m.all
@@ -344,9 +347,10 @@ object RomRaider {
      * What this unit can give: standard parameters and switches its init lists, calculated ones whose parts it
      * has, and the extended parameters known for its ROM. [tcu] picks the transmission unit's list.
      */
-    fun available(ctx: Context, init: EcuInit, tcu: Boolean,
-                  profile: String = com.o2z.subidash.light.data.Repo.settings.loggerProfile): List<RrParam> {
-        val defs = load(ctx)
+    fun availableBase(ctx: Context, init: EcuInit, tcu: Boolean,
+                      profile: String = com.o2z.subidash.light.data.Repo.settings.loggerProfile): List<RrParam> {
+        val rom = init.romId.uppercase()
+        val defs = resolveForRom(load(ctx), scopedByRom[rom].orEmpty())
         fun forUnit(t: Int) = if (tcu) t == 2 else t == 1 || t == 3
         val std = defs.filter { p ->
             forUnit(p.target) && p.expr != null && when (p.kind) {
@@ -358,16 +362,33 @@ object RomRaider {
         val calculated = defs.filter { p ->
             forUnit(p.target) && p.kind == RrParam.Kind.STD && p.addr < 0 && p.expr != null && p.deps.all { it in ids }
         }
-        val rom = init.romId.uppercase()
-        val stock = if (tcu) emptyList() else {
-            val known = byRom[rom]?.filter { it.expr != null }
-            // a ROM only the driver's own file lists: its parameters, the rest from a sibling as before
-            if (rom in baseRoms) known.orEmpty() else known.orEmpty().let { k -> k + sibling(rom).filter { p -> k.none { it.id == p.id } } }
-        }
+        val stock = if (tcu) emptyList() else extendedForRom(rom, byRom, baseRoms)
         val ext = if (useCarberry(profile, rom, tcu)) withCarberry(stock, carberry(ctx)) else stock
-        // the driver's own addresses (engine unit only), for ROMs this base has no extended parameters for
-        val own = if (tcu) emptyList() else com.o2z.subidash.light.data.CustomParams.list().map { it.toParam() }.filter { it.expr != null }
-        return std + calculated + ext + own
+        return std + calculated + ext
+    }
+
+    /** Global legacy definitions plus this ROM's explicit overrides; scoped IDs replace global IDs. */
+    internal fun resolveForRom(global: List<RrParam>, scoped: List<RrParam>): List<RrParam> =
+        LinkedHashMap<String, RrParam>().apply {
+            global.forEach { put(it.id, it) }
+            scoped.forEach { put(it.id, it) }
+        }.values.toList()
+
+    /** Exact-ROM extended definitions; only an unknown ROM may borrow a clearly identified sibling layout. */
+    internal fun extendedForRom(romId: String, byRom: Map<String, List<RrParam>>, baseRoms: Set<String>): List<RrParam> {
+        val rom = romId.uppercase()
+        val known = byRom[rom].orEmpty().filter { it.expr != null }
+        if (rom in baseRoms) return known
+        return known + sibling(rom, byRom, baseRoms).filter { p -> known.none { it.id == p.id } }
+    }
+
+    /** Current-ROM base definitions plus only the driver's custom definitions that apply to this ROM. */
+    fun available(ctx: Context, init: EcuInit, tcu: Boolean,
+                  profile: String = com.o2z.subidash.light.data.Repo.settings.loggerProfile): List<RrParam> {
+        val base = availableBase(ctx, init, tcu, profile)
+        val own = if (tcu) emptyList() else com.o2z.subidash.light.data.CustomParams.listForRom(init.romId.uppercase())
+            .map { it.toParam() }.filter { it.expr != null }
+        return base + own
     }
 
     /**
@@ -394,7 +415,9 @@ object RomRaider {
     /** The start of the description of a parameter taken from a sibling ROM. */
     const val SIBLING_NOTE = "адрес соседней прошивки"
 
-    private fun sibling(rom: String): List<RrParam> {
+    private fun sibling(rom: String): List<RrParam> = sibling(rom, byRom, baseRoms)
+
+    private fun sibling(rom: String, byRom: Map<String, List<RrParam>>, baseRoms: Set<String>): List<RrParam> {
         if (rom.length != 10) return emptyList()
         val sib = baseRoms.filter { it.length == 10 && it != rom && it.take(7) == rom.take(7) && it.takeLast(2) == rom.takeLast(2) }
             .minByOrNull { kotlin.math.abs((it[7].digitToIntOrNull(16) ?: 99) - (rom[7].digitToIntOrNull(16) ?: 0)) } ?: return emptyList()
@@ -448,6 +471,16 @@ object RomRaider {
         params.forEach { add(it, 0) }
         return out.toIntArray()
     }
+
+    /** The same ROM-filtered catalogue supplies watched rows, formula dependencies and their read addresses. */
+    internal fun watchSelection(available: List<RrParam>, selectedIds: Set<String>): Pair<List<RrParam>, IntArray> {
+        val watched = available.filter { it.id in selectedIds }
+        return watched to readList(watched, available)
+    }
+
+    /** Removes cached values belonging to the current unit's catalogue when its watch is cleared. */
+    internal fun evictWatchValues(values: Map<String, Double>, available: List<RrParam>): Map<String, Double> =
+        values - available.map { it.id }.toSet()
 }
 
 /** ECU id (the init's "ROM ID") → the car it comes from, "JDM Forester XT 2003 AT" (assets/ecu_ids.json). */

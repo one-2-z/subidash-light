@@ -328,17 +328,8 @@ class LogUploadTest {
         w.newConnection()
         w.sample(3000, null, null, 1L)
         assertTrue(w.looksLikeFault())
-        // wiring
         val svc = text("service/EcuService.kt")
-        assertTrue(svc.contains("faultWatch.sample(snap.rpm, snap.speedKmh, snap.batteryV, now)"))
-        // the watch is fed after the live value is published, so it sees this sample, not the last one
-        assertTrue("faultWatch.sample must come after Repo.live.value = snap", svc.indexOf("Repo.live.value = snap") in 0 until svc.indexOf("faultWatch.sample(snap.rpm"))
-        assertTrue(svc.contains("faultWatch.looksLikeFault()"))
-        assertTrue(svc.contains("faultWatch.confirm("))
-        // the watch is never reset between connections (0.48..0.66 wiring): an "ECU silent" report goes at most once per service run
-        assertFalse(svc.contains("faultWatch.newConnection()"))
-        assertFalse("not on every silence", svc.contains("LogUpload.auto(this, \"ECU silent\")"))
-        assertTrue(svc.contains("LogUpload.auto(this, \"start\", onlyPending = true)"))
+        assertFalse("developer uploads are disabled", svc.contains("LogUpload.auto("))
     }
 
     // ---- C1: the VIN read does not reach the log
@@ -481,10 +472,8 @@ class LogUploadTest {
         assertTrue(lu.contains("known(includeIdentifiers) + DeviceId.key(ctx)"))
         assertTrue(lu.contains("DeviceId.get(ctx)"))
         assertTrue(lu.contains("if (includeIdentifiers) LogReport.vinPart()"))
-        val uiUpload = text("ui/LogUploadUi.kt")
-        assertTrue(uiUpload.contains("LogUpload.prepareNow(ctx, includeIdentifiers)"))
-        assertTrue(uiUpload.contains("mutableStateOf(true)"))
-        assertTrue("automatic uploads remain redacted", lu.contains("prepareNow(ctx, includeIdentifiers = false)"))
+        assertFalse("developer upload UI removed", File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").exists())
+        assertFalse("no upload control in settings", text("ui/CarSetup.kt").contains("LogUploadBlock()"))
     }
 
     @Test fun updaterReadsTheGithubReleases() {
@@ -495,10 +484,9 @@ class LogUploadTest {
         assertTrue(up.contains("URL(\"https://api.github.com/repos/\$REPO/releases"))
         // the hardcoded latest.json URL must not come back
         assertFalse(up.contains("URL(\"https://raw.githubusercontent.com/\$REPO/main/latest.json\")"))
-        // the send screen still guards a manual send and forgets the endpoint
-        val ui = text("ui/LogUploadUi.kt")
-        assertTrue(ui.contains("LogUpload.canManual(LogUpload.LOG_ENDPOINT)"))
-        assertTrue(ui.contains("LogUpload.forget(ctx)"))
+        val setup = text("ui/CarSetup.kt")
+        assertFalse(setup.contains("LogUploadBlock()"))
+        assertTrue(setup.contains("Сохранить в Загрузки"))
     }
 
     @Test fun backupLeavesTheIdOut() {
@@ -511,9 +499,7 @@ class LogUploadTest {
         assertEquals(2, Regex("<exclude domain=\"sharedpref\" path=\"device_id.xml\"").findAll(b).count())
         // the id lives in exactly that file
         assertTrue(text("data/DeviceId.kt").contains("getSharedPreferences(\"device_id\""))
-        // the id is made the first time the upload side needs it - on the send screen (off the main thread) or by a send
-        assertTrue(text("ui/LogUploadUi.kt").contains("DeviceId.get(ctx)"))
-        assertTrue(text("service/LogUpload.kt").contains("DeviceId.get(ctx)"))
+        assertFalse(File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").exists())
     }
 
     @Test fun scriptMatchesTheClient() {
@@ -639,8 +625,8 @@ class LogUploadKeyTest {
         val sendNow = src.dropWhile { !it.contains("fun sendNow(ctx: Context") }.takeWhile { !it.contains("private val busy") }.joinToString("\n")
         assertTrue(sendNow.contains("sendManual("))
         assertFalse(sendNow.contains("sendOrKeep("))
-        val ui = File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").readText()
-        assertTrue(ui.contains("Ручной отчёт не поставлен в очередь"))
-        assertFalse(ui.contains("Повторю при следующем запуске"))
+        val viewer = File("src/main/java/com/o2z/subidash/light/ui/LogViewer.kt").readText()
+        assertFalse(viewer.contains("Отправить разработчику"))
+        assertFalse(viewer.contains("LogUpload.sendFile"))
     }
 }

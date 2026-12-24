@@ -26,8 +26,13 @@ data class CustomParam(
     val decimals: Int,
     /** One of [ROLES], "" for none. */
     val role: String,
+    /** Null means legacy global; `*` is an explicit all-ROM scope. */
+    val romId: String? = null,
 ) {
     val calculated: Boolean get() = addr < 0
+
+    fun appliesTo(rom: String?): Boolean = romId.isNullOrBlank() || romId == "*" ||
+        (!rom.isNullOrBlank() && romId.equals(rom, ignoreCase = true))
 
     fun toParam(): RrParam {
         val expr = RrExpr.parse(formula.ifBlank { "x" })
@@ -41,6 +46,7 @@ data class CustomParam(
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("addr", addr).put("len", len)
         .put("storage", storage).put("formula", formula).put("units", units).put("dec", decimals).put("role", role)
+            .apply { romId?.let { put("romId", if (it == "*") it else it.uppercase()) } }
 
     companion object {
         val ROLES = listOf(
@@ -61,6 +67,7 @@ data class CustomParam(
         fun fromJson(o: JSONObject) = CustomParam(
             o.getString("id"), o.optString("name"), o.getInt("addr"), o.optInt("len", 1).coerceIn(1, 4),
             o.optString("storage"), o.optString("formula", "x"), o.optString("units"), o.optInt("dec", 1), o.optString("role"),
+            o.optString("romId").takeIf { it.isNotBlank() && it != "null" }?.let { if (it == "*") it else it.uppercase() },
         )
     }
 }
@@ -70,6 +77,20 @@ object CustomParams {
         val a = JSONArray(Repo.settings.customParams)
         List(a.length()) { CustomParam.fromJson(a.getJSONObject(it)) }
     }.getOrDefault(emptyList())
+
+    /** Legacy/global entries plus definitions explicitly scoped to the live ROM. */
+    fun listForRom(romId: String?): List<CustomParam> = visibleFor(list(), romId)
+
+    /** Pure filter, kept separate so the legacy/global and exact-ROM contract is unit-testable. */
+    fun visibleFor(params: List<CustomParam>, romId: String?): List<CustomParam> = params.filter { it.appliesTo(romId) }
+
+    /** IDs whose cached values must be discarded after a ROM switch or a definition/scope edit. */
+    fun changedIds(oldRomId: String?, old: List<CustomParam>, newRomId: String?, next: List<CustomParam>): Set<String> {
+        if (!oldRomId.equals(newRomId, ignoreCase = true)) return (old.map { it.id } + next.map { it.id }).toSet()
+        val before = old.associateBy { it.id }
+        val after = next.associateBy { it.id }
+        return (before.keys + after.keys).filter { before[it] != after[it] }.toSet()
+    }
 
     fun save(l: List<CustomParam>) {
         Repo.settings.customParams = JSONArray().also { a -> l.forEach { a.put(it.toJson()) } }.toString()
@@ -95,5 +116,8 @@ object CustomParams {
     }
 
     /** Role → parameter id, for the engine guard. */
-    fun roles(): Map<String, String> = list().filter { it.role.isNotEmpty() }.associate { it.role to it.id }
+    fun roles(romId: String?): Map<String, String> = rolesFor(list(), romId)
+
+    fun rolesFor(params: List<CustomParam>, romId: String?): Map<String, String> =
+        visibleFor(params, romId).filter { it.role.isNotEmpty() }.associate { it.role to it.id }
 }

@@ -9,8 +9,9 @@ import java.io.StringReader
  * The driver's own RomRaider logger definition: a whole logger.xml (logger_METRIC_EN_v*.xml) or a piece of one with
  * only <parameter> / <ecuparam> / <switch> elements, the way people share addresses for one ECU. Read into the same
  * [RrParam]s as the bundled base, with tools/romraider/build_defs.py's choices: the SSM protocol only, a metric
- * conversion first. [merge] then lays it over the base: a parameter with the base's id replaces it (a formula that is
- * wrong for some ECU gets fixed so), an extended one adds or replaces its address per ROM.
+ * conversion first. [merge] then lays it over the base: an unscoped parameter replaces it globally, a parameter with
+ * the app-specific `rom` attribute replaces it only for those ROMs, and an extended one adds or replaces its address
+ * per ROM.
  */
 object RomRaiderXml {
     class Addr(val addr: Int, val len: Int, val bit: Int)
@@ -18,8 +19,14 @@ object RomRaiderXml {
     /** An extended parameter: [param] without an address, and where it sits on each ROM it lists. */
     class Ext(val param: RrParam, val roms: Map<String, Addr>)
 
-    class Defs(val params: List<RrParam>, val ext: List<Ext>, val version: String, val warnings: List<String> = emptyList()) {
-        val size: Int get() = params.size + ext.size
+    /** A standard parameter/switch explicitly limited by the app-specific `rom` attribute. */
+    class Scoped(val param: RrParam, val roms: Set<String>)
+
+    class Defs(
+        val params: List<RrParam>, val ext: List<Ext>, val version: String, val warnings: List<String> = emptyList(),
+        val scoped: List<Scoped> = emptyList(),
+    ) {
+        val size: Int get() = params.size + ext.size + scoped.size
     }
 
     /** Why a file is not a definition, in words for the driver. */
@@ -56,6 +63,7 @@ object RomRaiderXml {
         xp.setInput(StringReader("<defs>" + body(text) + "</defs>"))
         val params = ArrayList<RrParam>()
         val ext = ArrayList<Ext>()
+        val scoped = ArrayList<Scoped>()
         val warnings = ArrayList<String>()
         val ids = HashMap<String, String>()
         fun noteId(id: String, kind: String) {
@@ -72,8 +80,14 @@ object RomRaiderXml {
                 when (xp.name) {
                     "logger" -> version = xp.attr("version")
                     "protocol" -> { protocols++; if (!xp.attr("id").equals("SSM", true)) skip(xp) }
-                    "parameter" -> parameter(xp).also { noteId(it.id, "parameter"); params += it }
-                    "switch" -> switch(xp).also { noteId(it.id, "switch"); params += it }
+                    "parameter" -> {
+                        val roms = scopedRoms(xp, warnings)
+                        parameter(xp).also { p -> noteId(p.id, "parameter"); if (roms == null) params += p else scoped += Scoped(p, roms) }
+                    }
+                    "switch" -> {
+                        val roms = scopedRoms(xp, warnings)
+                        switch(xp).also { p -> noteId(p.id, "switch"); if (roms == null) params += p else scoped += Scoped(p, roms) }
+                    }
                     "ecuparam" -> ecuparam(xp, warnings).also { noteId(it.param.id, "ecuparam"); ext += it }
                     "transports", "dtcodes" -> skip(xp)
                 }
@@ -82,9 +96,21 @@ object RomRaiderXml {
             SsmTrace.log("defs xml: $e")
             throw BadFile("ошибка в XML, строка ${e.lineNumber}")
         }
-        if (params.isEmpty() && ext.isEmpty())
+        if (params.isEmpty() && ext.isEmpty() && scoped.isEmpty())
             throw BadFile(if (protocols > 0) "в файле нет параметров протокола SSM" else "в файле нет элементов parameter, ecuparam или switch")
-        return Defs(params, ext, version, warnings)
+        return Defs(params, ext, version, warnings, scoped)
+    }
+
+    /** Missing `rom` means legacy/global. The app-specific attribute accepts one or more 10-digit ROM IDs. */
+    private fun scopedRoms(xp: XmlPullParser, warnings: MutableList<String>): Set<String>? {
+        val raw = xp.attr("rom")
+        if (raw.isEmpty()) return null
+        val listed = raw.split(',', ';', ' ').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+        if (listed.any { !it.matches(Regex("[0-9A-F]{10}")) })
+            throw BadFile("${xp.name} ${xp.attr("id")}: атрибут rom должен содержать десятизначные HEX ROM ID")
+        val duplicates = listed.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        duplicates.forEach { warnings += "${xp.name} ${xp.attr("id")}: ROM ID $it повторяется в атрибуте rom" }
+        return listed.toSet().also { if (it.isEmpty()) throw BadFile("${xp.name} ${xp.attr("id")}: пустой атрибут rom") }
     }
 
     /**
@@ -316,13 +342,18 @@ object RomRaiderXml {
         val added: Int, val replaced: Int, val same: Int, val std: Set<String>, val ext: Map<String, Set<String>>,
         /** The prior source for every definition this file actually replaced; extended keys include the ROM ID. */
         val overrides: Map<String, String> = emptyMap(),
+        /** Standard parameters/switches explicitly scoped to ROM IDs. */
+        val scoped: Map<String, Set<String>> = emptyMap(),
     ) {
         /** The ids this file changes on [rom]. */
-        fun ids(rom: String): Set<String> = std + ext.filterValues { rom.uppercase() in it }.keys
-        val roms: Int get() = ext.values.flatten().toSet().size
+        fun ids(rom: String): Set<String> = std + scoped.filterValues { rom.uppercase() in it }.keys + ext.filterValues { rom.uppercase() in it }.keys
+        val roms: Int get() = (ext.values.flatten() + scoped.values.flatten()).toSet().size
     }
 
-    class Merged(val all: List<RrParam>, val byRom: Map<String, List<RrParam>>, val stats: List<Stats>)
+    class Merged(
+        val all: List<RrParam>, val byRom: Map<String, List<RrParam>>, val stats: List<Stats>,
+        val scopedByRom: Map<String, List<RrParam>> = emptyMap(),
+    )
 
     /**
      * [files] (name and contents, later ones win) over the base. A parameter with the base's id replaces it; an
@@ -340,19 +371,50 @@ object RomRaiderXml {
         baseByRom.forEach { (rom, params) -> extSource[rom] = HashMap<String, String>().also { m -> params.forEach { m[it.id] = "база" } } }
         val touched = HashMap<String, LinkedHashMap<String, RrParam>>()
         fun romMap(rom: String) = touched.getOrPut(rom) { LinkedHashMap<String, RrParam>().also { m -> baseByRom[rom]?.forEach { m[it.id] = it } } }
+        val scopedTouched = HashMap<String, LinkedHashMap<String, RrParam>>()
+        val scopedSource = HashMap<String, MutableMap<String, String>>()
+        fun scopedMap(rom: String) = scopedTouched.getOrPut(rom) { LinkedHashMap() }
         val stats = files.map { (file, d) ->
             var added = 0; var replaced = 0; var same = 0
             val std = LinkedHashSet<String>()
+            val scoped = LinkedHashMap<String, Set<String>>()
             val ext = LinkedHashMap<String, Set<String>>()
             val overrides = LinkedHashMap<String, String>()
             for (p in d.params) {
                 val q = named(p, baseById[p.id], file)
                 val old = all[p.id]
+                // A later unscoped definition is global and supersedes any earlier ROM-only override of this ID.
+                scopedTouched.values.forEach { it.remove(p.id) }
+                scopedSource.values.forEach { it.remove(p.id) }
                 if (old != null && sameDefinition(old, q)) { same++; continue }
                 if (old != null) { replaced++; overrides[p.id] = stdSource[p.id] ?: "база" } else added++
                 all[p.id] = q
                 stdSource[p.id] = file
                 std += p.id
+            }
+            for (entry in d.scoped) {
+                val p = entry.param
+                val q = named(p, baseById[p.id], file)
+                var had = false
+                val applied = LinkedHashSet<String>()
+                for (rom in entry.roms) {
+                    val m = scopedMap(rom)
+                    val old = m[p.id] ?: all[p.id]
+                    if (old != null && sameDefinition(old, q)) continue
+                    if (old != null) {
+                        had = true
+                        overrides["${p.id} · $rom"] = scopedSource[rom]?.get(p.id) ?: stdSource[p.id] ?: "база"
+                    }
+                    m[p.id] = q
+                    scopedSource.getOrPut(rom) { HashMap() }[p.id] = file
+                    applied += rom
+                }
+                when {
+                    applied.isEmpty() -> same++
+                    had -> replaced++
+                    else -> added++
+                }
+                if (applied.isNotEmpty()) scoped[p.id] = applied
             }
             for (e in d.ext) {
                 val b = baseExt[e.param.id]
@@ -377,10 +439,10 @@ object RomRaiderXml {
                 }
                 if (roms.isNotEmpty()) ext[q.id] = roms
             }
-            Stats(added, replaced, same, std, ext, overrides)
+            Stats(added, replaced, same, std, ext, overrides, scoped)
         }
         val byRom = if (touched.isEmpty()) baseByRom else HashMap(baseByRom).apply { touched.forEach { (rom, m) -> put(rom, m.values.toList()) } }
-        return Merged(all.values.toList(), byRom, stats)
+        return Merged(all.values.toList(), byRom, stats, scopedTouched.mapValues { it.value.values.toList() })
     }
 
     private fun named(p: RrParam, base: RrParam?, file: String): RrParam {

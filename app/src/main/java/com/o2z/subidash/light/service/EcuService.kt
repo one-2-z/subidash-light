@@ -140,8 +140,6 @@ class EcuService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val destroyed = CompletableDeferred<Unit>()
     private val codeWatch = CodeWatch()
-    /** Tells a fault on a running engine from a key-off: then the log goes by itself (see LogUpload). */
-    private val faultWatch = FaultWatch()
     private var pollJob: Job? = null
     private val knock by lazy { KnockWatch(this) }
     private val guard = EngineGuard()
@@ -237,8 +235,6 @@ class EcuService : Service() {
         // first: the system gives a started service a few seconds for it, and a weak unit may spend them on what follows
         startInForeground()
         SsmTrace.init(this)
-        // a send that failed last time, kept for the next start (the new process's log is empty, so nothing else)
-        LogUpload.auto(this, "start", onlyPending = true)
         AudioWatch.start(this)
         // the open folder for own RomRaider files, there from the first start for a file manager to find
         Thread { com.o2z.subidash.light.data.EcuDefs.prepareFolder(this) }.start()
@@ -389,13 +385,6 @@ class EcuService : Service() {
         while (scope.isActive) {
             if (loss.due(Repo.link.value, System.currentTimeMillis(), Repo.linkHoldUntil.value)) {
                 SsmTrace.log("link lost for ${com.o2z.subidash.light.data.LINK_LOSS_MS} ms: values cleared")
-                if (faultWatch.looksLikeFault()) {
-                    val since = System.currentTimeMillis()
-                    scope.launch {
-                        delay(10_000)
-                        if (faultWatch.confirm(Repo.link.value == LinkState.CONNECTED, System.currentTimeMillis() - since)) LogUpload.auto(this@EcuService, "ECU silent")
-                    }
-                }
                 Repo.live.value = EcuSnapshot()
                 Repo.tcu.value = null
                 // what the guard and the trip show of the moment, and the SSM values, go with it; totals and latches stay
@@ -437,6 +426,9 @@ class EcuService : Service() {
             activeRomId = null
             streamInitAtMs = 0L
             ecuInitAtMs = 0L
+            // Until this connection answers its own init, no previous ROM's capability dialog or UI may remain active.
+            Repo.ecuInit.value = null
+            Repo.ecuInitRaw.value = null
             val kind = s.adapter
             when (kind) {
                 "elm_bt" -> { bluetoothSession(s.btAddress, s.btName); delay(3000); continue }
@@ -1854,7 +1846,6 @@ class EcuService : Service() {
         }
         Repo.live.value = snap
         // after the value is out: the watch takes the speed and the voltage of this very sample, not the last one
-        faultWatch.sample(snap.rpm, snap.speedKmh, snap.batteryV, now)
         sampleGaps.tick(android.os.SystemClock.elapsedRealtime())
         addHistory(snap)
         battery.process(snap)
@@ -2318,14 +2309,27 @@ class EcuService : Service() {
         var params: List<RrParam> = emptyList()
             private set
         private var avail: List<RrParam> = emptyList()
+        /** Definitions available for this live ROM only; formula dependencies must not resolve against another ROM. */
         private var all: List<RrParam> = emptyList()
         private var addrs = IntArray(0)
         private var version = -1
         private var fails = 0
+        private var customRomId: String? = null
+        private var customDefinitions: Map<String, com.o2z.subidash.light.data.CustomParam> = emptyMap()
+        private var activeRomId: String? = null
 
-        /** The base and, for the engine unit, the driver's own values: a formula may use any of them. */
-        private fun defs() = RomRaider.load(this@EcuService) +
-            if (tcu) emptyList() else com.o2z.subidash.light.data.CustomParams.list().map { it.toParam() }
+        /** Drop values when a custom address/formula/role changes or when the engine ROM changes. */
+        private fun invalidateChangedCustomValues(romId: String?, definitions: List<com.o2z.subidash.light.data.CustomParam>) {
+            if (tcu) return
+            val normalizedRom = romId?.uppercase()
+            val next = definitions.associateBy { it.id }
+            val changed = com.o2z.subidash.light.data.CustomParams.changedIds(
+                customRomId, customDefinitions.values.toList(), normalizedRom, definitions,
+            )
+            if (changed.isNotEmpty()) Repo.rrValues.value = Repo.rrValues.value - changed
+            customRomId = normalizedRom
+            customDefinitions = next
+        }
 
         /** The CarBerry's own VE ticked once by itself, at a connection or at the profile's choice; if unticked, it stays so. */
         private fun tickVe() {
@@ -2337,10 +2341,18 @@ class EcuService : Service() {
         }
 
         fun setup(init: EcuInit) {
-            all = defs()
-            profile = Repo.settings.loggerProfile
-            avail = RomRaider.available(this@EcuService, init, tcu, profile)
+            val nextRomId = init.romId.uppercase()
+            val oldIds = avail.map { it.id }.toSet()
             this.init = init
+            profile = Repo.settings.loggerProfile
+            val nextAvail = RomRaider.available(this@EcuService, init, tcu, profile)
+            if (!tcu && activeRomId != null && !activeRomId.equals(nextRomId, ignoreCase = true)) {
+                Repo.rrValues.value = Repo.rrValues.value - (oldIds + nextAvail.map { it.id })
+            }
+            if (!tcu) invalidateChangedCustomValues(init.romId, com.o2z.subidash.light.data.CustomParams.listForRom(init.romId))
+            avail = nextAvail
+            all = avail
+            if (!tcu) activeRomId = nextRomId
             custom = Repo.customVersion.value
             defsSeen = Repo.defsVersion.value
             if (tcu) tcuAvail = avail else ecuAvail = avail
@@ -2352,7 +2364,11 @@ class EcuService : Service() {
         }
 
         fun clear() {
+            // A new transport/unit must not display the previous unit's cached SSM values.
+            Repo.rrValues.value = RomRaider.evictWatchValues(Repo.rrValues.value, avail)
             avail = emptyList(); params = emptyList(); addrs = IntArray(0)
+            all = emptyList(); init = null; internal = emptySet(); answers = false; fails = 0; version = -1
+            activeRomId = null
             if (tcu) tcuAvail = emptyList() else ecuAvail = emptyList()
             publishWatch()
         }
@@ -2377,24 +2393,36 @@ class EcuService : Service() {
             // (a file put into the open folder is noticed here, every few seconds)
             com.o2z.subidash.light.data.EcuDefs.stamp(this@EcuService)
             val newProfile = !tcu && profile != Repo.settings.loggerProfile
-            if (custom != Repo.customVersion.value || defsSeen != Repo.defsVersion.value || newProfile) {
+            val defsChanged = defsSeen != Repo.defsVersion.value
+            if (custom != Repo.customVersion.value || defsChanged || newProfile) {
                 if (newProfile) {
                     profile = Repo.settings.loggerProfile
-                    // the channels the old list had must not stay on the screens with their last values
-                    Repo.rrValues.value = Repo.rrValues.value - avail.map { it.id }.toSet()
                 }
+                val oldIds = avail.map { it.id }.toSet()
+                val nextAvail = init?.let { RomRaider.available(this@EcuService, it, tcu, profile) }.orEmpty()
+                if (newProfile || defsChanged) {
+                    // A definition edit/removal or profile change invalidates both old and newly resolved values.
+                    Repo.rrValues.value = Repo.rrValues.value - (oldIds + nextAvail.map { it.id })
+                }
+                if (!tcu) invalidateChangedCustomValues(
+                    init?.romId,
+                    init?.let { com.o2z.subidash.light.data.CustomParams.listForRom(it.romId) }.orEmpty(),
+                )
                 custom = Repo.customVersion.value
                 defsSeen = Repo.defsVersion.value
-                all = defs()
-                init?.let { avail = RomRaider.available(this@EcuService, it, tcu, profile); if (tcu) tcuAvail = avail else ecuAvail = avail; tickVe() }
+                avail = nextAvail
+                all = avail
+                if (tcu) tcuAvail = avail else ecuAvail = avail
+                tickVe()
                 version = -1
             }
             if (version == Repo.watchVersion.value && internal == Repo.internalWatch.value) return false
             version = Repo.watchVersion.value
             internal = Repo.internalWatch.value
             val ids = Repo.settings.watchIds + internal
-            params = avail.filter { it.id in ids }
-            addrs = RomRaider.readList(params, all)
+            val selection = RomRaider.watchSelection(avail, ids)
+            params = selection.first
+            addrs = selection.second
             fails = 0
             answers = false
             publishWatch()

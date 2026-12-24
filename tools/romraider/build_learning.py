@@ -33,7 +33,7 @@ AXES = {
 # (E2TB102M) has it, as the stock image shows at these addresses: 4.5/10/22/60 g/s, 1300-4400 rpm, 0.68-1.9 g/rev.
 MANUAL = {
     "2A04446305": {"bits": 32, "cal": "A8AK210A", "load": [0x6A4EC, 7, "float", 1.0], "rpm": [0x6A508, 7, "float", 1.0]},
-    "52421A4007": {"bits": 32, "cal": "E2TB102L", "af": [0xC6818, 3, "float", 1.0], "load": [0xCB588, 7, "float", 1.0],
+    "52421A4007": {"bits": 32, "cal": "E2TB102L", "af": [0xC6818, 4, "float", 1.0], "load": [0xCB588, 7, "float", 1.0],
                    "rpm": [0xCB5A4, 7, "float", 1.0]},
 # 5242164007 (E2TB101L, 2008 Legacy 2.5i AT, 32-bit): the stock image has the same grid at the same addresses
 # (4.5/10/22 g/s, 1300-4400 rpm, 0.68-1.9 g/rev).

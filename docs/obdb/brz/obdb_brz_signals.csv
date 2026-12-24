@@ -1,0 +1,149 @@
+tx,rx,mode,pid,request,freq_s,timeout,years,debug_only,id,name,group,metric,bix,bits,signed,mul,div,add,min,max,unit,nullmin,map,fmt_other,signal_other
+746,748,22,1032,22 1032,0.25,,,yes,BRZ_STEER_ANGLE_746,"Steering wheel angle, v2",Control,,0,8,yes,5,,,-640,635,degrees,,,{},{}
+750,758,21,15,21 15,5,,,yes,BRZ_TP_2_FL,"Front left tire pressure, variant 2",Tires,frontLeftTirePressure,0,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,BRZ_TP_2_FR,"Front right tire pressure, variant 2",Tires,frontRightTirePressure,8,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,BRZ_TP_2_RL,"Rear left tire pressure, variant 2",Tires,rearLeftTirePressure,16,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,BRZ_TP_2_RR,"Rear right tire pressure, variant 2",Tires,rearRightTirePressure,24,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,BRZ_TP_2_SPARE,"Spare tire pressure, variant 2",Tires,,32,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,BRZ_TP_FL_750,Front left tire pressure,Tires,frontLeftTirePressure,0,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,BRZ_TP_FR_750,Front right tire pressure,Tires,frontRightTirePressure,8,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,BRZ_TP_RL_750,Rear left tire pressure,Tires,rearLeftTirePressure,16,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,BRZ_TP_RR_750,Rear right tire pressure,Tires,rearRightTirePressure,24,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,BRZ_TP_SPARE,Spare tire pressure,Tires,,32,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,16,21 16,5,96,"from 2025;to 2014;only 2016,2017,2018,2020,2021,2022,2023",,BRZ_TT_RL,Rear left tire temperature,Tires,rearLeftTireTemperature,0,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,"from 2025;to 2014;only 2016,2017,2018,2020,2021,2022,2023",,BRZ_TT_FR,Front right tire temperature,Tires,frontRightTireTemperature,8,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,"from 2025;to 2014;only 2016,2017,2018,2020,2021,2022,2023",,BRZ_TT_FL,Front left tire temperature,Tires,frontLeftTireTemperature,16,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,"from 2025;to 2014;only 2016,2017,2018,2020,2021,2022,2023",,BRZ_TT_RR,Rear right tire temperature,Tires,rearRightTireTemperature,24,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,"from 2025;to 2014;only 2016,2017,2018,2020,2021,2022,2023",,BRZ_TT_SPARE,Spare tire temperature,Tires,,32,8,,,,-40,-40,215,celsius,-40,,{},{}
+753,75B,22,1022,22 1022,15,64,from 2024;to 2021,,BRZ_TP_RL,Rear left tire pressure,Tires,rearLeftTirePressure,0,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,from 2024;to 2021,,BRZ_TP_RR,Rear right tire pressure,Tires,rearRightTirePressure,8,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,from 2024;to 2021,,BRZ_TP_FR,Front right tire pressure,Tires,frontRightTirePressure,16,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,from 2024;to 2021,,BRZ_TP_FL,Front left tire pressure,Tires,frontLeftTirePressure,24,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1028,22 1028,3600,64,,yes,BRZ_TID1,Tire 1 id,Tires,,0,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,3600,64,,yes,BRZ_TID2,Tire 2 id,Tires,,24,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,3600,64,,yes,BRZ_TID3,Tire 3 id,Tires,,48,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,3600,64,,yes,BRZ_TID4,Tire 4 id,Tires,,72,24,,,,,,16777215,scalar,,,{},{}
+7A2,7A8,22,1135,22 1135,1,64,,yes,BRZ_12V_C,12V battery current,Battery,,0,8,,,,-128,-128,127,milliamps,,,{},{}
+7A2,7A8,22,1136,22 1136,5,64,,yes,BRZ_12V_T,12V battery temperature,Battery,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,0005,22 0005,5,,,yes,BRZ_ECT,Coolant temperature,Engine,engineCoolantTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,0023,22 0023,1,,,yes,BRZ_FRP,Fuel rail pressure,Fuel,,0,16,,10,,,,655350,kilopascal,,,{},{}
+7A2,7AA,22,10A1,22 10A1,1,,,yes,BRZ_MAF_VOLTAGE,Mass airflow sensor voltage,Battery,,0,8,,,50,,,5.1,volts,,,{},{}
+7A2,7AA,22,10A4,22 10A4,1,,,yes,BRZ_FUEL_INJECTOR_2_PULSE_WIDTH,Fuel injector #2 pulse width,Fuel,,0,8,,,3.90625,,,65.28,milliseconds,,,{},{}
+7A2,7AA,22,10A5,22 10A5,30,,from 2023;to 2021,,BRZ_ODO_7A2_10A5,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,{},{}
+7A2,7AA,22,10A6,22 10A6,0.25,,from 2027;to 2021;only 2025,,BRZ_ACC_POS,Accelerator pedal position,Control,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10AB,22 10AB,1,,from 2027;to 2022;only 2025,,BRZ_RADIATOR_FAN,Radiator fan control,ECU,,0,8,,,,,,200,percent,,,{},{}
+7A2,7AA,22,10AE,22 10AE,1,,from 2027;to 2021;only 2025,,BRZ_CPC_VALVE_DUTY_CYCLE,Canister purge control valve duty cycle,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B1,22 10B1,1,,,yes,BRZ_EGR_STEPS,Exhaust gas recirculation steps,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,10B2,22 10B2,1,,from 2027;to 2021;only 2025,,BRZ_ALTERNATOR_DUTY,Alternator duty,ECU,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,10B3,22 10B3,1,,,yes,BRZ_FUEL_PUMP_DUTY,Fuel pump duty,Fuel,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B4,22 10B4,1,,from 2027;to 2021;only 2025,,BRZ_INTAKE_VVT_ADVANCE_RIGHT,Intake VVT advance angle right,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,10B5,22 10B5,1,,from 2027;to 2021;only 2025,,BRZ_INTAKE_VVT_ADVANCE_LEFT,Intake VVT advance angle left,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,10B6,22 10B6,1,,from 2027;to 2021;only 2025,,BRZ_OCV_DUTY_RIGHT,Oil control valve duty right,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B7,22 10B7,1,,from 2027;to 2021;only 2025,,BRZ_OCV_DUTY_LEFT,Oil control valve duty left,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10BE,22 10BE,1,,from 2027;to 2022;only 2025,,BRZ_A_F_SENSOR_1,A/F sensor #1,ECU,,0,8,,1.99,255,,,1.99,scalar,,,{},{}
+7A2,7AA,22,10DE,22 10DE,1,,from 2027;to 2021;only 2025,,BRZ_THROTTLE_MOTOR_DUTY,Throttle motor duty,ECU,,0,8,,0.784,,-100,-100,99.92,percent,,,{},{}
+7A2,7AA,22,10E3,22 10E3,1,,from 2027;to 2021;only 2025,,BRZ_CRUISE_VSS_T,"Cruise speed, set",Cruise control,cruiseSetSpeed,0,8,,,,,,255,kilometersPerHour,,,{},{}
+7A2,7AA,22,10E5,22 10E5,30,,from 2027;to 2021;only 2025,,BRZ_ODO_7A2_10E5,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,"{""nullmax"": 131070}",{}
+7A2,7AA,22,10E6,22 10E6,1,,,yes,BRZ_FUEL_TANK_AIR_PRESSURE,Fuel tank air pressure,Fuel,,0,16,,,100,,,655,unknown,,,{},{}
+7A2,7AA,22,10E8,22 10E8,1,,,yes,BRZ_OSV_DUTY_RIGHT,"Oil supply value, duty right",ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10E9,22 10E9,1,,,yes,BRZ_OSV_DUTY_LEFT,"Oil supply value, duty left",ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10EE,22 10EE,1,,from 2027;to 2021;only 2025,,BRZ_EXHAUST_OCV_DUTY_RIGHT,Exhaust OCV duty right,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10EF,22 10EF,1,,from 2027;to 2021;only 2025,,BRZ_EXHAUST_OCV_DUTY_LEFT,Exhaust OCV duty left,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,110B,22 110B,1,,from 2027;to 2022;only 2025,,BRZ_ROUGHNESS_MONITOR_1,Roughness monitor #1,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110C,22 110C,1,,from 2027;to 2022;only 2025,,BRZ_ROUGHNESS_MONITOR_2,Roughness monitor #2,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110D,22 110D,1,,from 2027;to 2021;only 2025,,BRZ_ROUGHNESS_MONITOR_3,Roughness monitor #3,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110E,22 110E,1,,from 2027;to 2021;only 2025,,BRZ_ROUGHNESS_MONITOR_4,Roughness monitor #4,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1118,22 1118,1,,,yes,BRZ_TARGET_INTAKE_MANIFOLD_PRESSURE,Target intake manifold pressure,ECU,,0,8,,,,,,50,kilopascal,,,{},{}
+7A2,7AA,22,111B,22 111B,1,,,yes,BRZ_EGR_TARGET_VALVE_OPENING_ANGLE,Exhaust gas recirculation target valve opening angle,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,111C,22 111C,1,,,yes,BRZ_EGR_VALVE_OPENING_ANGLE,Exhaust gas recirculation valve opening angle,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,111F,22 111F,5,,,yes,BRZ_INLET_AIR_T_AFTER_AIR_FILTER,"Inlet air temperature, after air filter",Engine,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,1121,22 1121,1,,from 2027;to 2021;only 2025,,BRZ_TARGET_ENGINE_SPEED,Target engine speed,Movement,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,112C,22 112C,1,,,yes,BRZ_INTERIOR_HEATER,Interior heater,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,114B,22 114B,5,,,yes,BRZ_ESTIMATED_CATALYST_T,Estimated catalyst temperature,Engine,,0,8,,5,,-40,-40,1235,celsius,,,{},{}
+7A2,7AA,22,1155,22 1155,30,,,yes,BRZ_ESTIMATED_DIST_OIL,Estimated distance to oil change,Trips,,0,8,,100,,,,25500,kilometers,,,{},{}
+7A2,7AA,22,11D0,22 11D0,1,,from 2027;to 2022;only 2025,,BRZ_KNOCKING_SIGNAL,Knocking signal,Control,,0,8,,,,,,255,degrees,,,{},{}
+7A2,7AA,22,122F,22 122F,1,,from 2027;to 2022;only 2025,,BRZ_CLUTCH_SWITCH,Clutch switch,Control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1230,22 1230,1,,,yes,BRZ_STOP_LIGHT_SWITCH,Stop light switch,Lights,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1231,22 1231,1,,from 2027;to 2021;only 2025,,BRZ_CC_SET_COAST_SWITCH,Cruise control set/coast switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1232,22 1232,1,,from 2027;to 2022;only 2025,,BRZ_CC_RESUME_ACCELERATE_SWITCH,Cruise control resume/accelerate switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1233,22 1233,0.25,,from 2027;to 2022;only 2025,,BRZ_BRAKE_SWITCH,Brake switch,Control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1234,22 1234,1,,from 2027;to 2021;only 2025,,BRZ_CC_MAIN_TOGGLE_SWITCH,Cruise control main toggle switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124A,22 124A,1,,from 2027;to 2021;only 2025,,BRZ_CC_CANCEL_SWITCH,Cruise control cancel switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124C,22 124C,1,,,yes,BRZ_OIL_LEVEL_SWITCH,Oil level switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1251,22 1251,1,,,yes,BRZ_SUB_FUEL_PUMP_RELAY_SWITCH,Sub fuel pump relay switch,Fuel,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,129C,22 129C,1,,,yes,BRZ_ENGINE_STARTING_TIME,Engine starting time,ECU,,0,16,,10,,,,655350,milliseconds,,,{},{}
+7A2,7AA,22,12ED,22 12ED,0.25,,from 2027;to 2021;only 2025,,BRZ_MAF_AVG,"Mass air flow, average",Engine,,0,16,,,100,,,655.35,gramsPerSecond,,,{},{}
+7A2,7AA,22,1314,22 1314,1,,from 2027;to 2022;only 2025,,BRZ_MONITOR_1,Cylinder monitor #1,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1315,22 1315,1,,from 2027;to 2021;only 2025,,BRZ_MONITOR_2,Cylinder monitor #2,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1316,22 1316,1,,from 2027;to 2022;only 2025,,BRZ_MONITOR_3,Cylinder monitor #3,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1317,22 1317,1,,from 2027;to 2021;only 2025,,BRZ_MONITOR_4,Cylinder monitor #4,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1321,22 1321,5,,from 2027;to 2021;only 2025,,BRZ_BAT_TERMINAL_VOLTAGE,Battery terminal voltage,Battery,starterBatteryVoltage,0,16,,,1000,,,65.535,volts,,,{},{}
+7A2,7AA,22,1322,22 1322,1,,from 2027;to 2022;only 2025,,BRZ_BAT_CHARGE_DISCHARGE_CURRENT,Battery charge/discharge current,Battery,,0,32,,10,10000,-2000,-2000,4292967,amps,,,{},{}
+7A2,7AA,22,1323,22 1323,5,,from 2027;to 2021;only 2025,,BRZ_ESTIMATED_BAT_T,Estimated battery temperature,Battery,,0,16,,,2,-40,-40,32727.5,celsius,,,{},{}
+7A2,7AA,22,1324,22 1324,1,,from 2027;to 2022;only 2025,,BRZ_REMAINING_BAT_CAPACITY,Remaining battery capacity,Battery,stateOfCharge,0,16,,,10,,,100,percent,,,{},{}
+7A2,7AA,22,307A,22 307A,5,,,yes,BRZ_INLET_AIR_T,Inlet air temperature,Engine,,0,8,,1.8,,-40,-30,300,fahrenheit,,,{},{}
+7A3,7AB,22,10C8,22 10C8,1,,,yes,BRZ_LOCK_UP_DUTY_RATIO,Lock up duty ratio,ECU,,0,8,,,2,,,127.5,percent,,,{},{}
+7A3,7AB,22,10CB,22 10CB,0.25,,from 2024;to 2022,,BRZ_TURBINE_SPEED,Turbine speed,Movement,,0,8,,32,,,,8160,rpm,,,{},{}
+7A3,7AB,22,10D2,22 10D2,1,,from 2024;to 2022,,BRZ_TCM_ATF_T,Transmission fluid temperature,Engine,transmissionFluidTemperature,0,8,,,,-50,-50,205,celsius,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_TIRE_RL_SPD,Rear left wheel speed,Movement,,0,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_TIRE_FR_SPD,Front right wheel speed,Movement,,8,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_TIRE_FL_SPD,Front left wheel speed,Movement,,16,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_TIRE_RR_SPD,Rear right wheel speed,Movement,,24,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,"to 2014;only 2016,2017,2018",,BRZ_LAT_G,Lateral g,Orientation,,0,8,yes,,50,,-2.5,2.5,gravity,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,"to 2014;only 2016,2017,2018",,BRZ_LNG_G,Longitudinal g,Orientation,,8,8,yes,,50,,-2.5,2.5,gravity,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,"to 2014;only 2016,2017,2018",,BRZ_YAW_RATE,Yaw rate,Orientation,,16,8,,,,-128,-128,127,degrees,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,"to 2014;only 2016,2017,2018",,BRZ_STEER_ANGLE,Steering wheel angle,Control,,24,16,,,10,-3276.8,-3276,3276.7,degrees,,,{},{}
+7B0,7B8,22,1024,22 1024,0.25,64,from 2027;to 2021;only 2025,,BRZ_FR_VSS,Front right wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1025,22 1025,0.25,64,from 2027;to 2022;only 2025,,BRZ_FL_VSS,Front left wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1026,22 1026,0.25,64,from 2027;to 2022;only 2025,,BRZ_RR_VSS,Rear right wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1027,22 1027,0.25,64,from 2027;to 2022;only 2025,,BRZ_RL_VSS,Rear left wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1029,22 1029,0.25,64,from 2027;to 2022;only 2025,,BRZ_STEER_ANGLE_7B0,Steering wheel angle,Control,,0,16,yes,,,,-32767,32767,degrees,,,{},{}
+7C0,7C8,21,29,21 29,1,,"to 2014;only 2016,2017,2018",,BRZ_FLI_VOL,"Fuel level, volume",Fuel,fuelTankLevel,0,8,,,2,,,127.5,liters,,,{},{}
+7E0,7E8,21,01,21 01,5,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_EOT,Engine oil temperature,Engine,engineOilTemperature,224,8,,,,-40,,215,celsius,,,{},{}
+7E0,7E8,21,21,21 21,5,,"to 2014;only 2016,2017,2018",,BRZ_CC_SPD,Cruise control speed,Cruise control,,8,8,,,,,,255,kilometersPerHour,,,{},{}
+7E0,7E8,21,51,21 51,1,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_PREV_TRIP_DST,Previous trip distance,Trips,,40,16,,,100,,,655.35,kilometers,,,{},{}
+7E0,7E8,21,51,21 51,1,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_VVTOT,Variable valve timing oil temperature,Engine,,56,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,21,51,21 51,1,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_EOT_7E0,Engine oil temperature,Engine,engineOilTemperature,72,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,0005,22 0005,5,,,yes,BRZ_ECT_7E0,Coolant temperature,Engine,engineCoolantTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,002F,22 002F,1,64,,yes,BRZ_FLI,Fuel level,Fuel,fuelTankLevel,0,8,,100,255,,,100,percent,,,{},{}
+7E0,7E8,22,101E,22 101E,3600,,,yes,BRZ_TRIP_CNT,Trip counter,Engine,,0,16,,,,,,65535,scalar,,,{},{}
+7E0,7E8,22,10A3,22 10A3,1,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_FUEL_INJ_1_WIDTH,Fuel injection 1 pulse width,Fuel,,0,8,,32,125,,,65.28,milliseconds,,,{},{}
+7E0,7E8,22,10E5,22 10E5,30,64,"from 2023;to 2013;only 2016,2017,2018,2021",,BRZ_ODO,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,"{""nullmax"": 131070}",{}
+7E0,7E8,22,10E7,22 10E7,5,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_EOT_V2,Engine oil temperature,Engine,engineOilTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,10EC,22 10EC,1,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_EXH_VVT_RETARD_ANG,Exhaust VVT retard angle right,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,10ED,22 10ED,1,,"from 2020;to 2014;only 2016,2017,2018",,BRZ_EXH_VVT_RETARD_ANG_LEFT,Exhaust VVT retard angle left,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1155,22 1155,30,,,yes,BRZ_ESTIMATED_DIST_OIL_CHANGE,Estimated distance to oil change,Trips,,0,8,,100,,,,25500,kilometers,,,{},{}
+7E0,7E8,22,11BE,22 11BE,3600,,from 2023;to 2021,,BRZ_INT_VVT_CLEANING,Intake VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,11BF,22 11BF,3600,,from 2024;to 2022,,BRZ_EXH_VVT_CLEANING,Exhaust VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,122F,22 122F,0.25,,"to 2014;only 2016,2017,2018",,BRZ_CLUTCH_PRESSED,Clutch pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1233,22 1233,0.25,,"to 2014;only 2016,2017,2018",,BRZ_BRAKE_PRESSED,Brake pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1275,22 1275,1,,,yes,BRZ_THROTTLE_MOTOR_V,Throttle motor voltage,Battery,,0,8,,2,25,,,20.4,volts,,,{},{}
+7E0,7E8,22,1276,22 1276,0.25,,,yes,BRZ_SUB_THROTTLE_SENS,Sub throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1277,22 1277,0.25,,,yes,BRZ_MAIN_THROTTLE_SENS,Main throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1278,22 1278,0.25,,,yes,BRZ_SUB_ACCEL_SENS,Sub accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1279,22 1279,0.25,,,yes,BRZ_MAIN_ACCEL_SENS,Main accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1289,22 1289,1,,,yes,BRZ_IDLE_MAF,Idle mass air flow,Engine,,0,16,,,100,,,655,gramsPerSecond,,,{},{}
+7E0,7E8,22,128A,22 128A,1,,,yes,BRZ_IDLE_MAF_FEEDBACK,Idle mass air flow feedback correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128B,22 128B,3600,,from 2023;to 2021,,BRZ_IDLE_SPD_CTRL,Idle speed control learning value,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128C,22 128C,1,,from 2023;to 2021,,BRZ_IDLE_AC_LOAD_CORR,Idle A/C load correction,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128D,22 128D,1,,,yes,BRZ_ELEC_LOAD_FEEDBACK,Electric load feedback value,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128E,22 128E,0.25,,from 2023;to 2021,,BRZ_IDLE_DIRTY_THROTTLE,Idle dirty throttle correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128F,22 128F,1,,,yes,BRZ_INT_VVT_ADVANCE_TGT,"Intake VVT advance, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1290,22 1290,1,,,yes,BRZ_INT_VVT_ADVANCE_TGT_ANG,"Intake VVT advance, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1291,22 1291,1,,,yes,BRZ_EXH_VVT_RETARD_TGT,"Exhaust VVT retard, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1292,22 1292,1,,,yes,BRZ_EXH_VVT_RETARD_TGT_ANG,"Exhaust VVT retard, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1295,22 1295,3600,,,yes,BRZ_PURGE_DENSITY_LEARN,Purge density learn value,Engine,,0,8,,332,425,-100,-100,99.1999,percent,,,{},{}
+7E0,7E8,22,1298,22 1298,0.25,,,yes,BRZ_TRANS_TURBINE_SPD,Transmission turbine speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7E0,7E8,22,1299,22 1299,1,,,yes,BRZ_TRANS_LOCK_UP,Transmission lock-up,Engine,,0,8,,,,,,100,percent,,,{},{}
+7E0,7E8,22,12CE,22 12CE,5,,from 2023;to 2021,,BRZ_AMBIENT_T_SENS_SIG,Ambient temperature for sensor signal,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,12D1,22 12D1,5,,,yes,BRZ_AMBIENT_T_CTRL,Ambient temperature for control,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,1352,22 1352,1,,,yes,BRZ_SPLIT_RAT_FUEL_INJ_1,Split ratio of fuel injection 1,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1353,22 1353,1,,,yes,BRZ_SPLIT_RAT_FUEL_INJ_2,Split ratio of fuel injection 2,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1354,22 1354,1,,,yes,BRZ_SPLIT_RAT_FUEL_INJ_3,Split ratio of fuel injection 3,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1355,22 1355,1,,,yes,BRZ_SPLIT_RAT_FUEL_INJ_4,Split ratio of fuel injection 4,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1357,22 1357,1,,,yes,BRZ_DIRECT_FUEL_INJ_TIME_1,Direct fuel injection time 1,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1358,22 1358,1,,,yes,BRZ_DIRECT_FUEL_INJ_TIME_2,Direct fuel injection time 2,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1359,22 1359,1,,,yes,BRZ_DIRECT_FUEL_INJ_TIME_3,Direct fuel injection time 3,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,135A,22 135A,1,,,yes,BRZ_DIRECT_FUEL_INJ_TIME_4,Direct fuel injection time 4,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E1,7E9,22,1067,22 1067,0.25,,,yes,BRZ_CVT_TURBINE_RPM,Turbine speed,Transmission,,0,8,,32,,,,8160,rpm,,,{},{}
+7E1,7E9,22,11CB,22 11CB,0.25,,,yes,BRZ_TURBINE_REVOLUTION,Turbine revolution speed,Movement,,0,16,,32,,,,2097120,rpm,,,{},{}

@@ -1,0 +1,375 @@
+tx,rx,mode,pid,request,freq_s,timeout,years,debug_only,id,name,group,metric,bix,bits,signed,mul,div,add,min,max,unit,nullmin,map,fmt_other,signal_other
+745,74D,22,106E,22 106E,5,,,yes,SUBARU_HVAC_P_745,"Climate power, charging control",Climate,,0,8,,,20,,,12.75,kilowatts,,,{},{}
+745,74D,22,10D1,22 10D1,5,,,yes,SUBARU_CTRL_MODE,Control system mode,Battery,,0,8,,,,,,,,,"{""0"": {""description"": ""None"", ""value"": ""NONE""}, ""1"": {""description"": ""Driving"", ""value"": ""DRIVING""}, ""3"": {""description"": ""Charging"", ""value"": ""CHARGING""}}",{},{}
+745,74D,22,10D4,22 10D4,5,,,yes,SUBARU_CHG_P,Battery charging power,Battery,,0,16,,,100,-327.68,-327.68,327.67,kilowatts,,,{},{}
+745,74D,22,1619,22 1619,5,,,yes,SUBARU_AC_P_TGT,AC target power,Battery,,0,16,,,100,-327.68,-327.68,327.67,kilowatts,,,{},{}
+745,74D,22,1619,22 1619,5,,,yes,SUBARU_AC_A_LIMIT,AC current limit,Battery,,24,16,,,100,-327.68,-327.68,327.67,amps,,,{},{}
+745,74D,22,1619,22 1619,5,,,yes,SUBARU_CHGR_OP,Charger operation status,Battery,,16,8,,,,,,,,,"{""0"": {""description"": ""Standby"", ""value"": ""STANDBY""}, ""1"": {""description"": ""Ready"", ""value"": ""READY""}, ""2"": {""description"": ""Stopped"", ""value"": ""STOP""}, ""3"": {""description"": ""Stopped by request"", ""value"": ""ROB_STOP""}}",{},{}
+745,74D,22,161C,22 161C,10,,,yes,SUBARU_CHG_V_TYPE,Charger supply voltage type,Battery,,0,8,,,,,,,,,"{""0"": {""description"": ""None"", ""value"": ""NONE""}, ""1"": {""description"": ""100V series"", ""value"": ""V100""}, ""2"": {""description"": ""200V series"", ""value"": ""V200""}}",{},{}
+745,74D,22,161D,22 161D,5,,,yes,SUBARU_CHG_IN_P,Charger input power,Battery,,0,16,,,200,,,327.675,kilowatts,,,{},{}
+745,74D,22,161E,22 161E,5,,,yes,SUBARU_CHGR_OUT_P,Charger output power,Battery,,0,16,,,200,,,327.675,kilowatts,,,{},{}
+745,74D,22,161E,22 161E,5,,,yes,SUBARU_CHGR_OUT_P_TGT,"Charger output power, target",Battery,,16,16,,,200,,,327.675,kilowatts,,,{},{}
+745,74D,22,1625,22 1625,10,,,yes,SUBARU_CHG_LID,Charging lid open,Doors,,14,1,,,,,,1,noyes,,,{},{}
+745,74D,22,1665,22 1665,10,,,yes,SUBARU_AC_P_USABLE,AC usable power,Battery,,0,8,,,100,,,2.55,kilowatts,,,{},{}
+745,74D,22,1666,22 1666,5,,,yes,SUBARU_HLC,DC high level communication state,Battery,,0,8,,,,,,255,scalar,,,{},{}
+745,74D,22,1667,22 1667,10,,,yes,SUBARU_CHG_STOP_REQ,Charge stop request code,Battery,,0,8,,,,,,255,scalar,,,{},{}
+745,74D,22,1669,22 1669,10,,,yes,SUBARU_PISW,Plug-in switch status,Battery,,0,8,,,,,,255,scalar,,,{},{}
+745,74D,22,166A,22 166A,10,,,yes,SUBARU_DC_STA_P_MAX,DC charger maximum power,Battery,,0,16,,,100,,,655.35,kilowatts,,,{},{}
+745,74D,22,166B,22 166B,5,,,yes,SUBARU_DC_STA_V,DC charger present voltage,Battery,,0,16,,,,,,65535,volts,,,{},{}
+745,74D,22,166C,22 166C,5,,,yes,SUBARU_DC_STA_A,DC charger present current,Battery,,0,16,,,,,,65535,amps,,,{},{}
+745,74D,22,166D,22 166D,5,,,yes,SUBARU_CHG_A_TGT,Target charging current,Battery,,0,16,,,,,,65535,amps,,,{},{}
+745,74D,22,1679,22 1679,10,,,yes,SUBARU_DC_STA_A_MAX,DC charger maximum current,Battery,,0,16,,,,,,65535,amps,,,{},{}
+745,74D,22,1681,22 1681,10,,,yes,SUBARU_DC_STA_V_MAX,DC charger maximum voltage,Battery,,0,16,,,,,,65535,volts,,,{},{}
+745,74D,22,1684,22 1684,5,,,yes,SUBARU_AC_OP,AC charging operation status,Battery,,0,8,,,,,,,,,"{""0"": {""description"": ""Stopped"", ""value"": ""STOP""}, ""1"": {""description"": ""Starting up"", ""value"": ""STARTUP""}, ""2"": {""description"": ""Running"", ""value"": ""RUNNING""}, ""3"": {""description"": ""Finishing"", ""value"": ""FINISHING""}}",{},{}
+745,74D,22,1688,22 1688,60,,,yes,SUBARU_CHG_OUTCOME,Last charge outcome code,Battery,,0,8,,,,,,255,scalar,,,{},{}
+745,74D,22,1692,22 1692,10,,,yes,SUBARU_MY_ROOM,Cabin mode active while parked,Climate,,15,1,,,,,,1,noyes,,,{},{}
+745,74D,22,16A1,22 16A1,5,,,yes,SUBARU_CHG_P_PERMIT,Minimum permission power,Battery,,0,16,yes,,100,,-327.68,327.67,kilowatts,,,{},{}
+745,74D,22,1738,22 1738,10,,,yes,SUBARU_SOC_745,"State of charge, charging control",Battery,,0,8,,,,,,100,percent,,,{},{}
+745,74D,22,1739,22 1739,1,,,yes,SUBARU_HVBAT_SOC_DISPLAY,Displayed HV battery charge,Battery,stateOfCharge,0,8,,,,,,100,percent,,,{},{}
+746,748,22,1032,22 1032,0.25,,,yes,SUBARU_STEER_ANGLE_746,"Steering wheel angle, v2",Control,,0,8,yes,5,,,-640,635,degrees,,,{},{}
+747,74F,22,0103,22 0103,10,,,yes,SUBARU_ODO_RAW,"Odometer, in the cluster's unit",Trips,,8,24,,,,,,16777215,scalar,,,{},{}
+747,74F,22,0103,22 0103,10,,,yes,SUBARU_ODO_UNIT,Odometer unit,Trips,,0,8,,,,,,,,,"{""1"": {""description"": ""Kilometers"", ""value"": ""KM""}, ""2"": {""description"": ""Miles"", ""value"": ""MI""}}",{},{}
+747,74F,22,182E,22 182E,1,,,yes,SUBARU_HVBAT_CMU01_VOLT,HV battery module 01 voltage,Battery.Modules.01,,0,16,,,13107,,,5,volts,,,{},{}
+747,74F,22,182E,22 182E,1,,,yes,SUBARU_HVBAT_CMU02_VOLT,HV battery module 02 voltage,Battery.Modules.02,,16,16,,,13107,,,5,volts,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_1,Full charge capacity 1,Battery,,0,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_2,Full charge capacity 2,Battery,,16,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_3,Full charge capacity 3,Battery,,32,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_4,Full charge capacity 4,Battery,,48,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_5,Full charge capacity 5,Battery,,64,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_6,Full charge capacity 6,Battery,,80,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_7,Full charge capacity 7,Battery,,96,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1D3E,22 1D3E,60,,,yes,SUBARU_CAP_8,Full charge capacity 8,Battery,,112,16,,,100,,,655.35,ampereHours,,,{},{}
+747,74F,22,1F5B,22 1F5B,10,,,yes,SUBARU_SOC_747,"State of charge, battery ECU",Battery,,0,8,,,2.55,,,100,percent,,,{},{}
+750,758,21,15,21 15,5,,,yes,SUBARU_TP_2_FL,"Front left tire pressure, variant 2",Tires,frontLeftTirePressure,0,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,SUBARU_TP_2_FR,"Front right tire pressure, variant 2",Tires,frontRightTirePressure,8,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,SUBARU_TP_2_RL,"Rear left tire pressure, variant 2",Tires,rearLeftTirePressure,16,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,SUBARU_TP_2_RR,"Rear right tire pressure, variant 2",Tires,rearRightTirePressure,24,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,15,21 15,5,,,yes,SUBARU_TP_2_SPARE,"Spare tire pressure, variant 2",Tires,,32,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,SUBARU_TP_FL_750,Front left tire pressure,Tires,frontLeftTirePressure,0,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,SUBARU_TP_FR_750,Front right tire pressure,Tires,frontRightTirePressure,8,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,SUBARU_TP_RL_750,Rear left tire pressure,Tires,rearLeftTirePressure,16,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,SUBARU_TP_RR_750,Rear right tire pressure,Tires,rearRightTirePressure,24,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,30,21 30,5,,,yes,SUBARU_TP_SPARE,Spare tire pressure,Tires,,32,8,,,58,-0.5,,3.89,bars,,,{},{}
+750,758,21,16,21 16,5,96,,yes,SUBARU_TT_RL,Rear left tire temperature,Tires,rearLeftTireTemperature,0,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,SUBARU_TT_FR,Front right tire temperature,Tires,frontRightTireTemperature,8,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,SUBARU_TT_FL,Front left tire temperature,Tires,frontLeftTireTemperature,16,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,SUBARU_TT_RR,Rear right tire temperature,Tires,rearRightTireTemperature,24,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,21,16,21 16,5,96,,yes,SUBARU_TT_SPARE,Spare tire temperature,Tires,,32,8,,,,-40,-40,215,celsius,-40,,{},{}
+750,758,22,1004,22 1004,5,,,yes,SUBARU_TT_1,Front right tire temperature,Tires,frontRightTireTemperature,0,8,,,,-40,-30,100,celsius,-30,,{},{}
+750,758,22,1004,22 1004,5,,,yes,SUBARU_TT_2,Front left tire temperature,Tires,frontLeftTireTemperature,8,8,,,,-40,-30,100,celsius,-30,,{},{}
+750,758,22,1004,22 1004,5,,,yes,SUBARU_TT_3,Rear right tire temperature,Tires,rearRightTireTemperature,16,8,,,,-40,-30,100,celsius,-30,,{},{}
+750,758,22,1004,22 1004,5,,,yes,SUBARU_TT_4,Rear left tire temperature,Tires,rearLeftTireTemperature,24,8,,,,-40,-30,100,celsius,-30,,{},{}
+750,758,22,1005,22 1005,5,,,yes,SUBARU_TP_1,Rear left tire pressure,Tires,rearLeftTirePressure,8,8,,,4.125,-5.6969697,,56.1212,psi,0,,{},{}
+750,758,22,1005,22 1005,5,,,yes,SUBARU_TP_2,Front left tire pressure,Tires,frontLeftTirePressure,24,8,,,4.125,-5.6969697,,56.1212,psi,0,,{},{}
+750,758,22,1005,22 1005,5,,,yes,SUBARU_TP_3,Rear right tire pressure,Tires,rearRightTirePressure,40,8,,,4.125,-5.6969697,,56.1212,psi,0,,{},{}
+750,758,22,1005,22 1005,5,,,yes,SUBARU_TP_4,Front right tire pressure,Tires,frontRightTirePressure,56,8,,,4.125,-5.6969697,,56.1212,psi,0,,{},{}
+750,758,22,2021,22 2021,86400,,,yes,SUBARU_TID_1,Tire 1 position,Tires,,0,8,,,,,,,,,"{""1"": {""description"": ""Front left"", ""value"": ""FL""}, ""2"": {""description"": ""Front right"", ""value"": ""FR""}, ""3"": {""description"": ""Rear left"", ""value"": ""RL""}, ""4"": {""description"": ""Rear right"", ""value"": ""RR""}}",{},{}
+750,758,22,2021,22 2021,86400,,,yes,SUBARU_TID_2,Tire 2 position,Tires,,8,8,,,,,,,,,"{""1"": {""description"": ""Front left"", ""value"": ""FL""}, ""2"": {""description"": ""Front right"", ""value"": ""FR""}, ""3"": {""description"": ""Rear left"", ""value"": ""RL""}, ""4"": {""description"": ""Rear right"", ""value"": ""RR""}}",{},{}
+750,758,22,2021,22 2021,86400,,,yes,SUBARU_TID_3,Tire 3 position,Tires,,16,8,,,,,,,,,"{""1"": {""description"": ""Front left"", ""value"": ""FL""}, ""2"": {""description"": ""Front right"", ""value"": ""FR""}, ""3"": {""description"": ""Rear left"", ""value"": ""RL""}, ""4"": {""description"": ""Rear right"", ""value"": ""RR""}}",{},{}
+750,758,22,2021,22 2021,86400,,,yes,SUBARU_TID_4,Tire 4 position,Tires,,24,8,,,,,,,,,"{""1"": {""description"": ""Front left"", ""value"": ""FL""}, ""2"": {""description"": ""Front right"", ""value"": ""FR""}, ""3"": {""description"": ""Rear left"", ""value"": ""RL""}, ""4"": {""description"": ""Rear right"", ""value"": ""RR""}}",{},{}
+753,75B,22,1022,22 1022,15,64,,yes,SUBARU_TP_FL,Front left tire pressure,Tires,frontLeftTirePressure,0,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,,yes,SUBARU_TP_FR,Front right tire pressure,Tires,frontRightTirePressure,8,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,,yes,SUBARU_TP_RR,Rear right tire pressure,Tires,rearRightTirePressure,16,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1022,22 1022,15,64,,yes,SUBARU_TP_RL,Rear left tire pressure,Tires,rearLeftTirePressure,24,8,,,5,,,51,psi,0,,{},{}
+753,75B,22,1028,22 1028,86400,64,,yes,SUBARU_TID1,Tire 1 id,Tires,,0,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,86400,64,,yes,SUBARU_TID2,Tire 2 id,Tires,,24,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,86400,64,,yes,SUBARU_TID3,Tire 3 id,Tires,,48,24,,,,,,16777215,scalar,,,{},{}
+753,75B,22,1028,22 1028,86400,64,,yes,SUBARU_TID4,Tire 4 id,Tires,,72,24,,,,,,16777215,scalar,,,{},{}
+7A2,7A8,22,10A6,22 10A6,0.25,64,,yes,SUBARU_ACC_POS,Accelerator pedal position,Control,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7A8,22,1135,22 1135,0.5,64,,yes,SUBARU_12V_C,12V battery current,Battery,,0,8,,,,-128,-128,127,milliamps,,,{},{}
+7A2,7A8,22,1136,22 1136,1,64,,yes,SUBARU_12V_T,12V battery temperature,Battery,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,0005,22 0005,5,,,yes,SUBARU_ECT,Coolant temperature,Engine,engineCoolantTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,0023,22 0023,1,,,yes,SUBARU_FRP,Fuel rail pressure,Fuel,,0,16,,,,,,65535,kilopascal,,,{},{}
+7A2,7AA,22,003C,22 003C,1,,,yes,SUBARU_EGT_AT_CATALYST_INLET,"Exhaust gas temperature, catalyst inlet",Engine,,0,16,,,,,,65535,celsius,,,{},{}
+7A2,7AA,22,003E,22 003E,1,,,yes,SUBARU_EGT_DPF_INLET,Exhaust gas temperature at DPF inlet,Engine,,0,16,,,,,,65535,celsius,,,{},{}
+7A2,7AA,22,10A1,22 10A1,1,,,yes,SUBARU_MAF_VOLTAGE,Mass airflow sensor voltage,Battery,,0,8,,,50,,,5.1,volts,,,{},{}
+7A2,7AA,22,10A1,22 10A1,1,,,yes,SUBARU_7A2_10A1_RAW,Body module 10A1 raw value,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,10A4,22 10A4,1,,,yes,SUBARU_FUEL_INJECTOR_2_PULSE_WIDTH,Fuel injector #2 pulse width,Fuel,,0,8,,,3.90625,,,65.28,milliseconds,,,{},{}
+7A2,7AA,22,10A5,22 10A5,1,,,yes,SUBARU_ODO_7A2_10A5,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,{},{}
+7A2,7AA,22,10A7,22 10A7,1,,,yes,SUBARU_FUEL_T,Fuel temperature,Engine,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,10AB,22 10AB,1,,,yes,SUBARU_RADIATOR_FAN,Radiator fan control,ECU,,0,8,,,,,,200,percent,,,{},{}
+7A2,7AA,22,10AC,22 10AC,1,,,yes,SUBARU_PRIMARY_BOOST_CTRL,Primary boost control,Engine,,0,8,,20,51,,,100,percent,,,{},{}
+7A2,7AA,22,10AE,22 10AE,1,,,yes,SUBARU_CPC_VALVE_DUTY_CYCLE,Canister purge control valve duty cycle,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B1,22 10B1,1,,,yes,SUBARU_EGR_STEPS,Exhaust gas recirculation steps,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,10B2,22 10B2,1,,,yes,SUBARU_ALTERNATOR_DUTY,Alternator duty,ECU,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,10B3,22 10B3,1,,,yes,SUBARU_FUEL_PUMP_DUTY,Fuel pump duty,Fuel,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B4,22 10B4,1,,,yes,SUBARU_INTAKE_VVT_ADVANCE_RIGHT,Intake VVT advance angle right,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,10B5,22 10B5,1,,,yes,SUBARU_INTAKE_VVT_ADVANCE_LEFT,Intake VVT advance angle left,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,10B6,22 10B6,1,,,yes,SUBARU_OCV_DUTY_RIGHT,Oil control valve duty right,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10B7,22 10B7,1,,,yes,SUBARU_OCV_DUTY_LEFT,Oil control valve duty left,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10BE,22 10BE,1,,,yes,SUBARU_A_F_SENSOR_1,A/F sensor #1,ECU,,0,8,,1.99,255,,,1.99,scalar,,,{},{}
+7A2,7AA,22,10D2,22 10D2,1,,,yes,SUBARU_EWG_VALVE_POSITION_SENSOR_LEARNING_CLOSED,Electric waste gate valve position sensor learning value at fully-closed position,Engine,,0,8,,39.8,255,-10,-10,29,millimeters,,,{},{}
+7A2,7AA,22,10D3,22 10D3,1,,,yes,SUBARU_EWG_VALVE_REQUEST_POSITION,Electric waste gate valve request position value,ECU,,0,16,,40,65535,-10,-10,30,millimeters,,,{},{}
+7A2,7AA,22,10D4,22 10D4,1,,,yes,SUBARU_EWG_VALVE_ACTUAL_POSITION,Electric waste gate valve actual position value,ECU,,0,16,,40,65535,-10,-10,30,millimeters,,,{},{}
+7A2,7AA,22,10DE,22 10DE,1,,,yes,SUBARU_THROTTLE_MOTOR_DUTY,Throttle motor duty,ECU,,0,8,,0.784,,-100,-100,99.92,percent,,,{},{}
+7A2,7AA,22,10E3,22 10E3,1,,,yes,SUBARU_CRUISE_VSS_T,"Cruise speed, set",Cruise control,cruiseSetSpeed,0,8,,,,,,255,kilometersPerHour,,,{},{}
+7A2,7AA,22,10E5,22 10E5,1,,,yes,SUBARU_ODO_7A2_10E5,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,{},{}
+7A2,7AA,22,10E6,22 10E6,1,,,yes,SUBARU_FUEL_TANK_AIR_PRESSURE,Fuel tank air pressure,Fuel,,0,16,,,100,,,655,unknown,,,{},{}
+7A2,7AA,22,10E8,22 10E8,1,,,yes,SUBARU_OSV_DUTY_RIGHT,"Oil supply value, duty right",ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10E9,22 10E9,1,,,yes,SUBARU_OSV_DUTY_LEFT,"Oil supply value, duty left",ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10EE,22 10EE,1,,,yes,SUBARU_EXHAUST_OCV_DUTY_RIGHT,Exhaust OCV duty right,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,10EF,22 10EF,1,,,yes,SUBARU_EXHAUST_OCV_DUTY_LEFT,Exhaust OCV duty left,ECU,,0,8,,100,255,,,100,percent,,,{},{}
+7A2,7AA,22,110B,22 110B,1,,,yes,SUBARU_ROUGHNESS_MONITOR_1,Roughness monitor #1,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110C,22 110C,1,,,yes,SUBARU_ROUGHNESS_MONITOR_2,Roughness monitor #2,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110D,22 110D,1,,,yes,SUBARU_ROUGHNESS_MONITOR_3,Roughness monitor #3,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,110E,22 110E,1,,,yes,SUBARU_ROUGHNESS_MONITOR_4,Roughness monitor #4,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1116,22 1116,1,,,yes,SUBARU_FINAL_INJECTION_AMOUNT_MM_ST,Final injection amount,ECU,,0,16,,,,,,65535,scalar,,,{},{}
+7A2,7AA,22,1118,22 1118,1,,,yes,SUBARU_TARGET_INTAKE_MANIFOLD_PRESSURE,Target intake manifold pressure,ECU,,0,8,,,,,,50,kilopascal,,,{},{}
+7A2,7AA,22,111B,22 111B,1,,,yes,SUBARU_EGR_TARGET_VALVE_OPENING_ANGLE,Exhaust gas recirculation target valve opening angle,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,111C,22 111C,1,,,yes,SUBARU_EGR_VALVE_OPENING_ANGLE,Exhaust gas recirculation valve opening angle,ECU,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7A2,7AA,22,111F,22 111F,1,,,yes,SUBARU_INLET_AIR_T_AFTER_AIR_FILTER,"Inlet air temperature, after air filter",Engine,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7A2,7AA,22,1121,22 1121,1,,,yes,SUBARU_TARGET_ENGINE_SPEED,Target engine speed,Movement,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,112A,22 112A,1,,,yes,SUBARU_MILEAGE_AFTER_INJECTOR_LEARNING,Mileage after injector learning,ECU,,0,16,,5,,,,327675,kilometers,,,{},{}
+7A2,7AA,22,112B,22 112B,1,,,yes,SUBARU_MILEAGE_AFTER_INJECTOR_REPLACEMENT,Mileage after injector replacement,ECU,,0,16,,5,,,,327675,kilometers,,,{},{}
+7A2,7AA,22,112C,22 112C,1,,,yes,SUBARU_INTERIOR_HEATER,Interior heater,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,112D,22 112D,1,,,yes,SUBARU_QUANTITY_CORRECTION_1,Quantity correction cylinder #1,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,112E,22 112E,1,,,yes,SUBARU_QUANTITY_CORRECTION_2,Quantity correction cylinder #2,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,112F,22 112F,1,,,yes,SUBARU_QUANTITY_CORRECTION_3,Quantity correction cylinder #3,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1130,22 1130,1,,,yes,SUBARU_QUANTITY_CORRECTION_4,Quantity correction cylinder #4,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1149,22 1149,1,,,yes,SUBARU_CUM_ASH_RAT,Cumulative ash ratio,Engine,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,114A,22 114A,1,,,yes,SUBARU_PRESSURE_DIFFERENCE_BETWEEN_DPF_INLET_AND_OUTLET,Pressure difference between DPF inlet and outlet,ECU,,0,8,,,,,,255,kilopascal,,,{},{}
+7A2,7AA,22,114B,22 114B,1,,,yes,SUBARU_ESTIMATED_CATALYST_T,Estimated catalyst temperature,Engine,,0,8,,5,,-40,-40,1235,celsius,,,{},{}
+7A2,7AA,22,114C,22 114C,1,,,yes,SUBARU_ESTIMATED_DPF_T,Estimated DPF temperature,Engine,,0,8,,5,,-40,-40,1235,celsius,,,{},{}
+7A2,7AA,22,114D,22 114D,1,,,yes,SUBARU_SOOT_ACCUMULATION_RATIO,Soot accumulation ratio,ECU,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,114E,22 114E,1,,,yes,SUBARU_OIL_DILUTION_RATIO,Oil dilution ratio,ECU,,0,8,,,,,,255,percent,,,{},{}
+7A2,7AA,22,1155,22 1155,30,,,yes,SUBARU_ESTIMATED_DIST_OIL,Estimated distance to oil change,Trips,,0,8,,100,,,,25500,kilometers,,,{},{}
+7A2,7AA,22,1156,22 1156,1,,,yes,SUBARU_RUNNING_DISTANCE_SINCE_LAST_DPF_REGENERATION,Running distance since last DPF regeneration,Trips,,0,16,,,,,,65535,kilometers,,,{},{}
+7A2,7AA,22,1157,22 1157,1,,,yes,SUBARU_DPF_REGENERATION_COUNT,Diesel particulate filter regeneration count,ECU,,0,16,,,,,,65535,scalar,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,,yes,SUBARU_MQI_FLV_1_1,Micro-quantity-injection final learning value #1 cylinder #1,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,,yes,SUBARU_MQI_FLV_2_1,Micro-quantity-injection final learning value #2 cylinder #1,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,,yes,SUBARU_MQI_FLV_3_1,Micro-quantity-injection final learning value #3 cylinder #1,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,,yes,SUBARU_MQI_FLV_4_1,Micro-quantity-injection final learning value #4 cylinder #1,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1158,22 1158,1,,,yes,SUBARU_MQI_FLV_5_1,Micro-quantity-injection final learning value #5 cylinder #1,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,SUBARU_MQI_FLV_1_2,Micro-quantity-injection final learning value #1 cylinder #2,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,SUBARU_MQI_FLV_2_2,Micro-quantity-injection final learning value #2 cylinder #2,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,SUBARU_MQI_FLV_3_2,Micro-quantity-injection final learning value #3 cylinder #2,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,SUBARU_MQI_FLV_4_2,Micro-quantity-injection final learning value #4 cylinder #2,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1159,22 1159,1,,,yes,SUBARU_MQI_FLV_5_2,Micro-quantity-injection final learning value #5 cylinder #2,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,,yes,SUBARU_MQI_FLV_1_3,Micro-quantity-injection final learning value #1 cylinder #3,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,,yes,SUBARU_MQI_FLV_2_3,Micro-quantity-injection final learning value #2 cylinder #3,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,,yes,SUBARU_MQI_FLV_3_3,Micro-quantity-injection final learning value #3 cylinder #3,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,,yes,SUBARU_MQI_FLV_4_3,Micro-quantity-injection final learning value #4 cylinder #3,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115A,22 115A,1,,,yes,SUBARU_MQI_FLV_5_3,Micro-quantity-injection final learning value #5 cylinder #3,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,SUBARU_MQI_FLV_1_4,Micro-quantity-injection final learning value #1 cylinder #4,ECU,,0,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,SUBARU_MQI_FLV_2_4,Micro-quantity-injection final learning value #2 cylinder #4,ECU,,8,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,SUBARU_MQI_FLV_3_4,Micro-quantity-injection final learning value #3 cylinder #4,ECU,,16,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,SUBARU_MQI_FLV_4_4,Micro-quantity-injection final learning value #4 cylinder #4,ECU,,24,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,115B,22 115B,1,,,yes,SUBARU_MQI_FLV_5_4,Micro-quantity-injection final learning value #5 cylinder #4,ECU,,32,8,,,,,,255,milliseconds,,,{},{}
+7A2,7AA,22,1161,22 1161,1,,,yes,SUBARU_INDIVIDUAL_PUMP_DIFFERENCE_LEARNING_VALUE,Individual pump difference learning value,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A2,7AA,22,1162,22 1162,1,,,yes,SUBARU_FINAL_MAIN_INJECTION_PERIOD,Final main injection period,ECU,,0,16,,,1000,,,65.535,milliseconds,,,{},{}
+7A2,7AA,22,116A,22 116A,30,,,yes,SUBARU_DIST_SINCE_PF_WARN,Distance since particulate filter warning,Trips,,0,16,,,,,,65535,kilometers,,,{},{}
+7A2,7AA,22,1189,22 1189,1,,,yes,SUBARU_OIL_DILUTION_AMOUNT,Oil dilution amount,ECU,,0,8,,,200,,,1.275,scalar,,,{},{}
+7A2,7AA,22,11A1,22 11A1,1,,,yes,SUBARU_DPF_REGEN_CNT,Diesel particulate filter regeneration attempts,Engine,,0,16,,,,,,65535,scalar,,,{},{}
+7A2,7AA,22,11D0,22 11D0,1,,,yes,SUBARU_KNOCKING_SIGNAL,Knocking signal,Control,,0,8,,,,,,255,degrees,,,{},{}
+7A2,7AA,22,122F,22 122F,1,,,yes,SUBARU_CLUTCH_SWITCH,Clutch switch,Control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1230,22 1230,1,,,yes,SUBARU_STOP_LIGHT_SWITCH,Stop light switch,Lights,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1231,22 1231,1,,,yes,SUBARU_CC_SET_COAST_SWITCH,Cruise control set/coast switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1232,22 1232,1,,,yes,SUBARU_CC_RESUME_ACCELERATE_SWITCH,Cruise control resume/accelerate switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1233,22 1233,1,,,yes,SUBARU_BRAKE_SWITCH,Brake switch,Control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1234,22 1234,1,,,yes,SUBARU_CC_MAIN_TOGGLE_SWITCH,Cruise control main toggle switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124A,22 124A,1,,,yes,SUBARU_CC_CANCEL_SWITCH,Cruise control cancel switch,Cruise control,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124C,22 124C,1,,,yes,SUBARU_OIL_LEVEL_SWITCH,Oil level switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,124F,22 124F,1,,,yes,SUBARU_GLOW_RELAY_SWITCH,Glow relay switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1251,22 1251,1,,,yes,SUBARU_SUB_FUEL_PUMP_RELAY_SWITCH,Sub fuel pump relay switch,Fuel,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,1254,22 1254,1,,,yes,SUBARU_INJECTOR_LEARNING_SWITCH,Injector learning switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,125B,22 125B,1,,,yes,SUBARU_DPF_ACTIVE_REGENERATION_SWITCH,Diesel particulate filter active regeneration switch,ECU,,0,8,,,,,,255,scalar,,,{},{}
+7A2,7AA,22,129C,22 129C,1,,,yes,SUBARU_ENGINE_STARTING_TIME,Engine starting time,ECU,,0,16,,10,,,,655350,milliseconds,,,{},{}
+7A2,7AA,22,12ED,22 12ED,0.25,64,,yes,SUBARU_MAF_AVG,"Mass air flow, average",Engine,,0,16,,,100,,,655.35,gramsPerSecond,,,{},{}
+7A2,7AA,22,12ED,22 12ED,0.25,64,,yes,SUBARU_MASS_AIR_FLOW_AVERAGE,Mass air flow average,ECU,,0,16,,,100,,,5,gramsPerSecond,,,{},{}
+7A2,7AA,22,1314,22 1314,1,,,yes,SUBARU_MONITOR_1,Cylinder monitor #1,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1315,22 1315,1,,,yes,SUBARU_MONITOR_2,Cylinder monitor #2,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1316,22 1316,1,,,yes,SUBARU_MONITOR_3,Cylinder monitor #3,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1317,22 1317,1,,,yes,SUBARU_MONITOR_4,Cylinder monitor #4,ECU,,0,16,,,4,,,16383.75,rpm,,,{},{}
+7A2,7AA,22,1321,22 1321,1,,,yes,SUBARU_BAT_TERMINAL_VOLTAGE,Battery terminal voltage,Battery,starterBatteryVoltage,0,16,,,1000,,,65.535,volts,,,{},{}
+7A2,7AA,22,1322,22 1322,1,,,yes,SUBARU_BAT_CHARGE_DISCHARGE_CURRENT,Battery charge/discharge current,Battery,,0,32,,10,10000,-2000,-2000,4292967.295,amps,,,{},{}
+7A2,7AA,22,1323,22 1323,1,,,yes,SUBARU_ESTIMATED_BAT_T,Estimated battery temperature,Battery,,0,16,,,2,-40,-40,32727.5,celsius,,,{},{}
+7A2,7AA,22,1324,22 1324,1,,,yes,SUBARU_REMAINING_BAT_CAPACITY,Remaining battery capacity,Battery,stateOfCharge,0,16,,,10,,,100,percent,,,{},{}
+7A2,7AA,22,307A,22 307A,1,,,yes,SUBARU_INLET_AIR_T,Inlet air temperature,Engine,,0,8,,1.8,,-40,-30,300,fahrenheit,,,{},{}
+7A3,7AB,22,10C8,22 10C8,1,,,yes,SUBARU_LOCK_UP_DUTY_RATIO,Lock up duty ratio,ECU,,0,8,,,2,,,127.5,percent,,,{},{}
+7A3,7AB,22,10C9,22 10C9,1,,,yes,SUBARU_TRANSFER_DUTY_RATIO,Transfer duty ratio,ECU,,0,8,,,2,,,127.5,percent,,,{},{}
+7A3,7AB,22,10CB,22 10CB,1,,,yes,SUBARU_TURBINE_SPEED,Turbine speed,Movement,,0,8,,32,,,,8160,rpm,,,{},{}
+7A3,7AB,22,10D2,22 10D2,1,,,yes,SUBARU_CVT_T,Continuously variable transmission temperature,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7A3,7AB,22,10D2,22 10D2,1,,,yes,SUBARU_TCM_ATF_T,Transmission fluid temperature,Engine,transmissionFluidTemperature,0,8,,,,-50,-50,205,celsius,,,{},{}
+7A3,7AB,22,1138,22 1138,1,,,yes,SUBARU_SECONDARY_PULLEY_SPEED,Secondary pulley speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7A3,7AB,22,113A,22 113A,1,,,yes,SUBARU_ACTUAL_SECONDARY_PRESSURE,Actual secondary pressure,ECU,,0,16,,25.6,65535,,,25.6,unknown,,,{},{}
+7A3,7AB,22,113B,22 113B,1,,,yes,SUBARU_SECONDARY_SET_CURRENT,Secondary set current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,113C,22 113C,1,,,yes,SUBARU_SECONDARY_ACTUAL_CURRENT,Secondary actual current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,113D,22 113D,1,,,yes,SUBARU_TARGET_GEAR_RATIO,Target gear ratio,Transmission,,0,8,,256,65535,,,0.9961,scalar,,,{},{}
+7A3,7AB,22,113E,22 113E,1,,,yes,SUBARU_ACTUAL_GEAR_RATIO,Actual gear ratio,Transmission,,0,16,,256,65535,,,256,scalar,,,{},{}
+7A3,7AB,22,1141,22 1141,1,,,yes,SUBARU_ACTUAL_PRIMARY_PRESSURE,Actual primary pressure,ECU,,0,16,,25.6,65535,,,25.6,unknown,,,{},{}
+7A3,7AB,22,1146,22 1146,1,,,yes,SUBARU_PRIMARY_PULLEY_SPEED,Primary pulley speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7A3,7AB,22,1147,22 1147,1,,,yes,SUBARU_FRONT_WHEEL_SPEED,Front wheel speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7A3,7AB,22,12B1,22 12B1,1,,,yes,SUBARU_ACTUAL_LINE_PRESSURE,Actual line pressure,ECU,,0,16,,25.6,65535,,,25.6,unknown,,,{},{}
+7A3,7AB,22,12B2,22 12B2,1,,,yes,SUBARU_LIN_SOLENOID_ACTUAL_CURRENT,Lin. solenoid actual current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,12B4,22 12B4,1,,,yes,SUBARU_AWD_SOLENOID_SET_CURRENT,All-wheel drive solenoid set current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7A3,7AB,22,12B5,22 12B5,1,,,yes,SUBARU_AWD_SOLENOID_ACTUAL_CURRENT,All-wheel drive solenoid actual current,ECU,,0,16,,,,,,65535,milliamps,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,,yes,SUBARU_TIRE_RL_SPD,Rear left wheel speed,Movement,,0,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,,yes,SUBARU_TIRE_FR_SPD,Front right wheel speed,Movement,,8,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,,yes,SUBARU_TIRE_FL_SPD,Front left wheel speed,Movement,,16,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,03,21 03,0.25,,,yes,SUBARU_TIRE_RR_SPD,Rear right wheel speed,Movement,,24,8,,256,200,,,326.4,kilometersPerHour,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,,yes,SUBARU_LAT_G,Lateral g,Orientation,,0,8,yes,,50,,-2.5,2.5,gravity,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,,yes,SUBARU_LNG_G,Longitudinal g,Orientation,,8,8,yes,,50,,-2.5,2.5,gravity,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,,yes,SUBARU_YAW_RATE,Yaw rate,Orientation,,16,8,,,,-128,-128,127,degrees,,,{},{}
+7B0,7B8,21,47,21 47,0.25,,,yes,SUBARU_STEER_ANGLE_7B0,Steering wheel angle,Control,,24,16,,,10,-3276.8,-3276,3276.7,degrees,,,{},{}
+7B0,7B8,22,1006,22 1006,5,,,yes,SUBARU_MASTER_CYL_TEMP,Master cylinder sensor temperature,Brakes,,0,8,,,,-80,-20,100,celsius,,,{},{}
+7B0,7B8,22,1024,22 1024,0.25,64,,yes,SUBARU_FR_VSS,Front right wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1025,22 1025,0.25,64,,yes,SUBARU_FL_VSS,Front left wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1026,22 1026,0.25,64,,yes,SUBARU_RR_VSS,Rear right wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1027,22 1027,0.25,64,,yes,SUBARU_RL_VSS,Rear left wheel speed,Tires,,0,16,,562.5,10000,,,3686,kilometersPerHour,,,{},{}
+7B0,7B8,22,1029,22 1029,0.25,64,,yes,SUBARU_STEER_ANGLE,Steering wheel angle,Control,,0,16,yes,,,,-32767,32767,degrees,,,{},{}
+7B0,7B8,22,1045,22 1045,5,,,yes,SUBARU_EPB,Parking brake actuator status,Brakes,,0,8,,,,,,,,,"{""0"": {""description"": ""Applied"", ""value"": ""APPLIED""}}",{},{}
+7B0,7B8,22,104C,22 104C,1,,,yes,SUBARU_BRAKE_STROKE,Brake pedal stroke,Control,,0,8,,,,,,255,millimeters,,,{},{}
+7C0,7C8,21,29,21 29,1,,,yes,SUBARU_FLI_VOL,"Fuel level, volume",Fuel,fuelTankLevel,0,8,,,2,,,127.5,liters,,,{},{}
+7C4,7CC,22,1001,22 1001,10,,,yes,SUBARU_CABIN_T,Cabin temperature,Climate,,0,16,yes,,100,,-327.68,327.67,celsius,,,{},{}
+7C4,7CC,22,1002,22 1002,10,,,yes,SUBARU_AAT_7C4,"Ambient temperature, climate",Climate,,0,16,yes,,100,,-327.68,327.67,celsius,,,{},{}
+7C4,7CC,22,1036,22 1036,10,,,yes,SUBARU_HVAC_SET_RAW,Climate set point code,Climate,,0,8,,,,,,255,scalar,,,{},{}
+7C4,7CC,22,1086,22 1086,10,,,yes,SUBARU_HEATER_RAW,Electric heater power count,Climate,,0,16,,,,,,65535,scalar,,,{},{}
+7C4,7CC,22,2801,22 2801,10,,,yes,SUBARU_BLOWER,Blower level,Climate,,0,8,,,,,,7,scalar,,,{},{}
+7D2,7DA,22,0103,22 0103,10,,,yes,SUBARU_ODO_7D2_RAW,"Odometer, in the cluster's unit",Trips,,8,24,,,,,,16777215,scalar,,,{},{}
+7D2,7DA,22,0103,22 0103,10,,,yes,SUBARU_ODO_7D2_UNIT,Odometer unit,Trips,,0,8,,,,,,,,,"{""1"": {""description"": ""Kilometers"", ""value"": ""KM""}, ""2"": {""description"": ""Miles"", ""value"": ""MI""}}",{},{}
+7D2,7DA,22,1004,22 1004,5,,,yes,SUBARU_DRIVE_MODE,Drive mode,Drivetrain,driveMode,0,8,,,,,,,,,"{""0"": {""description"": ""Normal"", ""value"": ""NORMAL""}, ""1"": {""description"": ""Power"", ""value"": ""POWER""}, ""2"": {""description"": ""Sport"", ""value"": ""SPORT""}, ""3"": {""description"": ""Sport S"", ""value"": ""SPORT_S""}, ""4"": {""description"": ""Sport S+"", ""value"": ""SPORT_S_PLUS""}, ""5"": {""description"": ""Comfort"", ""value"": ""COMFORT""}, ""6"": {""description"": ""Eco"", ""value"": ""ECO""}, ""9"": {""description"": ""Range"", ""value"": ""RANGE""}, ""11"": {""description"": ""Chauffeur"", ""value"": ""CHAUFFEUR""}}",{},{}
+7D2,7DA,22,1040,22 1040,1,,,yes,SUBARU_TRANSAXLE_OIL_T,Transaxle oil temperature,Engine,,16,8,,,,-40,-40,215,celsius,,,{},{}
+7D2,7DA,22,1060,22 1060,1,,,yes,SUBARU_APP,Accelerator pedal position,Engine,,0,8,,,2,,,100,percent,,,{},{}
+7D2,7DA,22,1061,22 1061,1,,,yes,SUBARU_SHIFT,Shift position,Transmission,gearSelector,0,8,,,,,,,,,"{""0"": {""description"": ""Park"", ""value"": ""P""}, ""2"": {""description"": ""Reverse"", ""value"": ""R""}, ""4"": {""description"": ""Neutral"", ""value"": ""N""}, ""6"": {""description"": ""Drive"", ""value"": ""D""}}",{},{}
+7D2,7DA,22,106C,22 106C,5,,,yes,SUBARU_HVBAT_SOC_MAX,Maximum HV battery charge,Battery,,8,8,,,2,,,100,percent,,,{},{}
+7D2,7DA,22,106C,22 106C,5,,,yes,SUBARU_HVBAT_SOC_MIN,Minimum HV battery charge,Battery,,16,8,,,2,,,100,percent,,,{},{}
+7D2,7DA,22,106E,22 106E,5,,,yes,SUBARU_HVAC_P,Climate power,Climate,,0,8,,,20,,,12.75,kilowatts,,,{},{}
+7D2,7DA,22,1075,22 1075,0.1,,,yes,SUBARU_FR_WHEEL_VSS,Front right wheel speed,Movement,,0,16,,,100,-327.68,-327.68,327.67,kilometersPerHour,,,{},{}
+7D2,7DA,22,1075,22 1075,0.1,,,yes,SUBARU_FL_WHEEL_VSS,Front left wheel speed,Movement,,16,16,,,100,-327.68,-327.68,327.67,kilometersPerHour,,,{},{}
+7D2,7DA,22,1075,22 1075,0.1,,,yes,SUBARU_RR_WHEEL_VSS,Rear right wheel speed,Movement,,32,16,,,100,-327.68,-327.68,327.67,kilometersPerHour,,,{},{}
+7D2,7DA,22,1075,22 1075,0.1,,,yes,SUBARU_RL_WHEEL_VSS,Rear left wheel speed,Movement,,48,16,,,100,-327.68,-327.68,327.67,kilometersPerHour,,,{},{}
+7D2,7DA,22,1076,22 1076,1,,,yes,SUBARU_READY,Ready to drive,Drivetrain,,15,1,,,,,,1,noyes,,,{},{}
+7D2,7DA,22,1087,22 1087,5,,,yes,SUBARU_AWD_MODE,All-wheel drive mode,Drivetrain,,8,8,,,,,,,,,"{""0"": {""description"": ""Normal"", ""value"": ""NORMAL""}, ""2"": {""description"": ""Snow/dirt"", ""value"": ""SNOW_DIRT""}, ""3"": {""description"": ""Deep snow/mud"", ""value"": ""DEEP_SNOW_MUD""}, ""4"": {""description"": ""Snow/dirt, paused"", ""value"": ""SNOW_DIRT_PAUSED""}, ""5"": {""description"": ""Deep snow/mud, paused"", ""value"": ""DEEP_SNOW_MUD_PAUSED""}}",{},{}
+7D2,7DA,22,10A1,22 10A1,0.25,,,yes,SUBARU_RPM,Motor RPM,Engine,,0,16,,,,-32768,-32768,32767,rpm,,,{},{}
+7D2,7DA,22,10A1,22 10A1,0.25,,,yes,SUBARU_TQ,Motor torque,Engine,,48,16,,,8,-4096,-4096,4095,newtonMeters,,,{},{}
+7D2,7DA,22,10A2,22 10A2,0.25,,,yes,SUBARU_RM_TQ_REQ,"Rear motor torque, requested",Engine,,0,16,,,,-32768,-32768,32767,newtonMeters,,,{},{}
+7D2,7DA,22,10A2,22 10A2,0.25,,,yes,SUBARU_RM_TQ,Rear motor torque,Engine,,48,16,,,8,-4096,-4096,4095,newtonMeters,,,{},{}
+7D2,7DA,22,10A6,22 10A6,1,,,yes,SUBARU_RM_INVRT_COOL_T,"Rear motor inverter, coolant temperature",Engine,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7D2,7DA,22,10A6,22 10A6,1,,,yes,SUBARU_M_INVRT_MAX_T,"Motor inverter, maximum temperature",Engine,,16,8,,,,-40,-40,215,celsius,,,{},{}
+7D2,7DA,22,10B2,22 10B2,1,,,yes,SUBARU_INVRT_COOLANT_T,Inverter coolant temperature,Engine,,0,8,,,,-40,,100,celsius,,,{},{}
+7D2,7DA,22,15E5,22 15E5,60,,,yes,SUBARU_12V_CAP,12V battery full charge capacity,Electrical,,0,8,,,2,,,127.5,ampereHours,,,{},{}
+7D2,7DA,22,15E8,22 15E8,60,,,yes,SUBARU_12V_AH_IN,"12V battery charge, total",Electrical,,0,32,,,10,,,429496729.5,ampereHours,,,{},{}
+7D2,7DA,22,15E8,22 15E8,60,,,yes,SUBARU_12V_AH_OUT,"12V battery discharge, total",Electrical,,32,32,,,10,,,429496729.5,ampereHours,,,{},{}
+7D2,7DA,22,15E8,22 15E8,60,,,yes,SUBARU_READY_HOURS,"Ready-on time, total",Stats,,80,16,,,,,,65535,hours,,,{},{}
+7D2,7DA,22,15EE,22 15EE,1,,,yes,SUBARU_12V_V,12V battery voltage,Battery,starterBatteryVoltage,0,8,,0.31448,,0.0125,,80.2,volts,,,{},{}
+7D2,7DA,22,15F7,22 15F7,0.5,,,yes,SUBARU_12V_C_V2,12V battery current,Battery,,0,16,,38.147,10000,-125,-125,124,amps,,,{},{}
+7D2,7DA,22,15F8,22 15F8,1,,,yes,SUBARU_12V_T_V2,12V battery temperature,Battery,,0,16,,,10,-40,-40,6513.5,celsius,,,{},{}
+7D2,7DA,22,1609,22 1609,1,,,yes,SUBARU_HVBAT_CHRG_V,HV battery charge voltage,Battery,,0,16,,,10,,,100,volts,,,{},{}
+7D2,7DA,22,1829,22 1829,1,,,yes,SUBARU_HVBAT_MAX_T,HV battery maximum temperature,Battery,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7D2,7DA,22,182A,22 182A,1,,,yes,SUBARU_HVBAT_MIN_T,HV battery minimum temperature,Battery,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7D2,7DA,22,1F05,22 1F05,1,,,yes,SUBARU_COOL_T,Coolant temperature,Engine,engineCoolantTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7D2,7DA,22,1F0D,22 1F0D,0.25,,,yes,SUBARU_VSS,Vehicle speed,Movement,speed,0,8,,,,,,255,kilometersPerHour,,,{},{}
+7D2,7DA,22,1F46,22 1F46,1,,,yes,SUBARU_AAT,Ambient temperature,Engine,,0,8,,,,-40,-40,215,celsius,-40,,{},{}
+7D2,7DA,22,1F49,22 1F49,1,,,yes,SUBARU_ACC_PEDAL_POS_1,"Accelerator pedal, position 1",Control,,0,8,,100,255,,,100,percent,,,{},{}
+7D2,7DA,22,1F4A,22 1F4A,1,,,yes,SUBARU_ACC_PEDAL_POS_2,"Accelerator pedal, position 2",Control,,0,8,,100,255,,,100,percent,,,{},{}
+7D2,7DA,22,1F5B,22 1F5B,1,,,yes,SUBARU_HVBAT_SOC,HV battery charge,Battery,stateOfCharge,0,8,,100,255,,,100,percent,,,{},{}
+7D2,7DA,22,1F9A,22 1F9A,0.5,,,yes,SUBARU_HVBAT_V,HV battery voltage,Battery,tractionBatteryVoltage,16,16,,156.25,10000,,,1023,volts,,,{},{}
+7D2,7DA,22,1F9A,22 1F9A,0.5,,,yes,SUBARU_HVBAT_C,HV battery current,Battery,tractionBatteryCurrent,32,16,yes,,10,,-3276.8,3276.7,amps,,,{},{}
+7D2,7DA,22,1FA6,22 1FA6,10,,,yes,SUBARU_ODO_1FA6,Odometer,Trips,odometer,0,32,,,10,,,429496729.5,kilometers,,,{},{}
+7E0,7E8,21,01,21 01,5,,,yes,SUBARU_EOT,Engine oil temperature,Engine,engineOilTemperature,224,8,,,,-40,,215,celsius,,,{},{}
+7E0,7E8,21,21,21 21,5,,,yes,SUBARU_CC_SPD,Cruise control speed,Cruise control,,8,8,,,,,,255,kilometersPerHour,,,{},{}
+7E0,7E8,21,51,21 51,1,,,yes,SUBARU_PREV_TRIP_DST,Previous trip distance,Trips,,40,16,,,100,,,655.35,kilometers,,,{},{}
+7E0,7E8,21,51,21 51,1,,,yes,SUBARU_VVTOT,Variable valve timing oil temperature,Engine,,56,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,21,51,21 51,1,,,yes,SUBARU_EOT_7E0,Engine oil temperature,Engine,engineOilTemperature,72,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,0005,22 0005,5,,,yes,SUBARU_ECT_7E0,Coolant temperature,Engine,engineCoolantTemperature,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E0,7E8,22,002F,22 002F,1,64,,yes,SUBARU_FLI,Fuel level,Fuel,fuelTankLevel,0,8,,100,255,,,100,percent,,,{},{}
+7E0,7E8,22,101E,22 101E,3600,,,yes,SUBARU_TRIP_CNT,Trip counter,Engine,,0,16,,,,,,65535,scalar,,,{},{}
+7E0,7E8,22,10A3,22 10A3,1,,,yes,SUBARU_FUEL_INJ_1_WIDTH,Fuel injection 1 pulse width,Fuel,,0,8,,32,125,,,65.28,milliseconds,,,{},{}
+7E0,7E8,22,10AC,22 10AC,1,,,yes,SUBARU_PRIMARY_BOOST_CTRL_7E0,Primary boost control,Engine,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,10AF,22 10AF,1,,,yes,SUBARU_TUMBLE_GEN_VLV_POS,Tumble generator valve position sensor right,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,10B0,22 10B0,1,,,yes,SUBARU_TUMBLE_GEN_VLV_POS_SENS,Tumble generator valve position sensor left,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,10E5,22 10E5,15,64,,yes,SUBARU_ODO,Odometer,Trips,odometer,0,16,,2,,,,131070,kilometers,,,"{""nullmax"": 131070}",{}
+7E0,7E8,22,10E7,22 10E7,1,,,yes,SUBARU_EOT_V2,Engine oil temperature,Engine,,0,8,,,,-40,-40,215,celsius,-40,,{},{}
+7E0,7E8,22,10EC,22 10EC,1,,,yes,SUBARU_EXH_VVT_RETARD_ANG,Exhaust VVT retard angle right,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,10ED,22 10ED,1,,,yes,SUBARU_EXH_VVT_RETARD_ANG_LEFT,Exhaust VVT retard angle left,Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1149,22 1149,1,,,yes,SUBARU_CUM_ASH_RAT_7E0,Cumulative ash ratio,Engine,,0,8,,,,,,255,percent,,,{},{}
+7E0,7E8,22,1155,22 1155,30,,,yes,SUBARU_ESTIMATED_DIST_OIL_CHANGE,Estimated distance to oil change,Trips,,0,8,,100,,,,25500,kilometers,,,{},{}
+7E0,7E8,22,116A,22 116A,30,,,yes,SUBARU_DIST_SINCE_PF_WARN_7E0,Distance since particulate filter warning,Trips,,0,16,,,,,,65535,kilometers,,,{},{}
+7E0,7E8,22,11BE,22 11BE,3600,,,yes,SUBARU_INT_VVT_CLEANING,Intake VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,11BF,22 11BF,3600,,,yes,SUBARU_EXH_VVT_CLEANING,Exhaust VVT cleaning self-recovery counter,Engine,,0,8,,,,,,255,scalar,,,{},{}
+7E0,7E8,22,122F,22 122F,0.25,,,yes,SUBARU_CLUTCH_PRESSED,Clutch pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1233,22 1233,0.25,,,yes,SUBARU_BRAKE_PRESSED,Brake pedal position,Control,,0,8,,,2.55,,,100,percent,,,{},{}
+7E0,7E8,22,1275,22 1275,1,,,yes,SUBARU_THROTTLE_MOTOR_V,Throttle motor voltage,Battery,,0,8,,2,25,,,20.4,volts,,,{},{}
+7E0,7E8,22,1276,22 1276,0.25,,,yes,SUBARU_SUB_THROTTLE_SENS,Sub throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1277,22 1277,0.25,,,yes,SUBARU_MAIN_THROTTLE_SENS,Main throttle sensor,Engine,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1278,22 1278,0.25,,,yes,SUBARU_SUB_ACCEL_SENS,Sub accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1279,22 1279,0.25,,,yes,SUBARU_MAIN_ACCEL_SENS,Main accelerator sensor,Movement,,0,8,,,50,,,5.1,volts,,,{},{}
+7E0,7E8,22,1289,22 1289,1,,,yes,SUBARU_IDLE_MAF,Idle mass air flow,Engine,,0,16,,,100,,,655,gramsPerSecond,,,{},{}
+7E0,7E8,22,128A,22 128A,1,,,yes,SUBARU_IDLE_MAF_FEEDBACK,Idle mass air flow feedback correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128B,22 128B,3600,,,yes,SUBARU_IDLE_SPD_CTRL,Idle speed control learning value,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128C,22 128C,1,,,yes,SUBARU_IDLE_AC_LOAD_CORR,Idle A/C load correction,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128D,22 128D,1,,,yes,SUBARU_ELEC_LOAD_FEEDBACK,Electric load feedback value,Engine,,0,8,,,100,,,2.55,gramsPerSecond,,,{},{}
+7E0,7E8,22,128E,22 128E,0.25,,,yes,SUBARU_IDLE_DIRTY_THROTTLE,Idle dirty throttle correction,Engine,,0,16,,,100,-300,-300,355,gramsPerSecond,,,{},{}
+7E0,7E8,22,128F,22 128F,1,,,yes,SUBARU_INT_VVT_ADVANCE_TGT,"Intake VVT advance, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1290,22 1290,1,,,yes,SUBARU_INT_VVT_ADVANCE_TGT_ANG,"Intake VVT advance, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1291,22 1291,1,,,yes,SUBARU_EXH_VVT_RETARD_TGT,"Exhaust VVT retard, target angle right",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1292,22 1292,1,,,yes,SUBARU_EXH_VVT_RETARD_TGT_ANG,"Exhaust VVT retard, target angle left",Engine,,0,8,,,,-50,-50,205,degrees,,,{},{}
+7E0,7E8,22,1295,22 1295,3600,,,yes,SUBARU_PURGE_DENSITY_LEARN,Purge density learn value,Engine,,0,8,,332,425,-100,-100,99.1999,percent,,,{},{}
+7E0,7E8,22,1298,22 1298,0.25,,,yes,SUBARU_TRANS_TURBINE_SPD,Transmission turbine speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7E0,7E8,22,1299,22 1299,1,,,yes,SUBARU_TRANS_LOCK_UP,Transmission lock-up,Engine,,0,8,,,,,,100,percent,,,{},{}
+7E0,7E8,22,12CE,22 12CE,5,,,yes,SUBARU_AMBIENT_T_SENS_SIG,Ambient temperature for sensor signal,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,12D1,22 12D1,5,,,yes,SUBARU_AMBIENT_T_CTRL,Ambient temperature for control,Engine,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}
+7E0,7E8,22,1352,22 1352,1,,,yes,SUBARU_SPLIT_RAT_FUEL_INJ_1,Split ratio of fuel injection 1,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1353,22 1353,1,,,yes,SUBARU_SPLIT_RAT_FUEL_INJ_2,Split ratio of fuel injection 2,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1354,22 1354,1,,,yes,SUBARU_SPLIT_RAT_FUEL_INJ_3,Split ratio of fuel injection 3,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1355,22 1355,1,,,yes,SUBARU_SPLIT_RAT_FUEL_INJ_4,Split ratio of fuel injection 4,Fuel,,0,8,,20,51,,,100,percent,,,{},{}
+7E0,7E8,22,1357,22 1357,1,,,yes,SUBARU_DIRECT_FUEL_INJ_TIME_1,Direct fuel injection time 1,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1358,22 1358,1,,,yes,SUBARU_DIRECT_FUEL_INJ_TIME_2,Direct fuel injection time 2,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,1359,22 1359,1,,,yes,SUBARU_DIRECT_FUEL_INJ_TIME_3,Direct fuel injection time 3,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E0,7E8,22,135A,22 135A,1,,,yes,SUBARU_DIRECT_FUEL_INJ_TIME_4,Direct fuel injection time 4,Fuel,,0,16,,,250,,,262.14,milliseconds,,,{},{}
+7E1,7E9,22,1017,22 1017,5,,,yes,SUBARU_CVT_T_V2,CVT fluid temperature,Transmission,transmissionFluidTemperature,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E1,7E9,22,1045,22 1045,1,,,yes,SUBARU_CVT_LOCKUP_DUTY,Torque converter lock-up duty,Transmission,,0,8,,,2,,,127.5,percent,,,{},{}
+7E1,7E9,22,1065,22 1065,1,,,yes,SUBARU_AWD_TRANSFER_DUTY,All-wheel drive transfer clutch duty,Transmission,,0,8,,,2,,,127.5,percent,,,{},{}
+7E1,7E9,22,1067,22 1067,0.25,,,yes,SUBARU_CVT_TURBINE_RPM,Turbine speed,Transmission,,0,8,,32,,,,8160,rpm,,,{},{}
+7E1,7E9,22,11CB,22 11CB,0.25,,,yes,SUBARU_TURBINE_REVOLUTION,Turbine revolution speed,Movement,,0,16,,32,,,,2097120,rpm,,,{},{}
+7E1,7E9,22,300E,22 300E,0.25,,,yes,SUBARU_CVT_PRI_PULLEY_RPM,CVT primary pulley speed,Transmission,,0,16,,,,,,65535,rpm,,,{},{}
+7E1,7E9,22,30D0,22 30D0,0.25,,,yes,SUBARU_CVT_SEC_PULLEY_RPM,CVT secondary pulley speed,Transmission,,0,16,,,,,,65535,rpm,,,{},{}
+7E1,7E9,22,30DA,22 30DA,0.25,,,yes,SUBARU_CVT_RATIO,"CVT gear ratio, actual",Transmission,,0,16,,,255,,,257,scalar,,,{},{}
+7E1,7E9,22,30F8,22 30F8,0.25,,,yes,SUBARU_CVT_RATIO_TGT,"CVT gear ratio, target",Transmission,,0,16,,,255,,,257,scalar,,,{},{}
+7E3,7EB,22,1021,22 1021,1,,,yes,SUBARU_HVBAT_ST_CHG,High voltage battery state of charge,Battery,stateOfCharge,0,8,,,2,,,100,percent,,,{},{}
+7E3,7EB,22,102A,22 102A,1,,,yes,SUBARU_HVBAT_T_1,High voltage battery temperature 1,Battery,,0,16,,,2,-100,-100,32667.5,celsius,,,{},{}
+7E3,7EB,22,102B,22 102B,1,,,yes,SUBARU_HVBAT_T_2,High voltage battery temperature 2,Battery,,0,16,,,2,-100,-100,32667.5,celsius,,,{},{}
+7E3,7EB,22,102C,22 102C,1,,,yes,SUBARU_HVBAT_T_3,High voltage battery temperature 3,Battery,,0,16,,,2,-100,-100,32667.5,celsius,,,{},{}
+7E3,7EB,22,102D,22 102D,1,,,yes,SUBARU_HVBAT_IAT,High voltage battery intake air temperature,Battery,,0,16,,,2,-100,-100,32667.5,celsius,,,{},{}
+7E3,7EB,22,1143,22 1143,1,,,yes,SUBARU_HVBAT_CELL_T,High voltage battery cell temperature estimated,Battery,,0,16,,,10,-100,-100,6453.5,celsius,,,{},{}
+7E6,7EE,22,1052,22 1052,1,,,yes,SUBARU_DRIVEMOTOR_TORQUE_OUTPUT_ACTUAL,Drive motor torque output actual,ECU,,0,16,yes,10,100,,-3276.8,3276.7,newtonMeters,,,{},{}
+7E6,7EE,22,1055,22 1055,1,,,yes,SUBARU_DRIVEMOTOR_OUTPUT_POWER,Drive motor output power,ECU,,0,16,yes,,,,-32768,32767,watts,,,{},{}
+7E6,7EE,22,1057,22 1057,1,,,yes,SUBARU_DRIVEMOTOR_TORQUE_TARGET,Drive motor torque target,ECU,,0,16,yes,10,100,,-3276.8,3276.7,newtonMeters,,,{},{}
+7E6,7EE,22,1058,22 1058,1,,,yes,SUBARU_DRIVEMOTOR_SPEED,Drive motor speed,Movement,,0,16,yes,,,,-32768,32767,rpm,,,{},{}
+7E6,7EE,22,1059,22 1059,1,,,yes,SUBARU_DRIVEMOTOR_SPEED_TARGET,Drive motor speed target,Movement,,0,16,yes,,,,-32768,32767,rpm,,,{},{}
+7E6,7EE,22,105D,22 105D,1,,,yes,SUBARU_DRIVEMOTOR_TORQUE_UPPER_LIMIT,Drive motor torque upper limit,ECU,,0,8,yes,,,,-128,127,newtonMeters,,,{},{}
+7E6,7EE,22,105E,22 105E,1,,,yes,SUBARU_DRIVEMOTOR_TORQUE_LOWER_LIMIT,Drive motor torque lower limit,ECU,,0,8,yes,,,,-128,127,newtonMeters,,,{},{}
+7E6,7EE,22,1063,22 1063,1,,,yes,SUBARU_DRIVEMOTOR_INVERTER_INPUT_HV_SENSOR,Drive motor inverter input HV sensor,ECU,,0,16,,2500,10000,,,16383.75,volts,,,{},{}
+7E6,7EE,22,1065,22 1065,1,,,yes,SUBARU_INVERTER_T_ESTIMATED,Inverter temperature estimated,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,1066,22 1066,1,,,yes,SUBARU_DRIVEMOTOR_INVERTER_T_A,Drive motor inverter temperature a,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,1067,22 1067,1,,,yes,SUBARU_DRIVEMOTOR_INVERTER_T_B,Drive motor inverter temperature b,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,1068,22 1068,1,,,yes,SUBARU_DRIVEMOTOR_INVERTER_T_C,Drive motor inverter temperature c,Engine,,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,106B,22 106B,5,,,yes,SUBARU_ATF_T,Transmission fluid temperature,Engine,transmissionFluidTemperature,0,8,,,,-50,-50,205,celsius,,,{},{}
+7E6,7EE,22,106D,22 106D,1,,,yes,SUBARU_DRIVEMOTOR_T_A,Drive motor temperature a,Engine,,0,8,,,,-55,-55,200,celsius,,,{},{}
+7E6,7EE,22,106E,22 106E,1,,,yes,SUBARU_DRIVEMOTOR_T_B,Drive motor temperature b,Engine,,0,8,,,,-55,-55,200,celsius,,,{},{}
+7E6,7EE,22,1081,22 1081,1,,,yes,SUBARU_HVBAT_COOLING_FAN,High voltage battery cooling fan speed,Battery,,0,16,,,,,,65535,rpm,,,{},{}
+7E6,7EE,22,1082,22 1082,1,,,yes,SUBARU_HVBAT_COOLING_FAN_TGT,"High voltage battery cooling fan duty, target",Battery,,0,8,,,,,,100,percent,,,{},{}
+7E6,7EE,22,1084,22 1084,1,,,yes,SUBARU_HVBAT_COOLING_FAN_DUTY,High voltage battery cooling fan duty output,Battery,,0,32,,,,,,100,percent,,,{},{}
+7E7,7EF,22,1033,22 1033,1,,,yes,SUBARU_HVBAT_ST_CHG_7E7,High voltage battery state of charge,Battery,stateOfCharge,0,8,,,2,,,100,percent,,,{},{}
+7E7,7EF,22,1037,22 1037,1,,,yes,SUBARU_12V_AUX_BAT_VOLTAGE,12V aux battery voltage,Battery,starterBatteryVoltage,0,8,,25.5,255,,,25.5,volts,,,{},{}
+7E7,7EF,22,1039,22 1039,1,,,yes,SUBARU_12V_ENGINE_RESTART_BAT_VOLTAGE,12V engine restart battery voltage,Battery,,0,8,,25.5,255,,,25.5,volts,,,{},{}
+7E7,7EF,22,1077,22 1077,1,,,yes,SUBARU_12V_ENGINE_RESTART_BAT_SOC,12V engine restart battery soc,Battery,starterBatteryStateOfCharge,0,8,,127.5,255,,,100,percent,,,{},{}
+7E7,7EF,22,1079,22 1079,1,,,yes,SUBARU_12V_ENGINE_RESTART_BAT_T,12V engine restart battery temperature,Battery,,0,8,,,,-40,-40,215,celsius,,,{},{}
+7E7,7EF,22,107A,22 107A,1,,,yes,SUBARU_HVBAT_COOLING_FAN_DUTY_TGT,"High voltage battery cooling fan duty, target",Battery,,0,8,,,,,,100,percent,,,{},{}
+7E7,7EF,22,2006,22 2006,1,,,yes,SUBARU_ENGINE_TORQUE_TARGET,Engine torque target,ECU,,0,16,,,10,-1000,-1000,5553.5,newtonMeters,,,{},{}
+7E7,7EF,22,2009,22 2009,1,,,yes,SUBARU_HVBAT_TOT_V,High voltage battery total voltage,Battery,,0,16,,,10,,,6553.5,volts,,,{},{}
+7E7,7EF,22,200A,22 200A,1,,,yes,SUBARU_HVBAT_CURRENT,High voltage battery current,Battery,tractionBatteryCurrent,0,16,,,10,-200,-200,6353.5,amps,,,{},{}
+7E7,7EF,22,200C,22 200C,1,,,yes,SUBARU_HVBAT_COOLING_FAN_DUTY_TGT_7E7,"High voltage battery cooling fan duty, target",Battery,,0,16,,,,,,65535,rpm,,,{},{}
+7E7,7EF,22,2012,22 2012,1,,,yes,SUBARU_12V_CURRENT,12V engine restart battery current,Battery,,0,16,,,10,-2000,-2000,4553.5,amps,,,{},{}
+7E7,7EF,22,2014,22 2014,1,,,yes,SUBARU_12V_SOC_CONTROL,12V engine restart battery soc control,Battery,,0,8,,127.5,255,,,100,percent,,,{},{}
+7E7,7EF,22,2021,22 2021,1,,,yes,SUBARU_HVBAT_ST_HEALTH,High voltage battery state of health,Battery,stateOfHealth,0,8,,,2,,,100,percent,,,{},{}
+7E7,7EF,22,2022,22 2022,1,,,yes,SUBARU_HVBAT_T_MAX,High voltage battery temperature max,Battery,,0,8,,,2,-40,-40,87.5,percent,,,{},{}
+7E7,7EF,22,2023,22 2023,1,,,yes,SUBARU_HVBAT_T_MIN,High voltage battery temperature min,Battery,,0,8,,,2,-40,-40,87.5,percent,,,{},{}
+7E7,7EF,22,2024,22 2024,1,,,yes,SUBARU_HVBAT_IAT_7E7,High voltage battery intake air temperature,Battery,,0,8,,,2,-40,-40,87.5,percent,,,{},{}
+7E7,7EF,22,2025,22 2025,1,,,yes,SUBARU_HVBAT_DCHG_POWER,High voltage battery discharge power,Battery,,0,8,,,10,,,25.5,kilowatts,,,{},{}
+7E7,7EF,22,2026,22 2026,1,,,yes,SUBARU_HVBAT_CHG_POWER,High voltage battery charge power,Battery,,0,8,,,10,,,25.5,kilowatts,,,{},{}
+7E7,7EF,22,2034,22 2034,1,,,yes,SUBARU_ELECTRIC_OIL_PUMP_SPEED,Electric oil pump speed,Movement,,0,16,,,,,,65535,rpm,,,{},{}
+7E7,7EF,22,2035,22 2035,1,,,yes,SUBARU_ELECTRIC_OIL_PUMP_CURRENT,Electric oil pump current,ECU,,0,8,,,16,,,15.9375,amps,,,{},{}
+7E7,7EF,22,2061,22 2061,1,,,yes,SUBARU_ENGINE_TORQUE_UPPER_ECM,Engine torque upper,ECU,,0,8,,408,255,,,408,newtonMeters,,,{},{}
+7E7,7EF,22,2062,22 2062,1,,,yes,SUBARU_ENGINE_TORQUE_ACTUAL,Engine torque actual,ECU,,0,16,,,10,-1000,-1000,5553.5,newtonMeters,,,{},{}
+7E7,7EF,22,20E2,22 20E2,1,,,yes,SUBARU_12V_AUX_BAT_T,12V aux battery temperature,Battery,,0,8,,,2,-40,-40,87.5,celsius,,,{},{}

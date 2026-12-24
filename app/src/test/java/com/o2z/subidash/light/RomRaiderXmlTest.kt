@@ -171,6 +171,49 @@ class RomRaiderXmlTest {
         assertNull(m.byRom["ROMD"])
     }
 
+    @Test fun standardAndSwitchOverridesCanBeLimitedToOneOrMoreRoms() {
+        val base = listOf(
+            std("P7", 0x0D, "x", "Base MAP"),
+            std("S20", 0x63, "x", "Base clutch").copy(kind = RrParam.Kind.SWITCH, bit = 3),
+        )
+        val defs = RomRaiderXml.parse("""
+            <parameter id="P7" name="MAP 524" rom="52421a4007, 52521A4007"><address>0x20</address>
+              <conversions><conversion units="kPa" expr="x*2"/></conversions></parameter>
+            <switch id="S20" name="Clutch 524" byte="0x70" bit="2" rom="52421A4007" />
+        """.trimIndent())
+
+        assertEquals(2, defs.scoped.size)
+        assertTrue(defs.params.isEmpty())
+        val merged = RomRaiderXml.merge(base, emptyMap(), listOf("rom-specific.xml" to defs))
+        val for524 = RomRaider.resolveForRom(merged.all, merged.scopedByRom["52421A4007"].orEmpty()).associateBy { it.id }
+        val for525 = RomRaider.resolveForRom(merged.all, merged.scopedByRom["52521A4007"].orEmpty()).associateBy { it.id }
+        val for620 = RomRaider.resolveForRom(merged.all, merged.scopedByRom["6202154007"].orEmpty()).associateBy { it.id }
+
+        assertEquals(0x20, for524["P7"]!!.addr)
+        assertEquals(0x70, for524["S20"]!!.addr)
+        assertEquals(0x20, for525["P7"]!!.addr)
+        assertEquals(0x63, for525["S20"]!!.addr)
+        assertEquals(0x0D, for620["P7"]!!.addr)
+        assertEquals(setOf("P7", "S20"), merged.stats.single().ids("52421A4007"))
+        assertEquals(setOf("P7"), merged.stats.single().ids("52521A4007"))
+        assertTrue(merged.stats.single().ids("6202154007").isEmpty())
+    }
+
+    @Test fun laterGlobalDefinitionOverridesEarlierRomScopedDefinition() {
+        val base = listOf(std("P7", 0x0D, "x"))
+        val scoped = RomRaiderXml.parse("""
+            <parameter id="P7" name="ROM A"><address>0x20</address><conversions><conversion units="kPa" expr="x"/></conversions></parameter>
+        """.trimIndent().replace("<parameter id=", "<parameter rom=\"52421A4007\" id="))
+        val global = RomRaiderXml.parse("""
+            <parameter id="P7" name="Global later"><address>0x30</address><conversions><conversion units="kPa" expr="x"/></conversions></parameter>
+        """.trimIndent())
+
+        val merged = RomRaiderXml.merge(base, emptyMap(), listOf("scoped.xml" to scoped, "global.xml" to global))
+
+        assertTrue(merged.scopedByRom["52421A4007"].orEmpty().none { it.id == "P7" })
+        assertEquals(0x30, RomRaider.resolveForRom(merged.all, merged.scopedByRom["52421A4007"].orEmpty()).single().addr)
+    }
+
     @Test fun duplicateIdsAndConflictingRomMappingsAreReportedWithoutChangingLastWinsOrder() {
         val d = RomRaiderXml.parse("""
             <parameter id="P7" name="First"><address>0x10</address><conversions><conversion units="kPa" expr="x"/></conversions></parameter>

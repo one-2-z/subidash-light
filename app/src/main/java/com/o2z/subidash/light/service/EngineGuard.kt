@@ -144,14 +144,17 @@ class EngineGuard {
     private var maintenanceChecked = 0L
     private var features = -1
     private var custom = -1
+    private var defs = -1
+    private var customRomId: String? = null
     private var pendingHours = 0.0
     private var camSkewMs = 0L
 
     /** The RomRaider parameters the guard reads, chosen from what this ROM has (first match wins). */
-    private fun chooseRoles(list: List<RrParam>) {
+    private fun chooseRoles(list: List<RrParam>, romId: String?) {
         // the driver's own address for a role comes first: it is there because the base had none (or a wrong one);
         // then a role given to a parameter of the driver's own RomRaider file (one under RomRaider's id needs none)
-        val own = com.o2z.subidash.light.data.EcuDefs.roles() + com.o2z.subidash.light.data.CustomParams.roles()
+        val own = com.o2z.subidash.light.data.EcuDefs.roles(romId) + com.o2z.subidash.light.data.CustomParams.roles(romId)
+        customRomId = romId
         fun pick(role: String, vararg ids: String) =
             (listOfNotNull(own[role]) + ids).firstNotNullOfOrNull { id -> list.firstOrNull { it.id == id } }
         val knock = Repo.settings.feature("knock")
@@ -362,8 +365,11 @@ class EngineGuard {
 
     fun process(e: EcuSnapshot, t: TcuSnapshot?, now: Long) {
         val list = Repo.rrAvailable.value
-        if (list !== avail || features != Repo.featureVersion.value || custom != Repo.customVersion.value) {
-            avail = list; features = Repo.featureVersion.value; custom = Repo.customVersion.value; chooseRoles(list)
+        val romId = Repo.ecuInit.value?.romId?.uppercase()
+        if (list !== avail || features != Repo.featureVersion.value || custom != Repo.customVersion.value ||
+            defs != Repo.defsVersion.value || customRomId != romId) {
+            avail = list; features = Repo.featureVersion.value; custom = Repo.customVersion.value; defs = Repo.defsVersion.value
+            chooseRoles(list, romId)
         }
         val s = Repo.settings
         val fKnock = s.feature("knock"); val fTurbo = s.feature("turbo")

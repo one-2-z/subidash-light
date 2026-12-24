@@ -326,13 +326,11 @@ fun SettingsScreen() {
     val tabs = remember(showSensorSettings) { settingsTabs(showSensorSettings) }
     // Back from a tab goes to the first one, then out; it was out to Home at once
     androidx.activity.compose.BackHandler(enabled = tab != 0) { tab = 0 }
-    val tabsScroll = androidx.compose.foundation.rememberScrollState()
-    LaunchedEffect(tab) { if (tab == 0) tabsScroll.animateScrollTo(0) }
     Column(Modifier.fillMaxSize()) {
-        // one line that scrolls: on a 7" screen two lines of tabs left a panel no room
-        Row(Modifier.fillMaxWidth().horizontalScroll(tabsScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Equal-width tabs keep the settings navigation visually consistent.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tabs.forEachIndexed { i, t ->
-                Chip(t.title, tab == i, { tab = i }, t.icon, Modifier.keepInView(tab == i))
+                Chip(t.title, tab == i, { tab = i }, t.icon, Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -396,7 +394,7 @@ private fun DistanceUnitChooser() {
 @Composable
 private fun AppearanceSettings() {
     Row(Modifier.fillMaxSize()) {
-        Panel(Modifier.width(460.dp).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             PanelTitle(Lucide.Palette, "Язык и тема")
             Spacer(Modifier.height(12.dp))
             LanguageRow()
@@ -406,7 +404,6 @@ private fun AppearanceSettings() {
             Spacer(Modifier.height(6.dp))
             UiThemeChooser()
             Spacer(Modifier.height(8.dp))
-            GlassSwitch()
             Spacer(Modifier.height(14.dp))
             AccentSection()
             SettingsSection("Логотип и заставка")

@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
@@ -570,12 +571,12 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
                 // A low-resolution copy is enlarged beneath a soft edge mask: only the
                 // perimeter is blurred, while the cover's centre remains sharp.
                 val softened = remember(art) {
-                    runCatching { android.graphics.Bitmap.createScaledBitmap(art, 32, 32, true).asImageBitmap() }.getOrNull()
+                    runCatching { android.graphics.Bitmap.createScaledBitmap(art, 24, 24, true).asImageBitmap() }.getOrNull()
                 }
                 if (softened != null) {
                     Image(
                         softened, null,
-                        Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                        Modifier.fillMaxSize().blur(16.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
                             drawContent()
                             drawRect(
                                 Brush.horizontalGradient(colorStops = arrayOf(

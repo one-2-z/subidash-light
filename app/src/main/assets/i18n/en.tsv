@@ -5070,4 +5070,4 @@ ELM CAN: ЭБУ не завершил ответ за {} мс; требуетс�
 Не удалось атомарно заменить файл при восстановлении	Couldn't swap a file atomically during the restore
 Связь с адаптером прервалась во время чтения; показаны уже полученные значения	The adapter link dropped during the read; the values already received are shown
 ELM CAN: предыдущий обмен оставил неизвестную границу ответа; требуется переподключение	ELM CAN: the previous exchange left the response boundary unknown; reconnect required
-TestUI	TestUI
+Тестовая	TestUI

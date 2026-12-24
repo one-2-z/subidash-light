@@ -251,7 +251,7 @@ data class Palette(
          * borders, 14 dp corners, and the section titles in caps over the secondary shade.
          */
         val TESTUI = Palette(
-            "testui", "TestUI",
+            "testui", "Тестовая",
             bg = Color(0xFF080B10), bgTop = Color(0xFF080B10), card = Color(0xFF141820), cardHi = Color(0xFF191E28),
             sheet = Color(0xFF141820), border = Color(0xFF242B37), track = Color(0xFF222A38),
             text = Color(0xFFF3F4F6), sub = Color(0xFF9CA3AF),

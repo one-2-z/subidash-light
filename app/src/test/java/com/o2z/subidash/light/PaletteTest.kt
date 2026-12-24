@@ -78,7 +78,7 @@ class PaletteTest {
         assertSame(Palette.MINIMAL_DARK, Palette.byId(null))
         assertSame(Palette.MINIMAL_DARK, Palette.byId("what"))
         assertEquals(listOf("mdark", "mlight", "testui"), Palette.all.map { it.id })
-        assertEquals(listOf("Тёмная", "Светлая", "TestUI"), Palette.all.map { it.title })
+        assertEquals(listOf("Тёмная", "Светлая", "Тестовая"), Palette.all.map { it.title })
     }
 
     @Test fun textReadsInEveryTheme() {

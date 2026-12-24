@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
@@ -540,7 +539,6 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
     // the window backdrop. The cover and transport controls remain layered
     // above this surface without an opaque fade behind the buttons.
     val minimal = C.palette.isMinimal
-    val alternateDark = C.palette.id == Palette.TESTUI.id
     val plateBg = Brush.verticalGradient(listOf(C.Card, C.Card))
     BoxWithConstraints(
         Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(plateBg),
@@ -556,9 +554,9 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         val art = now?.art
         if (art != null) {
             val img = remember(art) { art.asImageBitmap() }
-            if (minimal) {
-                // The cover softens only at its side edges. Keep the artwork visible
-                // beneath the track information and transport controls as well.
+            if (minimal || C.palette.id == Palette.TESTUI.id) {
+                // Use the same cover treatment in both dark themes: the artwork stays
+                // sharp while its side edges fade softly into the player surface.
                 Image(
                     img, null,
                     Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -567,47 +565,6 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
                     },
                     contentScale = ContentScale.Crop,
                 )
-            } else if (alternateDark) {
-                Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                // A low-resolution copy is enlarged beneath a soft edge mask: only the
-                // perimeter is blurred, while the cover's centre remains sharp.
-                val softened = remember(art) {
-                    runCatching { android.graphics.Bitmap.createScaledBitmap(art, 24, 24, true).asImageBitmap() }.getOrNull()
-                }
-                if (softened != null) {
-                    Image(
-                        softened, null,
-                        Modifier.fillMaxSize().blur(16.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                            drawContent()
-                            drawRect(
-                                Brush.horizontalGradient(colorStops = arrayOf(
-                                    0f to Color.Black.copy(alpha = 0.72f), 0.12f to Color.Black.copy(alpha = 0.48f),
-                                    0.3f to Color.Transparent, 0.7f to Color.Transparent,
-                                    0.88f to Color.Black.copy(alpha = 0.48f), 1f to Color.Black.copy(alpha = 0.72f),
-                                )),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
-                        contentScale = ContentScale.Crop,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                    )
-                    Image(
-                        softened, null,
-                        Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                            drawContent()
-                            drawRect(
-                                Brush.verticalGradient(colorStops = arrayOf(
-                                    0f to Color.Black.copy(alpha = 0.55f), 0.14f to Color.Black.copy(alpha = 0.28f),
-                                    0.3f to Color.Transparent, 0.7f to Color.Transparent,
-                                    0.88f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.72f),
-                                )),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
-                        contentScale = ContentScale.Crop,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                    )
-                }
             } else {
                 Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }

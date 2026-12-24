@@ -172,12 +172,12 @@ class PaletteTest {
 
     @Test fun alternateDarkPlayerUsesItsBackgroundAndSoftensOnlyTheCoverEdges() {
         val player = text("HomeWidgets.kt").substringAfter("fun PlayerBody").substringBefore("private fun playerInk")
-        assertTrue(player.contains("val alternateDark = C.palette.id == Palette.TESTUI.id"))
         assertTrue(player.contains("val plateBg = Brush.verticalGradient(listOf(C.Card, C.Card))"))
-        assertTrue(player.contains("Bitmap.createScaledBitmap(art, 24, 24, true)"))
-        assertTrue(player.contains(".blur(16.dp)"))
+        assertTrue(player.contains("if (minimal || C.palette.id == Palette.TESTUI.id)"))
         assertTrue(player.contains("Brush.horizontalGradient(colorStops = arrayOf("))
-        assertTrue(player.contains("0.3f to Color.Transparent, 0.7f to Color.Transparent"))
+        assertTrue(player.contains("0.2f to Color.Black, 0.8f to Color.Black"))
+        assertFalse("both dark themes use the same edge treatment", player.contains("Bitmap.createScaledBitmap"))
+        assertFalse("both dark themes use the same edge treatment", player.contains(".blur(16.dp)"))
         assertTrue("the album art is cropped to the card", player.contains("contentScale = ContentScale.Crop"))
         assertFalse("the buttons must not sit on an opaque black fade", player.contains("Color.Black.copy(alpha = 0.82f)"))
     }

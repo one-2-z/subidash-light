@@ -536,11 +536,12 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
         }
     }
     fun openMedia() { Repo.openScreen.value = System.nanoTime() to "Media" }
-    // The player plate must use the app's actual background in every theme,
-    // rather than a separate dark gradient or the optional card palette.
+    // Match the player plate to the surface used by cards and controls, not
+    // the window backdrop. The cover and transport controls remain layered
+    // above this surface without an opaque fade behind the buttons.
     val minimal = C.palette.isMinimal
     val alternateDark = C.palette.id == Palette.TESTUI.id
-    val plateBg = Brush.verticalGradient(listOf(C.Bg, C.Bg))
+    val plateBg = Brush.verticalGradient(listOf(C.Card, C.Card))
     BoxWithConstraints(
         Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(plateBg),
     ) {

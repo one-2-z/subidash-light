@@ -173,7 +173,7 @@ class PaletteTest {
     @Test fun alternateDarkPlayerUsesItsBackgroundAndSoftensOnlyTheCoverEdges() {
         val player = text("HomeWidgets.kt").substringAfter("fun PlayerBody").substringBefore("private fun playerInk")
         assertTrue(player.contains("val alternateDark = C.palette.id == Palette.TESTUI.id"))
-        assertTrue(player.contains("val plateBg = Brush.verticalGradient(listOf(C.Bg, C.Bg))"))
+        assertTrue(player.contains("val plateBg = Brush.verticalGradient(listOf(C.Card, C.Card))"))
         assertTrue(player.contains("Bitmap.createScaledBitmap(art, 24, 24, true)"))
         assertTrue(player.contains(".blur(16.dp)"))
         assertTrue(player.contains("Brush.horizontalGradient(colorStops = arrayOf("))

@@ -1,7 +1,7 @@
 # ActiveOBD 3.8.6 SSM2 → SubiDash crosswalk
 
-**Status:** evidence crosswalk; no runtime imports or poll-list changes  
-**Source:** `ReverseAOBD/evidence/a8-capture-to-sensor-mapping-2026-12-21.md`  
+**Status:** evidence crosswalk; no runtime imports or poll-list changes
+**Source:** `ReverseAOBD/evidence/a8-capture-to-sensor-mapping-2026-12-21.md`
 **Vehicle evidence:** ROM `6202154007`, SSM ID `A21002`, ELM SPP/RFCOMM terminal capture
 
 ## 1. What is directly joined

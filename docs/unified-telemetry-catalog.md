@@ -1,0 +1,124 @@
+# Unified Telemetry Catalog — migration contract
+
+**Status:** foundation added; runtime migration not yet enabled
+**Working branch:** `subidash-light-upgrade`
+**Baseline:** `de603222cc9652c380522e80d6ee660883cd4867`
+**Scope:** SubiDash Light; ActiveOBD 3.8.6 is a researched behavioral reference, not a source-code dependency.
+
+## 1. Goal
+
+Create one explainable catalog boundary for telemetry definitions while keeping three concerns separate:
+
+1. **Definition source:** where a name, address, storage layout, formula or runtime strategy came from.
+2. **Evidence:** what is actually confirmed about that definition, and in what scope (source artifact, replay, live capture, or application test).
+3. **Runtime eligibility:** whether the currently connected endpoint/ROM/capabilities and transport may read it now.
+
+The catalog must not turn a known source into an assertion that a physical ECU supports the address. One parameter may have confirmed response bytes, inferred scaling and unknown cross-ROM applicability. These are separate claims, not one confidence bit.
+
+## 2. Existing sources and ownership
+
+| Source | Owns | Must not replace |
+|---|---|---|
+| `EcuParams` | Legacy standard ECU SSM byte-address poll set and its fixed decoder | ROM-specific logger definitions |
+| `TcuParams` | Transmission endpoint addresses, capability selection and TCU decoding | ECU address namespace or ECU capability state |
+| RomRaider v370 base | Standard/switch definitions, extended ROM RAM definitions, raw layouts, conversions and dependencies | Live ECU identity/capability negotiation |
+| User RomRaider XML | User overrides/additions, global or explicit ROM scope | Existing definitions outside its declared scope |
+| Custom ECU RAM parameters | User-defined ECU RAM/formula definitions, including explicit ROM scope | TCU definitions |
+| OBDb signal sets | Mode 21/22 CAN request/response definitions | Subaru SSM2 A8 reads |
+| ActiveOBD 3.8.6 research | Versioned runtime/architecture observations and static metadata where recoverable | RomRaider ROM-specific addresses or undocumented wire semantics |
+
+Current bundled `romraider_ssm.json` inventory: 245 standard parameters, 172 switches, 212 ECU-parameter templates, 615 ROM keys and 30,856 per-ROM extended rows. This is a source-data inventory, not the number of parameters polled in one session.
+
+The fixed legacy ECU poll list is 23 addresses, with two optional fuel-sensor addresses gated by capabilities. The larger watch set is dynamic: current ROM/init availability intersected with selected and internal watch IDs, plus formula dependencies. The often-quoted ~140 is a session/profile-dependent watch set, not a fixed constant. Pinning its exact contents requires the matching live init and user preferences.
+
+## 3. Endpoint and identity rules
+
+- ECU and TCU are separate namespaces, address spaces, capability records, watch instances and value caches.
+- RomRaider target `1` is ECU; target `2` is TCU; target `3` is shared metadata but is read from the engine ECU in the current implementation. Keep that behavior until separately validated.
+- Every resolved endpoint catalogue is tied to that endpoint's live ROM ID and SSM ID. A TCU catalogue must not borrow ECU identity.
+- ROM-scoped XML and custom definitions retain their existing precedence. Legacy/global definitions remain global only because their original source did not record a ROM; do not silently assign them to a guessed ROM.
+- Sibling-ROM extended definitions remain an explicitly labelled inference. Exact ROM definitions always win.
+- Formula dependencies resolve only within the same endpoint's current-ROM catalogue. Never satisfy an ECU formula from a TCU parameter with the same ID, or vice versa.
+
+## 4. Evidence vocabulary
+
+Use the repository's established labels:
+
+- **CONFIRMED:** name the scope. A static binary string confirms that string is in that binary; a replay confirms the tested software path; a live capture confirms the bytes recorded for that session. None alone proves universal support or semantic correctness.
+- **INFERRED:** interpretation from source definitions, neighboring ROMs, string proximity, or incomplete reverse engineering.
+- **UNKNOWN:** evidence is absent or insufficient.
+
+Record evidence modality and reference separately: `LIVE_CAPTURE`, `REPLAY_TEST`, `APPLICATION_TEST`, `SOURCE_DEFINITION`, `STATIC_BINARY`, or `UNKNOWN`. For vehicle evidence also retain ROM ID, SSM ID, transport, adapter/session and exact capture line/byte reference when available. See `diagnostic-evidence-matrix.md` for the canonical evidence boundaries.
+
+## 5. ActiveOBD 3.8.6: safe transfer boundary
+
+Research source: recovered `com.activeobd.app`, versionCode 143, Flutter/Dart 3.9.2, and the read-only evidence package under `D:\Progects\REA\rea-work\ReverseAOBD`.
+
+The A8/E8 path is now materially established, with bounded gaps:
+
+- ARM32 analysis ties SSM2 `ecuReg` register keys to an A8 request builder, serializer, positive E8 response validator and raw-byte extractor. The builder's wire form is compatible with SubiDash's `A8 00` + 24-bit address request.
+- Two real-car HCI/RFCOMM captures contain 2,990 A8 TX commands and 2,990 corresponding RX terminal responses. The capture is ELM ASCII terminal traffic, not raw CAN/ISO-TP. The native Android `OutputStream` writer edge from the analyzed request object remains UNKNOWN.
+- The recovered SSM2 metadata payload has 164 records, 164 unique `SSM2.ecuReg` values, and fields `rsize`, `bytenr`, `bitnr`, and `formula`. Fourteen register keys directly match captured positive A8/E8 pairs (13 under header `7E0`, one under `7E1`). This is strong per-key capture evidence, not proof that every descriptor instance follows the same UI→request object path.
+- `rsize` participates in upstream range/cache eligibility; it is not the E8 response byte count. The E8 parser consumes the selected request list length. `bytenr`, `bitnr`, and `formula` have not been instruction-by-instruction connected to post-processing. Preserve these fields literally; do not treat them as response width, byte offset, bit mask or executable `RrExpr` yet.
+- The global 45-row UI metadata catalog is a separate source from the 164-row SSM2 table. The 86-row SSM4 table is a third source. Do not join any of these by numeric ID; the proposed SSM2↔SSM4 alias crosswalk remains a candidate, not a proven constructor join.
+- Two additional captured `7E1` values strongly correlate with AWD clutch duty (`0000004D`) and ATF temperature (`00000056`), but neither has a direct SSM2 `ecuReg` match. The role of header `7E1` is unknown; do not call it TCU based on these correlations.
+
+Capability and non-SSM2 boundaries:
+
+- The proprietary `AA` capability exchange writes C59 identity/version fields (`CapsVer`, `ECUID`, `ECUSYSID`, `TCUID`). It does not write the B70 resolver's numeric `+0x4F` list. The other C59 PID/extended-PID flag arrays are separate; their per-row mapping remains unknown.
+- `obdConnectionCaps.json` has a confirmed local read/parse and delete/invalidation path, but no writer/provisioner or field-to-catalog mapping has been found. Do not synthesize it or implement a persistent capability cache from guessed fields.
+- A standard `0100` supported-PID exchange appears in the real capture, but a standard PID bitmap parser and a catalog-row mapping were not recovered. `FETCH_MODE1..8` is not a proven Mode 01/PID map.
+- The SSM4 provider label is a diagnostic/context label, not proof of an authentication algorithm. SSM4-A authentication remains out of scope until exact invocation, credentials, request grammar and validation are independently established.
+
+Transfer independently implemented behavior only. Keep source facts, wire mapping, endpoint identity, availability and formula semantics as separate evidence claims. Never copy guessed enum values, capability flags, request sizes or authentication bytes.
+
+The detailed ActiveOBD evidence package remains in the separate REA research workspace; this repository records conclusions and references, not a copied proprietary implementation.
+
+## 6. Runtime read path to preserve
+
+SubiDash's current SSM2 path is:
+
+`resolved endpoint definitions → ordered 24-bit addresses → A8 00 request → validated E8 + exact payload length → raw storage decode → formula/dependency evaluation → endpoint-local publication`.
+
+Preserve these constraints:
+
+1. `SsmClient` validates `E8` and exactly one byte per requested A8 address; no partial data is published as a successful sample.
+2. A8 01 streaming is a native K-Line capability only. Do not enable it on ELM transports.
+3. Keep the existing stream-health fallback and per-ROM stream-off behavior.
+4. Preserve multi-address reads where the transport supports them; ELM SSM transports remain one address per request.
+5. Preserve `SlowPoll`: moving gauges/alert roles each round, grouped adjacent addresses, four-address slices for the remainder, cached values between slices, and cache clearing after a lost round.
+6. Keep the existing ECU base poll selection and TCU cadence. A catalog refactor must prove ordered address parity before changing either.
+7. Preserve typed transport outcomes, request serialization, cancellation/session ownership, Learning detours and stale-value invalidation.
+
+## 7. First implementation slice
+
+The initial Kotlin foundation is intentionally additive:
+
+- `TelemetryCatalog.kt` defines endpoint namespaces, source lineage, evidence modality/level and resolved endpoint snapshots.
+- `ActiveObdSsm2Catalog.kt` parses the recovered 164-row SSM2 metadata asset. It preserves all source fields verbatim and attaches the 14 capture-backed register/header/sample-range matches.
+- A unified snapshot holds the ActiveOBD SSM2 metadata separately from endpoint-resolved `RrParam` entries. No ActiveOBD row is automatically assigned to ECU/TCU, evaluated, selected or polled.
+- The RomRaider snapshot wraps already-resolved `RrParam` instances. It does not change RomRaider precedence, formulas, address selection or scheduling. Existing duplicate base/custom IDs are retained and surfaced, matching current resolver behavior.
+- The wrapped `RrParam` remains the sole authority for read-address order, byte layout, formula evaluation and conversions in this slice.
+- `activeobd_ssm2_catalog_3_8_6.json` is a byte-preserved export from the recovered evidence workspace (SHA-256 recorded in code and asserted by a golden unit test). It is data metadata, not copied ActiveOBD implementation code. Missing `unitLabel` and an explicitly empty `unitLabel` remain distinct; missing `diesel` remains null.
+- `UnifiedTelemetryCatalogTest` verifies literal ordered address closure and decode, ECU/TCU namespace isolation, target-3 behavior, duplicate-ID compatibility, provenance/evidence separation and opaque ActiveOBD metadata import.
+
+The ActiveOBD SSM2 metadata importer is deliberately non-pollable. Fourteen captured register keys have direct A8/E8 evidence; the remainder retain static metadata only until endpoint/availability and post-processing rules are established. This slice is not wired into the polling loop.
+
+## 8. Migration gates
+
+1. **Golden baseline:** capture ordered ECU/TCU IDs, addresses, dependencies, selected watch IDs and poll addresses for representative exact ROMs, including `52421A4007`, `6202154007`, `52521A4007` and an unknown sibling-fallback ROM. Include init/capability bytes, logger profile and preferences. Preserve the current ~140 session baseline where the matching settings snapshot exists.
+2. **Provenance propagation:** attach source artifact/version/hash and evidence references to each definition without changing selection or decoding.
+3. **Resolver parity:** route current RomRaider results through the catalog adapter and assert byte-for-byte ordered address parity, target isolation, formula closure and legacy/global precedence.
+4. **ActiveOBD import:** add only a family whose ID, endpoint, protocol, raw layout, address/request mapping and formula semantics are individually evidenced. Unknown fields stay unknown and such entries remain non-pollable.
+5. **Decoder parity:** compare raw vectors and calculated outputs against existing RomRaider/EcuParams/TcuParams implementations before any consumer migrates.
+6. **Consumer migration:** move watch, logging and diagnostics behind the catalog one at a time; preserve cache invalidation by endpoint + ROM + catalogue revision.
+7. **Scheduler changes:** only after parity and measured adapter/vehicle traces. Keep `STREAM_MULTI_PID → STREAM_SINGLE_PID → SlowPoll` as the intended fallback ordering; do not infer transport capability from a descriptor source.
+8. **Hardware gate:** validate selected stream modes, request cadence, ECU/TCU identity and actual values on a physical adapter/vehicle. JVM replay is not hardware confirmation.
+
+## 9. Non-goals and safety rails
+
+- No wholesale replacement of RomRaider or the existing ~140 selected/internal watch set.
+- No guessed Subaru RAM addresses, copied neighboring-ROM addresses without an inference label, or assumed ActiveOBD SSM2 wire format.
+- No merging ECU and TCU identities, caches, dependencies or read queues.
+- No change to Learning/K-Line recovery, transport retry rules or DTC clear/reset semantics as part of catalog scaffolding.
+- No release/version change. This work remains on `subidash-light-upgrade` until explicitly approved for release.

@@ -1,0 +1,2444 @@
+{
+  "1": {
+    "title": "Accelerator Pedal Travel",
+    "alias": "Accelerator",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000029",
+      "rsize": 1,
+      "bytenr": 4,
+      "bitnr": 3,
+      "formula": "/255*100"
+    }
+  },
+  "2": {
+    "title": "Accumulated Count of Overspeed Instances (High RPM)",
+    "alias": "Overspeed High",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000299",
+      "rsize": 1,
+      "bytenr": 65,
+      "bitnr": 7,
+      "formula": "*1"
+    }
+  },
+  "3": {
+    "title": "Accumulated Count of Overspeed Instances (Very High RPM)",
+    "alias": "Overspeed VeryHigh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000298",
+      "rsize": 1,
+      "bytenr": 65,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  },
+  "4": {
+    "title": "Actual Common Rail Pressure (Time Syncronized)",
+    "alias": "Commom Rail (sync)",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "MPa",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00021F",
+      "rsize": 1,
+      "bytenr": 65,
+      "bitnr": 6,
+      "formula": "*1"
+    }
+  },
+  "5": {
+    "title": "Actual Fuel Pump Current",
+    "alias": "Fuel Pump Actual",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001F9",
+      "rsize": 2,
+      "bytenr": 56,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  },
+  "6": {
+    "title": "Air Mass",
+    "alias": "Air Mass",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mg/cyl",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001E7",
+      "rsize": 1,
+      "bytenr": 53,
+      "bitnr": 3,
+      "formula": "*10"
+    }
+  },
+  "7": {
+    "title": "Air/Fuel Adjust Voltage",
+    "alias": "A/F Adjust",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "0000D3",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 1,
+      "formula": "/50"
+    }
+  },
+  "8": {
+    "title": "Air/Fuel Correction #1",
+    "alias": "A/F Corr#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000009",
+      "rsize": 1,
+      "bytenr": 1,
+      "bitnr": 6,
+      "formula": "-128/128*100"
+    }
+  },
+  "9": {
+    "title": "Air/Fuel Correction #2",
+    "alias": "A/F Corr#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00000B",
+      "rsize": 1,
+      "bytenr": 1,
+      "bitnr": 4,
+      "formula": "-128/128*100"
+    }
+  },
+  "10": {
+    "title": "Air/Fuel Correction #3",
+    "alias": "A/F Corr#3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "0000D0",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 4,
+      "formula": "-64/128*10"
+    }
+  },
+  "11": {
+    "title": "Air/Fuel Correction #4",
+    "alias": "A/F Corr#4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00010B",
+      "rsize": 1,
+      "bytenr": 34,
+      "bitnr": 5,
+      "formula": "-64/128*10"
+    }
+  },
+  "12": {
+    "title": "Air/Fuel Heater Duty",
+    "alias": "A/F Heater Duty",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000037",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 5,
+      "formula": "/255*100"
+    }
+  },
+  "13": {
+    "title": "Air/Fuel Lean Correction",
+    "alias": "A/F Lean Corr",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000036",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 6,
+      "formula": "/255*100"
+    }
+  },
+  "14": {
+    "title": "Air/Fuel Learning #1",
+    "alias": "A/F Learning#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00000A",
+      "rsize": 1,
+      "bytenr": 1,
+      "bitnr": 5,
+      "formula": "-128/128*100"
+    }
+  },
+  "15": {
+    "title": "Air/Fuel Learning #2",
+    "alias": "A/F Learning#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00000C",
+      "rsize": 1,
+      "bytenr": 1,
+      "bitnr": 3,
+      "formula": "-128/128*100"
+    }
+  },
+  "16": {
+    "title": "Air/Fuel Learning #3",
+    "alias": "A/F Learning#3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "0000D1",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 3,
+      "formula": "-128/128*100"
+    }
+  },
+  "17": {
+    "title": "Air/Fuel Learning #4",
+    "alias": "A/F Learning#4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00010C",
+      "rsize": 1,
+      "bytenr": 34,
+      "bitnr": 4,
+      "formula": "-128/128*100"
+    }
+  },
+  "18": {
+    "title": "Air/Fuel Sensor #1 Current",
+    "alias": "A/F Sensor#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000042",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 2,
+      "formula": "-128/8"
+    }
+  },
+  "19": {
+    "title": "Air/Fuel Sensor #1 Heater Current",
+    "alias": "A/F Sensor#1 Heat",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000053",
+      "rsize": 1,
+      "bytenr": 10,
+      "bitnr": 5,
+      "formula": "/10"
+    }
+  },
+  "20": {
+    "title": "Air/Fuel Sensor #1 Lambda",
+    "alias": "A/F Sensor#1 Lamb",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000046",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 6,
+      "formula": "/128"
+    }
+  },
+  "21": {
+    "title": "Air/Fuel Sensor #1 Resistance",
+    "alias": "A/F Sensor#1 Res",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ohms",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000044",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  },
+  "22": {
+    "title": "Air/Fuel Sensor #2 Current",
+    "alias": "A/F Sensor#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000043",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 1,
+      "formula": "-128/8"
+    }
+  },
+  "23": {
+    "title": "Air/Fuel Sensor #2 Heater Current",
+    "alias": "A/F Sensor#2 Heat",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000054",
+      "rsize": 1,
+      "bytenr": 10,
+      "bitnr": 4,
+      "formula": "/10"
+    }
+  },
+  "24": {
+    "title": "Air/Fuel Sensor #2 Lambda",
+    "alias": "A/F Sensor#2 Lamb",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000047",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 5,
+      "formula": "/128"
+    }
+  },
+  "25": {
+    "title": "Air/Fuel Sensor #2 Resistance",
+    "alias": "A/F Sensor#2 Res",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ohms",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000045",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 7,
+      "formula": "*1"
+    }
+  },
+  "26": {
+    "title": "Alternator Duty",
+    "alias": "Alternator",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00003A",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 2,
+      "formula": "*1"
+    }
+  },
+  "27": {
+    "title": "Atmosphere Pressure",
+    "alias": "Atmospheric",
+    "exportable": false,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000023",
+      "rsize": 1,
+      "bytenr": 3,
+      "bitnr": 1,
+      "formula": "*1"
+    }
+  },
+  "28": {
+    "title": "Battery Current",
+    "alias": "Battery Current",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000271",
+      "rsize": 1,
+      "bytenr": 57,
+      "bitnr": 8,
+      "formula": "-128"
+    }
+  },
+  "29": {
+    "title": "Battery Temperature",
+    "alias": "Battery Temp",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000273",
+      "rsize": 1,
+      "bytenr": 57,
+      "bitnr": 7,
+      "formula": "-40"
+    }
+  },
+  "30": {
+    "title": "Battery Voltage ECU-side",
+    "alias": "Battery",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00001C",
+      "rsize": 1,
+      "bytenr": 3,
+      "bitnr": 8,
+      "formula": "*2/25"
+    }
+  },
+  "31": {
+    "title": "Boost Pressure Feedback",
+    "alias": "Boost Pressure FB",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001F0",
+      "rsize": 1,
+      "bytenr": 54,
+      "bitnr": 3,
+      "formula": "-128"
+    }
+  },
+  "32": {
+    "title": "CO Adjustment Voltage",
+    "alias": "CO Adjustment",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000027",
+      "rsize": 1,
+      "bytenr": 4,
+      "bitnr": 5,
+      "formula": "/50"
+    }
+  },
+  "33": {
+    "title": "Canister Purge Control (CPC) Valve Duty Ratio",
+    "alias": "CPC Valve Duty",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000032",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 2,
+      "formula": "/255*100"
+    }
+  },
+  "34": {
+    "title": "Common Rail Pressure",
+    "alias": "Commom Rail Act",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "MPa",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001EC",
+      "rsize": 1,
+      "bytenr": 54,
+      "bitnr": 6,
+      "formula": "*1"
+    }
+  },
+  "35": {
+    "title": "Common Rail Target Pressure",
+    "alias": "Commom Rail Target",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "MPa",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001EB",
+      "rsize": 1,
+      "bytenr": 54,
+      "bitnr": 7,
+      "formula": "*1"
+    }
+  },
+  "36": {
+    "title": "Cumulative Ash Ratio (Diesel)",
+    "alias": "Ash",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000275",
+      "rsize": 1,
+      "bytenr": 63,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  },
+  "37": {
+    "title": "DPF Pressure Difference Inlet/Outlet",
+    "alias": "DPF Press In/Out",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000276",
+      "rsize": 1,
+      "bytenr": 63,
+      "bitnr": 7,
+      "formula": "*1"
+    }
+  },
+  "38": {
+    "title": "DPF Regeneration Count",
+    "alias": "DPF Regen Count",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00029E",
+      "rsize": 2,
+      "bytenr": 65,
+      "bitnr": 3,
+      "formula": "*1"
+    }
+  },
+  "39": {
+    "title": "Differential Pressure Sensor Voltage",
+    "alias": "Diff-Press Sensor",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00001F",
+      "rsize": 1,
+      "bytenr": 3,
+      "bitnr": 5,
+      "formula": "/50"
+    }
+  },
+  "40": {
+    "title": "EGR Target Valve Opening Angle",
+    "alias": "EGR Target",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001E8",
+      "rsize": 1,
+      "bytenr": 53,
+      "bitnr": 2,
+      "formula": "-50"
+    }
+  },
+  "41": {
+    "title": "EGR Valve Opening Angle",
+    "alias": "EGR Opening",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001E9",
+      "rsize": 1,
+      "bytenr": 53,
+      "bitnr": 1,
+      "formula": "-50"
+    }
+  },
+  "42": {
+    "title": "Electric Power Steering Current",
+    "alias": "Power Steering",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001F5",
+      "rsize": 1,
+      "bytenr": 54,
+      "bitnr": 2,
+      "formula": "*1"
+    }
+  },
+  "43": {
+    "title": "Estimated DPF Temperature",
+    "alias": "DPF Temp",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00027A",
+      "rsize": 1,
+      "bytenr": 63,
+      "bitnr": 3,
+      "formula": "*5-40"
+    }
+  },
+  "44": {
+    "title": "Estimated Distance to Oil Change (Diesel)",
+    "alias": "Dist to Oil Change",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00029A",
+      "rsize": 1,
+      "bytenr": 65,
+      "bitnr": 5,
+      "formula": "*100"
+    }
+  },
+  "45": {
+    "title": "Estimated Odometer",
+    "alias": "Odometer",
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00010F",
+      "rsize": 2,
+      "bytenr": 34,
+      "bitnr": 2,
+      "formula": "*2"
+    }
+  },
+  "46": {
+    "title": "Exhaust Gas Recirculation (EGR) Duty",
+    "alias": "EGR",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001EA",
+      "rsize": 1,
+      "bytenr": 54,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  },
+  "47": {
+    "title": "Exhaust Gas Temperature",
+    "alias": "Exhaust Temp",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000106",
+      "rsize": 1,
+      "bytenr": 33,
+      "bitnr": 2,
+      "formula": "*5+200"
+    }
+  },
+  "48": {
+    "title": "Exhaust Gas Temperature 2",
+    "alias": "Exhaust Temp2",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000107",
+      "rsize": 1,
+      "bytenr": 33,
+      "bitnr": 1,
+      "formula": "*5+200"
+    }
+  },
+  "49": {
+    "title": "Exhaust Gas Temperature at Catalyst Inlet",
+    "alias": "Exhaust Cat Inlet",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000277",
+      "rsize": 1,
+      "bytenr": 63,
+      "bitnr": 6,
+      "formula": "*5-40"
+    }
+  },
+  "50": {
+    "title": "Exhaust Gas Temperature at DPF Inlet",
+    "alias": "Exhaust DPF Inlet",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000278",
+      "rsize": 1,
+      "bytenr": 63,
+      "bitnr": 5,
+      "formula": "*5-40"
+    }
+  },
+  "51": {
+    "title": "Final Injection Amount",
+    "alias": "Final Inj Amount",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mm³",
+    "decimalPrec": 4,
+    "SSM2": {
+      "ecuReg": "0001E3",
+      "rsize": 2,
+      "bytenr": 53,
+      "bitnr": 7,
+      "formula": "/256"
+    }
+  },
+  "52": {
+    "title": "Final Main Injection Period",
+    "alias": "Final Inj Period",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000258",
+      "rsize": 2,
+      "bytenr": 69,
+      "bitnr": 5,
+      "formula": "/1000"
+    }
+  },
+  "53": {
+    "title": "Fine Learning Knock Correction",
+    "alias": "FLKC",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000199",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 1,
+      "formula": "-128/4"
+    }
+  },
+  "54": {
+    "title": "Front O2 Sensor #1 Heater Current",
+    "alias": "Front O2#1 Heat",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00002B",
+      "rsize": 1,
+      "bytenr": 4,
+      "bitnr": 1,
+      "formula": "/255*10"
+    }
+  },
+  "55": {
+    "title": "Front O2 Sensor #1 Voltage",
+    "alias": "Front O2#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000017",
+      "rsize": 2,
+      "bytenr": 2,
+      "bitnr": 3,
+      "formula": "/200"
+    }
+  },
+  "56": {
+    "title": "Front O2 Sensor #2 Heater Current",
+    "alias": "Front O2#2 Heat",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00002D",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 7,
+      "formula": "/255*10"
+    }
+  },
+  "57": {
+    "title": "Front O2 Sensor #2 Voltage",
+    "alias": "Front O2#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00001B",
+      "rsize": 2,
+      "bytenr": 2,
+      "bitnr": 1,
+      "formula": "/200"
+    }
+  },
+  "58": {
+    "title": "Fuel Injection #1 Pulse",
+    "alias": "Fuel Injection #1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000020",
+      "rsize": 1,
+      "bytenr": 3,
+      "bitnr": 4,
+      "formula": "*256/1000"
+    }
+  },
+  "59": {
+    "title": "Fuel Injection #2 Pulse",
+    "alias": "Fuel Injection #2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000021",
+      "rsize": 1,
+      "bytenr": 3,
+      "bitnr": 3,
+      "formula": "*256/1000"
+    }
+  },
+  "60": {
+    "title": "Fuel Level Sensor Resistance",
+    "alias": "Fuel Level SensRes",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ohms",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00010D",
+      "rsize": 1,
+      "bytenr": 34,
+      "bitnr": 3,
+      "formula": "*4/2"
+    }
+  },
+  "61": {
+    "title": "Fuel Level Sensor Voltage",
+    "alias": "Fuel Level Sensor",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00002E",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 6,
+      "formula": "/50"
+    }
+  },
+  "62": {
+    "title": "Fuel Pressure",
+    "alias": "Fuel Pressure",
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000105",
+      "rsize": 1,
+      "bytenr": 33,
+      "bitnr": 3,
+      "formula": "*2"
+    }
+  },
+  "63": {
+    "title": "Fuel Pump Duty",
+    "alias": "Fuel Pump Duty",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00003B",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 1,
+      "formula": "/255*100"
+    }
+  },
+  "64": {
+    "title": "Fuel Tank Air Presser Pressure",
+    "alias": "Fuel Tank Presser",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "MPa",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000173",
+      "rsize": 2,
+      "bytenr": 34,
+      "bitnr": 1,
+      "formula": "/100"
+    }
+  },
+  "65": {
+    "title": "Fuel Tank Pressure",
+    "alias": "Fuel Tank Pressure",
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000026",
+      "rsize": 1,
+      "bytenr": 52,
+      "bitnr": 8,
+      "formula": "-128/40"
+    }
+  },
+  "66": {
+    "title": "Fuel Temperature",
+    "alias": "Fuel Temp",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00002A",
+      "rsize": 1,
+      "bytenr": 4,
+      "bitnr": 2,
+      "formula": "-40"
+    }
+  },
+  "67": {
+    "title": "Gear Position",
+    "alias": "Gear Pos",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "gear",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00004A",
+      "rsize": 1,
+      "bytenr": 9,
+      "bitnr": 6,
+      "formula": "+1"
+    }
+  },
+  "68": {
+    "title": "IAM (Ignition Advance Multiplier)",
+    "alias": "IAM",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "0000F9",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 1,
+      "formula": "/16"
+    }
+  },
+  "69": {
+    "title": "Idle Speed Control (ISC) Valve Duty Ratio",
+    "alias": "ISC Valve Duty",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000035",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 7,
+      "formula": "/2"
+    }
+  },
+  "70": {
+    "title": "Idle Speed Control (ISC) Valve Steps",
+    "alias": "ISC Valve Steps",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000038",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 4,
+      "formula": "*1"
+    }
+  },
+  "71": {
+    "title": "Ignition Timing",
+    "alias": "Ignition Timing",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000011",
+      "rsize": 1,
+      "bytenr": 2,
+      "bitnr": 7,
+      "formula": "-128/2"
+    }
+  },
+  "72": {
+    "title": "Individual Pump Difference Learning Value",
+    "alias": "Pump Diff Learn",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000239",
+      "rsize": 2,
+      "bytenr": 69,
+      "bitnr": 6,
+      "formula": "-1000"
+    }
+  },
+  "73": {
+    "title": "Intake Air Temperature",
+    "alias": "Intake",
+    "exportable": false,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000012",
+      "rsize": 1,
+      "bytenr": 2,
+      "bitnr": 6,
+      "formula": "-40"
+    }
+  },
+  "74": {
+    "title": "Intake Air Temperature (combined)",
+    "alias": "Intake Temp (comb)",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001ED",
+      "rsize": 1,
+      "bytenr": 54,
+      "bitnr": 5,
+      "formula": "-40"
+    }
+  },
+  "75": {
+    "title": "Interior Heater",
+    "alias": "Interior Heater",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000270",
+      "rsize": 1,
+      "bytenr": 56,
+      "bitnr": 5,
+      "formula": "*1"
+    }
+  },
+  "76": {
+    "title": "Knock Correction Advance",
+    "alias": "Knock Advance",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000022",
+      "rsize": 1,
+      "bytenr": 3,
+      "bitnr": 2,
+      "formula": "-128/2"
+    }
+  },
+  "77": {
+    "title": "Learned Ignition Timing",
+    "alias": "Learned Ignition",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000028",
+      "rsize": 1,
+      "bytenr": 4,
+      "bitnr": 4,
+      "formula": "-128/2"
+    }
+  },
+  "78": {
+    "title": "Main Injection Period",
+    "alias": "Main Inj Period",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°KW",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "0001E1",
+      "rsize": 1,
+      "bytenr": 53,
+      "bitnr": 8,
+      "formula": "/5-15"
+    }
+  },
+  "79": {
+    "title": "Main-Accelerator Sensor Voltage",
+    "alias": "Main-Accelerator",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000103",
+      "rsize": 1,
+      "bytenr": 33,
+      "bitnr": 5,
+      "formula": "/50"
+    }
+  },
+  "80": {
+    "title": "Main-Throttle Sensor Voltage",
+    "alias": "Main-Throttle",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000101",
+      "rsize": 1,
+      "bytenr": 33,
+      "bitnr": 7,
+      "formula": "/50"
+    }
+  },
+  "81": {
+    "title": "Manifold Absolute Pressure",
+    "alias": "Intake Pressure",
+    "exportable": false,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00000D",
+      "rsize": 1,
+      "bytenr": 1,
+      "bitnr": 2,
+      "formula": "*1"
+    }
+  },
+  "82": {
+    "title": "Manifold Relative Pressure",
+    "alias": "Manifold Relative",
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000024",
+      "rsize": 1,
+      "bytenr": 4,
+      "bitnr": 8,
+      "formula": "-128"
+    }
+  },
+  "83": {
+    "title": "Mass Air Flow",
+    "alias": "MAF",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000014",
+      "rsize": 2,
+      "bytenr": 2,
+      "bitnr": 5,
+      "formula": "/100"
+    }
+  },
+  "84": {
+    "title": "Mass Airflow Sensor Voltage",
+    "alias": "MAFV",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00001D",
+      "rsize": 1,
+      "bytenr": 3,
+      "bitnr": 7,
+      "formula": "/50"
+    }
+  },
+  "85": {
+    "title": "Memorized Cruise Speed",
+    "alias": "Cruise",
+    "exportable": false,
+    "valueType": "speed",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00010A",
+      "rsize": 1,
+      "bytenr": 34,
+      "bitnr": 6,
+      "formula": "*1"
+    }
+  },
+  "86": {
+    "title": "Micro-Quantity-Injection Final Learning Value 1-1",
+    "alias": "Micro-Injec 1-1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00023D",
+      "rsize": 1,
+      "bytenr": 65,
+      "bitnr": 2,
+      "formula": "-128/200"
+    }
+  },
+  "87": {
+    "title": "Micro-Quantity-Injection Final Learning Value 1-2",
+    "alias": "Micro-Injec 1-2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00023E",
+      "rsize": 1,
+      "bytenr": 65,
+      "bitnr": 1,
+      "formula": "-128/200"
+    }
+  },
+  "88": {
+    "title": "Micro-Quantity-Injection Final Learning Value 1-3",
+    "alias": "Micro-Injec 1-3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00023F",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 8,
+      "formula": "-128/200"
+    }
+  },
+  "89": {
+    "title": "Micro-Quantity-Injection Final Learning Value 1-4",
+    "alias": "Micro-Injec 1-4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000240",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 7,
+      "formula": "-128/200"
+    }
+  },
+  "90": {
+    "title": "Micro-Quantity-Injection Final Learning Value 2-1",
+    "alias": "Micro-Injec 2-1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000241",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 6,
+      "formula": "-128/200"
+    }
+  },
+  "91": {
+    "title": "Micro-Quantity-Injection Final Learning Value 2-2",
+    "alias": "Micro-Injec 2-2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000242",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 5,
+      "formula": "-128/200"
+    }
+  },
+  "92": {
+    "title": "Micro-Quantity-Injection Final Learning Value 2-3",
+    "alias": "Micro-Injec 2-3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000243",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 4,
+      "formula": "-128/200"
+    }
+  },
+  "93": {
+    "title": "Micro-Quantity-Injection Final Learning Value 2-4",
+    "alias": "Micro-Injec 2-4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000244",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 3,
+      "formula": "-128/200"
+    }
+  },
+  "94": {
+    "title": "Micro-Quantity-Injection Final Learning Value 3-1",
+    "alias": "Micro-Injec 3-1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000245",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 2,
+      "formula": "-128/200"
+    }
+  },
+  "95": {
+    "title": "Micro-Quantity-Injection Final Learning Value 3-2",
+    "alias": "Micro-Injec 3-2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000246",
+      "rsize": 1,
+      "bytenr": 66,
+      "bitnr": 1,
+      "formula": "-128/200"
+    }
+  },
+  "96": {
+    "title": "Micro-Quantity-Injection Final Learning Value 3-3",
+    "alias": "Micro-Injec 3-3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000247",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 8,
+      "formula": "-128/200"
+    }
+  },
+  "97": {
+    "title": "Micro-Quantity-Injection Final Learning Value 3-4",
+    "alias": "Micro-Injec 3-4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000248",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 7,
+      "formula": "-128/200"
+    }
+  },
+  "98": {
+    "title": "Micro-Quantity-Injection Final Learning Value 4-1",
+    "alias": "Micro-Injec 4-1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000249",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 6,
+      "formula": "-128/200"
+    }
+  },
+  "99": {
+    "title": "Micro-Quantity-Injection Final Learning Value 4-2",
+    "alias": "Micro-Injec 4-2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00024A",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 5,
+      "formula": "-128/200"
+    }
+  },
+  "100": {
+    "title": "Micro-Quantity-Injection Final Learning Value 4-3",
+    "alias": "Micro-Injec 4-3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00024B",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 4,
+      "formula": "-128/200"
+    }
+  },
+  "101": {
+    "title": "Micro-Quantity-Injection Final Learning Value 4-4",
+    "alias": "Micro-Injec 4-4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00024C",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 3,
+      "formula": "-128/200"
+    }
+  },
+  "102": {
+    "title": "Micro-Quantity-Injection Final Learning Value 5-1",
+    "alias": "Micro-Injec 5-1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00024D",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 2,
+      "formula": "-128/200"
+    }
+  },
+  "103": {
+    "title": "Micro-Quantity-Injection Final Learning Value 5-2",
+    "alias": "Micro-Injec 5-2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00024E",
+      "rsize": 1,
+      "bytenr": 67,
+      "bitnr": 1,
+      "formula": "-128/200"
+    }
+  },
+  "104": {
+    "title": "Micro-Quantity-Injection Final Learning Value 5-3",
+    "alias": "Micro-Injec 5-3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "00024F",
+      "rsize": 1,
+      "bytenr": 69,
+      "bitnr": 8,
+      "formula": "-128/200"
+    }
+  },
+  "105": {
+    "title": "Micro-Quantity-Injection Final Learning Value 5-4",
+    "alias": "Micro-Injec 5-4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000250",
+      "rsize": 1,
+      "bytenr": 69,
+      "bitnr": 7,
+      "formula": "-128/200"
+    }
+  },
+  "106": {
+    "title": "Mileage after Injector Learning",
+    "alias": "Dist Inj Learning",
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001FB",
+      "rsize": 2,
+      "bytenr": 56,
+      "bitnr": 7,
+      "formula": "*5"
+    }
+  },
+  "107": {
+    "title": "Mileage after Injector Replacement",
+    "alias": "Dist Inj Replace",
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000205",
+      "rsize": 2,
+      "bytenr": 56,
+      "bitnr": 6,
+      "formula": "*5"
+    }
+  },
+  "108": {
+    "title": "Number of Exhaust Gas Recirculation (EGR) Steps",
+    "alias": "EGR steps",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000039",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 3,
+      "formula": "*1"
+    }
+  },
+  "109": {
+    "title": "Number of Times Injected",
+    "alias": "Times Injected",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001E4",
+      "rsize": 1,
+      "bytenr": 53,
+      "bitnr": 6,
+      "formula": "*1"
+    }
+  },
+  "110": {
+    "title": "Oil Dilution Ratio (Diesel)",
+    "alias": "Oil Dilution",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00027C",
+      "rsize": 1,
+      "bytenr": 63,
+      "bitnr": 1,
+      "formula": "*1"
+    }
+  },
+  "111": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Current (Left, Exhaust)",
+    "alias": "OCV Current L Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00011D",
+      "rsize": 1,
+      "bytenr": 36,
+      "bitnr": 3,
+      "formula": "*32"
+    }
+  },
+  "112": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Current (Left, Intake)",
+    "alias": "OCV Current L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000041",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 3,
+      "formula": "*32"
+    }
+  },
+  "113": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Current (Right, Exhaust)",
+    "alias": "OCV Current R Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00011C",
+      "rsize": 1,
+      "bytenr": 36,
+      "bitnr": 4,
+      "formula": "*32"
+    }
+  },
+  "114": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Current (Right, Intake)",
+    "alias": "OCV Current R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000040",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 4,
+      "formula": "*32"
+    }
+  },
+  "115": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Duty (Left, Exhaust)",
+    "alias": "OCV Duty L Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00011B",
+      "rsize": 1,
+      "bytenr": 36,
+      "bitnr": 5,
+      "formula": "/255*100"
+    }
+  },
+  "116": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Duty (Left, Intake)",
+    "alias": "OCV Duty L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00003F",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 5,
+      "formula": "/255*100"
+    }
+  },
+  "117": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Duty (Right, Exhaust)",
+    "alias": "OCV Duty R Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00011A",
+      "rsize": 1,
+      "bytenr": 36,
+      "bitnr": 6,
+      "formula": "/255*100"
+    }
+  },
+  "118": {
+    "title": "Oil Flow Control Solenoid Valve (OCV) Duty (Right, Intake)",
+    "alias": "OCV Duty R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "00003E",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 6,
+      "formula": "/255*100"
+    }
+  },
+  "119": {
+    "title": "Oil Switching Solenoid Valve (OSV) Current (Left)",
+    "alias": "OSV Current L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000117",
+      "rsize": 1,
+      "bytenr": 35,
+      "bitnr": 1,
+      "formula": "*32"
+    }
+  },
+  "120": {
+    "title": "Oil Switching Solenoid Valve (OSV) Current (Right)",
+    "alias": "OSV Current R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000116",
+      "rsize": 1,
+      "bytenr": 35,
+      "bitnr": 2,
+      "formula": "*32"
+    }
+  },
+  "121": {
+    "title": "Oil Switching Solenoid Valve (OSV) Duty (Left)",
+    "alias": "OSV Duty L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000115",
+      "rsize": 1,
+      "bytenr": 35,
+      "bitnr": 3,
+      "formula": "/255*100"
+    }
+  },
+  "122": {
+    "title": "Oil Switching Solenoid Valve (OSV) Duty (Right)",
+    "alias": "OSV Duty R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000114",
+      "rsize": 1,
+      "bytenr": 35,
+      "bitnr": 4,
+      "formula": "/255*100"
+    }
+  },
+  "123": {
+    "title": "Oil Temperature",
+    "alias": "Engine Oil",
+    "exportable": false,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000113",
+      "rsize": 1,
+      "bytenr": 35,
+      "bitnr": 5,
+      "formula": "-40"
+    }
+  },
+  "124": {
+    "title": "Pressure Differential Sensor",
+    "alias": "Pressure Diff",
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000025",
+      "rsize": 1,
+      "bytenr": 4,
+      "bitnr": 7,
+      "formula": "-128"
+    }
+  },
+  "125": {
+    "title": "Primary Wastegate Duty Cycle",
+    "alias": "Primary WG Duty",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000030",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 4,
+      "formula": "/255*100"
+    }
+  },
+  "126": {
+    "title": "Quantity Correction Cylinder #1",
+    "alias": "Quant. Corr Cyl#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00025D",
+      "rsize": 1,
+      "bytenr": 56,
+      "bitnr": 4,
+      "formula": "-100/100"
+    }
+  },
+  "127": {
+    "title": "Quantity Correction Cylinder #2",
+    "alias": "Quant. Corr Cyl#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00025E",
+      "rsize": 1,
+      "bytenr": 56,
+      "bitnr": 3,
+      "formula": "-100/100"
+    }
+  },
+  "128": {
+    "title": "Quantity Correction Cylinder #3",
+    "alias": "Quant. Corr Cyl#3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00025F",
+      "rsize": 1,
+      "bytenr": 56,
+      "bitnr": 2,
+      "formula": "-100/100"
+    }
+  },
+  "129": {
+    "title": "Quantity Correction Cylinder #4",
+    "alias": "Quant. Corr Cyl#4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ms",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000260",
+      "rsize": 1,
+      "bytenr": 56,
+      "bitnr": 1,
+      "formula": "-100/100"
+    }
+  },
+  "130": {
+    "title": "Radiator Fan Control",
+    "alias": "Radiotor Fan",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00002F",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 5,
+      "formula": "*1"
+    }
+  },
+  "131": {
+    "title": "Rear O2 Sensor Heater Current",
+    "alias": "Rear O2 Heat",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00002C",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 8,
+      "formula": "/255*10"
+    }
+  },
+  "132": {
+    "title": "Rear O2 Sensor Heater Voltage",
+    "alias": "Rear O2 HeatV",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "0000D2",
+      "rsize": 1,
+      "bytenr": 8,
+      "bitnr": 2,
+      "formula": "/50"
+    }
+  },
+  "133": {
+    "title": "Rear O2 Sensor Voltage",
+    "alias": "Rear O2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 3,
+    "SSM2": {
+      "ecuReg": "000019",
+      "rsize": 2,
+      "bytenr": 2,
+      "bitnr": 2,
+      "formula": "/200"
+    }
+  },
+  "134": {
+    "title": "Roughness Monitor Cylinder #1",
+    "alias": "Roughness Cyl#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0000CE",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  },
+  "135": {
+    "title": "Roughness Monitor Cylinder #2",
+    "alias": "Roughness Cyl#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0000CF",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 7,
+      "formula": "*1"
+    }
+  },
+  "136": {
+    "title": "Roughness Monitor Cylinder #3",
+    "alias": "Roughness Cyl#3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0000D8",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 6,
+      "formula": "*1"
+    }
+  },
+  "137": {
+    "title": "Roughness Monitor Cylinder #4",
+    "alias": "Roughness Cyl#4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0000D9",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 5,
+      "formula": "*1"
+    }
+  },
+  "138": {
+    "title": "Roughness Monitor Cylinder #5",
+    "alias": "Roughness Cyl#5",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0000EF",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 4,
+      "formula": "*1"
+    }
+  },
+  "139": {
+    "title": "Roughness Monitor Cylinder #6",
+    "alias": "Roughness Cyl#6",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0000F8",
+      "rsize": 1,
+      "bytenr": 48,
+      "bitnr": 3,
+      "formula": "*1"
+    }
+  },
+  "140": {
+    "title": "Running Distance since last DPF Regeneration",
+    "alias": "Since DPF Regen",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00029C",
+      "rsize": 2,
+      "bytenr": 65,
+      "bitnr": 4,
+      "formula": "*1"
+    }
+  },
+  "141": {
+    "title": "Secondary Air Flow",
+    "alias": "Sec Air Flow",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000183",
+      "rsize": 2,
+      "bytenr": 34,
+      "bitnr": 7,
+      "formula": "/100"
+    }
+  },
+  "142": {
+    "title": "Secondary Air Piping Pressure",
+    "alias": "Sec Air Piping",
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000108",
+      "rsize": 1,
+      "bytenr": 34,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  },
+  "143": {
+    "title": "Secondary Wastegate Duty Cycle",
+    "alias": "Sec WG Duty",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "000031",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 3,
+      "formula": "/255*100"
+    }
+  },
+  "144": {
+    "title": "Soot Accumulation Ratio (Diesel)",
+    "alias": "Soot Ratio",
+    "diesel": true,
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00027B",
+      "rsize": 1,
+      "bytenr": 63,
+      "bitnr": 2,
+      "formula": "*1"
+    }
+  },
+  "145": {
+    "title": "Sub-Accelerator Sensor Voltage",
+    "alias": "Sub-Accelerator",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000102",
+      "rsize": 1,
+      "bytenr": 33,
+      "bitnr": 6,
+      "formula": "/50"
+    }
+  },
+  "146": {
+    "title": "Sub-Throttle Sensor Voltage",
+    "alias": "Sub-Throttle",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000100",
+      "rsize": 1,
+      "bytenr": 33,
+      "bitnr": 8,
+      "formula": "/50"
+    }
+  },
+  "147": {
+    "title": "Target Engine Speed",
+    "alias": "Target Rev",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001EF",
+      "rsize": 2,
+      "bytenr": 54,
+      "bitnr": 4,
+      "formula": "/4"
+    }
+  },
+  "148": {
+    "title": "Target Fuel Pump Current",
+    "alias": "Fuel Pump Target",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001F7",
+      "rsize": 2,
+      "bytenr": 54,
+      "bitnr": 1,
+      "formula": "*1"
+    }
+  },
+  "149": {
+    "title": "Target Intake Air Amount",
+    "alias": "Target Intake",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mg/cyl",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001E6",
+      "rsize": 1,
+      "bytenr": 53,
+      "bitnr": 4,
+      "formula": "*10"
+    }
+  },
+  "150": {
+    "title": "Target Intake Manifold Pressure",
+    "alias": "Target Intake Pres",
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0001E5",
+      "rsize": 1,
+      "bytenr": 53,
+      "bitnr": 5,
+      "formula": "*1"
+    }
+  },
+  "151": {
+    "title": "Throttle Motor Duty",
+    "alias": "Throttle Motor",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "0000FA",
+      "rsize": 1,
+      "bytenr": 31,
+      "bitnr": 6,
+      "formula": "-128/128*100"
+    }
+  },
+  "152": {
+    "title": "Throttle Motor Voltage",
+    "alias": "Throttle MotorV",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 1,
+    "SSM2": {
+      "ecuReg": "0000FB",
+      "rsize": 1,
+      "bytenr": 31,
+      "bitnr": 5,
+      "formula": "*2/25"
+    }
+  },
+  "153": {
+    "title": "Throttle Sensor Closed Voltage",
+    "alias": "Throttle Sensor Cl",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00016B",
+      "rsize": 1,
+      "bytenr": 31,
+      "bitnr": 7,
+      "formula": "/50"
+    }
+  },
+  "154": {
+    "title": "Throttle Sensor Voltage",
+    "alias": "Throttle Sensor",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "00001E",
+      "rsize": 1,
+      "bytenr": 9,
+      "bitnr": 2,
+      "formula": "/50"
+    }
+  },
+  "155": {
+    "title": "Tumble Generator Valve (TGV) Position Sensor (Left)",
+    "alias": "TGV Left",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000034",
+      "rsize": 1,
+      "bytenr": 6,
+      "bitnr": 8,
+      "formula": "/50"
+    }
+  },
+  "156": {
+    "title": "Tumble Generator Valve (TGV) Position Sensor (Right)",
+    "alias": "TGV Right",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM2": {
+      "ecuReg": "000033",
+      "rsize": 1,
+      "bytenr": 5,
+      "bitnr": 1,
+      "formula": "/50"
+    }
+  },
+  "157": {
+    "title": "VVL Lift Mode",
+    "alias": "VVL Lift Mode",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00011E",
+      "rsize": 1,
+      "bytenr": 36,
+      "bitnr": 2,
+      "formula": "*1"
+    }
+  },
+  "158": {
+    "title": "Variable Valve Timing (VVT) Advance Angle Amount (Left, Intake)",
+    "alias": "VVT Adv Left",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00003D",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 7,
+      "formula": "-50"
+    }
+  },
+  "159": {
+    "title": "Variable Valve Timing (VVT) Advance Angle Amount (Right, Intake)",
+    "alias": "VVT Adv Right",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00003C",
+      "rsize": 1,
+      "bytenr": 7,
+      "bitnr": 8,
+      "formula": "-50"
+    }
+  },
+  "160": {
+    "title": "Variable Valve Timing (VVT) Retard Angle (Left, Exhaust)",
+    "alias": "VVT Ret Exh Left",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000119",
+      "rsize": 1,
+      "bytenr": 36,
+      "bitnr": 7,
+      "formula": "-50"
+    }
+  },
+  "161": {
+    "title": "Variable Valve Timing (VVT) Retard Angle (Right, Exhaust)",
+    "alias": "VVT Ret Exh Right",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000118",
+      "rsize": 1,
+      "bytenr": 36,
+      "bitnr": 8,
+      "formula": "-50"
+    }
+  },
+  "162": {
+    "title": "Coolant Temperature",
+    "alias": "Coolant",
+    "exportable": false,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000008",
+      "rsize": 1,
+      "bytenr": 1,
+      "bitnr": 7,
+      "formula": "-40"
+    }
+  },
+  "163": {
+    "title": "Engine Speed",
+    "alias": "Rev",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "00000F",
+      "rsize": 2,
+      "bytenr": 1,
+      "bitnr": 1,
+      "formula": "/4"
+    }
+  },
+  "164": {
+    "title": "Vehicle Speed",
+    "alias": "Speed",
+    "exportable": true,
+    "valueType": "speed",
+    "decimalPrec": 0,
+    "SSM2": {
+      "ecuReg": "000010",
+      "rsize": 1,
+      "bytenr": 2,
+      "bitnr": 8,
+      "formula": "*1"
+    }
+  }
+}

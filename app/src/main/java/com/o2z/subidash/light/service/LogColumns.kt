@@ -4,6 +4,7 @@ import com.o2z.subidash.light.data.Derived
 import com.o2z.subidash.light.data.GpsFix
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import java.util.Locale
 
@@ -171,5 +172,49 @@ object LogColumns {
         append((timeMs - t0).coerceAtLeast(0))
         if (values.isNotEmpty()) append(',').append(values)
         append(',').append(timeMs)
+    }
+}
+
+/** A comment-only CSV extension: legacy readers skip it and the measurement header/rows remain byte-for-byte shaped. */
+object TelemetryCsvMetadata {
+    fun comment(
+        extras: List<RrParam>,
+        provenance: List<com.o2z.subidash.light.ssm.TelemetryProvenance>,
+        standardColumnCount: Int,
+        endpointIdentities: Map<String, Pair<String, String>> = emptyMap(),
+    ): String? {
+        if (extras.isEmpty()) return null
+        val rows = org.json.JSONArray()
+        extras.forEachIndexed { index, param ->
+            val p = provenance.getOrElse(index) { com.o2z.subidash.light.ssm.TelemetryProvenance() }
+            val evidence = p.evidence
+            rows.put(org.json.JSONObject()
+                .put("column_index", standardColumnCount + index + 1)
+                .put("endpoint", if (param.target == 2) "TCU" else "ECU")
+                .put("rom_id", endpointIdentities[if (param.target == 2) "TCU" else "ECU"]?.first.orEmpty())
+                .put("ssm_id", endpointIdentities[if (param.target == 2) "TCU" else "ECU"]?.second.orEmpty())
+                .put("id", param.id)
+                .put("name", param.nameEn)
+                .put("units", param.units)
+                .put("target", param.target)
+                .put("kind", param.kind.name)
+                .put("addresses", org.json.JSONArray().also { addresses -> param.addresses.forEach { addresses.put("0x%06X".format(it)) } })
+                .put("source", p.source.name)
+                .put("source_version", p.sourceVersion)
+                .put("source_artifact", p.sourceArtifact)
+                .put("source_sha256", p.sourceSha256)
+                .put("evidence_level", evidence.level.name)
+                .put("evidence_kind", evidence.kind.name)
+                .put("evidence_artifact", evidence.artifact)
+                .put("evidence_reference", evidence.reference)
+                .put("evidence_rom_id", evidence.romId)
+                .put("evidence_ssm_id", evidence.ssmId)
+                .put("evidence_transport", evidence.transport)
+                .put("evidence_note", evidence.note))
+        }
+        return "# Telemetry provenance: " + org.json.JSONObject()
+            .put("schema_version", 1)
+            .put("parameters", rows)
+            .toString()
     }
 }

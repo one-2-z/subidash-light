@@ -193,6 +193,7 @@ object RomRaider {
     @Volatile private var scopedByRom: Map<String, List<RrParam>> = emptyMap()
     /** The CarBerry 4.2 logger channels (assets/carberry42_logger.json), read on first use. */
     @Volatile private var carberry: List<RrParam>? = null
+    @Volatile private var carberrySha256: String = ""
 
     /** The one ROM the CarBerry 4.2 SDlogger list is made for. */
     const val CARBERRY_ROM = "3D04EA4605"
@@ -210,7 +211,9 @@ object RomRaider {
     }
 
     private fun carberry(ctx: Context): List<RrParam> = carberry ?: runCatching {
-        parseCarberry(ctx.assets.open("carberry42_logger.json").bufferedReader().use { it.readText() })
+        val bytes = ctx.assets.open("carberry42_logger.json").use { it.readBytes() }
+        carberrySha256 = sha256(bytes)
+        parseCarberry(String(bytes, Charsets.UTF_8))
     }.onFailure { SsmTrace.log("CarBerry 4.2: $it") }.getOrDefault(emptyList()).also { carberry = it }
 
     /** The ECU's own VE of the CarBerry list: on «Датчики» ticked by itself, once, when the profile first applies. */
@@ -236,6 +239,8 @@ object RomRaider {
 
     /** The bundled base as read (standard parameters and switches, ROM → extended), before the driver's files. */
     @Volatile private var base: Pair<List<RrParam>, Map<String, List<RrParam>>>? = null
+    @Volatile private var baseSha256: String = ""
+    @Volatile private var mergedLineage: RomRaiderXml.Merged? = null
     /** [com.o2z.subidash.light.data.EcuDefs.stamp] the merged lists were made for. */
     @Volatile private var loaded = -1
     /** The driver's own definition files as last read: what each one added or replaced, or why it could not be read. */
@@ -254,7 +259,7 @@ object RomRaider {
             val m = RomRaiderXml.merge(std, rom, ok.map { it.entry.name to it.defs!! })
             userFiles = user.map { u ->
                 val k = ok.indexOf(u)
-                if (k < 0) u else com.o2z.subidash.light.data.EcuDefs.Loaded(u.entry, u.defs, null, m.stats[k])
+                if (k < 0) u else com.o2z.subidash.light.data.EcuDefs.Loaded(u.entry, u.defs, null, m.stats[k], sha256 = u.sha256)
             }
             userFiles.forEach { u ->
                 SsmTrace.log("own definitions ${u.entry.name}: " + (u.error ?: u.rom?.let { "ECUFlash axes for ${it.ecuId}" }
@@ -262,6 +267,7 @@ object RomRaider {
             }
             byRom = m.byRom
             scopedByRom = m.scopedByRom
+            mergedLineage = m
             loaded = stamp
             all = m.all
             return m.all
@@ -269,9 +275,111 @@ object RomRaider {
     }
 
     private fun loadBase(ctx: Context): Pair<List<RrParam>, Map<String, List<RrParam>>>? {
-        val text = runCatching { ctx.assets.open("romraider_ssm.json").bufferedReader().readText() }.getOrNull()
+        val bytes = runCatching { ctx.assets.open("romraider_ssm.json").use { it.readBytes() } }.getOrNull()
             ?: return null
-        return parseBase(text)
+        baseSha256 = sha256(bytes)
+        return parseBase(String(bytes, Charsets.UTF_8))
+    }
+
+    private fun sha256(bytes: ByteArray): String = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+        "%02X".format(it.toInt() and 0xFF)
+    }
+
+    /** Provenance aligned to the exact resolved row occurrences; duplicate IDs are never used as lookup keys. */
+    fun provenanceFor(
+        ctx: Context,
+        init: EcuInit,
+        tcu: Boolean,
+        profile: String,
+        definitions: List<RrParam>,
+    ): List<TelemetryProvenance> {
+        load(ctx)
+        val merged = mergedLineage ?: return definitions.map { TelemetryProvenance() }
+        val rom = init.romId.uppercase()
+        val baseDefinitions = availableBase(ctx, init, tcu, profile)
+        val carberryRows = if (useCarberry(profile, rom, tcu)) carberry(ctx) else emptyList()
+        return provenanceForResolved(
+            definitions = definitions,
+            baseDefinitions = baseDefinitions,
+            carberryDefinitions = carberryRows,
+            merged = merged,
+            romId = rom,
+            userFiles = userFiles,
+            baseVersion = Regex("v(\\d+)", RegexOption.IGNORE_CASE).find(source)?.groupValues?.get(1).orEmpty(),
+            baseSha256 = baseSha256,
+            carberrySha256 = carberrySha256,
+            customSha256 = sha256(com.o2z.subidash.light.data.Repo.settings.customParams.toByteArray(Charsets.UTF_8)),
+        )
+    }
+
+    /** Pure occurrence-aligned provenance resolver; synthetic rows here test lineage, never vehicle evidence. */
+    internal fun provenanceForResolved(
+        definitions: List<RrParam>,
+        baseDefinitions: List<RrParam>,
+        carberryDefinitions: List<RrParam>,
+        merged: RomRaiderXml.Merged,
+        romId: String,
+        userFiles: List<com.o2z.subidash.light.data.EcuDefs.Loaded>,
+        baseVersion: String,
+        baseSha256: String,
+        carberrySha256: String,
+        customSha256: String,
+    ): List<TelemetryProvenance> {
+        val rom = romId.uppercase()
+        val customStart = baseDefinitions.size.takeIf { count -> definitions.size >= count && definitions.take(count) == baseDefinitions }
+        val scoped = merged.scopedByRom[rom].orEmpty()
+        val extended = merged.byRom[rom].orEmpty()
+        val userArtifacts = userFiles.filter { it.defs != null && it.sha256.isNotBlank() }.groupBy { it.entry.name }
+        fun artifact(name: String, scopedOverride: Boolean = false, sibling: Boolean = false): TelemetryProvenance {
+            if (name == "база") return TelemetryProvenance(
+                source = if (sibling) TelemetrySource.ROMRAIDER_SIBLING_FALLBACK else TelemetrySource.ROMRAIDER_V370,
+                sourceVersion = baseVersion,
+                sourceArtifact = "assets/romraider_ssm.json",
+                sourceSha256 = baseSha256,
+            )
+            val matches = userArtifacts[name].orEmpty()
+            if (matches.size != 1) return TelemetryProvenance()
+            val file = matches.single()
+            return TelemetryProvenance(
+                source = when {
+                    sibling -> TelemetrySource.ROMRAIDER_SIBLING_FALLBACK
+                    scopedOverride -> TelemetrySource.ROMRAIDER_USER_XML_SCOPED
+                    else -> TelemetrySource.ROMRAIDER_USER_XML
+                },
+                sourceVersion = file.defs?.version.orEmpty(),
+                sourceArtifact = (if (file.entry.inFolder) "shared-defs/" else "user-defs/") + file.entry.file,
+                sourceSha256 = file.sha256,
+            )
+        }
+
+        return definitions.mapIndexed { index, p ->
+            val scopedRow = scoped.firstOrNull { it === p }
+            val globalRow = merged.all.firstOrNull { it === p }
+            val extendedRow = extended.firstOrNull { it === p }
+            when {
+                p.desc.startsWith(SIBLING_NOTE) -> {
+                    val siblingRom = p.desc.substringAfter("прошивки ").substringBefore(':')
+                    val name = merged.extendedSourcesByRom[siblingRom]?.get(p.id)
+                    if (name.isNullOrBlank()) TelemetryProvenance()
+                    else artifact(name, sibling = true)
+                }
+                carberryDefinitions.any { it === p } -> TelemetryProvenance(
+                    source = TelemetrySource.CARBERRY_42,
+                    sourceVersion = "4.2 / SDlogger rev1.9",
+                    sourceArtifact = "assets/carberry42_logger.json",
+                    sourceSha256 = carberrySha256,
+                )
+                scopedRow != null -> artifact(merged.scopedSourcesByRom[rom]?.get(p.id).orEmpty(), scopedOverride = true)
+                globalRow != null -> artifact(merged.globalSources[p.id].orEmpty())
+                extendedRow != null -> artifact(merged.extendedSourcesByRom[rom]?.get(p.id).orEmpty())
+                customStart != null && index >= customStart -> TelemetryProvenance(
+                    source = TelemetrySource.CUSTOM_ECU_RAM,
+                    sourceArtifact = "settings.customParams",
+                    sourceSha256 = customSha256,
+                )
+                else -> TelemetryProvenance()
+            }
+        }
     }
 
     internal fun parseBase(text: String): Pair<List<RrParam>, Map<String, List<RrParam>>> {

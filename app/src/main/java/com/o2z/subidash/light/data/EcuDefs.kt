@@ -28,6 +28,8 @@ object EcuDefs {
     class Loaded(
         val entry: Entry, val defs: RomRaiderXml.Defs?, val error: String?, val stats: RomRaiderXml.Stats? = null,
         val rom: com.o2z.subidash.light.ssm.EcuFlashDefs.Rom? = null,
+        /** SHA-256 of the exact bytes read; empty when the file was unavailable or unreadable. */
+        val sha256: String = "",
     )
 
     private const val DIR = "defs"
@@ -125,10 +127,14 @@ object EcuDefs {
         try {
             val f = if (e.inFolder) File(folder(ctx), e.file) else File(dir(ctx), e.file)
             if (!f.isFile) Loaded(e, null, "файл пропал") else {
-                val text = RomRaiderXml.text(f.readBytes())
+                val bytes = f.readBytes()
+                val sha256 = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+                    "%02X".format(it.toInt() and 0xFF)
+                }
+                val text = RomRaiderXml.text(bytes)
                 if (com.o2z.subidash.light.ssm.EcuFlashDefs.looksLike(text)) com.o2z.subidash.light.ssm.EcuFlashDefs.parse(text)
-                    .let { r -> Loaded(e, null, if (r == null) "определение ECUFlash без ECU ID или без осей обучения" else null, rom = r) }
-                else Loaded(e, RomRaiderXml.parse(text), null)
+                    .let { r -> Loaded(e, null, if (r == null) "определение ECUFlash без ECU ID или без осей обучения" else null, rom = r, sha256 = sha256) }
+                else Loaded(e, RomRaiderXml.parse(text), null, sha256 = sha256)
             }
         } catch (x: RomRaiderXml.BadFile) {
             Loaded(e, null, x.message)

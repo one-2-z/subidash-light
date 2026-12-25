@@ -1902,14 +1902,22 @@ class EcuService : Service() {
                 com.o2z.subidash.light.data.LogCtl.AUTO -> {
                     // the ticked parameters are extra columns: a new file when the choice changes
                     val extras = LogColumns.extras(Repo.rrPolled.value, guard.roleIds(), Repo.internalWatch.value, Repo.settings.watchIds)
-                    if (logger != null && (logger?.extras != extras || logger?.columns?.map { it.key } != LogColumns.enabled().map { it.key })) {
+                    val extraProvenance = extras.map { p ->
+                        if (p.target == 2) tcuWatch.provenanceFor(p) else ecuWatch.provenanceFor(p)
+                    }
+                    val endpointIdentities = buildMap {
+                        ecuWatch.catalogIdentity()?.let { put("ECU", it) }
+                        tcuWatch.catalogIdentity()?.let { put("TCU", it) }
+                    }
+                    if (logger != null && (logger?.extras != extras || logger?.provenance != extraProvenance || logger?.endpointIdentities != endpointIdentities ||
+                            logger?.columns?.map { it.key } != LogColumns.enabled().map { it.key })) {
                         logger?.close(); logger = null
                     }
                     val l = logger ?: run {
                         // the car's own folder: its ECU's ROM ID goes to the first line of the file, with the VIN when there is one
                         val rom = Repo.ecuInit.value?.romId
                         CsvLogger(this, extras, rom, Repo.vin.value.ifEmpty { null },
-                            rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) }, Repo.settings.gearbox)
+                            rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) }, Repo.settings.gearbox, extraProvenance, endpointIdentities)
                     }.also { logger = it; Repo.logFile.value = it.file.name }
                     l.write(snap, Repo.gps.value, Repo.trip.value.instLh, Repo.tcu.value, Repo.rrValues.value)
                 }
@@ -2472,15 +2480,25 @@ class EcuService : Service() {
         private fun endpointCatalog(init: EcuInit, definitions: List<RrParam>): TelemetryEndpointCatalog? {
             val endpoint = if (tcu) TelemetryEndpoint.TCU else TelemetryEndpoint.ECU
             return runCatching {
+                val provenance = RomRaider.provenanceFor(this@EcuService, init, tcu, profile, definitions)
                 TelemetryEndpointCatalog(
                     endpoint = endpoint,
                     romId = init.romId.uppercase(),
                     ssmId = init.ssmId,
-                    entries = definitions.map { TelemetryCatalogEntry(endpoint, it) },
+                    entries = definitions.mapIndexed { index, definition ->
+                        TelemetryCatalogEntry(endpoint, definition, provenance.getOrElse(index) { com.o2z.subidash.light.ssm.TelemetryProvenance() })
+                    },
                 )
             }.onFailure { SsmTrace.log("telemetry catalog: ${if (tcu) "TCU" else "ECU"} snapshot unavailable: ${it.message}") }
                 .getOrNull()
         }
+
+        /** Provenance lookup is by the exact resolved row instance, never by its possibly duplicated ID. */
+        fun provenanceFor(definition: RrParam): com.o2z.subidash.light.ssm.TelemetryProvenance =
+            catalog?.entries?.firstOrNull { it.definition === definition }?.provenance
+                ?: com.o2z.subidash.light.ssm.TelemetryProvenance()
+
+        fun catalogIdentity(): Pair<String, String>? = init?.let { it.romId to it.ssmId }
 
         /**
          * [poll] after a read of [have] ([haveRaw] in its order): only the addresses that read lacks are asked for. A

@@ -84,7 +84,7 @@ class LogDirsTest {
         // the engine's ROM ID and the VIN reach the logger; stop closes the file, pause only holds it
         assertTrue(svc.contains("Repo.ecuInit.value?.romId"))
         // the gearbox of the settings reaches the preface
-        assertTrue(svc.contains("EcuIds.car(this, it) }, Repo.settings.gearbox)"))
+        assertTrue(svc.contains("EcuIds.car(this, it) }, Repo.settings.gearbox, extraProvenance, endpointIdentities)"))
         assertTrue(logger.contains("LogDirs.preface(romId, vin, car, gearbox)"))
         assertTrue(svc.contains("LogCtl.STOPPED -> if (logger != null)"))
         assertTrue(svc.contains("LogCtl.PAUSED -> logger?.flush()"))

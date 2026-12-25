@@ -17,7 +17,16 @@ import java.util.Locale
  * first is ms from the start of the file, as in RomRaider logs (EcuEdit and the like choke on epoch ms); «epoch_ms»
  * last is the wall clock. The start, to the second, is the file name.
  */
-class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList(), romId: String? = null, vin: String? = null, car: String? = null, gearbox: String? = null) {
+class CsvLogger(
+    ctx: Context,
+    val extras: List<RrParam> = emptyList(),
+    romId: String? = null,
+    vin: String? = null,
+    car: String? = null,
+    gearbox: String? = null,
+    val provenance: List<com.o2z.subidash.light.ssm.TelemetryProvenance> = emptyList(),
+    val endpointIdentities: Map<String, Pair<String, String>> = emptyMap(),
+) {
     val file: File
     private val w: FileWriter
     private var lines = 0
@@ -31,6 +40,7 @@ class CsvLogger(ctx: Context, val extras: List<RrParam> = emptyList(), romId: St
         file = File(dir, name)
         w = FileWriter(file)
         LogDirs.preface(romId, vin, car, gearbox).forEach { w.write(it + "\n") }
+        TelemetryCsvMetadata.comment(extras, provenance, columns.size, endpointIdentities)?.let { w.write(it + "\n") }
         w.write(LogColumns.header(columns.map { it.key } + extras.map { p -> "${p.id} ${p.nameEn} ${p.units}".trim().replace(',', ' ') }) + "\n")
         w.flush()
         current = this

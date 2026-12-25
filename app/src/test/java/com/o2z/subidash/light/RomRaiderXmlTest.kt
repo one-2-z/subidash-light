@@ -4,6 +4,7 @@ import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RomRaiderXml
 import com.o2z.subidash.light.ssm.RrExpr
 import com.o2z.subidash.light.ssm.RrParam
+import com.o2z.subidash.light.ssm.TelemetrySource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -225,6 +226,69 @@ class RomRaiderXmlTest {
         assertEquals(0x30, RomRaider.resolveForRom(merged.all, merged.scopedByRom["52421A4007"].orEmpty()).single().addr)
         assertEquals("global.xml", merged.globalSources["P7"])
         assertTrue(merged.scopedSourcesByRom.values.none { "P7" in it })
+    }
+
+    @Test fun runtimeProvenanceTracksExactRowsAcrossEveryRomRaiderOrigin() {
+        val rom = "52421A4007"
+        val siblingRom = "52421A4107"
+        val baseExt = std("E1", 0x100, "x").copy(kind = RrParam.Kind.EXT)
+        val siblingExt = std("E1", 0x110, "x").copy(kind = RrParam.Kind.EXT)
+        val userDefs = RomRaiderXml.parse("""
+            <parameter id="P2" name="User global"><address>0x22</address><conversions><conversion units="kPa" expr="x*2"/></conversions></parameter>
+            <parameter id="P3" name="User scoped" rom="$rom"><address>0x33</address><conversions><conversion units="kPa" expr="x*3"/></conversions></parameter>
+            <ecuparam id="E2" name="User extended" target="1"><ecu id="$rom"><address>0x200</address></ecu><conversions><conversion units="kPa" expr="x"/></conversions></ecuparam>
+        """.trimIndent())
+        val merged = RomRaiderXml.merge(
+            base = listOf(std("P1", 0x10, "x"), std("P2", 0x20, "x"), std("P3", 0x30, "x")),
+            baseByRom = mapOf(rom to listOf(baseExt), siblingRom to listOf(siblingExt)),
+            files = listOf("mine.xml" to userDefs),
+        )
+        val scoped = merged.scopedByRom.getValue(rom).single()
+        val ext = merged.byRom.getValue(rom)
+        val sibling = siblingExt.copy(desc = "${RomRaider.SIBLING_NOTE} $siblingRom: значения стоит проверить. ${siblingExt.desc}")
+        val carberry = std("CB42_TEST", 0x300, "x").copy(kind = RrParam.Kind.EXT)
+        val unknown = std("UNKNOWN_TEST", 0x400, "x")
+        val customCollision = std("P1", 0x999, "x").copy(kind = RrParam.Kind.EXT)
+        val baseDefinitions = listOf(merged.all[0], merged.all[1], scoped, ext[0], ext[1], sibling, carberry, unknown)
+        val userFile = com.o2z.subidash.light.data.EcuDefs.Loaded(
+            entry = com.o2z.subidash.light.data.EcuDefs.Entry("mine.xml", "mine.xml"),
+            defs = userDefs,
+            error = null,
+            sha256 = "USER-HASH",
+        )
+
+        val provenance = RomRaider.provenanceForResolved(
+            definitions = baseDefinitions + customCollision,
+            baseDefinitions = baseDefinitions,
+            carberryDefinitions = listOf(carberry),
+            merged = merged,
+            romId = rom,
+            userFiles = listOf(userFile),
+            baseVersion = "370",
+            baseSha256 = "BASE-HASH",
+            carberrySha256 = "CARBERRY-HASH",
+            customSha256 = "CUSTOM-HASH",
+        )
+
+        assertEquals(listOf(
+            TelemetrySource.ROMRAIDER_V370,
+            TelemetrySource.ROMRAIDER_USER_XML,
+            TelemetrySource.ROMRAIDER_USER_XML_SCOPED,
+            TelemetrySource.ROMRAIDER_V370,
+            TelemetrySource.ROMRAIDER_USER_XML,
+            TelemetrySource.ROMRAIDER_SIBLING_FALLBACK,
+            TelemetrySource.CARBERRY_42,
+            TelemetrySource.UNKNOWN,
+            TelemetrySource.CUSTOM_ECU_RAM,
+        ), provenance.map { it.source })
+        assertEquals("BASE-HASH", provenance[0].sourceSha256)
+        assertEquals("370", provenance[0].sourceVersion)
+        assertEquals("USER-HASH", provenance[1].sourceSha256)
+        assertEquals("user-defs/mine.xml", provenance[1].sourceArtifact)
+        assertEquals("USER-HASH", provenance[2].sourceSha256)
+        assertEquals("CARBERRY-HASH", provenance[6].sourceSha256)
+        assertEquals("CUSTOM-HASH", provenance[8].sourceSha256)
+        assertEquals("UNKNOWN", provenance[7].evidence.level.name)
     }
 
     @Test fun duplicateIdsAndConflictingRomMappingsAreReportedWithoutChangingLastWinsOrder() {

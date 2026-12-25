@@ -218,6 +218,24 @@ class UnifiedTelemetryCatalogTest {
         assertEquals(listOf(0x0E, 0x0F), catalog.ecu.readAddressesFor(setOf("P8")))
     }
 
+    @Test fun provenanceCanDifferForDuplicateIdOccurrencesWithoutIdBasedCollapsing() {
+        val bundled = param("P8", 1, 0x0E)
+        val custom = param("P8", 1, 0x0F)
+        val catalog = UnifiedTelemetryCatalog.fromResolvedRomRaider(
+            ecuRomId = "52421A4007",
+            ecuSsmId = "A21002",
+            ecuDefinitions = listOf(bundled, custom),
+            provenance = { _, row ->
+                if (row === bundled) TelemetryProvenance(source = TelemetrySource.ROMRAIDER_V370, sourceArtifact = "assets/romraider_ssm.json")
+                else TelemetryProvenance(source = TelemetrySource.CUSTOM_ECU_RAM, sourceArtifact = "custom ECU RAM")
+            },
+        )
+
+        assertEquals(listOf(TelemetrySource.ROMRAIDER_V370, TelemetrySource.CUSTOM_ECU_RAM), catalog.ecu.entries.map { it.provenance.source })
+        assertSame(bundled, catalog.ecu.entries[0].definition)
+        assertSame(custom, catalog.ecu.entries[1].definition)
+    }
+
     @Test fun importsActiveObdSsm2MetadataWithoutPromotingItToEndpointPollDefinitions() {
         val activeObd = ActiveObdSsm2Catalog.parse(
             """

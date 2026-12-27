@@ -402,6 +402,9 @@ class EcuService : Service() {
                 Repo.guard.value = Repo.guard.value.afterLinkLoss()
                 Repo.trip.value = Repo.trip.value.afterLinkLoss()
                 Repo.rrValues.value = emptyMap()
+                com.o2z.subidash.light.data.RrValueAge.clear()
+                Repo.rrProvenance.value = emptyMap()
+                Repo.rrTrustConflicts.value = emptySet()
             }
             delay(250)
         }
@@ -1004,6 +1007,7 @@ class EcuService : Service() {
         } finally {
             mt.reset()
             Repo.rrAvailable.value = emptyList(); Repo.rrPolled.value = emptyList(); Repo.rrValues.value = emptyMap()
+            com.o2z.subidash.light.data.RrValueAge.clear(); Repo.rrProvenance.value = emptyMap(); Repo.rrTrustConflicts.value = emptySet()
             logger?.close(); logger = null
             runCatching { sock.close() }
         }
@@ -1520,13 +1524,15 @@ class EcuService : Service() {
             /** Plain requests: the ticked parameters go in the regular read until that is refused (see joinRefused). */
             var joinWatch = true
             var joinRefused = 0
-            /** A cable of one address per request (ELM327): the moving gauges every round, the rest in turn (see SlowPoll). */
-            val slow = client.transport.maxReadAddrs == 1
-            val slowPoll = SlowPoll()
+            /** ELM fits one address per request; K-Line uses a hot set plus a bounded rotating slice when Fast Poll is off. */
+            val singleAddress = client.transport.maxReadAddrs == 1
+            val useSlowPoll = singleAddress || activeTransport is com.o2z.subidash.light.ssm.KLineTransport
+            val slowPoll = SlowPoll(slice = if (singleAddress) SlowPoll.SLICE else SlowPoll.KLINE_SLICE)
             var slowTold = false
             var learningRecoveryDone = false
             try { while (scope.isActive && failures < 5 && !Repo.settings.demo && capsSeen == Repo.capsVersion.value &&
                 SensorBoxLink.ecuLease?.permitted != false) {
+                Repo.rrAgeTick.value = android.os.SystemClock.elapsedRealtime()
                 val retiredBus = retireBus(client)
                 if (retiredBus != null) {
                     if (retiredBus < 0) return
@@ -1698,11 +1704,14 @@ class EcuService : Service() {
                 val extra = if (joinWatch && ecuWatch.answers) ecuWatch.addresses.filter { it !in addrs }.toIntArray() else IntArray(0)
                 var read = addrs + extra
                 val readStart = android.os.SystemClock.elapsedRealtime()
-                if (slow) slowPoll.alsoEvery = ecuWatch.addressesOf(guard.pedalRoles()).toSet()
-                var raw = readPlain(client, read, if (slow) slowPoll else null)
+                if (useSlowPoll) {
+                    val internalParams = if (singleAddress) guard.pedalRoles() else ecuWatch.params.filter { it.id in Repo.internalWatch.value }
+                    slowPoll.alsoEvery = ecuWatch.addressesOf(internalParams).toSet()
+                }
+                var raw = readPlain(client, read, if (useSlowPoll) slowPoll else null)
                 if (raw == null && extra.isNotEmpty() && !activeTransport.passive) {
                     read = addrs
-                    raw = readPlain(client, read, if (slow) slowPoll else null)
+                    raw = readPlain(client, read, if (useSlowPoll) slowPoll else null)
                     // refused together only when the regular ones then answer on their own, twice running: one lost
                     // answer, or the ECU going mute, read the ticked ones apart for good on a Legacy BP and an alps unit
                     if (raw != null && ++joinRefused >= 2) {
@@ -1722,20 +1731,25 @@ class EcuService : Service() {
                 }
                 failures = 0
                 if (cycle == 0) logFirstRead(addrs, raw)
-                if (slow && !slowTold && slowPoll.rounds(read) > 1) {
+                if (useSlowPoll && !slowTold && slowPoll.rounds(read) > 1) {
                     slowTold = true
                     val every = read.distinct().count { slowPoll.everyRound(it) }
-                    SsmTrace.log("one address per request: $every addresses every round, the other ${read.distinct().size - every} " +
-                        "${SlowPoll.SLICE} at a time (all of them every ${slowPoll.rounds(read)} rounds)")
+                    SsmTrace.log("plain poll: $every priority/internal addresses every round, the other ${read.distinct().size - every} " +
+                        "in a rotating slice (all of them every ${slowPoll.rounds(read)} rounds)")
                 }
-                var snap = EcuParams.decode(read, raw, now, skip)
+                val freshAddresses = if (useSlowPoll) slowPoll.askedLast.toSet() else read.toSet()
+                val readAges = if (useSlowPoll) slowPoll.ages(read) else null
+                val expectedAgeMs = if (useSlowPoll) slowPoll.expectedAgeMs(read)
+                    else com.o2z.subidash.light.data.RrValueAge.DEFAULT_VALUE_OLD_MS
+                var snap = EcuParams.decode(read, raw, now, skip, readAges)
                 // SSM answers any address; an A/F byte from an ECU without the wideband sensor would fake
                 // "enrichment" in the fuel calculation
                 if (!afSensor) snap = snap.copy(lambda = null)
-                if (read.size > addrs.size) ecuWatch.take(read, raw) else ecuWatch.pollAlongside(client, read, raw)
+                if (read.size > addrs.size) ecuWatch.take(read, raw, freshAddresses, expectedAgeMs)
+                else ecuWatch.pollAlongside(client, read, raw, freshAddresses, expectedAgeMs)
                 onSnapshot(snap, now)
                 // a short round of a slow cable (see SlowPoll) is not a whole one: the transmission about as often as before
-                val tcuEvery = Repo.settings.tcuEvery.coerceAtLeast(1) * (if (slow) slowPoll.shortRounds(read) else 1)
+                val tcuEvery = Repo.settings.tcuEvery.coerceAtLeast(1) * (if (useSlowPoll) slowPoll.shortRounds(read) else 1)
                 if (++cycle % tcuEvery == 0 && Repo.settings.gearbox != "mt") pollTcu(client, now)
                 checkCodes(now)
             } } catch (e: Exception) {
@@ -1868,7 +1882,10 @@ class EcuService : Service() {
         val raw = if (Repo.settings.canListen) com.o2z.subidash.light.ssm.CanBroadcast.fill(raw0, now) else raw0
         // the own CAN channels heard on the same bus: read like the ticked parameters (a CANable session has them already)
         if (Repo.settings.canListen && !com.o2z.subidash.light.data.CanEcu.active) Repo.rrValues.value = com.o2z.subidash.light.data.CanChannels.withValues(Repo.rrValues.value, now)
-        val read = guard.withDirectMap(raw)
+        // K-Line SlowPoll keeps the last bytes for its rotating set; discard them once their own read age expires.
+        val standard = raw.withoutOldValues()
+        guard.observeRomTrust(standard, android.os.SystemClock.elapsedRealtime())
+        val read = guard.withDirectMap(standard)
         val snap = read.saneMaf(com.o2z.subidash.light.data.Scales.maf.top.value)
         if (snap !== read && !mafDropLogged) {
             mafDropLogged = true
@@ -1919,7 +1936,9 @@ class EcuService : Service() {
                         CsvLogger(this, extras, rom, Repo.vin.value.ifEmpty { null },
                             rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) }, Repo.settings.gearbox, extraProvenance, endpointIdentities)
                     }.also { logger = it; Repo.logFile.value = it.file.name }
-                    l.write(snap, Repo.gps.value, Repo.trip.value.instLh, Repo.tcu.value, Repo.rrValues.value)
+                    val rrFresh = com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value)
+                        .filterKeys { it !in Repo.rrTrustConflicts.value }
+                    l.write(snap, Repo.gps.value, Repo.trip.value.instLh, Repo.tcu.value, rrFresh)
                 }
             }
         } else if (logger != null && !engineRuns) {
@@ -2185,6 +2204,7 @@ class EcuService : Service() {
             com.o2z.subidash.light.data.CanEcu.active = false
             bus.close()
             Repo.rrAvailable.value = emptyList(); Repo.rrPolled.value = emptyList(); Repo.rrValues.value = emptyMap()
+            com.o2z.subidash.light.data.RrValueAge.clear(); Repo.rrProvenance.value = emptyMap(); Repo.rrTrustConflicts.value = emptySet()
             Repo.link.value = LinkState.NO_CABLE
         }
     }
@@ -2297,6 +2317,7 @@ class EcuService : Service() {
             EcuLink.obd = null
             Repo.obdMode.value = false
             Repo.rrAvailable.value = emptyList(); Repo.rrPolled.value = emptyList(); Repo.rrValues.value = emptyMap()
+            com.o2z.subidash.light.data.RrValueAge.clear(); Repo.rrProvenance.value = emptyMap(); Repo.rrTrustConflicts.value = emptySet()
             logger?.close(); logger = null
             runCatching { link.close() }
         }
@@ -2343,6 +2364,10 @@ class EcuService : Service() {
         val can = if (Repo.settings.canListen) com.o2z.subidash.light.data.CanChannels.list().map { it.toParam() } else emptyList()
         Repo.rrAvailable.value = ecuAvail + tcuAvail + can
         Repo.rrPolled.value = ecuWatch.params + tcuWatch.params + can
+        Repo.rrProvenance.value = buildMap {
+            ecuWatch.params.forEach { put("ECU:${it.id}", ecuWatch.provenanceFor(it)) }
+            tcuWatch.params.forEach { put("TCU:${it.id}", tcuWatch.provenanceFor(it)) }
+        }
     }
 
     /**
@@ -2372,7 +2397,10 @@ class EcuService : Service() {
             val changed = com.o2z.subidash.light.data.CustomParams.changedIds(
                 customRomId, customDefinitions.values.toList(), normalizedRom, definitions,
             )
-            if (changed.isNotEmpty()) Repo.rrValues.value = Repo.rrValues.value - changed
+            if (changed.isNotEmpty()) {
+                Repo.rrValues.value = Repo.rrValues.value - changed
+                com.o2z.subidash.light.data.RrValueAge.clear(changed)
+            }
             customRomId = normalizedRom
             customDefinitions = next
         }
@@ -2393,7 +2421,9 @@ class EcuService : Service() {
             profile = Repo.settings.loggerProfile
             val nextAvail = RomRaider.available(this@EcuService, init, tcu, profile)
             if (!tcu && activeRomId != null && !activeRomId.equals(nextRomId, ignoreCase = true)) {
-                Repo.rrValues.value = Repo.rrValues.value - (oldIds + nextAvail.map { it.id })
+                val invalid = oldIds + nextAvail.map { it.id }
+                Repo.rrValues.value = Repo.rrValues.value - invalid
+                com.o2z.subidash.light.data.RrValueAge.clear(invalid)
             }
             if (!tcu) invalidateChangedCustomValues(init.romId, com.o2z.subidash.light.data.CustomParams.listForRom(init.romId))
             avail = nextAvail
@@ -2413,6 +2443,7 @@ class EcuService : Service() {
         fun clear() {
             // A new transport/unit must not display the previous unit's cached SSM values.
             Repo.rrValues.value = RomRaider.evictWatchValues(Repo.rrValues.value, avail)
+            com.o2z.subidash.light.data.RrValueAge.clear(avail.map { it.id })
             avail = emptyList(); params = emptyList(); addrs = IntArray(0)
             all = emptyList(); catalog = null; init = null; internal = emptySet(); answers = false; fails = 0; version = -1
             activeRomId = null
@@ -2449,7 +2480,9 @@ class EcuService : Service() {
                 val nextAvail = init?.let { RomRaider.available(this@EcuService, it, tcu, profile) }.orEmpty()
                 if (newProfile || defsChanged) {
                     // A definition edit/removal or profile change invalidates both old and newly resolved values.
-                    Repo.rrValues.value = Repo.rrValues.value - (oldIds + nextAvail.map { it.id })
+                    val invalid = oldIds + nextAvail.map { it.id }
+                    Repo.rrValues.value = Repo.rrValues.value - invalid
+                    com.o2z.subidash.light.data.RrValueAge.clear(invalid)
                 }
                 if (!tcu) invalidateChangedCustomValues(
                     init?.romId,
@@ -2504,11 +2537,17 @@ class EcuService : Service() {
          * [poll] after a read of [have] ([haveRaw] in its order): only the addresses that read lacks are asked for. A
          * Legacy BP read 0x09 0x0A 0x0E 0x0F 0x1C 0x3A 0x3C twice a cycle, in the regular list and again here.
          */
-        suspend fun pollAlongside(client: SsmClient, have: IntArray, haveRaw: ByteArray) {
+        suspend fun pollAlongside(
+            client: SsmClient,
+            have: IntArray,
+            haveRaw: ByteArray,
+            freshAddresses: Set<Int> = have.toSet(),
+            expectedAgeMs: Long = com.o2z.subidash.light.data.RrValueAge.DEFAULT_VALUE_OLD_MS,
+        ) {
             refresh()
             if (addrs.isEmpty()) return
             val missing = addrs.filter { it !in have }.toIntArray()
-            if (missing.size == addrs.size) return poll(client)
+            if (missing.size == addrs.size) return poll(client, expectedAgeMs)
             val raw = if (missing.isEmpty()) ByteArray(0) else EcuLink.mutex.withLock { client.read(missing, dest) }
             if (raw == null) {
                 answers = false
@@ -2517,10 +2556,13 @@ class EcuService : Service() {
             }
             fails = 0
             answers = true
-            take(have + missing, haveRaw + raw)
+            take(have + missing, haveRaw + raw, freshAddresses + missing.toSet(), expectedAgeMs)
         }
 
-        suspend fun poll(client: SsmClient) {
+        suspend fun poll(
+            client: SsmClient,
+            expectedAgeMs: Long = com.o2z.subidash.light.data.RrValueAge.DEFAULT_VALUE_OLD_MS,
+        ) {
             refresh()
             if (addrs.isEmpty()) return
             val raw = EcuLink.mutex.withLock { client.read(addrs, dest) }
@@ -2531,16 +2573,28 @@ class EcuService : Service() {
             }
             fails = 0
             answers = true
-            take(addrs, raw)
+            take(addrs, raw, addrs.toSet(), expectedAgeMs)
         }
 
         /** The ticked parameters' values out of a read of [read] ([raw] in its order) that has their addresses. */
         /** The addresses of those of [list] that are watched. */
         fun addressesOf(list: List<RrParam>): IntArray = RomRaider.readList(list.filter { it in params }, all)
 
-        fun take(read: IntArray, raw: ByteArray) {
+        fun take(
+            read: IntArray,
+            raw: ByteArray,
+            freshAddresses: Set<Int> = read.toSet(),
+            expectedAgeMs: Long = com.o2z.subidash.light.data.RrValueAge.DEFAULT_VALUE_OLD_MS,
+        ) {
             if (params.isEmpty()) return
-            Repo.rrValues.value = Repo.rrValues.value + RomRaider.decode(params, read, raw, all)
+            val freshParams = params.filter { p ->
+                val dependencies = RomRaider.readList(listOf(p), all)
+                dependencies.isNotEmpty() && dependencies.all { it in freshAddresses }
+            }
+            if (freshParams.isEmpty()) return
+            val decoded = RomRaider.decode(freshParams, read, raw, all)
+            Repo.rrValues.value = Repo.rrValues.value + decoded
+            com.o2z.subidash.light.data.RrValueAge.note(freshParams.filter { it.id in decoded.keys }, expectedAgeMs = expectedAgeMs)
         }
 
         /** The unit keeps refusing the request: keep only the parameters that answer on their own. */
@@ -2550,6 +2604,7 @@ class EcuService : Service() {
                 a.isNotEmpty() && EcuLink.mutex.withLock { client.read(a, dest) } != null
             }
             SsmTrace.log("RomRaider: dropped ${(params - ok.toSet()).joinToString(" ") { it.id }}")
+            com.o2z.subidash.light.data.RrValueAge.clear((params - ok.toSet()).map { it.id })
             params = ok
             addrs = RomRaider.readList(params, all)
             fails = 0

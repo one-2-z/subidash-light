@@ -55,6 +55,9 @@ fun SensorsScreen() {
     val s = Repo.settings
     val avail by Repo.rrAvailable.collectAsStateWithLifecycle()
     val values by Repo.rrValues.collectAsStateWithLifecycle()
+    val sample by Repo.live.collectAsStateWithLifecycle()
+    val trustConflicts by Repo.rrTrustConflicts.collectAsStateWithLifecycle()
+    val rrAgeTick by Repo.rrAgeTick.collectAsStateWithLifecycle()
     val polled by Repo.rrPolled.collectAsStateWithLifecycle()
     val init by Repo.ecuInit.collectAsStateWithLifecycle()
     val obd by Repo.obdMode.collectAsStateWithLifecycle()
@@ -64,8 +67,11 @@ fun SensorsScreen() {
     var query by remember { mutableStateOf("") }
     val mins = remember { mutableStateMapOf<String, Double>() }
     val maxs = remember { mutableStateMapOf<String, Double>() }
-    LaunchedEffect(values) {
-        values.forEach { (id, v) ->
+    val currentValues = remember(values, sample.timeMs, trustConflicts, rrAgeTick) {
+        com.o2z.subidash.light.data.RrValueAge.fresh(values).filterKeys { it !in trustConflicts }
+    }
+    LaunchedEffect(currentValues) {
+        currentValues.forEach { (id, v) ->
             if (!v.isNaN()) {
                 mins[id] = minOf(mins[id] ?: v, v)
                 maxs[id] = maxOf(maxs[id] ?: v, v)
@@ -185,9 +191,10 @@ fun SensorsScreen() {
                         Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
                             T(p.name, 14.sp, maxLines = 2)
                             if (!reading && init != null) T("ЭБУ не отдаёт этот параметр", 11.sp, C.Orange)
+                            if (p.id in trustConflicts) T("Не совпадает со стандартным датчиком — исключено из расчётов", 11.sp, C.Orange)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 FitText(p.shownText(mins[p.id]), LocalCar.current.secondary, Modifier.weight(1f), C.Sub)
-                                FitText(p.shownText(values[p.id]) + " " + p.shownUnit, LocalCar.current.secondary, Modifier.weight(1.4f), C.Text, FontWeight.SemiBold)
+                                FitText(p.shownText(currentValues[p.id]) + " " + p.shownUnit, LocalCar.current.secondary, Modifier.weight(1.4f), C.Text, FontWeight.SemiBold)
                                 FitText(p.shownText(maxs[p.id]), LocalCar.current.secondary, Modifier.weight(1f), C.Sub)
                             }
                         }
@@ -195,9 +202,10 @@ fun SensorsScreen() {
                         Column(Modifier.weight(2.4f)) {
                             T(p.name, 14.sp, maxLines = 2)
                             if (!reading && init != null) T("ЭБУ не отдаёт этот параметр", 11.sp, C.Orange)
+                            if (p.id in trustConflicts) T("Не совпадает со стандартным датчиком — исключено из расчётов", 11.sp, C.Orange)
                         }
                         FitText(p.shownText(mins[p.id]), LocalCar.current.secondary, Modifier.weight(0.8f), C.Sub)
-                        FitText(p.shownText(values[p.id]), LocalCar.current.secondary, Modifier.weight(0.9f), C.Text, FontWeight.SemiBold)
+                        FitText(p.shownText(currentValues[p.id]), LocalCar.current.secondary, Modifier.weight(0.9f), C.Text, FontWeight.SemiBold)
                         FitText(p.shownText(maxs[p.id]), LocalCar.current.secondary, Modifier.weight(0.8f), C.Sub)
                         FitText(p.shownUnit, LocalCar.current.secondary, Modifier.weight(0.8f), C.Sub)
                     }

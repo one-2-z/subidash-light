@@ -282,10 +282,15 @@ fun rememberMetricCtx(): State<MetricCtx> {
     val gps = Repo.gps.collectAsStateWithLifecycle()
     val guard = Repo.guard.collectAsStateWithLifecycle()
     val rr = Repo.rrValues.collectAsStateWithLifecycle()
+    val rrTrust = Repo.rrTrustConflicts.collectAsStateWithLifecycle()
+    val rrAgeTick = Repo.rrAgeTick.collectAsStateWithLifecycle()
     val box = com.o2z.subidash.light.data.SensorBox.readings.collectAsStateWithLifecycle()
     return remember {
         derivedStateOf {
-            MetricCtx(e.value, t.value, trip.value, gps.value, guard.value, rr.value, box.value)
+            rrAgeTick.value // expire cached RR parameters even if the ECU has stopped producing samples
+            val currentRr = com.o2z.subidash.light.data.RrValueAge.fresh(rr.value)
+                .filterKeys { it !in rrTrust.value }
+            MetricCtx(e.value, t.value, trip.value, gps.value, guard.value, currentRr, box.value)
         }
     }
 }

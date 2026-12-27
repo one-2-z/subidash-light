@@ -111,4 +111,50 @@ class SlowPollTest {
         p.plan(read)
         assertTrue(p.shortRounds(read) in 1..2)
     }
+
+    @Test fun cachedBytesKeepTheirOriginalReadAge() {
+        val p = SlowPoll(slice = 1)
+        p.fill(read, read, answer(read, 0), nowMs = 1_000L)
+        val ask = p.plan(read)
+        val coldNotAsked = read.first { it !in p.askedLast }
+        val freshAsked = ask.first()
+        p.fill(read, ask, answer(ask, 10), nowMs = 3_000L)
+
+        assertEquals(0, p.ages(read, 3_000L).of(freshAsked))
+        assertEquals(2_000, p.ages(read, 3_000L).of(coldNotAsked))
+    }
+
+    @Test fun forgettingALostRoundForgetsItsReadTimesToo() {
+        val p = SlowPoll()
+        p.fill(read, read, answer(read, 0), nowMs = 1_000L)
+        p.plan(read)
+        p.forget()
+        assertArrayEquals(read, p.plan(read))
+        assertEquals(read.size, p.askedLast.size)
+        p.fill(read, read, answer(read, 1), nowMs = 4_000L)
+        assertEquals(0, p.ages(read, 4_000L).oldest)
+    }
+
+    @Test fun klineModeUsesALargerColdSliceButKeepsTheHotSet() {
+        val p = SlowPoll(slice = SlowPoll.KLINE_SLICE)
+        val list = read + IntArray(24) { 0x400 + it * 2 } + intArrayOf(0x500, 0x501)
+        p.fill(list, list, ByteArray(list.size), nowMs = 1_000L)
+        p.alsoEvery = intArrayOf(0x500, 0x501).toSet()
+        val ask = p.plan(list)
+        assertTrue(SlowPoll.PRIORITY.all { it in ask })
+        assertTrue(setOf(0x500, 0x501).all { it in ask })
+        assertTrue(ask.size < list.size)
+        assertTrue(ask.count { it !in SlowPoll.PRIORITY && it !in p.alsoEvery } in SlowPoll.KLINE_SLICE..SlowPoll.KLINE_SLICE + 1)
+    }
+
+    @Test fun cachedValueHoldTracksTheMeasuredFullTurn() {
+        val p = SlowPoll(slice = 1)
+        val list = read + IntArray(30) { 0x600 + it * 2 }
+        val firstAt = System.nanoTime() / 1_000_000L
+        p.fill(list, list, ByteArray(list.size), nowMs = firstAt)
+        val ask = p.plan(list)
+        p.fill(list, ask, ByteArray(ask.size), nowMs = firstAt + 2_000L)
+        assertTrue(p.expectedAgeMs(list) > SlowPoll.DEFAULT_VALUE_AGE_MS)
+        assertEquals(p.expectedAgeMs(list), p.ages(list, firstAt + 2_000L).expectedAgeMs.toLong())
+    }
 }

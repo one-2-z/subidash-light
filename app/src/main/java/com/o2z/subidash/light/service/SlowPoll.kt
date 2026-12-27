@@ -21,19 +21,30 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     var alsoEvery: Set<Int> = emptySet()
         set(v) { if (v != field) { field = v; key = emptyList() } }
     private val last = HashMap<Int, Byte>()
+    /** Monotonic time of the last successful read of each address. Cached bytes never refresh this timestamp. */
+    private val readAt = HashMap<Int, Long>()
     private var key: List<Int> = emptyList()
     /** Where the turn of the rest goes on next round. */
     private var next = 0
     private var units: List<IntArray> = emptyList()
     /** How many addresses the last short round asked. */
     private var lastAsked = 0
+    private var plannedAtMs = 0L
+    private var shortRoundMs = 0.0
+    var askedLast: IntArray = IntArray(0)
+        private set
 
     fun everyRound(a: Int) = a in PRIORITY || a in alsoEvery
 
     /** The addresses of [read] to ask this round, in [read]'s order. */
     fun plan(read: IntArray): IntArray {
         use(read)
-        if (units.sumOf { it.size } <= slice || read.any { it !in last }) return read
+        plannedAtMs = monotonicMs()
+        if (units.sumOf { it.size } <= slice || read.any { it !in last }) {
+            askedLast = read.copyOf()
+            lastAsked = askedLast.size
+            return askedLast
+        }
         val take = HashSet<Int>()
         var n = 0
         var i = 0
@@ -42,17 +53,40 @@ internal class SlowPoll(private val slice: Int = SLICE) {
             take += u.toList(); n += u.size; i++
         }
         next = (next + i) % units.size
-        return read.filter { everyRound(it) || it in take }.toIntArray().also { lastAsked = it.size }
+        return read.filter { everyRound(it) || it in take }.toIntArray().also {
+            askedLast = it
+            lastAsked = it.size
+        }
     }
 
     /** The bytes for all of [read]: those of [asked] fresh from [got], the others as they last read. */
-    fun fill(read: IntArray, asked: IntArray, got: ByteArray): ByteArray {
-        asked.forEachIndexed { i, a -> if (i < got.size) last[a] = got[i] }
+    fun fill(read: IntArray, asked: IntArray, got: ByteArray, nowMs: Long = monotonicMs()): ByteArray {
+        val elapsed = (nowMs - plannedAtMs).coerceAtLeast(0L)
+        if (asked.size < read.size && elapsed in 1L..30_000L) {
+            shortRoundMs = if (shortRoundMs == 0.0) elapsed.toDouble() else shortRoundMs * 0.8 + elapsed * 0.2
+        }
+        asked.forEachIndexed { i, a ->
+            if (i < got.size) {
+                last[a] = got[i]
+                readAt[a] = nowMs
+            }
+        }
         return ByteArray(read.size) { last[read[it]] ?: 0 }
     }
 
+    /** Age of each byte in [read], in the same order. Missing timestamps are treated as not read yet. */
+    fun ages(read: IntArray, nowMs: Long = monotonicMs()): com.o2z.subidash.light.ssm.ReadAges =
+        com.o2z.subidash.light.ssm.ReadAges(read, IntArray(read.size) { i ->
+            (nowMs - (readAt[read[i]] ?: nowMs)).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        }, expectedAgeMs(read).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+
     /** A round was lost: no value from before it is shown as new, the next round reads everything. */
-    fun forget() = last.clear()
+    fun forget() {
+        last.clear()
+        readAt.clear()
+        askedLast = IntArray(0)
+        lastAsked = 0
+    }
 
     /** Rounds it takes the rest of [read] to come round once, about: 1 when it is read whole. */
     fun rounds(read: IntArray): Int {
@@ -66,6 +100,12 @@ internal class SlowPoll(private val slice: Int = SLICE) {
         if (rounds(read) == 1 || lastAsked == 0) return 1
         return maxOf(1, Math.round(read.distinct().size.toDouble() / lastAsked).toInt())
     }
+
+    /** How long a value may wait between its actual reads: 1.5 measured full turns, at least 10 s. */
+    fun expectedAgeMs(read: IntArray): Long = maxOf(
+        DEFAULT_VALUE_AGE_MS,
+        if (shortRoundMs <= 0.0) 0L else (rounds(read) * shortRoundMs * AGE_GRACE).toLong(),
+    )
 
     /**
      * A new list: its rest made into runs. The turn goes on where it was (a list that changes back and forth, the
@@ -102,11 +142,20 @@ internal class SlowPoll(private val slice: Int = SLICE) {
         /** Addresses asked of the rest each round. */
         const val SLICE = 4
 
+        /** K-Line can carry a larger request; keep the hot set and fill the rest of a 20-address round. */
+        const val KLINE_ROUND = 20
+        const val DEFAULT_VALUE_AGE_MS = 10_000L
+        private const val AGE_GRACE = 1.5
+
         val PRIORITY: Set<Int> = setOf(
             EcuParams.RPM_H, EcuParams.RPM_L, EcuParams.SPEED, EcuParams.THROTTLE, EcuParams.PEDAL,
-            EcuParams.BOOST, EcuParams.MAP, EcuParams.MAF_H, EcuParams.MAF_L, EcuParams.INJ_PW, EcuParams.KNOCK,
+            EcuParams.BOOST, EcuParams.MAP, EcuParams.ATM, EcuParams.MAF_H, EcuParams.MAF_L, EcuParams.INJ_PW, EcuParams.KNOCK,
             // the lean-on-boost alert and the fuel count take the mixture with the boost; a knock event keeps the timing
             EcuParams.AF_SENSOR, EcuParams.TIMING,
         )
+
+        val KLINE_SLICE: Int get() = (KLINE_ROUND - PRIORITY.size).coerceAtLeast(1)
+
+        private fun monotonicMs() = System.nanoTime() / 1_000_000L
     }
 }

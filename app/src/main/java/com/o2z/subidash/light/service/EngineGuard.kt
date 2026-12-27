@@ -77,6 +77,7 @@ data class Peaks(
 class EngineGuard {
     /** The rules from docs/knowledge; fed with every sample and what the guard worked out. */
     var analyzer: Analyzer? = null
+    private val romTrust = RomTrust()
     /** For the ROM base lookup (turbo or not by the ECU's ROM ID). */
     var ctx: android.content.Context? = null
     private var romIdSeen: String? = null
@@ -228,7 +229,7 @@ class EngineGuard {
      * ([com.o2z.subidash.light.data.romMapAgrees]): a unit that doesn't serve the parameter's address is left with its byte.
      */
     fun withDirectMap(e: EcuSnapshot): EcuSnapshot {
-        val rr = Repo.rrValues.value
+        val rr = rrLiveValues()
         fun v(role: String) = roles[role]?.let { rr[it.id] }?.toFloat()
         fun direct(x: Float) = x in 10f..450f && com.o2z.subidash.light.data.romMapAgrees(e.mapKpa, x)
         val abs = v("mapAbs")?.takeIf { direct(it) }
@@ -353,6 +354,8 @@ class EngineGuard {
         iamStart = null; iamLogged = false; coldStartMs = 0L; movingMsSinceCold = 0L; warmupMin = null
         thermostatWarned = false; engineOnSince = 0L; lastMs = 0L; romIdSeen = null
         warmLatch.reset(); wasRunning = false
+        romTrust.clear()
+        Repo.rrTrustConflicts.value = emptySet()
         analyzer?.reset()
     }
 
@@ -389,7 +392,7 @@ class EngineGuard {
         }
         if (!running) { engineOnSince = 0L; oilEst = null }
         else if (engineOnSince == 0L) engineOnSince = now
-        val rr = Repo.rrValues.value
+        val rr = rrLiveValues(now)
         fun v(role: String) = roles[role]?.let { rr[it.id] }?.toFloat()
 
         // --- IAM and knock corrections
@@ -561,6 +564,20 @@ class EngineGuard {
         updateRange(e, t)
     }
 
+    /** Run trust checks against the unmodified standard SSM sample, before extended values can replace it. */
+    fun observeRomTrust(standard: EcuSnapshot, nowMs: Long) {
+        val conflicts = romTrust.observe(
+            romId = Repo.ecuInit.value?.romId.orEmpty(),
+            params = Repo.rrPolled.value,
+            provenance = Repo.rrProvenance.value,
+            values = Repo.rrValues.value,
+            e = standard,
+            nowMs = nowMs,
+            ssmId = Repo.ecuInit.value?.ssmId.orEmpty(),
+        )
+        if (Repo.rrTrustConflicts.value != conflicts) Repo.rrTrustConflicts.value = conflicts
+    }
+
     /**
      * What of this ROM's own values moves with the pedal and is asked every round of a cable that takes one address per
      * request, not in turn with the rest (see SlowPoll): the knock correction, the manifold pressure, the AFR target.
@@ -698,9 +715,14 @@ class EngineGuard {
 
     private fun targetBoost(e: EcuSnapshot): Float? {
         val p = roles["target"] ?: return null
-        val raw = Repo.rrValues.value[p.id]?.toFloat() ?: return null
+        val raw = rrLiveValues()[p.id]?.toFloat() ?: return null
         return targetKpa(raw, p.units, e.atmKpa ?: 101.3f, p.desc.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE))
     }
+
+    /** Extra values feed calculations only while their successful read is current and ROMTrust has not flagged them. */
+    private fun rrLiveValues(nowMs: Long = android.os.SystemClock.elapsedRealtime()): Map<String, Double> =
+        com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value, nowMs)
+            .filterKeys { it !in Repo.rrTrustConflicts.value }
 
     private fun updatePeaks(e: EcuSnapshot, t: TcuSnapshot?) {
         val p = Repo.peaks.value

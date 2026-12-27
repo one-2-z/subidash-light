@@ -69,7 +69,11 @@ object ScreenRenderer {
     private var segment: Typeface? = null
 
     /** This moment's values, for drawing outside composition. */
-    fun ctxNow() = MetricCtx(Repo.live.value, Repo.tcu.value, Repo.trip.value, Repo.gps.value, Repo.guard.value, Repo.rrValues.value, SensorBox.readings.value)
+    fun ctxNow() = MetricCtx(
+        Repo.live.value, Repo.tcu.value, Repo.trip.value, Repo.gps.value, Repo.guard.value,
+        com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value).filterKeys { it !in Repo.rrTrustConflicts.value },
+        SensorBox.readings.value,
+    )
 
     /** Everything a page can show: the built-in values, the ticked «Датчики» parameters, the box inputs. */
     fun catalogue(): List<Indicator> = Metrics.all(Repo.rrAvailable.value, Repo.settings.watchIds)

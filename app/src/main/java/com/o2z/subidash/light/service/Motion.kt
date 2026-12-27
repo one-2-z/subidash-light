@@ -186,7 +186,8 @@ object Motion : SensorEventListener {
         wasStill = still
         tracker.tauSec = GravityTracker.tau(kmh, lonEcu, gpsLat.takeIf { gps != null })
         // VDC lateral G (m/s²) when the transmission/VDC unit gives it
-        val vdc = Repo.rrValues.value.let { rr -> rr["P172"]?.toFloat()?.let { it / 9.81f } }
+        val vdc = com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value)
+            .filterKeys { it !in Repo.rrTrustConflicts.value }["P172"]?.toFloat()?.let { it / 9.81f }
 
         var lat: Float?
         var lon: Float?

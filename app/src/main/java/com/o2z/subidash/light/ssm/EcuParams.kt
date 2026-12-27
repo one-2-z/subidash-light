@@ -1,5 +1,20 @@
 package com.o2z.subidash.light.ssm
 
+/** Age of each byte in a decoded sample. A zero age means it was read for this sample. */
+class ReadAges(
+    private val addresses: IntArray,
+    private val ageMs: IntArray,
+    /** Expected interval for the slowest rotating value; field-specific minimums still apply. */
+    val expectedAgeMs: Int = 0,
+) {
+    fun of(vararg requested: Int): Int = requested.maxOfOrNull { address ->
+        val index = addresses.indexOf(address)
+        if (index in ageMs.indices) ageMs[index] else 0
+    } ?: 0
+
+    val oldest: Int get() = ageMs.maxOrNull() ?: 0
+}
+
 /** One decoded snapshot of the engine state. Null = not available. */
 data class EcuSnapshot(
     val timeMs: Long = 0,
@@ -38,6 +53,8 @@ data class EcuSnapshot(
     val fuelRateLh: Float? = null,
     /** Calculated engine load, percent (OBD-II PID 04). */
     val engineLoadPct: Float? = null,
+    /** Per-address age when plain polling deliberately carries forward bytes from an earlier round. */
+    val ages: ReadAges? = null,
 ) {
     val afr: Float? get() = lambda?.let { it * 14.7f }
 
@@ -58,6 +75,47 @@ data class EcuSnapshot(
     /** Injector duty cycle (batch: one injection per 2 revolutions). */
     val injDutyPct: Float?
         get() = if (injPwMs != null && rpm != null) injPwMs * rpm / 1200f else null
+
+    /** How old the oldest byte behind this value is; zero for a full, current sample. */
+    fun ageMs(vararg addresses: Int): Int = ages?.of(*addresses) ?: 0
+
+    /** Cached bytes may be reused briefly, but must not masquerade as current indefinitely. */
+    fun withoutOldValues(): EcuSnapshot {
+        if (ages == null) return this
+        fun young(limit: Int, vararg addresses: Int) = ageMs(*addresses) <= maxOf(limit, ages.expectedAgeMs)
+        return copy(
+            coolantC = coolantC.takeIf { young(CALM_AGE_MS, EcuParams.COOLANT) },
+            rpm = rpm.takeIf { young(HOT_AGE_MS, EcuParams.RPM_H, EcuParams.RPM_L) },
+            speedKmh = speedKmh.takeIf { young(HOT_AGE_MS, EcuParams.SPEED) },
+            timingDeg = timingDeg.takeIf { young(HOT_AGE_MS, EcuParams.TIMING) },
+            intakeC = intakeC.takeIf { young(CALM_AGE_MS, EcuParams.INTAKE) },
+            mafGs = mafGs.takeIf { young(HOT_AGE_MS, EcuParams.MAF_H, EcuParams.MAF_L) },
+            throttlePct = throttlePct.takeIf { young(HOT_AGE_MS, EcuParams.THROTTLE) },
+            batteryV = batteryV.takeIf { young(HOT_AGE_MS, EcuParams.BATTERY) },
+            injPwMs = injPwMs.takeIf { young(HOT_AGE_MS, EcuParams.INJ_PW) },
+            knockDeg = knockDeg.takeIf { young(HOT_AGE_MS, EcuParams.KNOCK) },
+            kcaDeg = kcaDeg.takeIf { young(HOT_AGE_MS, EcuParams.KNOCK) },
+            atmKpa = atmKpa.takeIf { young(MEDIUM_AGE_MS, EcuParams.ATM) },
+            boostKpa = boostKpa.takeIf { young(HOT_AGE_MS, EcuParams.BOOST) },
+            afCorrPct = afCorrPct.takeIf { young(MEDIUM_AGE_MS, EcuParams.AF_CORR) },
+            afLearnPct = afLearnPct.takeIf { young(CALM_AGE_MS, EcuParams.AF_LEARN) },
+            lambda = lambda.takeIf { young(HOT_AGE_MS, EcuParams.AF_SENSOR) },
+            wastegatePct = wastegatePct.takeIf { young(MEDIUM_AGE_MS, EcuParams.WGDC) },
+            pedalPct = pedalPct.takeIf { young(HOT_AGE_MS, EcuParams.PEDAL) },
+            mapKpa = mapKpa.takeIf { young(HOT_AGE_MS, EcuParams.MAP) },
+            avcsDeg = avcsDeg.takeIf { young(MEDIUM_AGE_MS, EcuParams.AVCS) },
+            altDutyPct = altDutyPct.takeIf { young(CALM_AGE_MS, EcuParams.ALT_DUTY) },
+            throttleMotorPct = throttleMotorPct.takeIf { young(MEDIUM_AGE_MS, EcuParams.THROTTLE_MOTOR) },
+            fuelSensorV = fuelSensorV.takeIf { young(CALM_AGE_MS, EcuParams.FUEL_LEVEL_V) },
+            fuelSensorOhm = fuelSensorOhm.takeIf { young(CALM_AGE_MS, EcuParams.FUEL_LEVEL_OHM) },
+        )
+    }
+
+    companion object {
+        const val HOT_AGE_MS = 1_500
+        const val MEDIUM_AGE_MS = 3_500
+        const val CALM_AGE_MS = 7_000
+    }
 
     /**
      * Drops a MAF reading no engine of these cars can pull: a 2.5 l at 2.5 bar absolute takes ~3.8 g per rev
@@ -145,7 +203,7 @@ object EcuParams {
         pollAddresses.filter { a -> capability[a]?.let { (i, bit) -> init.supports(i + 8, bit) } ?: false }.toIntArray()
 
     /** Decodes a read of [addrs]; parameters the ECU was not asked for stay null. */
-    fun decode(addrs: IntArray, raw: ByteArray, now: Long, skip: Set<Int> = emptySet()): EcuSnapshot {
+    fun decode(addrs: IntArray, raw: ByteArray, now: Long, skip: Set<Int> = emptySet(), ages: ReadAges? = null): EcuSnapshot {
         val v = HashMap<Int, Int>(addrs.size)
         addrs.forEachIndexed { i, a -> if (i < raw.size && a !in skip) v[a] = raw[i].toInt() and 0xFF }
         // knock correction 0xFF (+63.5°) is what an ECU without the parameter sends back
@@ -178,6 +236,7 @@ object EcuParams {
             throttleMotorPct = g(THROTTLE_MOTOR)?.let { (it - 128) * 100f / 128f },
             fuelSensorV = g(FUEL_LEVEL_V)?.let { it / 50f },
             fuelSensorOhm = g(FUEL_LEVEL_OHM)?.let { it * 2f },
+            ages = ages,
         )
     }
 }

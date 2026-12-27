@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ssm.TelemetryProvenance
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -976,8 +977,14 @@ object Repo {
     val rrAvailable = MutableStateFlow<List<com.o2z.subidash.light.ssm.RrParam>>(emptyList())
     /** Latest values of the ticked parameters, by id. */
     val rrValues = MutableStateFlow<Map<String, Double>>(emptyMap())
+    /** Monotonic poll heartbeat: lets screens age cached RR values even while the ECU stops answering. */
+    val rrAgeTick = MutableStateFlow(0L)
     /** Ticked parameters that are being read now (the rest are not supported or answered nothing). */
     val rrPolled = MutableStateFlow<List<com.o2z.subidash.light.ssm.RrParam>>(emptyList())
+    /** Provenance for the exact live Watch row occurrence, keyed by endpoint and ID. */
+    val rrProvenance = MutableStateFlow<Map<String, TelemetryProvenance>>(emptyMap())
+    /** ROM-scoped definitions which repeatedly disagree with a contemporaneous standard sensor. */
+    val rrTrustConflicts = MutableStateFlow<Set<String>>(emptySet())
     val watchVersion = MutableStateFlow(0)
     /** RomRaider parameters the app itself needs (IAM, knock corrections, target boost, VDC G sensor…). */
     val internalWatch = MutableStateFlow<Set<String>>(emptySet())

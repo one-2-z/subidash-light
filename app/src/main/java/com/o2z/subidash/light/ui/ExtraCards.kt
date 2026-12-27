@@ -284,6 +284,11 @@ fun ServiceCard(info: String, m: Modifier) {
 fun SensorSlotCard(k: Int, info: String, m: Modifier) {
     val avail by Repo.rrAvailable.collectAsStateWithLifecycle()
     val values by Repo.rrValues.collectAsStateWithLifecycle()
+    val sample by Repo.live.collectAsStateWithLifecycle()
+    val trustConflicts by Repo.rrTrustConflicts.collectAsStateWithLifecycle()
+    val rrAgeTick by Repo.rrAgeTick.collectAsStateWithLifecycle()
+    val currentValues = com.o2z.subidash.light.data.RrValueAge.fresh(values, rrAgeTick)
+        .filterKeys { it !in trustConflicts }
     Repo.watchVersion.collectAsStateWithLifecycle().value
     Repo.slotVersion.collectAsStateWithLifecycle().value
     val chosen = Repo.settings.slot(k)
@@ -301,7 +306,7 @@ fun SensorSlotCard(k: Int, info: String, m: Modifier) {
     Card(m, Lucide.ListChecks, p?.name ?: "Датчик $k", info) {
         if (p == null) FitText("Выберите показатель кнопкой со списком в режиме редактирования (долгое нажатие) " +
             "или отметьте параметр на экране «Датчики» — $k-й по списку появится здесь", LocalCar.current.secondary, Modifier.fillMaxSize(), C.Sub, maxLines = 4)
-        else FitValue(p.text(values[p.id]), p.unitsRu, LocalCar.current.value.value, Modifier.fillMaxSize(), widest = "888.8")
+        else FitValue(p.text(currentValues[p.id]), p.unitsRu, LocalCar.current.value.value, Modifier.fillMaxSize(), widest = "888.8")
     }
 }
 

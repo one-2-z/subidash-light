@@ -58,7 +58,7 @@ class ActiveObdAaCatalog(descriptors: List<ActiveObdAaDescriptor>) {
         const val ASSET_NAME = "activeobd_aa_catalog_3_8_6.json"
         const val SOURCE_LISTING = "evidence/final_pass/f_0x36e544.txt"
         const val SOURCE_BINARY_SHA256 = "e58f58940b7df5e5c7ae73173f594074272a836444c5f2d4c8eed6782d2fb4bc"
-        const val ASSET_SHA256 = "3b4f9b12b2f43113b75e0c67e2a39ce2dc53547ed5b240d44a026b71656d2ef9"
+        const val ASSET_SHA256 = "18d18dc782187a6e491a9614d2894823b99fd98b01c395bc0884bd40fd93bd2c"
         const val EXPECTED_RECORD_COUNT = 52
         const val UNASSIGNED_ENDPOINT = "UNASSIGNED"
 

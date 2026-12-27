@@ -324,7 +324,11 @@ class UnifiedTelemetryCatalogTest {
         val asset = roots.map { File(it, "app/src/main/assets/${ActiveObdAaCatalog.ASSET_NAME}") }
             .firstOrNull { it.isFile }
             ?: throw AssertionError("Bundled ActiveOBD AA asset was not found from ${System.getProperty("user.dir")}")
-        val bytes = asset.readBytes()
+        // Git may check this text asset out with CRLF on Windows; pin its canonical LF content hash.
+        val bytes = asset.readText(StandardCharsets.UTF_8)
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .toByteArray(StandardCharsets.UTF_8)
         val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
             "%02x".format(it.toInt() and 0xFF)
         }

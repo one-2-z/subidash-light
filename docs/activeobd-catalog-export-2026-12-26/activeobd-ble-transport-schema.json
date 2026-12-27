@@ -1,0 +1,602 @@
+﻿{
+    "schema_version":  1,
+    "source":  "ActiveOBD 3.8.6 packaged Android plugin protobuf schema; package com.signify.hue.flutterreactiveble",
+    "syntax":  "proto3",
+    "message_count":  31,
+    "field_count":  72,
+    "messages":  [
+                     {
+                         "name":  "ScanForDevicesRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "Uuid",
+                                            "name":  "serviceUuids",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "scanMode",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bool",
+                                            "name":  "requireLocationServicesEnabled",
+                                            "field_number":  3
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "DeviceScanInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "id",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "name",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "GenericFailure",
+                                            "name":  "failure",
+                                            "field_number":  3
+                                        },
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "ServiceDataEntry",
+                                            "name":  "serviceData",
+                                            "field_number":  4
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bytes",
+                                            "name":  "manufacturerData",
+                                            "field_number":  6
+                                        },
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "Uuid",
+                                            "name":  "serviceUuids",
+                                            "field_number":  7
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "rssi",
+                                            "field_number":  5
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "IsConnectable",
+                                            "name":  "isConnectable",
+                                            "field_number":  8
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ConnectToDeviceRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "ServicesWithCharacteristics",
+                                            "name":  "servicesWithCharacteristicsToDiscover",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "timeoutInMs",
+                                            "field_number":  3
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "DeviceInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "id",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "connectionState",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "GenericFailure",
+                                            "name":  "failure",
+                                            "field_number":  3
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "DisconnectFromDeviceRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ClearGattCacheRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ClearGattCacheInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "GenericFailure",
+                                            "name":  "failure",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "NotifyCharacteristicRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "CharacteristicAddress",
+                                            "name":  "characteristic",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "NotifyNoMoreCharacteristicRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "CharacteristicAddress",
+                                            "name":  "characteristic",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ReadCharacteristicRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "CharacteristicAddress",
+                                            "name":  "characteristic",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "CharacteristicValueInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "CharacteristicAddress",
+                                            "name":  "characteristic",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bytes",
+                                            "name":  "value",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "GenericFailure",
+                                            "name":  "failure",
+                                            "field_number":  3
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "WriteCharacteristicRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "CharacteristicAddress",
+                                            "name":  "characteristic",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bytes",
+                                            "name":  "value",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "WriteCharacteristicInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "CharacteristicAddress",
+                                            "name":  "characteristic",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "GenericFailure",
+                                            "name":  "failure",
+                                            "field_number":  3
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "NegotiateMtuRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "mtuSize",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "NegotiateMtuInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "mtuSize",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "GenericFailure",
+                                            "name":  "failure",
+                                            "field_number":  3
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "BleStatusInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "status",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ChangeConnectionPriorityRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "priority",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ChangeConnectionPriorityInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "GenericFailure",
+                                            "name":  "failure",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "CharacteristicAddress",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "Uuid",
+                                            "name":  "serviceUuid",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "Uuid",
+                                            "name":  "characteristicUuid",
+                                            "field_number":  3
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "serviceInstanceId",
+                                            "field_number":  4
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "characteristicInstanceId",
+                                            "field_number":  5
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ServiceDataEntry",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "Uuid",
+                                            "name":  "serviceUuid",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bytes",
+                                            "name":  "data",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ServicesWithCharacteristics",
+                         "fields":  [
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "ServiceWithCharacteristics",
+                                            "name":  "items",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ServiceWithCharacteristics",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "Uuid",
+                                            "name":  "serviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "Uuid",
+                                            "name":  "characteristics",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "DiscoverServicesRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "DiscoverServicesInfo",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "DiscoveredService",
+                                            "name":  "services",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "DiscoveredService",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "Uuid",
+                                            "name":  "serviceUuid",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "Uuid",
+                                            "name":  "characteristicUuids",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "DiscoveredService",
+                                            "name":  "includedServices",
+                                            "field_number":  3
+                                        },
+                                        {
+                                            "label":  "repeated",
+                                            "type":  "DiscoveredCharacteristic",
+                                            "name":  "characteristics",
+                                            "field_number":  4
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "serviceInstanceId",
+                                            "field_number":  5
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "DiscoveredCharacteristic",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "Uuid",
+                                            "name":  "characteristicId",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "Uuid",
+                                            "name":  "serviceId",
+                                            "field_number":  2
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bool",
+                                            "name":  "isReadable",
+                                            "field_number":  3
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bool",
+                                            "name":  "isWritableWithResponse",
+                                            "field_number":  4
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bool",
+                                            "name":  "isWritableWithoutResponse",
+                                            "field_number":  5
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bool",
+                                            "name":  "isNotifiable",
+                                            "field_number":  6
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bool",
+                                            "name":  "isIndicatable",
+                                            "field_number":  7
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "characteristicInstanceId",
+                                            "field_number":  8
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ReadRssiRequest",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "deviceId",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "ReadRssiResult",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "rssi",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "Uuid",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "bytes",
+                                            "name":  "data",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "GenericFailure",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "code",
+                                            "field_number":  1
+                                        },
+                                        {
+                                            "label":  "singular",
+                                            "type":  "string",
+                                            "name":  "message",
+                                            "field_number":  2
+                                        }
+                                    ]
+                     },
+                     {
+                         "name":  "IsConnectable",
+                         "fields":  [
+                                        {
+                                            "label":  "singular",
+                                            "type":  "int32",
+                                            "name":  "code",
+                                            "field_number":  1
+                                        }
+                                    ]
+                     }
+                 ],
+    "interpretation":  "Generic BLE/GATT transport API schema, not an OBD/SSM diagnostic frame schema.",
+    "caveats":  [
+                    "Service and characteristic UUIDs are supplied at runtime; no fixed OBD UUID mapping is established.",
+                    "No OBD/SSM request framing, ECU addressing, ISO-TP, or Subaru SSM semantics are defined by this schema.",
+                    "Duplicate copies of bledata.proto in apktool layers are the same packaged schema, not separate catalogs."
+                ]
+}

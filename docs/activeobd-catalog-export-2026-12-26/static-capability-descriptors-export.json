@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "target": {
+    "application": "ActiveOBD 3.8.6",
+    "binary": "lib/armeabi-v7a/libapp.so",
+    "architecture": "ARM32",
+    "dart_epoch": "3.9.2",
+    "evidence_scope": "Static parser and AOT producer mapping, cross-checked against a preserved runtime capability JSON snapshot."
+  },
+  "evidence_labels": {
+    "CONFIRMED": "Direct AOT register/dataflow or recovered parser Field mapping.",
+    "INFERRED": "Interpretation supported by multiple edges but without a proven direct mapping.",
+    "UNKNOWN": "Source, semantic meaning, applicability, or final serialization is unresolved."
+  },
+  "flag_string_parser": {
+    "helper_elf_va": "0x3FCE34",
+    "helper_code_size": "0x25C",
+    "output_wrapper": "Ky (List<bool>)",
+    "conversion": "One input String character produces one Boolean; exact character '1' maps true, all other characters map false.",
+    "capacity_rule": "count_argument * 32 Boolean slots; slots after the input String length remain false.",
+    "hex_or_bit_expansion": false,
+    "status": "CONFIRMED",
+    "evidence": [
+      "AOT_3fce34_flag-string-to-bool-list.asm.txt:0x3FCE34-0x3FD08C",
+      "AOT_3fad18_candidate.asm.txt:capacity arguments and C59 field stores",
+      "supplemental-json-field-provenance-crosswalk.md:40-54"
+    ]
+  },
+  "flag_fields": [
+    {"json_key":"CVTFlags","c59_offset":"0x23","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","producer_evidence":"No direct C59 producer identified in inspected acquisition path.","consumer_evidence":"Parser Field mapping; no direct link to SSM2 A8 descriptor applicability established."},
+    {"json_key":"PIDFlags","c59_offset":"0x27","parser_type":"Ky / List<bool>","capacity_argument":44,"output_length":1408,"producer_status":"UNKNOWN","producer_evidence":"Exact C59 producer unresolved; preflight reads C59+0x27 at 0x5CA198 and 0x5CA3BC.","consumer_evidence":"Preflight participation CONFIRMED; relationship to SSM2 A8 ecuReg applicability remains UNKNOWN."},
+    {"json_key":"ECUExtPIDFlags","c59_offset":"0x2B","parser_type":"Ky / List<bool>","capacity_argument":44,"output_length":1408,"producer_status":"UNKNOWN","producer_evidence":"No direct C59 producer identified in inspected acquisition path.","consumer_evidence":"No direct edge to SSM2 A8 descriptor applicability established."},
+    {"json_key":"CVTExtPIDFlags","c59_offset":"0x2F","parser_type":"Ky / List<bool>","capacity_argument":44,"output_length":1408,"producer_status":"UNKNOWN","producer_evidence":"No direct C59 producer identified in inspected acquisition path.","consumer_evidence":"No direct edge to SSM2 A8 descriptor applicability established."},
+    {"json_key":"TPMSExtPIDFlags","c59_offset":"0x33","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","producer_evidence":"0x5CA2E4 reads a separate incoming C5A+0x33; no C59 write established.","consumer_evidence":"No direct edge to SSM2 A8 descriptor applicability established."},
+    {"json_key":"VDCExtPIDFlags","c59_offset":"0x37","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","producer_evidence":"Exact C59 producer unresolved; preflight reads C59+0x37 at 0x5CA1A8 and 0x5CA3C8.","consumer_evidence":"Preflight participation CONFIRMED; relationship to SSM2 A8 descriptor applicability remains UNKNOWN."},
+    {"json_key":"ECUMirrorPIDFlags","c59_offset":"0x3B","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","producer_evidence":"No direct C59 producer identified in inspected acquisition path.","consumer_evidence":"No direct edge to SSM2 A8 descriptor applicability established."},
+    {"json_key":"ECUFlags","c59_offset":"0x1F","parser_type":"Jy / List<int> plus retained String","capacity_argument":null,"output_length":null,"producer_status":"CONFIRMED_SOURCE_UNKNOWN_TRANSFORM","producer_evidence":"CVT-labelled C67+0x1B response prefix flows through 0x3F9858 and is stored at 0x5CE298.","consumer_evidence":"String-to-int conversion and resulting list length remain UNKNOWN; Ky rules do not apply."}
+  ],
+  "mode44_descriptor": {
+    "c59_offset": "0x63",
+    "parser_shape": "Map/ConstMap converted through Tz; nested dynamic selector and enum-shaped value are present in the parser path. Exact mapping of JSON member names Supported/Hint to those parsed values is UNKNOWN.",
+    "producer": "0x5B6D3C(C5A) async result awaited and stored at 0x5CA4A8.",
+    "producer_status": "CONFIRMED_ASSIGNMENT_UNKNOWN_SEMANTICS",
+    "related_enum_class": "Sz",
+    "related_enum_values": ["FAILURE_NONE", "FAILURE_ALIVE", "FAILURE_LEVEL3", "FAILURE_AUTH_SEED", "FAILURE_SERVICE_SEED_KEY", "FAILURE_AUTH_KEY", "WARNING_ZERO_KEY"],
+    "related_enum_member_mapping": "UNKNOWN; do not assume Supported or Hint corresponds to Sz from key names/sample values alone.",
+    "hint_semantics": "UNKNOWN",
+    "runtime_snapshot_key_inventory": [
+      "OilTemp", "CoolantTemp", "CVTTemp", "CVTRatio", "AWD", "AWDActCur", "BattVolt", "IAM", "LockUp", "Alternator", "Accelerator", "EGR", "MAF", "IntakeTemp", "Cruise", "CVTFDeter", "TMPSFL", "TMPSFR", "TMPSRR", "TMPSRL", "VDCFR", "VDCFL", "VDCRR", "VDCRL", "CVTPrimRev", "CVTSecRev", "CVTTurbRev", "CVTFWSpeed"
+    ],
+    "key_inventory_provenance": "Preserved S21 runtime JSON, SHA-256 in source_hashes; keys are a sample inventory and do not establish universal applicability.",
+    "sample_entry_shape": {"Supported":"string boolean token","Hint":"string numeric token"},
+    "status": "CONFIRMED parser shape and assignment; UNKNOWN enum meaning and general applicability."
+  },
+  "auth_and_stream_descriptors": [
+    {"json_key":"TCUSSMAuth","c59_offset":"0x67","parser_class":"Vz","related_enum_class":"Uz","related_enum_values":["STREAM_NONE","STREAM_MULTI_PID","STREAM_SINGLE_PID"],"producer":"Async helper result stored at 0x5CA390.","producer_status":"CONFIRMED_ASSIGNMENT_UNKNOWN_SEMANTICS","member_mapping":"UNKNOWN"},
+    {"json_key":"ECUStream","c59_offset":"0x6B","parser_class":"Vz","related_enum_class":"Uz","related_enum_values":["STREAM_NONE","STREAM_MULTI_PID","STREAM_SINGLE_PID"],"producer":"Async helper result stored at 0x5CA5FC.","producer_status":"CONFIRMED_ASSIGNMENT_UNKNOWN_SEMANTICS","member_mapping":"UNKNOWN"},
+    {"json_key":"TCUStream","c59_offset":"0x07","parser_type":"nullable String","producer":"Request object +0x13 is initialized from the empty String pool object and copied to C59+0x07 at 0x5CC3FC after await.","producer_status":"CONFIRMED_INITIAL_DEFAULT_AND_COPY; MUTATION_BEFORE_READ_UNKNOWN"}
+  ],
+  "enum_tables": {
+    "Sz": {"class_cid": "4408 / 0x1138", "values_by_index": [{"index":0,"name":"FAILURE_NONE"},{"index":1,"name":"FAILURE_ALIVE"},{"index":2,"name":"FAILURE_LEVEL3"},{"index":3,"name":"FAILURE_AUTH_SEED"},{"index":4,"name":"FAILURE_SERVICE_SEED_KEY"},{"index":5,"name":"FAILURE_AUTH_KEY"},{"index":6,"name":"WARNING_ZERO_KEY"}],"provenance":"aot-arm32-full-pool-export.tsv entries at refs 0xBD21..0xBD27 and enum list ref 0xB07D.","consumer_field_mapping":"UNKNOWN beyond parser crosswalk shapes; member-to-enum association requires direct conversion trace."},
+    "Uz": {"class_cid": "4407 / 0x1137", "values_by_index": [{"index":0,"name":"STREAM_NONE"},{"index":1,"name":"STREAM_MULTI_PID"},{"index":2,"name":"STREAM_SINGLE_PID"}],"provenance":"aot-arm32-full-pool-export.tsv entries at refs 0xBD1F, 0xBD20, 0xBD1E and enum list ref 0xB07C.","consumer_field_mapping":"Parser crosswalk associates Vz descriptors at C59+0x67/+0x6B with Uz; exact nested JSON member mapping remains UNKNOWN."}
+  },
+  "nested_cvt_mirror_map": {
+    "c59_offset": "0x3F",
+    "callback_builder": "0x5CA75C -> 0x5CB49C -> 0x3F8C34 -> 0x3F8C74",
+    "callback_count": 28,
+    "selector": "FetchSequenceMode44Command",
+    "selector_status": "CONFIRMED in callback wrapper construction; final dynamically dispatched target UNKNOWN.",
+    "callback_keys": [
+      {"order":1,"key":"_dzd","key_type":"non-string object","callsite":"0x5CA798","initializer_va":"0x402894","value_semantics":"UNKNOWN"},
+      {"order":2,"key":"OilTemp","key_type":"string","callsite":"0x5CA808","initializer_va":"0x40286C","value_semantics":"UNKNOWN"},
+      {"order":3,"key":"CoolantTemp","key_type":"string","callsite":"0x5CA878","initializer_va":"0x402844","value_semantics":"UNKNOWN"},
+      {"order":4,"key":"CVTTemp","key_type":"string","callsite":"0x5CA8E8","initializer_va":"0x40281C","value_semantics":"UNKNOWN"},
+      {"order":5,"key":"CVTRatio","key_type":"string","callsite":"0x5CA958","initializer_va":"0x4027F4","value_semantics":"UNKNOWN"},
+      {"order":6,"key":"AWD","key_type":"string","callsite":"0x5CA9C8","initializer_va":"0x4027CC","value_semantics":"UNKNOWN"},
+      {"order":7,"key":"AWDActCur","key_type":"string","callsite":"0x5CAA38","initializer_va":"0x4027A4","value_semantics":"UNKNOWN"},
+      {"order":8,"key":"BattVolt","key_type":"string","callsite":"0x5CAAA8","initializer_va":"0x40277C","value_semantics":"UNKNOWN"},
+      {"order":9,"key":"IAM","key_type":"string","callsite":"0x5CAB18","initializer_va":"0x402754","value_semantics":"UNKNOWN"},
+      {"order":10,"key":"LockUp","key_type":"string","callsite":"0x5CAB88","initializer_va":"0x40272C","value_semantics":"UNKNOWN"},
+      {"order":11,"key":"Alternator","key_type":"string","callsite":"0x5CABF8","initializer_va":"0x402704","value_semantics":"UNKNOWN"},
+      {"order":12,"key":"Accelerator","key_type":"string","callsite":"0x5CAC68","initializer_va":"0x4026DC","value_semantics":"UNKNOWN"},
+      {"order":13,"key":"EGR","key_type":"string","callsite":"0x5CACD8","initializer_va":"0x4026B4","value_semantics":"UNKNOWN"},
+      {"order":14,"key":"MAF","key_type":"string","callsite":"0x5CAD48","initializer_va":"0x40268C","value_semantics":"UNKNOWN"},
+      {"order":15,"key":"IntakeTemp","key_type":"string","callsite":"0x5CADB8","initializer_va":"0x402664","value_semantics":"UNKNOWN"},
+      {"order":16,"key":"Cruise","key_type":"string","callsite":"0x5CAE28","initializer_va":"0x40263C","value_semantics":"UNKNOWN"},
+      {"order":17,"key":"CVTFDeter","key_type":"string","callsite":"0x5CAE98","initializer_va":"0x402614","value_semantics":"UNKNOWN"},
+      {"order":18,"key":"TMPSFL","key_type":"string","callsite":"0x5CAF24","initializer_va":"0x4025EC","value_semantics":"UNKNOWN"},
+      {"order":19,"key":"TMPSFR","key_type":"string","callsite":"0x5CAFB0","initializer_va":"0x4025C4","value_semantics":"UNKNOWN"},
+      {"order":20,"key":"TMPSRR","key_type":"string","callsite":"0x5CB03C","initializer_va":"0x40259C","value_semantics":"UNKNOWN"},
+      {"order":21,"key":"TMPSRL","key_type":"string","callsite":"0x5CB0C8","initializer_va":"0x402574","value_semantics":"UNKNOWN"},
+      {"order":22,"key":"VDCFR","key_type":"string","callsite":"0x5CB14C","initializer_va":"0x40254C","value_semantics":"UNKNOWN"},
+      {"order":23,"key":"VDCFL","key_type":"string","callsite":"0x5CB1D0","initializer_va":"0x402524","value_semantics":"UNKNOWN"},
+      {"order":24,"key":"VDCRR","key_type":"string","callsite":"0x5CB254","initializer_va":"0x4024FC","value_semantics":"UNKNOWN"},
+      {"order":25,"key":"VDCRL","key_type":"string","callsite":"0x5CB2D8","initializer_va":"0x4024D4","value_semantics":"UNKNOWN"},
+      {"order":26,"key":"CVTPrimRev","key_type":"string","callsite":"0x5CB348","initializer_va":"0x4024AC","value_semantics":"UNKNOWN"},
+      {"order":27,"key":"CVTSecRev","key_type":"string","callsite":"0x5CB3B8","initializer_va":"0x402484","value_semantics":"UNKNOWN"},
+      {"order":28,"key":"CVTTurbRev","key_type":"string","callsite":"0x5CB428","initializer_va":"0x40245C","value_semantics":"UNKNOWN"}
+    ],
+    "map_insert_status": "CONFIRMED",
+    "json_key_mapping": "Parser crosswalk associates C59+0x3F with CVTMirrorPIDFlags; active serialization of this nested Map remains UNKNOWN.",
+    "mode44_relationship": "No direct Map-to-Mode44 dataflow in inspected call graph. 27 decoded string keys overlap with sample Mode44 labels; key equality does not prove shared producer or values. _dzd is a non-string key; mapping it to sample-only CVTFWSpeed is UNKNOWN."
+  },
+  "source_hashes": [
+    {"path":"extracted/lib/armeabi-v7a/libapp.so","sha256":"e58f58940b7df5e5c7ae73173f594074272a836444c5f2d4c8eed6782d2fb4bc"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/obdConnectionCaps.json","sha256":"783cc4e0916e76e4f35f2c4ff17e7ec3bafce31705bd3f59600439906797d089"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_3fce34_flag-string-to-bool-list.asm.txt","sha256":"f70b28e587562c9ab5d2628622f9cb5991eebcbe800b07b5823195c530fbb6d8"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_3fad18_candidate.asm.txt","sha256":"979edc2b639ef3aac964929e86709ec8bd36cf821d370406fbd76f62a3be1979"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_5ca75c_raw.asm.txt","sha256":"5130d043877039fa680afe6f7bb1b4b868872feefc3cf96d6fdaea748ba11ef9"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_5ca0e8_live-capability-acquisition.asm.txt","sha256":"22d1aef98f2f7ef7279ccede363aa0a2194d8074913a131a353929a7145f0f65"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_5cc2b8_raw.asm.txt","sha256":"2119fcd90ff0e76e562ed9ddede7f18d94023be89c6b0a02962dfee7e46a876e"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_5cb49c_raw.asm.txt","sha256":"175c435bbbb9744ac5ec53e577595fbe4d24f8355a393f404a1b2703eb29995e"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_3f78dc_raw.asm.txt","sha256":"ab2c1d91e10ca08cef66e7cc91aef800b3dffb177be17f871a86bd16f8e84b0b"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_3f8c34_raw.asm.txt","sha256":"4498a18d02c36025f6eab101df9e47920d92d160c827da4b6f5426cc8f7aad04"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/AOT_3f8c74_raw.asm.txt","sha256":"fb790f07089fa68daf0346e726fc67d0bdc996ffd98920df2ff8fe0244f20ebb"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/aot-arm32-full-pool-export.tsv","sha256":"15ca1357b241c0f1d3c3fde61d497c7ee0711114f3228104434b1e302aaf49c8"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/supplemental-json-field-provenance-crosswalk.md","sha256":"3fee737369dfc0385832de6ba77ec6fb4fa04aba60f93a2131fa73e6a142aeff"},
+    {"path":"diagnostics/samsung/caps-capture-2026-12-26/supplemental-mode44-vs-nested-map-producer-separation.md","sha256":"a36fe2af4b8238007f962d8993594594cf87a76e0694fa9bf4bcf43fd47ee7b7"}
+  ]
+}

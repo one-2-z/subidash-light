@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "source": "ActiveOBD 3.8.6 ARM32 AOT static reconstruction plus one real-vehicle Samsung RFCOMM adapter transcript",
+  "internal_operations": [
+    {"id":750,"hex":"0x2EE","name":"init_txon","created_at":"0x5CE9B0","timeout_ms":5000,"evidence":"STATIC","meaning":"internal operation ID, not wire bytes"},
+    {"id":765,"hex":"0x2FD","name":"init_rxon","created_at":"0x5CE9B0","timeout_ms":5000,"evidence":"STATIC","meaning":"internal operation ID, not wire bytes"},
+    {"id":785,"hex":"0x311","name":"ObdReadCapabilitiesCommand","constructor":"0x3F9A08","timeout_ms":10000,"token":"AA","evidence":"STATIC","meaning":"internal command object with AA token; opaque response prefix is not proven ROMID"},
+    {"id":766,"hex":"0x2FE","name":null,"created_at":"0x3F9B78","timeout_ms":5000,"evidence":"STATIC","meaning":"dynamic helper operation; semantic name UNKNOWN"},
+    {"id":767,"hex":"0x2FF","name":null,"created_at":"0x3F9B78","timeout_ms":5000,"evidence":"STATIC","meaning":"dynamic helper operation; semantic name UNKNOWN"}
+  ],
+  "startup_request_sequence": {
+    "entry":"0x5CF130",
+    "caller":"0x5C03B8",
+    "static_request_response_callsites":15,
+    "breakdown":{"entry_direct":8,"nested_0x5CF6AC":1,"nested_0x5CE9B0_direct":4,"nested_0x5A1728":2},
+    "known_request_shapes":[
+      {"function":"0x5CF6AC","class":"Ly","runtime_cid":3166,"timeout_ms":10000,"generic_helper":"0x5A15A0"},
+      {"function":"0x5CE9B0","classes":[{"name":"Px","runtime_cid":3205},{"name":"ey","runtime_cid":3202},{"name":"fy","runtime_cid":3201}],"generic_helper":"0x5A15A0"},
+      {"function":"0x5A1728","class":"cy","runtime_cid":3204,"timeout_ms":5000,"generic_helper":"0x5A15A0","call_count":2}
+    ],
+    "status":"CONFIRMED static callsite inventory; branch-dependent, not a per-session transaction count",
+    "unknowns":["No command literals recovered for this sequence.","Semantic purpose is unknown; do not label it protocol detection or ELM initialization.","Final request serialization and Android TX writer edge are not established."]
+  },
+  "capability_validation": {
+    "orchestrator":"0x5CECFC",
+    "capability_command_constructor":"0x3F9A08",
+    "request_service_token":"AA",
+    "timeout_ms":10000,
+    "selector_helpers":{"ECU":"0x5A1E80","CVT":"0x5A2400"},
+    "internal_selector_pairs":{"bit3_clear":["0x7A2","0x7A3"],"bit3_set":["0x7E0","0x7E1"]},
+    "selector_pair_meaning":"internal cache/index selectors, not proven CAN IDs or wire bytes",
+    "status":"STATIC; C5A connection object and C59 JSON capability model are distinct"
+  },
+  "validator_service22_builds": [
+    {"callsite":"0x5CEDE0","request_class":"ty","runtime_cid":3186,"service_argument":"0x22","stack_tuple":["0xF1","0x00","0x82","0x00"],"timeout_ms":2000},
+    {"callsite":"0x5CEE40","request_class":"yy","runtime_cid":3185,"service_argument":"0x22","stack_tuple":["0xF1","0x00","0x00","0x00"],"timeout_ms":2000},
+    {"callsite":"0x5CEF78","request_class":"ty","runtime_cid":3186,"service_argument":"0x22","stack_tuple":["0xF1","0x00","0x82","0x00"],"timeout_ms":2000},
+    {"callsite":"0x5CEFD4","request_class":"yy","runtime_cid":3185,"service_argument":"0x22","stack_tuple":["0xF1","0x00","0x00","0x00"],"timeout_ms":2000}
+  ],
+  "runtime_adapter_observations": {
+    "transport":"Bluetooth Classic SPP/RFCOMM",
+    "elm_bootstrap_commands":["ATZ","ATE0","ATL0","ATS0","ATSP6","ATH0","ATAL","ATI","STI"],
+    "target_headers":["ATSH0007E0","ATSH0007E1","ATSH0007A2","ATSH0007A3","ATSH000753","ATSH0007B0"],
+    "evidence":"RUNTIME-ADAPTER transcript from one identified vehicle session",
+    "limitations":["Adapter replies are not ECU responses.","The header strings were observed, but physical module identities remain unknown.","This runtime transcript is separate from static startup callsite counts."]
+  },
+  "caveats": [
+    "Internal operation IDs and timeout fields are not wire protocol values.",
+    "Static callsite counts are not guaranteed per-run transaction counts.",
+    "Service 0x22 argument tuples are builder inputs; F182/F100 interpretation and final wire bytes are unconfirmed.",
+    "AA response prefix is opaque in the AOT parser; do not label it ROMID or profile key without additional proof.",
+    "Header 0x7E1, 0x753 and 0x7B0 physical roles are UNKNOWN."
+  ],
+  "evidence_files": [
+    "ReverseAOBD/docs/activeobd-protocol-reconstruction-2026-12-21.md",
+    "ReverseAOBD/evidence/startup-request-sequence-0x5cf130.txt",
+    "ReverseAOBD/evidence/ecu-validator-22-requests-and-followup-helper.txt",
+    "ReverseAOBD/evidence/samsung-activeobd-runtime-capture-2026-12-21.md"
+  ]
+}

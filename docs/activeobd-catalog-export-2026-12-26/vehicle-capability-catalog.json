@@ -1,0 +1,70 @@
+{
+  "schema": "subidash.activeobd.vehicle-capability-catalog.v1",
+  "title": "ActiveOBD 3.8.6 vehicle capability and support metadata",
+  "scope": "Recovered static parser/AOT metadata plus one preserved runtime capability snapshot. This is not a universal ROM support table.",
+  "evidence_labels": {
+    "CONFIRMED": "Direct parser mapping, AOT assignment/dataflow, or preserved sample value within its stated scope.",
+    "INFERRED": "Supported interpretation without a complete producer-to-consumer proof.",
+    "UNKNOWN": "Producer, consumer, semantics, endpoint, or ROM applicability is unresolved."
+  },
+  "flag_string_parser": {
+    "helper": "0x3FCE34",
+    "output_type": "Ky / List<bool>",
+    "conversion": "One input String character becomes one Boolean: exactly '1' is true; every other character is false.",
+    "capacity_rule": "capacity_argument * 32; positions beyond input length remain false",
+    "hex_or_bit_expansion": false,
+    "status": "CONFIRMED"
+  },
+  "flag_fields": [
+    {"json_key":"ECUFlags","c59_offset":"0x1F","parser_type":"Jy / List<int> plus retained String","producer_status":"CONFIRMED_SOURCE_UNKNOWN_TRANSFORM","producer_evidence":"CVT-labelled C67+0x1B response prefix flows through 0x3F9858 and is stored at 0x5CE298.","consumer_status":"UNKNOWN","notes":"Not parsed by the Ky character-to-Boolean rule; String-to-int conversion and resulting list length are unresolved."},
+    {"json_key":"CVTFlags","c59_offset":"0x23","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","consumer_status":"UNKNOWN"},
+    {"json_key":"PIDFlags","c59_offset":"0x27","parser_type":"Ky / List<bool>","capacity_argument":44,"output_length":1408,"producer_status":"UNKNOWN","consumer_status":"PARTIAL_CONFIRMED","notes":"Preflight reads this field at 0x5CA198 and 0x5CA3BC; no descriptor-index or A8 applicability link is proven."},
+    {"json_key":"ECUExtPIDFlags","c59_offset":"0x2B","parser_type":"Ky / List<bool>","capacity_argument":44,"output_length":1408,"producer_status":"UNKNOWN","consumer_status":"UNKNOWN"},
+    {"json_key":"CVTExtPIDFlags","c59_offset":"0x2F","parser_type":"Ky / List<bool>","capacity_argument":44,"output_length":1408,"producer_status":"UNKNOWN","consumer_status":"UNKNOWN"},
+    {"json_key":"TPMSExtPIDFlags","c59_offset":"0x33","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","notes":"0x5CA2E4 reads separate incoming C5A+0x33; this does not establish a C59 producer."},
+    {"json_key":"VDCExtPIDFlags","c59_offset":"0x37","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","consumer_status":"PARTIAL_CONFIRMED","notes":"Preflight reads this field at 0x5CA1A8 and 0x5CA3C8; no SSM2 applicability link is proven."},
+    {"json_key":"ECUMirrorPIDFlags","c59_offset":"0x3B","parser_type":"Ky / List<bool>","capacity_argument":4,"output_length":128,"producer_status":"UNKNOWN","consumer_status":"UNKNOWN"}
+  ],
+  "mode44": {
+    "c59_offset":"0x63",
+    "producer":"0x5B6D3C(C5A), awaited and stored at 0x5CA4A8",
+    "producer_status":"CONFIRMED_ASSIGNMENT_UNKNOWN_SEMANTICS",
+    "sample_source":"obdConnectionCaps.json captured on test Samsung Galaxy S21",
+    "sample_count":28,
+    "sample_supported_count":14,
+    "sample_unsupported_count":14,
+    "entry_shape":{"Supported":"string boolean token","Hint":"string numeric token"},
+    "supported_hint_semantics":"UNKNOWN",
+    "records":[
+      {"key":"OilTemp","supported":true,"hint":4},{"key":"CoolantTemp","supported":true,"hint":6},{"key":"CVTTemp","supported":true,"hint":2},{"key":"CVTRatio","supported":false,"hint":0},{"key":"AWD","supported":true,"hint":2},{"key":"AWDActCur","supported":false,"hint":0},{"key":"BattVolt","supported":true,"hint":4},{"key":"IAM","supported":true,"hint":2},{"key":"LockUp","supported":true,"hint":2},{"key":"Alternator","supported":true,"hint":3},{"key":"Accelerator","supported":true,"hint":4},{"key":"EGR","supported":false,"hint":0},{"key":"MAF","supported":true,"hint":4},{"key":"IntakeTemp","supported":true,"hint":4},{"key":"Cruise","supported":true,"hint":3},{"key":"CVTFDeter","supported":false,"hint":0},{"key":"TMPSFL","supported":false,"hint":0},{"key":"TMPSFR","supported":false,"hint":0},{"key":"TMPSRR","supported":false,"hint":0},{"key":"TMPSRL","supported":false,"hint":0},{"key":"VDCFR","supported":false,"hint":0},{"key":"VDCFL","supported":false,"hint":0},{"key":"VDCRR","supported":false,"hint":0},{"key":"VDCRL","supported":false,"hint":0},{"key":"CVTPrimRev","supported":false,"hint":0},{"key":"CVTSecRev","supported":false,"hint":0},{"key":"CVTTurbRev","supported":true,"hint":2},{"key":"CVTFWSpeed","supported":true,"hint":2}
+    ],
+    "caveat":"One captured profile only. Does not establish universal ROM applicability or prove these records gate the 164 SSM2 descriptors. Hint meaning is not decoded."
+  },
+  "stream_and_auth": [
+    {"json_key":"TCUSSMAuth","c59_offset":"0x67","parser_class":"Vz","related_enum":"Uz","enum_values":["STREAM_NONE","STREAM_MULTI_PID","STREAM_SINGLE_PID"],"producer":"Async helper result stored at 0x5CA390","assignment_status":"CONFIRMED","member_semantics":"UNKNOWN"},
+    {"json_key":"ECUStream","c59_offset":"0x6B","parser_class":"Vz","related_enum":"Uz","enum_values":["STREAM_NONE","STREAM_MULTI_PID","STREAM_SINGLE_PID"],"producer":"Async helper result stored at 0x5CA5FC","assignment_status":"CONFIRMED","member_semantics":"UNKNOWN"},
+    {"json_key":"TCUStream","c59_offset":"0x07","parser_type":"nullable String","producer":"Request object +0x13 defaults to empty String and is copied to C59+0x07 at 0x5CC3FC after await","assignment_status":"CONFIRMED_INITIAL_DEFAULT_AND_COPY","mutation_before_read":"UNKNOWN"}
+  ],
+  "enum_tables": {
+    "Uz":["STREAM_NONE","STREAM_MULTI_PID","STREAM_SINGLE_PID"],
+    "Sz":["FAILURE_NONE","FAILURE_ALIVE","FAILURE_LEVEL3","FAILURE_AUTH_SEED","FAILURE_SERVICE_SEED_KEY","FAILURE_AUTH_KEY","WARNING_ZERO_KEY"]
+  },
+  "nested_map": {
+    "c59_offset":"0x3F",
+    "callback_builder":"0x5CA75C -> 0x5CB49C -> 0x3F8C34/0x3F8C74",
+    "callback_count":28,
+    "selector":"FetchSequenceMode44Command",
+    "string_keys":["OilTemp","CoolantTemp","CVTTemp","CVTRatio","AWD","AWDActCur","BattVolt","IAM","LockUp","Alternator","Accelerator","EGR","MAF","IntakeTemp","Cruise","CVTFDeter","TMPSFL","TMPSFR","TMPSRR","TMPSRL","VDCFR","VDCFL","VDCRR","VDCRL","CVTPrimRev","CVTSecRev","CVTTurbRev"],
+    "non_string_keys":["_dzd"],
+    "callback_values_and_semantics":"UNKNOWN",
+    "note":"Six names overlap SSM2 titles/aliases (Accelerator, Alternator, EGR, MAF, IAM, Cruise); this is name overlap only, not an address or applicability join."
+  },
+  "ssm2_applicability": {
+    "direct_C59_to_164_descriptor_bridge":"NOT_PROVEN",
+    "direct_C59_to_A8_selected_address_list_bridge":"NOT_PROVEN",
+    "coordinate_comparison":"162 of 164 descriptors match RomRaider selector coordinates; this comparison uses captured AA vectors and does not identify C59 PIDFlags as their source.",
+    "important":"A8 request selection and C59 capability metadata are distinct recovered data paths. Do not use PIDFlags, Mode44, nested-map names, or successful batch responses as a proven universal per-ROM support filter."
+  },
+  "source_files":["static-capability-descriptors-export.json","mode44-capability-records.json","c59-nested-map-key-inventory.json","capability-metadata-vs-ssm2-audit.md","static-capability-descriptors-evidence.md","remaining-ui-capability-metadata-families.md"],
+  "vehicle_scope":"The Mode44 values are from one preserved S21 profile associated with ECU ROM 6202154007; replay/emulator use of that snapshot is not a new live vehicle observation."
+}

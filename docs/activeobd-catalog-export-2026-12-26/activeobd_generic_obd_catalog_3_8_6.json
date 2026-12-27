@@ -1,0 +1,1846 @@
+{
+  "schemaVersion": 1,
+  "catalog": "ActiveOBD generic OBD descriptor initializer",
+  "activeobdVersion": "3.8.6",
+  "recordCount": 45,
+  "sourceEvidence": "Static ARM32 A32 initializer at ELF VA 0x36E544 / AOT PC 0x173884; first 45 of 52 BL 0x3AD970 allocation calls; pool fields decoded from snapshot.",
+  "limitations": [
+    "No Subaru SSM2 ecuReg/address mapping is represented by this generic descriptor family.",
+    "These records do not establish endpoint applicability or polling eligibility for any Subaru ROM.",
+    "Fields with no initializer store remain null with NO_STORE evidence; they are not defaulted or inherited."
+  ],
+  "records": [
+    {
+      "row": 1,
+      "id": 12,
+      "id_hex": "0x00c",
+      "allocator_bl_va": "0x36e6ec",
+      "aot_pc": "0x173a2c",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "1683/59F",
+        "value": "9000"
+      },
+      "formula": {
+        "pool_offset_or_source": "168B/5A1",
+        "value": "/4"
+      },
+      "label": {
+        "pool_offset_or_source": "168F/5A2",
+        "value": "Rev"
+      },
+      "description": {
+        "pool_offset_or_source": "1693/5A3",
+        "value": "Engine Rev"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "169B/5A5",
+        "value": "rpm"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 2,
+      "id": 13,
+      "id_hex": "0x00d",
+      "allocator_bl_va": "0x36e808",
+      "aot_pc": "0x173b48",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "169F/5A6",
+        "value": "200"
+      },
+      "formula": {
+        "pool_offset_or_source": "16A7/5A8",
+        "value": "*1"
+      },
+      "label": {
+        "pool_offset_or_source": "16AB/5A9",
+        "value": "Speed"
+      },
+      "description": {
+        "pool_offset_or_source": "16AF/5AA",
+        "value": "Vehicle speed"
+      },
+      "unit": {
+        "pool_offset_or_source": "16B3/5AB",
+        "value": "SPEED (ref 48407)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 3,
+      "id": 17,
+      "id_hex": "0x011",
+      "allocator_bl_va": "0x36e910",
+      "aot_pc": "0x173c50",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16BF/5AE",
+        "value": "/255*100"
+      },
+      "label": {
+        "pool_offset_or_source": "16C3/5AF",
+        "value": "Throttle"
+      },
+      "description": {
+        "pool_offset_or_source": "16C7/5B0",
+        "value": "Throttle Position"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 4,
+      "id": 4,
+      "id_hex": "0x004",
+      "allocator_bl_va": "0x36ea20",
+      "aot_pc": "0x173d60",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16BF/5AE",
+        "value": "/255*100"
+      },
+      "label": {
+        "pool_offset_or_source": "16CB/5B1",
+        "value": "Engine Load"
+      },
+      "description": {
+        "pool_offset_or_source": "16CF/5B2",
+        "value": "Engine Load (Calculated)"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 5,
+      "id": 6,
+      "id_hex": "0x006",
+      "allocator_bl_va": "0x36eb30",
+      "aot_pc": "0x173e70",
+      "min": {
+        "pool_offset_or_source": "16D3/5B3",
+        "value": "-100"
+      },
+      "max": {
+        "pool_offset_or_source": "16DB/5B5",
+        "value": "99.2"
+      },
+      "formula": {
+        "pool_offset_or_source": "16E3/5B7",
+        "value": "/1.28-100"
+      },
+      "label": {
+        "pool_offset_or_source": "16E7/5B8",
+        "value": "Trim short 1"
+      },
+      "description": {
+        "pool_offset_or_source": "16EB/5B9",
+        "value": "Short term fuel trim—Bank 1"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 6,
+      "id": 7,
+      "id_hex": "0x007",
+      "allocator_bl_va": "0x36ec38",
+      "aot_pc": "0x173f78",
+      "min": {
+        "pool_offset_or_source": "16D3/5B3",
+        "value": "-100"
+      },
+      "max": {
+        "pool_offset_or_source": "16DB/5B5",
+        "value": "99.2"
+      },
+      "formula": {
+        "pool_offset_or_source": "16E3/5B7",
+        "value": "/1.28-100"
+      },
+      "label": {
+        "pool_offset_or_source": "16EF/5BA",
+        "value": "Trim long 1"
+      },
+      "description": {
+        "pool_offset_or_source": "16F3/5BB",
+        "value": "Long term fuel trim—Bank 1"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 7,
+      "id": 10,
+      "id_hex": "0x00a",
+      "allocator_bl_va": "0x36ed40",
+      "aot_pc": "0x174080",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16F7/5BC",
+        "value": "765"
+      },
+      "formula": {
+        "pool_offset_or_source": "16FF/5BE",
+        "value": "*3"
+      },
+      "label": {
+        "pool_offset_or_source": "1703/5BF",
+        "value": "Fuel Pressure"
+      },
+      "description": {
+        "pool_offset_or_source": "1707/5C0",
+        "value": "Fuel Pressure referenced to atmosphere"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 8,
+      "id": 11,
+      "id_hex": "0x00b",
+      "allocator_bl_va": "0x36ee50",
+      "aot_pc": "0x174190",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "170F/5C2",
+        "value": "255"
+      },
+      "formula": {
+        "pool_offset_or_source": "16A7/5A8",
+        "value": "*1"
+      },
+      "label": {
+        "pool_offset_or_source": "1717/5C4",
+        "value": "Intake Pressure"
+      },
+      "description": {
+        "pool_offset_or_source": "171B/5C5",
+        "value": "Intake manifold absolute pressure"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 9,
+      "id": 14,
+      "id_hex": "0x00e",
+      "allocator_bl_va": "0x36ef60",
+      "aot_pc": "0x1742a0",
+      "min": {
+        "pool_offset_or_source": "171F/5C6",
+        "value": "-64"
+      },
+      "max": {
+        "pool_offset_or_source": "1727/5C8",
+        "value": "63.5"
+      },
+      "formula": {
+        "pool_offset_or_source": "172F/5CA",
+        "value": "/2-64"
+      },
+      "label": {
+        "pool_offset_or_source": "1733/5CB",
+        "value": "Timing Adv"
+      },
+      "description": {
+        "pool_offset_or_source": "1737/5CC",
+        "value": "Timing advance"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "173B/5CD",
+        "value": "°"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 10,
+      "id": 45,
+      "id_hex": "0x02d",
+      "allocator_bl_va": "0x36f074",
+      "aot_pc": "0x1743b4",
+      "min": {
+        "pool_offset_or_source": "16D3/5B3",
+        "value": "-100"
+      },
+      "max": {
+        "pool_offset_or_source": "16DB/5B5",
+        "value": "99.2"
+      },
+      "formula": {
+        "pool_offset_or_source": "16E3/5B7",
+        "value": "/1.28-100"
+      },
+      "label": {
+        "pool_offset_or_source": "173F/5CE",
+        "value": "EGR Error"
+      },
+      "description": {
+        "pool_offset_or_source": "1743/5CF",
+        "value": "EGR system feedback"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 11,
+      "id": 46,
+      "id_hex": "0x02e",
+      "allocator_bl_va": "0x36f17c",
+      "aot_pc": "0x1744bc",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16BF/5AE",
+        "value": "/255*100"
+      },
+      "label": {
+        "pool_offset_or_source": "1747/5D0",
+        "value": "EVAP"
+      },
+      "description": {
+        "pool_offset_or_source": "174B/5D1",
+        "value": "Commanded evaporative purge control percent"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 12,
+      "id": 47,
+      "id_hex": "0x02f",
+      "allocator_bl_va": "0x36f28c",
+      "aot_pc": "0x1745cc",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16BF/5AE",
+        "value": "/255*100"
+      },
+      "label": {
+        "pool_offset_or_source": "174F/5D2",
+        "value": "Fuel Level"
+      },
+      "description": {
+        "pool_offset_or_source": "1753/5D3",
+        "value": "Fuel Tank Level Input"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 13,
+      "id": 50,
+      "id_hex": "0x032",
+      "allocator_bl_va": "0x36f39c",
+      "aot_pc": "0x1746dc",
+      "min": {
+        "pool_offset_or_source": "1757/5D4",
+        "value": "-8.192"
+      },
+      "max": {
+        "pool_offset_or_source": "175F/5D6",
+        "value": "8.192"
+      },
+      "formula": {
+        "pool_offset_or_source": "1767/5D8",
+        "value": "/4000"
+      },
+      "label": {
+        "pool_offset_or_source": "176B/5D9",
+        "value": "EVAP Pressure"
+      },
+      "description": {
+        "pool_offset_or_source": "176F/5DA",
+        "value": "Evaporative system vapor pressure"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 14,
+      "id": 51,
+      "id_hex": "0x033",
+      "allocator_bl_va": "0x36f4b4",
+      "aot_pc": "0x1747f4",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "170F/5C2",
+        "value": "255"
+      },
+      "formula": {
+        "pool_offset_or_source": "16A7/5A8",
+        "value": "*1"
+      },
+      "label": {
+        "pool_offset_or_source": "1773/5DB",
+        "value": "Atmospheric"
+      },
+      "description": {
+        "pool_offset_or_source": "1777/5DC",
+        "value": "Absolute Barometric Pressure"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 15,
+      "id": 60,
+      "id_hex": "0x03c",
+      "allocator_bl_va": "0x36f5c4",
+      "aot_pc": "0x174904",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "1783/5DF",
+        "value": "2000"
+      },
+      "formula": {
+        "pool_offset_or_source": "178B/5E1",
+        "value": "/10-40"
+      },
+      "label": {
+        "pool_offset_or_source": "178F/5E2",
+        "value": "Catalyst"
+      },
+      "description": {
+        "pool_offset_or_source": "1793/5E3",
+        "value": "Catalyst Temperature: Bank 1, Sensor 1"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 16,
+      "id": 61,
+      "id_hex": "0x03d",
+      "allocator_bl_va": "0x36f6dc",
+      "aot_pc": "0x174a1c",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "1783/5DF",
+        "value": "2000"
+      },
+      "formula": {
+        "pool_offset_or_source": "178B/5E1",
+        "value": "/10-40"
+      },
+      "label": {
+        "pool_offset_or_source": "179B/5E5",
+        "value": "Catalyst 2-1"
+      },
+      "description": {
+        "pool_offset_or_source": "179F/5E6",
+        "value": "Catalyst Temperature: Bank 2, Sensor 1"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 17,
+      "id": 62,
+      "id_hex": "0x03e",
+      "allocator_bl_va": "0x36f7f4",
+      "aot_pc": "0x174b34",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "1783/5DF",
+        "value": "2000"
+      },
+      "formula": {
+        "pool_offset_or_source": "178B/5E1",
+        "value": "/10-40"
+      },
+      "label": {
+        "pool_offset_or_source": "17A3/5E7",
+        "value": "Catalyst 1-2"
+      },
+      "description": {
+        "pool_offset_or_source": "17A7/5E8",
+        "value": "Catalyst Temperature: Bank 1, Sensor 2"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 18,
+      "id": 63,
+      "id_hex": "0x03f",
+      "allocator_bl_va": "0x36f90c",
+      "aot_pc": "0x174c4c",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "1783/5DF",
+        "value": "2000"
+      },
+      "formula": {
+        "pool_offset_or_source": "178B/5E1",
+        "value": "/10-40"
+      },
+      "label": {
+        "pool_offset_or_source": "17AB/5E9",
+        "value": "Catalyst 2-2"
+      },
+      "description": {
+        "pool_offset_or_source": "17AF/5EA",
+        "value": "Catalyst Temperature: Bank 2, Sensor 2"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 19,
+      "id": 68,
+      "id_hex": "0x044",
+      "allocator_bl_va": "0x36fa24",
+      "aot_pc": "0x174d64",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "VMOV.f64",
+        "value": "2.0"
+      },
+      "formula": {
+        "pool_offset_or_source": "17B3/5EB",
+        "value": "/32767"
+      },
+      "label": {
+        "pool_offset_or_source": "17B7/5EC",
+        "value": "Fuel/Air"
+      },
+      "description": {
+        "pool_offset_or_source": "17BB/5ED",
+        "value": "Fuel–Air commanded equivalence ratio"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "17BF/5EE",
+        "value": "λ"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 20,
+      "id": 70,
+      "id_hex": "0x046",
+      "allocator_bl_va": "0x36fb30",
+      "aot_pc": "0x174e70",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "17C3/5EF",
+        "value": "215"
+      },
+      "formula": {
+        "pool_offset_or_source": "17CB/5F1",
+        "value": "-40"
+      },
+      "label": {
+        "pool_offset_or_source": "17CF/5F2",
+        "value": "Inlet Air"
+      },
+      "description": {
+        "pool_offset_or_source": "17D3/5F3",
+        "value": "Ambient air temperature"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 21,
+      "id": 91,
+      "id_hex": "0x05b",
+      "allocator_bl_va": "0x36fc38",
+      "aot_pc": "0x174f78",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16BF/5AE",
+        "value": "/255*100"
+      },
+      "label": {
+        "pool_offset_or_source": "17D7/5F4",
+        "value": "Charge"
+      },
+      "description": {
+        "pool_offset_or_source": "17DB/5F5",
+        "value": "Hybrid battery pack remaining life"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 22,
+      "id": 1001,
+      "id_hex": "0x3e9",
+      "allocator_bl_va": "0x36fd48",
+      "aot_pc": "0x175088",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "17C3/5EF",
+        "value": "215"
+      },
+      "formula": {
+        "pool_offset_or_source": "17CB/5F1",
+        "value": "-40"
+      },
+      "label": {
+        "pool_offset_or_source": "17DF/5F6",
+        "value": "Engine Oil"
+      },
+      "description": {
+        "pool_offset_or_source": "17DF/5F6",
+        "value": "Engine Oil"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 23,
+      "id": 1002,
+      "id_hex": "0x3ea",
+      "allocator_bl_va": "0x36fe2c",
+      "aot_pc": "0x17516c",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "17C3/5EF",
+        "value": "215"
+      },
+      "formula": {
+        "pool_offset_or_source": "17CB/5F1",
+        "value": "-40"
+      },
+      "label": {
+        "pool_offset_or_source": "17E3/5F7",
+        "value": "Coolant"
+      },
+      "description": {
+        "pool_offset_or_source": "17E3/5F7",
+        "value": "Coolant"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 24,
+      "id": 1003,
+      "id_hex": "0x3eb",
+      "allocator_bl_va": "0x36ff18",
+      "aot_pc": "0x175258",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "17C3/5EF",
+        "value": "215"
+      },
+      "formula": {
+        "pool_offset_or_source": "17E7/5F8",
+        "value": "-50"
+      },
+      "label": {
+        "pool_offset_or_source": "17EB/5F9",
+        "value": "CVT"
+      },
+      "description": {
+        "pool_offset_or_source": "17EF/5FA",
+        "value": "CVT Oil"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 25,
+      "id": 1004,
+      "id_hex": "0x3ec",
+      "allocator_bl_va": "0x370004",
+      "aot_pc": "0x175344",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "VMOV.f64",
+        "value": "8.0"
+      },
+      "formula": {
+        "pool_offset_or_source": "17F3/5FB",
+        "value": "/256"
+      },
+      "label": {
+        "pool_offset_or_source": "17F7/5FC",
+        "value": "CVT Ratio"
+      },
+      "description": {
+        "pool_offset_or_source": "17F7/5FC",
+        "value": "CVT Ratio"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 26,
+      "id": 1005,
+      "id_hex": "0x3ed",
+      "allocator_bl_va": "0x3700e0",
+      "aot_pc": "0x175420",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "17FB/5FD",
+        "value": "/2"
+      },
+      "label": {
+        "pool_offset_or_source": "17FF/5FE",
+        "value": "AWD"
+      },
+      "description": {
+        "pool_offset_or_source": "1803/5FF",
+        "value": "AWD Clutch Duty"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 27,
+      "id": 1006,
+      "id_hex": "0x3ee",
+      "allocator_bl_va": "0x3701d4",
+      "aot_pc": "0x175514",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "1783/5DF",
+        "value": "2000"
+      },
+      "formula": {
+        "pool_offset_or_source": "16A7/5A8",
+        "value": "*1"
+      },
+      "label": {
+        "pool_offset_or_source": "17FF/5FE",
+        "value": "AWD"
+      },
+      "description": {
+        "pool_offset_or_source": "1807/600",
+        "value": "AWD Actual Current"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "180B/601",
+        "value": "mA"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 28,
+      "id": 1007,
+      "id_hex": "0x3ef",
+      "allocator_bl_va": "0x3702d4",
+      "aot_pc": "0x175614",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "VMOV.f64",
+        "value": "20.0"
+      },
+      "formula": {
+        "pool_offset_or_source": "180F/602",
+        "value": "*2/25"
+      },
+      "label": {
+        "pool_offset_or_source": "1813/603",
+        "value": "Battery"
+      },
+      "description": {
+        "pool_offset_or_source": "1817/604",
+        "value": "Battery Voltage"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "181B/605",
+        "value": "V"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 29,
+      "id": 1032,
+      "id_hex": "0x408",
+      "allocator_bl_va": "0x3703c4",
+      "aot_pc": "0x175704",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "VMOV.f64",
+        "value": "1.0"
+      },
+      "formula": {
+        "pool_offset_or_source": "181F/606",
+        "value": "/16"
+      },
+      "label": {
+        "pool_offset_or_source": "1823/607",
+        "value": "IAM"
+      },
+      "description": {
+        "pool_offset_or_source": "1823/607",
+        "value": "IAM"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 30,
+      "id": 1033,
+      "id_hex": "0x409",
+      "allocator_bl_va": "0x3704a8",
+      "aot_pc": "0x1757e8",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "17FB/5FD",
+        "value": "/2"
+      },
+      "label": {
+        "pool_offset_or_source": "1827/608",
+        "value": "Lock Up"
+      },
+      "description": {
+        "pool_offset_or_source": "182B/609",
+        "value": "Lock Up Duty"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 31,
+      "id": 1034,
+      "id_hex": "0x40a",
+      "allocator_bl_va": "0x37059c",
+      "aot_pc": "0x1758dc",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16A7/5A8",
+        "value": "*1"
+      },
+      "label": {
+        "pool_offset_or_source": "182F/60A",
+        "value": "Alternator"
+      },
+      "description": {
+        "pool_offset_or_source": "1833/60B",
+        "value": "Alternator Duty"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 32,
+      "id": 1035,
+      "id_hex": "0x40b",
+      "allocator_bl_va": "0x370690",
+      "aot_pc": "0x1759d0",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16BF/5AE",
+        "value": "/255*100"
+      },
+      "label": {
+        "pool_offset_or_source": "1837/60C",
+        "value": "Accelerator"
+      },
+      "description": {
+        "pool_offset_or_source": "183B/60D",
+        "value": "Accelerator Pedal"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 33,
+      "id": 1036,
+      "id_hex": "0x40c",
+      "allocator_bl_va": "0x370784",
+      "aot_pc": "0x175ac4",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16A7/5A8",
+        "value": "*1"
+      },
+      "label": {
+        "pool_offset_or_source": "183F/60E",
+        "value": "EGR"
+      },
+      "description": {
+        "pool_offset_or_source": "1843/60F",
+        "value": "EGR Duty"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "0123/047",
+        "value": "%"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 34,
+      "id": 1037,
+      "id_hex": "0x40d",
+      "allocator_bl_va": "0x370878",
+      "aot_pc": "0x175bb8",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "1847/610",
+        "value": "655.35"
+      },
+      "formula": {
+        "pool_offset_or_source": "184F/612",
+        "value": "/100"
+      },
+      "label": {
+        "pool_offset_or_source": "1853/613",
+        "value": "MAF"
+      },
+      "description": {
+        "pool_offset_or_source": "1857/614",
+        "value": "Mass Air Flow"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "pool_offset_or_source": "185B/615",
+        "value": "g/s"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 35,
+      "id": 1038,
+      "id_hex": "0x40e",
+      "allocator_bl_va": "0x370970",
+      "aot_pc": "0x175cb0",
+      "min": {
+        "pool_offset_or_source": "177B/5DD",
+        "value": "-40"
+      },
+      "max": {
+        "pool_offset_or_source": "17C3/5EF",
+        "value": "215"
+      },
+      "formula": {
+        "pool_offset_or_source": "17CB/5F1",
+        "value": "-40"
+      },
+      "label": {
+        "pool_offset_or_source": "185F/616",
+        "value": "Intake"
+      },
+      "description": {
+        "pool_offset_or_source": "1863/617",
+        "value": "Intake Manifold Air Temperature"
+      },
+      "unit": {
+        "pool_offset_or_source": "1797/5E4",
+        "value": "TEMPERATURE (ref 48405)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 36,
+      "id": 1039,
+      "id_hex": "0x40f",
+      "allocator_bl_va": "0x370a64",
+      "aot_pc": "0x175da4",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "16B7/5AC",
+        "value": "100"
+      },
+      "formula": {
+        "pool_offset_or_source": "16A7/5A8",
+        "value": "*1"
+      },
+      "label": {
+        "pool_offset_or_source": "1867/618",
+        "value": "Cruise"
+      },
+      "description": {
+        "pool_offset_or_source": "186B/619",
+        "value": "Memorized Cruise Speed"
+      },
+      "unit": {
+        "pool_offset_or_source": "16B3/5AB",
+        "value": "SPEED (ref 48407)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 37,
+      "id": 1040,
+      "id_hex": "0x410",
+      "allocator_bl_va": "0x370b58",
+      "aot_pc": "0x175e98",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "169F/5A6",
+        "value": "200"
+      },
+      "formula": {
+        "pool_offset_or_source": "186F/61A",
+        "value": "*40/13107"
+      },
+      "label": {
+        "pool_offset_or_source": "1873/61B",
+        "value": "CVTF Deterioration"
+      },
+      "description": {
+        "pool_offset_or_source": "1877/61C",
+        "value": "CVT Fluid Deterioration Degree"
+      },
+      "unit": {
+        "pool_offset_or_source": "1697/5A4",
+        "value": "OTHER (ref 48408)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 38,
+      "id": 1048,
+      "id_hex": "0x418",
+      "allocator_bl_va": "0x370c44",
+      "aot_pc": "0x175f84",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "187B/61D",
+        "value": "350"
+      },
+      "formula": {
+        "pool_offset_or_source": "1883/61F",
+        "value": "*1.379"
+      },
+      "label": {
+        "pool_offset_or_source": "1887/620",
+        "value": "TPMS FrontL"
+      },
+      "description": {
+        "pool_offset_or_source": "1887/620",
+        "value": "TPMS FrontL"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 39,
+      "id": 1049,
+      "id_hex": "0x419",
+      "allocator_bl_va": "0x370d30",
+      "aot_pc": "0x176070",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "187B/61D",
+        "value": "350"
+      },
+      "formula": {
+        "pool_offset_or_source": "1883/61F",
+        "value": "*1.379"
+      },
+      "label": {
+        "pool_offset_or_source": "188B/621",
+        "value": "TPMS FrontR"
+      },
+      "description": {
+        "pool_offset_or_source": "188B/621",
+        "value": "TPMS FrontR"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 40,
+      "id": 1050,
+      "id_hex": "0x41a",
+      "allocator_bl_va": "0x370e1c",
+      "aot_pc": "0x17615c",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "187B/61D",
+        "value": "350"
+      },
+      "formula": {
+        "pool_offset_or_source": "1883/61F",
+        "value": "*1.379"
+      },
+      "label": {
+        "pool_offset_or_source": "188F/622",
+        "value": "TPMS RearR"
+      },
+      "description": {
+        "pool_offset_or_source": "188F/622",
+        "value": "TPMS RearR"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 41,
+      "id": 1051,
+      "id_hex": "0x41b",
+      "allocator_bl_va": "0x370f08",
+      "aot_pc": "0x176248",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "187B/61D",
+        "value": "350"
+      },
+      "formula": {
+        "pool_offset_or_source": "1883/61F",
+        "value": "*1.379"
+      },
+      "label": {
+        "pool_offset_or_source": "1893/623",
+        "value": "TPMS RearL"
+      },
+      "description": {
+        "pool_offset_or_source": "1893/623",
+        "value": "TPMS RearL"
+      },
+      "unit": {
+        "pool_offset_or_source": "170B/5C1",
+        "value": "PRESSURE (ref 48406)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 42,
+      "id": 1052,
+      "id_hex": "0x41c",
+      "allocator_bl_va": "0x370ff4",
+      "aot_pc": "0x176334",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "169F/5A6",
+        "value": "200"
+      },
+      "formula": {
+        "pool_offset_or_source": "1897/624",
+        "value": "*0.05625"
+      },
+      "label": {
+        "pool_offset_or_source": "189B/625",
+        "value": "VDC FrontR"
+      },
+      "description": {
+        "pool_offset_or_source": "189B/625",
+        "value": "VDC FrontR"
+      },
+      "unit": {
+        "pool_offset_or_source": "16B3/5AB",
+        "value": "SPEED (ref 48407)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 43,
+      "id": 1053,
+      "id_hex": "0x41d",
+      "allocator_bl_va": "0x3710e0",
+      "aot_pc": "0x176420",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "169F/5A6",
+        "value": "200"
+      },
+      "formula": {
+        "pool_offset_or_source": "1897/624",
+        "value": "*0.05625"
+      },
+      "label": {
+        "pool_offset_or_source": "189F/626",
+        "value": "VDC FrontL"
+      },
+      "description": {
+        "pool_offset_or_source": "189F/626",
+        "value": "VDC FrontL"
+      },
+      "unit": {
+        "pool_offset_or_source": "16B3/5AB",
+        "value": "SPEED (ref 48407)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 44,
+      "id": 1054,
+      "id_hex": "0x41e",
+      "allocator_bl_va": "0x3711cc",
+      "aot_pc": "0x17650c",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "169F/5A6",
+        "value": "200"
+      },
+      "formula": {
+        "pool_offset_or_source": "1897/624",
+        "value": "*0.05625"
+      },
+      "label": {
+        "pool_offset_or_source": "18A3/627",
+        "value": "VDC RearR"
+      },
+      "description": {
+        "pool_offset_or_source": "18A3/627",
+        "value": "VDC RearR"
+      },
+      "unit": {
+        "pool_offset_or_source": "16B3/5AB",
+        "value": "SPEED (ref 48407)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    },
+    {
+      "row": 45,
+      "id": 1055,
+      "id_hex": "0x41f",
+      "allocator_bl_va": "0x3712b8",
+      "aot_pc": "0x1765f8",
+      "min": {
+        "pool_offset_or_source": "167B/59D",
+        "value": "0"
+      },
+      "max": {
+        "pool_offset_or_source": "169F/5A6",
+        "value": "200"
+      },
+      "formula": {
+        "pool_offset_or_source": "1897/624",
+        "value": "*0.05625"
+      },
+      "label": {
+        "pool_offset_or_source": "18A7/628",
+        "value": "VDC RearL"
+      },
+      "description": {
+        "pool_offset_or_source": "18A7/628",
+        "value": "VDC RearL"
+      },
+      "unit": {
+        "pool_offset_or_source": "16B3/5AB",
+        "value": "SPEED (ref 48407)"
+      },
+      "symbol": {
+        "value": null,
+        "evidence": "NO_STORE",
+        "source_text": "UNKNOWN (no store)"
+      },
+      "source": {
+        "document": "D:\\Progects\\REA\\rea-work\\activeobd_3.8.6_recovered\\recovery-notes\\05_activeobd_subidash_audit_handoff_2026-12-20.md",
+        "section": "5. Catalog reconstruction status",
+        "evidence": "CONFIRMED_STATIC_A32_AND_SNAPSHOT_POOL"
+      }
+    }
+  ],
+  "relationshipToAaBuilderCatalog": {
+    "sameUnderlyingInitializer": "0x0036E544",
+    "matchedAllocationSites": 45,
+    "aaBuilderAllocationSites": 52,
+    "relationship": "This 45-row descriptor view maps the first 45 AA builder allocation sites one-to-one by exact allocation VA. The remaining 7 AA builder records are not rows in this generic descriptor initializer table. These are two views of overlapping source allocations, not independent record populations."
+  }
+}

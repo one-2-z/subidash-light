@@ -40,6 +40,16 @@ The capture-backed profile contains 20 positive `(ATSH header, A8 address)` keys
 
 The header `7E1` module role remains unnamed. Numeric equality with TCU addresses is not sufficient to label it TCU. Likewise, the global 45-row catalog marks `0x3EB` and `0x3ED` wire mappings UNKNOWN; do not assign `56` or `4D` from catalog IDs or aliases.
 
+## 2.1 Cross-check against the user's 52421A4007 K-Line capture
+
+This is a separate vehicle/session evidence source from the `6202154007` HCI/RFCOMM capture above. The Dec 12 OpenPort 2.0 K-Line capture identifies ROM `52421A4007` and records live reads for P90 at `0x0000F9`, four E44–E47 groups at `0xFF2B64..0xFF2B7F`, three Learning axis blocks at `0x0C6818`, `0x0CB5A4`, `0x0CB588`, and four 64-address FLKC sparse-table ranges at `0xFF2C10..0xFF2E0B` (`rom-52421a4007-learning-kline-capture.md`).
+
+- The ActiveOBD 164-row metadata asset has one exact P90 register candidate: record 68, `IAM (Ignition Advance Multiplier)`, `ecuReg=0000F9`, formula `/16`. The 52421A4007 K-Line capture independently shows an A8 read of `0x0000F9` answered with raw byte `0x10`, and the app reports IAM `1.00`. This is same-address and same-arithmetic cross-source corroboration on the user's ROM. It still does not prove ActiveOBD executes the descriptor formula or that its descriptor instance caused that request.
+- No exact `ecuReg` entry exists in the recovered 164-row catalog for the captured E44–E47 addresses, the three Learning axis block bases, or the FLKC sparse-table ranges. These are ROM-/Learning-specific memory reads in the captured SubiDash workflow; the recovered ActiveOBD standard SSM2 catalog does not supply their definitions.
+- The imported `52421A4007` XML and ECUFlash BIN are unavailable for independent review. The live response evidence validates the captured addresses' responses, not all 43 imported XML definitions or their scaling. Do not use the neighboring `52521A4007` filename or the `6202154007` HCI capture to fill those gaps.
+
+This cross-check does not alter the `6202154007` capture matches above, assign an endpoint from CAN headers, or promote any ActiveOBD row into polling.
+
 ## 3. Evidence limits
 
 - The HCI snoop is real-car SPP/RFCOMM terminal traffic, not raw CAN/ISO-TP. A8 commands and E8 replies are observed as ELM text; raw CAN payloads are inferred from those commands.

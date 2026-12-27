@@ -1,0 +1,165 @@
+﻿record,title,alias,exportable,diesel,valueType,unitLabel,decimalPrec,ecuReg,rsize,bytenr,bitnr,formula
+1,Accelerator Pedal Travel,Accelerator,False,,other,%,1,000029,1,4,3,/255*100
+2,Accumulated Count of Overspeed Instances (High RPM),Overspeed High,True,,other,,0,000299,1,65,7,*1
+3,Accumulated Count of Overspeed Instances (Very High RPM),Overspeed VeryHigh,True,,other,,0,000298,1,65,8,*1
+4,Actual Common Rail Pressure (Time Syncronized),Commom Rail (sync),True,,other,MPa,0,00021F,1,65,6,*1
+5,Actual Fuel Pump Current,Fuel Pump Actual,True,,other,mA,0,0001F9,2,56,8,*1
+6,Air Mass,Air Mass,True,,other,mg/cyl,0,0001E7,1,53,3,*10
+7,Air/Fuel Adjust Voltage,A/F Adjust,True,,other,V,2,0000D3,1,8,1,/50
+8,Air/Fuel Correction #1,A/F Corr#1,True,,other,%,1,000009,1,1,6,-128/128*100
+9,Air/Fuel Correction #2,A/F Corr#2,True,,other,%,1,00000B,1,1,4,-128/128*100
+10,Air/Fuel Correction #3,A/F Corr#3,True,,other,%,2,0000D0,1,8,4,-64/128*10
+11,Air/Fuel Correction #4,A/F Corr#4,True,,other,%,2,00010B,1,34,5,-64/128*10
+12,Air/Fuel Heater Duty,A/F Heater Duty,True,,other,%,1,000037,1,6,5,/255*100
+13,Air/Fuel Lean Correction,A/F Lean Corr,True,,other,%,0,000036,1,6,6,/255*100
+14,Air/Fuel Learning #1,A/F Learning#1,True,,other,%,1,00000A,1,1,5,-128/128*100
+15,Air/Fuel Learning #2,A/F Learning#2,True,,other,%,1,00000C,1,1,3,-128/128*100
+16,Air/Fuel Learning #3,A/F Learning#3,True,,other,%,2,0000D1,1,8,3,-128/128*100
+17,Air/Fuel Learning #4,A/F Learning#4,True,,other,%,2,00010C,1,34,4,-128/128*100
+18,Air/Fuel Sensor #1 Current,A/F Sensor#1,True,,other,mA,2,000042,1,7,2,-128/8
+19,Air/Fuel Sensor #1 Heater Current,A/F Sensor#1 Heat,True,,other,A,1,000053,1,10,5,/10
+20,Air/Fuel Sensor #1 Lambda,A/F Sensor#1 Lamb,True,,other,,2,000046,1,8,6,/128
+21,Air/Fuel Sensor #1 Resistance,A/F Sensor#1 Res,True,,other,ohms,0,000044,1,8,8,*1
+22,Air/Fuel Sensor #2 Current,A/F Sensor#2,True,,other,mA,2,000043,1,7,1,-128/8
+23,Air/Fuel Sensor #2 Heater Current,A/F Sensor#2 Heat,True,,other,A,1,000054,1,10,4,/10
+24,Air/Fuel Sensor #2 Lambda,A/F Sensor#2 Lamb,True,,other,,2,000047,1,8,5,/128
+25,Air/Fuel Sensor #2 Resistance,A/F Sensor#2 Res,True,,other,ohms,0,000045,1,8,7,*1
+26,Alternator Duty,Alternator,False,,other,%,0,00003A,1,6,2,*1
+27,Atmosphere Pressure,Atmospheric,False,,pressure,,0,000023,1,3,1,*1
+28,Battery Current,Battery Current,True,,other,A,0,000271,1,57,8,-128
+29,Battery Temperature,Battery Temp,True,,temperature,,0,000273,1,57,7,-40
+30,Battery Voltage ECU-side,Battery,False,,other,V,1,00001C,1,3,8,*2/25
+31,Boost Pressure Feedback,Boost Pressure FB,True,,other,%,0,0001F0,1,54,3,-128
+32,CO Adjustment Voltage,CO Adjustment,True,,other,V,2,000027,1,4,5,/50
+33,Canister Purge Control (CPC) Valve Duty Ratio,CPC Valve Duty,True,,other,%,0,000032,1,5,2,/255*100
+34,Common Rail Pressure,Commom Rail Act,True,,other,MPa,0,0001EC,1,54,6,*1
+35,Common Rail Target Pressure,Commom Rail Target,True,,other,MPa,0,0001EB,1,54,7,*1
+36,Cumulative Ash Ratio (Diesel),Ash,True,True,other,%,0,000275,1,63,8,*1
+37,DPF Pressure Difference Inlet/Outlet,DPF Press In/Out,True,True,pressure,,0,000276,1,63,7,*1
+38,DPF Regeneration Count,DPF Regen Count,True,True,other,,0,00029E,2,65,3,*1
+39,Differential Pressure Sensor Voltage,Diff-Press Sensor,True,,other,V,2,00001F,1,3,5,/50
+40,EGR Target Valve Opening Angle,EGR Target,True,,other,°,0,0001E8,1,53,2,-50
+41,EGR Valve Opening Angle,EGR Opening,True,,other,°,0,0001E9,1,53,1,-50
+42,Electric Power Steering Current,Power Steering,True,,other,A,0,0001F5,1,54,2,*1
+43,Estimated DPF Temperature,DPF Temp,True,True,temperature,,0,00027A,1,63,3,*5-40
+44,Estimated Distance to Oil Change (Diesel),Dist to Oil Change,True,True,distance,,0,00029A,1,65,5,*100
+45,Estimated Odometer,Odometer,True,,distance,,0,00010F,2,34,2,*2
+46,Exhaust Gas Recirculation (EGR) Duty,EGR,False,,other,%,0,0001EA,1,54,8,*1
+47,Exhaust Gas Temperature,Exhaust Temp,True,,temperature,,0,000106,1,33,2,*5+200
+48,Exhaust Gas Temperature 2,Exhaust Temp2,True,,temperature,,0,000107,1,33,1,*5+200
+49,Exhaust Gas Temperature at Catalyst Inlet,Exhaust Cat Inlet,True,,temperature,,0,000277,1,63,6,*5-40
+50,Exhaust Gas Temperature at DPF Inlet,Exhaust DPF Inlet,True,True,temperature,,0,000278,1,63,5,*5-40
+51,Final Injection Amount,Final Inj Amount,True,,other,mm³,4,0001E3,2,53,7,/256
+52,Final Main Injection Period,Final Inj Period,True,,other,ms,0,000258,2,69,5,/1000
+53,Fine Learning Knock Correction,FLKC,True,,other,°,1,000199,1,48,1,-128/4
+54,Front O2 Sensor #1 Heater Current,Front O2#1 Heat,True,,other,A,2,00002B,1,4,1,/255*10
+55,Front O2 Sensor #1 Voltage,Front O2#1,True,,other,V,3,000017,2,2,3,/200
+56,Front O2 Sensor #2 Heater Current,Front O2#2 Heat,True,,other,A,2,00002D,1,5,7,/255*10
+57,Front O2 Sensor #2 Voltage,Front O2#2,True,,other,V,3,00001B,2,2,1,/200
+58,Fuel Injection #1 Pulse,Fuel Injection #1,True,,other,ms,2,000020,1,3,4,*256/1000
+59,Fuel Injection #2 Pulse,Fuel Injection #2,True,,other,ms,2,000021,1,3,3,*256/1000
+60,Fuel Level Sensor Resistance,Fuel Level SensRes,True,,other,ohms,1,00010D,1,34,3,*4/2
+61,Fuel Level Sensor Voltage,Fuel Level Sensor,True,,other,V,2,00002E,1,5,6,/50
+62,Fuel Pressure,Fuel Pressure,True,,pressure,,0,000105,1,33,3,*2
+63,Fuel Pump Duty,Fuel Pump Duty,True,,other,%,0,00003B,1,6,1,/255*100
+64,Fuel Tank Air Presser Pressure,Fuel Tank Presser,True,,other,MPa,1,000173,2,34,1,/100
+65,Fuel Tank Pressure,Fuel Tank Pressure,True,,pressure,,2,000026,1,52,8,-128/40
+66,Fuel Temperature,Fuel Temp,True,,temperature,,0,00002A,1,4,2,-40
+67,Gear Position,Gear Pos,True,,other,gear,0,00004A,1,9,6,+1
+68,IAM (Ignition Advance Multiplier),IAM,False,,other,,3,0000F9,1,48,1,/16
+69,Idle Speed Control (ISC) Valve Duty Ratio,ISC Valve Duty,True,,other,%,1,000035,1,6,7,/2
+70,Idle Speed Control (ISC) Valve Steps,ISC Valve Steps,True,,other,,0,000038,1,6,4,*1
+71,Ignition Timing,Ignition Timing,True,,other,°,1,000011,1,2,7,-128/2
+72,Individual Pump Difference Learning Value,Pump Diff Learn,True,,other,mA,0,000239,2,69,6,-1000
+73,Intake Air Temperature,Intake,False,,temperature,,0,000012,1,2,6,-40
+74,Intake Air Temperature (combined),Intake Temp (comb),True,,temperature,,0,0001ED,1,54,5,-40
+75,Interior Heater,Interior Heater,True,,other,,0,000270,1,56,5,*1
+76,Knock Correction Advance,Knock Advance,True,,other,°,1,000022,1,3,2,-128/2
+77,Learned Ignition Timing,Learned Ignition,True,,other,°,1,000028,1,4,4,-128/2
+78,Main Injection Period,Main Inj Period,True,,other,°KW,1,0001E1,1,53,8,/5-15
+79,Main-Accelerator Sensor Voltage,Main-Accelerator,True,,other,V,2,000103,1,33,5,/50
+80,Main-Throttle Sensor Voltage,Main-Throttle,True,,other,V,2,000101,1,33,7,/50
+81,Manifold Absolute Pressure,Intake Pressure,False,,pressure,,0,00000D,1,1,2,*1
+82,Manifold Relative Pressure,Manifold Relative,True,,pressure,,0,000024,1,4,8,-128
+83,Mass Air Flow,MAF,False,,other,g/s,2,000014,2,2,5,/100
+84,Mass Airflow Sensor Voltage,MAFV,True,,other,V,2,00001D,1,3,7,/50
+85,Memorized Cruise Speed,Cruise,False,,speed,,0,00010A,1,34,6,*1
+86,Micro-Quantity-Injection Final Learning Value 1-1,Micro-Injec 1-1,True,,other,ms,3,00023D,1,65,2,-128/200
+87,Micro-Quantity-Injection Final Learning Value 1-2,Micro-Injec 1-2,True,,other,ms,3,00023E,1,65,1,-128/200
+88,Micro-Quantity-Injection Final Learning Value 1-3,Micro-Injec 1-3,True,,other,ms,3,00023F,1,66,8,-128/200
+89,Micro-Quantity-Injection Final Learning Value 1-4,Micro-Injec 1-4,True,,other,ms,3,000240,1,66,7,-128/200
+90,Micro-Quantity-Injection Final Learning Value 2-1,Micro-Injec 2-1,True,,other,ms,3,000241,1,66,6,-128/200
+91,Micro-Quantity-Injection Final Learning Value 2-2,Micro-Injec 2-2,True,,other,ms,3,000242,1,66,5,-128/200
+92,Micro-Quantity-Injection Final Learning Value 2-3,Micro-Injec 2-3,True,,other,ms,3,000243,1,66,4,-128/200
+93,Micro-Quantity-Injection Final Learning Value 2-4,Micro-Injec 2-4,True,,other,ms,3,000244,1,66,3,-128/200
+94,Micro-Quantity-Injection Final Learning Value 3-1,Micro-Injec 3-1,True,,other,ms,3,000245,1,66,2,-128/200
+95,Micro-Quantity-Injection Final Learning Value 3-2,Micro-Injec 3-2,True,,other,ms,3,000246,1,66,1,-128/200
+96,Micro-Quantity-Injection Final Learning Value 3-3,Micro-Injec 3-3,True,,other,ms,3,000247,1,67,8,-128/200
+97,Micro-Quantity-Injection Final Learning Value 3-4,Micro-Injec 3-4,True,,other,ms,3,000248,1,67,7,-128/200
+98,Micro-Quantity-Injection Final Learning Value 4-1,Micro-Injec 4-1,True,,other,ms,3,000249,1,67,6,-128/200
+99,Micro-Quantity-Injection Final Learning Value 4-2,Micro-Injec 4-2,True,,other,ms,3,00024A,1,67,5,-128/200
+100,Micro-Quantity-Injection Final Learning Value 4-3,Micro-Injec 4-3,True,,other,ms,3,00024B,1,67,4,-128/200
+101,Micro-Quantity-Injection Final Learning Value 4-4,Micro-Injec 4-4,True,,other,ms,3,00024C,1,67,3,-128/200
+102,Micro-Quantity-Injection Final Learning Value 5-1,Micro-Injec 5-1,True,,other,ms,3,00024D,1,67,2,-128/200
+103,Micro-Quantity-Injection Final Learning Value 5-2,Micro-Injec 5-2,True,,other,ms,3,00024E,1,67,1,-128/200
+104,Micro-Quantity-Injection Final Learning Value 5-3,Micro-Injec 5-3,True,,other,ms,3,00024F,1,69,8,-128/200
+105,Micro-Quantity-Injection Final Learning Value 5-4,Micro-Injec 5-4,True,,other,ms,3,000250,1,69,7,-128/200
+106,Mileage after Injector Learning,Dist Inj Learning,True,,distance,,0,0001FB,2,56,7,*5
+107,Mileage after Injector Replacement,Dist Inj Replace,True,,distance,,0,000205,2,56,6,*5
+108,Number of Exhaust Gas Recirculation (EGR) Steps,EGR steps,True,,other,,0,000039,1,6,3,*1
+109,Number of Times Injected,Times Injected,True,,other,,0,0001E4,1,53,6,*1
+110,Oil Dilution Ratio (Diesel),Oil Dilution,True,True,other,%,0,00027C,1,63,1,*1
+111,"Oil Flow Control Solenoid Valve (OCV) Current (Left, Exhaust)",OCV Current L Exh,True,,other,mA,0,00011D,1,36,3,*32
+112,"Oil Flow Control Solenoid Valve (OCV) Current (Left, Intake)",OCV Current L,True,,other,mA,0,000041,1,7,3,*32
+113,"Oil Flow Control Solenoid Valve (OCV) Current (Right, Exhaust)",OCV Current R Exh,True,,other,mA,0,00011C,1,36,4,*32
+114,"Oil Flow Control Solenoid Valve (OCV) Current (Right, Intake)",OCV Current R,True,,other,mA,0,000040,1,7,4,*32
+115,"Oil Flow Control Solenoid Valve (OCV) Duty (Left, Exhaust)",OCV Duty L Exh,True,,other,%,1,00011B,1,36,5,/255*100
+116,"Oil Flow Control Solenoid Valve (OCV) Duty (Left, Intake)",OCV Duty L,True,,other,%,1,00003F,1,7,5,/255*100
+117,"Oil Flow Control Solenoid Valve (OCV) Duty (Right, Exhaust)",OCV Duty R Exh,True,,other,%,1,00011A,1,36,6,/255*100
+118,"Oil Flow Control Solenoid Valve (OCV) Duty (Right, Intake)",OCV Duty R,True,,other,%,1,00003E,1,7,6,/255*100
+119,Oil Switching Solenoid Valve (OSV) Current (Left),OSV Current L,True,,other,mA,0,000117,1,35,1,*32
+120,Oil Switching Solenoid Valve (OSV) Current (Right),OSV Current R,True,,other,mA,0,000116,1,35,2,*32
+121,Oil Switching Solenoid Valve (OSV) Duty (Left),OSV Duty L,True,,other,%,1,000115,1,35,3,/255*100
+122,Oil Switching Solenoid Valve (OSV) Duty (Right),OSV Duty R,True,,other,%,1,000114,1,35,4,/255*100
+123,Oil Temperature,Engine Oil,False,,temperature,,0,000113,1,35,5,-40
+124,Pressure Differential Sensor,Pressure Diff,True,,pressure,,0,000025,1,4,7,-128
+125,Primary Wastegate Duty Cycle,Primary WG Duty,True,,other,%,1,000030,1,5,4,/255*100
+126,Quantity Correction Cylinder #1,Quant. Corr Cyl#1,True,,other,ms,2,00025D,1,56,4,-100/100
+127,Quantity Correction Cylinder #2,Quant. Corr Cyl#2,True,,other,ms,2,00025E,1,56,3,-100/100
+128,Quantity Correction Cylinder #3,Quant. Corr Cyl#3,True,,other,ms,2,00025F,1,56,2,-100/100
+129,Quantity Correction Cylinder #4,Quant. Corr Cyl#4,True,,other,ms,2,000260,1,56,1,-100/100
+130,Radiator Fan Control,Radiotor Fan,True,,other,%,0,00002F,1,5,5,*1
+131,Rear O2 Sensor Heater Current,Rear O2 Heat,True,,other,A,2,00002C,1,5,8,/255*10
+132,Rear O2 Sensor Heater Voltage,Rear O2 HeatV,True,,other,V,2,0000D2,1,8,2,/50
+133,Rear O2 Sensor Voltage,Rear O2,True,,other,V,3,000019,2,2,2,/200
+134,Roughness Monitor Cylinder #1,Roughness Cyl#1,True,,other,,0,0000CE,1,48,8,*1
+135,Roughness Monitor Cylinder #2,Roughness Cyl#2,True,,other,,0,0000CF,1,48,7,*1
+136,Roughness Monitor Cylinder #3,Roughness Cyl#3,True,,other,,0,0000D8,1,48,6,*1
+137,Roughness Monitor Cylinder #4,Roughness Cyl#4,True,,other,,0,0000D9,1,48,5,*1
+138,Roughness Monitor Cylinder #5,Roughness Cyl#5,True,,other,,0,0000EF,1,48,4,*1
+139,Roughness Monitor Cylinder #6,Roughness Cyl#6,True,,other,,0,0000F8,1,48,3,*1
+140,Running Distance since last DPF Regeneration,Since DPF Regen,True,True,distance,,0,00029C,2,65,4,*1
+141,Secondary Air Flow,Sec Air Flow,True,,other,g/s,2,000183,2,34,7,/100
+142,Secondary Air Piping Pressure,Sec Air Piping,True,,pressure,,0,000108,1,34,8,*1
+143,Secondary Wastegate Duty Cycle,Sec WG Duty,True,,other,%,1,000031,1,5,3,/255*100
+144,Soot Accumulation Ratio (Diesel),Soot Ratio,True,True,other,%,0,00027B,1,63,2,*1
+145,Sub-Accelerator Sensor Voltage,Sub-Accelerator,True,,other,V,2,000102,1,33,6,/50
+146,Sub-Throttle Sensor Voltage,Sub-Throttle,True,,other,V,2,000100,1,33,8,/50
+147,Target Engine Speed,Target Rev,True,,other,rpm,0,0001EF,2,54,4,/4
+148,Target Fuel Pump Current,Fuel Pump Target,True,,other,mA,0,0001F7,2,54,1,*1
+149,Target Intake Air Amount,Target Intake,True,,other,mg/cyl,0,0001E6,1,53,4,*10
+150,Target Intake Manifold Pressure,Target Intake Pres,True,,pressure,,0,0001E5,1,53,5,*1
+151,Throttle Motor Duty,Throttle Motor,True,,other,%,0,0000FA,1,31,6,-128/128*100
+152,Throttle Motor Voltage,Throttle MotorV,True,,other,V,1,0000FB,1,31,5,*2/25
+153,Throttle Sensor Closed Voltage,Throttle Sensor Cl,True,,other,V,2,00016B,1,31,7,/50
+154,Throttle Sensor Voltage,Throttle Sensor,True,,other,V,2,00001E,1,9,2,/50
+155,Tumble Generator Valve (TGV) Position Sensor (Left),TGV Left,True,,other,V,2,000034,1,6,8,/50
+156,Tumble Generator Valve (TGV) Position Sensor (Right),TGV Right,True,,other,V,2,000033,1,5,1,/50
+157,VVL Lift Mode,VVL Lift Mode,True,,other,,0,00011E,1,36,2,*1
+158,"Variable Valve Timing (VVT) Advance Angle Amount (Left, Intake)",VVT Adv Left,True,,other,°,0,00003D,1,7,7,-50
+159,"Variable Valve Timing (VVT) Advance Angle Amount (Right, Intake)",VVT Adv Right,True,,other,°,0,00003C,1,7,8,-50
+160,"Variable Valve Timing (VVT) Retard Angle (Left, Exhaust)",VVT Ret Exh Left,True,,other,°,0,000119,1,36,7,-50
+161,"Variable Valve Timing (VVT) Retard Angle (Right, Exhaust)",VVT Ret Exh Right,True,,other,°,0,000118,1,36,8,-50
+162,Coolant Temperature,Coolant,False,,temperature,,0,000008,1,1,7,-40
+163,Engine Speed,Rev,False,,other,rpm,0,00000F,2,1,1,/4
+164,Vehicle Speed,Speed,True,,speed,,0,000010,1,2,8,*1

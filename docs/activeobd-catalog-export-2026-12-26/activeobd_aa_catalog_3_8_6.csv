@@ -1,0 +1,53 @@
+﻿allocationSite,shortName,longName,formulaText,byteIdxRaw,bitIdxRaw,unitType,endpoint,pollable
+0x0036E6EC,Rev,Engine Rev,/4,1,0,OTHER,UNASSIGNED,False
+0x0036E808,Speed,Vehicle speed,*1,1,0,SPEED,UNASSIGNED,False
+0x0036E910,Throttle,Throttle Position,/255*100,1,0,OTHER,UNASSIGNED,False
+0x0036EA20,Engine Load,Engine Load (Calculated),/255*100,1,0,OTHER,UNASSIGNED,False
+0x0036EB30,Trim short 1,Short term fuel trim—Bank 1,/1.28-100,1,0,OTHER,UNASSIGNED,False
+0x0036EC38,Trim long 1,Long term fuel trim—Bank 1,/1.28-100,1,0,OTHER,UNASSIGNED,False
+0x0036ED40,Fuel Pressure,Fuel Pressure referenced to atmosphere,*3,9,0,PRESSURE,UNASSIGNED,False
+0x0036EE50,Intake Pressure,Intake manifold absolute pressure,*1,9,0,PRESSURE,UNASSIGNED,False
+0x0036EF60,Timing Adv,Timing advance,/2-64,1,0,OTHER,UNASSIGNED,False
+0x0036F074,EGR Error,EGR system feedback,/1.28-100,1,0,OTHER,UNASSIGNED,False
+0x0036F17C,EVAP,Commanded evaporative purge control percent,/255*100,11,0,OTHER,UNASSIGNED,False
+0x0036F28C,Fuel Level,Fuel Tank Level Input ,/255*100,19,0,OTHER,UNASSIGNED,False
+0x0036F39C,EVAP Pressure,Evaporative system vapor pressure,/4000,7,0,PRESSURE,UNASSIGNED,False
+0x0036F4B4,Atmospheric,Absolute Barometric Pressure,*1,7,0,PRESSURE,UNASSIGNED,False
+0x0036F5C4,Catalyst,"Catalyst Temperature: Bank 1, Sensor 1",/10-40,5,0,TEMPERATURE,UNASSIGNED,False
+0x0036F6DC,Catalyst 2-1,"Catalyst Temperature: Bank 2, Sensor 1",/10-40,5,0,TEMPERATURE,UNASSIGNED,False
+0x0036F7F4,Catalyst 1-2,"Catalyst Temperature: Bank 1, Sensor 2",/10-40,5,0,TEMPERATURE,UNASSIGNED,False
+0x0036F90C,Catalyst 2-2,"Catalyst Temperature: Bank 2, Sensor 2",/10-40,5,0,TEMPERATURE,UNASSIGNED,False
+0x0036FA24,Fuel/Air,Fuel–Air commanded equivalence ratio,/32767,1,0,OTHER,UNASSIGNED,False
+0x0036FB30,Inlet Air,Ambient air temperature ,-40,1,0,TEMPERATURE,UNASSIGNED,False
+0x0036FC38,Charge,Hybrid battery pack remaining life ,/255*100,1,0,OTHER,UNASSIGNED,False
+0x0036FD48,Engine Oil,Engine Oil,-40,3,0,TEMPERATURE,UNASSIGNED,False
+0x0036FE2C,Coolant,Coolant,-40,3,0,TEMPERATURE,UNASSIGNED,False
+0x0036FF18,CVT,CVT Oil,-50,3,0,TEMPERATURE,UNASSIGNED,False
+0x00370004,CVT Ratio,CVT Ratio,/256,1,0,OTHER,UNASSIGNED,False
+0x003700E0,AWD,AWD Clutch Duty,/2,1,0,OTHER,UNASSIGNED,False
+0x003701D4,AWD,AWD Actual Current,*1,1,0,OTHER,UNASSIGNED,False
+0x003702D4,Battery,Battery Voltage,*2/25,1,0,OTHER,UNASSIGNED,False
+0x003703C4,IAM,IAM,/16,11,0,OTHER,UNASSIGNED,False
+0x003704A8,Lock Up,Lock Up Duty,/2,1,0,OTHER,UNASSIGNED,False
+0x0037059C,Alternator,Alternator Duty,*1,1,0,OTHER,UNASSIGNED,False
+0x00370690,Accelerator,Accelerator Pedal,/255*100,1,0,OTHER,UNASSIGNED,False
+0x00370784,EGR,EGR Duty,*1,1,0,OTHER,UNASSIGNED,False
+0x00370878,MAF,Mass Air Flow,/100,1,0,OTHER,UNASSIGNED,False
+0x00370970,Intake,Intake Manifold Air Temperature,-40,5,0,TEMPERATURE,UNASSIGNED,False
+0x00370A64,Cruise,Memorized Cruise Speed,*1,7,0,SPEED,UNASSIGNED,False
+0x00370B58,CVTF Deterioration,CVT Fluid Deterioration Degree,*40/13107,23,0,OTHER,UNASSIGNED,False
+0x00370C44,TPMS FrontL,TPMS FrontL,*1.379,11,0,PRESSURE,UNASSIGNED,False
+0x00370D30,TPMS FrontR,TPMS FrontR,*1.379,11,0,PRESSURE,UNASSIGNED,False
+0x00370E1C,TPMS RearR,TPMS RearR,*1.379,11,0,PRESSURE,UNASSIGNED,False
+0x00370F08,TPMS RearL,TPMS RearL,*1.379,11,0,PRESSURE,UNASSIGNED,False
+0x00370FF4,VDC FrontR,VDC FrontR,*0.05625,1,0,SPEED,UNASSIGNED,False
+0x003710E0,VDC FrontL,VDC FrontL,*0.05625,1,0,SPEED,UNASSIGNED,False
+0x003711CC,VDC RearR,VDC RearR,*0.05625,1,0,SPEED,UNASSIGNED,False
+0x003712B8,VDC RearL,VDC RearL,*0.05625,1,0,SPEED,UNASSIGNED,False
+0x003713A4,CVT Pulley1,CVT Primary Pulley,*1,1,0,OTHER,UNASSIGNED,False
+0x003714A4,CVT Pulley2,CVT Secondary Pulley,*1,1,0,OTHER,UNASSIGNED,False
+0x003715A4,CVT Turbine,CVT Turbine Rev Speed,*32,1,0,OTHER,UNASSIGNED,False
+0x0037169C,Front Wheel,CVT Front Wheel Speed,*1,1,0,SPEED,UNASSIGNED,False
+0x00371788,GPS Speed,GPS speed,*1,65535,0,SPEED,UNASSIGNED,False
+0x003718A0,GPS Heading,GPS Heading,*1,65535,0,OTHER,UNASSIGNED,False
+0x003719BC,GPS Altitude,GPS Altitude,*1,65535,0,DISTANCE_SMALL,UNASSIGNED,False

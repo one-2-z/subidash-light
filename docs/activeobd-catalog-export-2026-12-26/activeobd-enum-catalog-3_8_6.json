@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "source": "ActiveOBD 3.8.6 ARM32 libapp.so snapshot; live Jadart fr.instances/fr.arrays, revalidated 2026-12-21",
+  "binary_sha256": "e58f58940b7df5e5c7ae73173f594074272a836444c5f2d4c8eed6782d2fb4bc",
+  "interpretation": "Enum instance names and ordinals are snapshot metadata. They are not wire values and do not by themselves prove protocol-engine support or runtime selection.",
+  "families": [
+    {"family":"OBD_PROTOCOL","runtime_cid":4416,"class_name":"Mw","library":"rog","array_ref":"0xB0BF","pool_slot":"0x5F23","immutable_array_length":11,"values":["OBD_PROTOCOL_AUTO","OBD_PROTOCOL_SAE_J1850_PWM","OBD_PROTOCOL_SAE_J1850_VPW","OBD_PROTOCOL_ISO_9141_2","OBD_PROTOCOL_ISO_14230_4_KWP_5baud","OBD_PROTOCOL_ISO_14230_4_KWP_fast","OBD_PROTOCOL_ISO_15765_4_CAN_11_500","OBD_PROTOCOL_ISO_15765_4_CAN_29_500","OBD_PROTOCOL_ISO_15765_4_CAN_11_250","OBD_PROTOCOL_ISO_15765_4_CAN_29_250","OBD_PROTOCOL_SAE_J1939_CAN_29_250"],"status":"CONFIRMED instances, ordinals, array and picker index-to-enum mapping; operational engines and wire setup not established"},
+    {"family":"OBD_MODE","runtime_cid":4412,"class_name":"ay","library":"Jog","immutable_array_found":false,"values":["OBD_MODE_GENERIC","OBD_MODE_SSM_BASIC","OBD_MODE_SSM_ENHANCED_VERSION2","OBD_MODE_SSM_ENHANCED_VERSION4","OBD_MODE_SSM_ENHANCED_MIXED","OBD_MODE_SSM_ECU_ONLY_ENHANCED_VERSION4"],"status":"CONFIRMED instances and ordinals; no immutable values array found; ROM/transport mapping UNKNOWN"},
+    {"family":"FETCH_MODE","runtime_cid":4411,"class_name":"pz","library":"Xpg","array_ref":"0xB060","pool_slot":"0x3FC3","immutable_array_length":9,"values":["FETCH_MODE_INVALID","FETCH_MODE1","FETCH_MODE2","FETCH_MODE3","FETCH_MODE4","FETCH_MODE5","FETCH_MODE6","FETCH_MODE7","FETCH_MODE8"],"status":"CONFIRMED instances, ordinals and immutable array; ordinal-to-service/request mapping UNKNOWN"},
+    {"family":"STREAM_MODE","runtime_cid":4407,"class_name":"Uz","library":"yqg","array_ref":"0xB07C","pool_slot":"0x4633","immutable_array_length":3,"values":["STREAM_NONE","STREAM_MULTI_PID","STREAM_SINGLE_PID"],"status":"CONFIRMED instances, ordinals and immutable array; runtime scheduling semantics only partly recovered"},
+    {"family":"PROFILE_OBD","runtime_cid":4417,"class_name":"Lw","library":"rog","array_ref":"0xB0C0","pool_slot":"0x5F0F","immutable_array_length":2,"values":["PROFILE_OBD_GENERIC","PROFILE_OBD_SUBARU"],"status":"CONFIRMED instances, ordinals and immutable array; profile selection consumers partly recovered"},
+    {"family":"SSM_LIBRARY_A","runtime_cid":4398,"class_name":"WB","library":"Grg","values":["SSM2LIB","SSM4LIB"],"status":"CONFIRMED distinct enum family; assignment to named SSM library type UNKNOWN"},
+    {"family":"SSM_LIBRARY_B","runtime_cid":4406,"class_name":"oA","library":"Jqg","values":["SSM2LIB","SSM4LIB"],"status":"CONFIRMED distinct enum family; assignment to named SSM library type UNKNOWN"},
+    {"family":"SSM_LIBRARY_C","runtime_cid":4418,"class_name":"uw","library":"log","values":["SSM2LIB","SSM4LIB"],"status":"CONFIRMED distinct enum family; assignment to named SSM library type UNKNOWN"},
+    {"family":"SSM_LIBRARY_USER","runtime_cid":4413,"class_name":"Mx","library":"Cog","values":["SSMLIB_USER_MONITOR_BLOC","SSMLIB_USER_LOGGING_BLOC"],"status":"CONFIRMED instances and ordinals; broader ownership semantics partly inferred from names"},
+    {"family":"OBD_CLIENT_USER","runtime_cid":4414,"class_name":"Lx","library":"Cog","values":["OBD_CLIENT_USER_GAUGEVIEWBLOC","OBD_CLIENT_USER_GRAPHVIEWBLOC","OBD_CLIENT_USER_ANALYTICSBLOC"],"status":"CONFIRMED instances and ordinals; consumer semantics not fully traced"},
+    {"family":"OBD_EXTPID_CACHE","runtime_cid":4409,"class_name":"Hz","library":"nqg","values":["OBD_EXTPID_CACHE_ECU","OBD_EXTPID_CACHE_CVT"],"status":"CONFIRMED instances and ordinals; cache behavior not fully characterized"},
+    {"family":"OBD_REG_CACHE","runtime_cid":4410,"class_name":"Cz","library":"kqg","values":["OBD_REG_CACHE_ECU"],"status":"CONFIRMED instance and ordinal; cache behavior not fully characterized"},
+    {"family":"SSM_OPERATION","runtime_cid":4400,"class_name":"zB","library":"Brg","values":["READY","SET_INFO_ITEM_LIST","SET_SSMLIB_FETCHING","READ_TROUBLE_CODES","CLEAR_TROUBLE_CODES"],"status":"CONFIRMED instances, ordinals and several static consumers; does not establish a user-facing Learning feature"},
+    {"family":"CONNECTIVITY_TYPE","class_name":"qu","values":["CONNECTIVITY_TYPE_UNSET","CONNECTIVITY_TYPE_WIFI","CONNECTIVITY_TYPE_BLE","CONNECTIVITY_TYPE_BT_RFCOMM","CONNECTIVITY_TYPE_MFI"],"status":"CONFIRMED snapshot enum branch values and ordinals 0..4 in service-data handler; exact runtime class CID/instance refs not included in the revalidated enum-instance table; enum-to-writer allocation mapping has an unresolved conflict"},
+    {"family":"SSM_AUTH_FAILURE","runtime_cid":4408,"class_name":"Sz","array_ref":"0xB07D","values":["FAILURE_NONE","FAILURE_ALIVE","FAILURE_LEVEL3","FAILURE_AUTH_SEED","FAILURE_SERVICE_SEED_KEY","FAILURE_AUTH_KEY","WARNING_ZERO_KEY"],"status":"CONFIRMED snapshot enum instances, ordinals and immutable array; mapping to Mode44 Supported/Hint or auth fields remains UNKNOWN"}
+  ],
+  "string_only_name_families": [
+    {"family":"DTC_TYPE","values":["DTC_TYPE_NONE","DTC_TYPE_CURRENT","DTC_TYPE_PENDING","DTC_TYPE_HISTORY"],"status":"CONFIRMED AOT string anchors only; enum instance membership and ordinals not established"},
+    {"family":"UNIT_SYSTEM_VALUE_TYPE","known_values":{"0":"UNIT_SYSTEM_VALUE_TYPE_TEMPERATURE","2":"UNIT_SYSTEM_VALUE_TYPE_SPEED","3":"UNIT_SYSTEM_VALUE_TYPE_PRESSURE","5":"UNIT_SYSTEM_VALUE_TYPE_OTHER"},"status":"CONFIRMED snapshot references and four observed indices from the 45-row catalog; remaining two values not included in this export"}
+  ],
+  "ordinal_rule": "Within each family, values array order or the observed enum index is zero-based. Where no immutable values array exists, order follows the directly revalidated instance ordinal.",
+  "caveats": [
+    "The three SSM2LIB/SSM4LIB families are distinct runtime enums; do not merge them or assign them to SSMLibraryVersion, MonitorSSMLibraryVersion or DataLoggingSSMLibraryVersion without a direct edge.",
+    "OBD_PROTOCOL names and picker selection do not prove eleven operational protocol engines.",
+    "CONNECTIVITY_TYPE ordinals are snapshot values; a separate allocation branch conflicts with the Bluetooth writer constructor path, so do not infer active adapter from enum value alone.",
+    "OBD_MODE, FETCH_MODE and STREAM_MODE ordinals are not wire service IDs or request bytes.",
+    "Type-name anchors such as OBDProtocolType, ObdConnectionModeType and SSMStreamModeReadType lack direct type-name-to-class edges in the reviewed evidence.",
+    "Diagnostic operation enum labels READ_TROUBLE_CODES and CLEAR_TROUBLE_CODES are internal operation names, not proof of a complete UI workflow or exact transmitted bytes."
+  ],
+  "evidence_files": [
+    "ReverseAOBD/evidence/enum-metadata-revalidation-2026-12-21.md",
+    "ReverseAOBD/evidence/obd-ssm-enum-instance-graph-2026-12-21.txt",
+    "ReverseAOBD/evidence/obd-enum-pp-loads-2026-12-21.tsv",
+    "ReverseAOBD/evidence/protocol-support-matrix-2026-12-21.md"
+  ]
+}

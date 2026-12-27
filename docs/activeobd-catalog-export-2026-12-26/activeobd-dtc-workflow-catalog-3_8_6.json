@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "source": "ActiveOBD 3.8.6 ARM32 AOT static evidence; ReverseAOBD/evidence DTC traces and ObjectPool xrefs",
+  "workflow": {
+    "name": "OBD Read DTC list",
+    "entry_function_elf_va": "0x5C3CF0",
+    "parser_workflow_function_elf_va": "0x5C5060",
+    "ui_labels": ["OBD Read DTC list", "Extended DTC read", "Basic DTC read", "OBD Clear DTC"],
+    "operation_enum_family": "SSM_OPERATION",
+    "operation_values": ["READ_TROUBLE_CODES", "CLEAR_TROUBLE_CODES"],
+    "request_objects": [
+      {
+        "builder_function_elf_va": "0x3E1790",
+        "builder_callsite_elf_va": "0x5C53E0",
+        "request_helper_elf_va": "0x5A15A0",
+        "request_helper_callsite_elf_va": "0x5C53F8",
+        "service_argument": "0x19",
+        "register_argument_r8": 0,
+        "list_source_integer": "0x15E",
+        "second_stack_argument": 2,
+        "status": "CONFIRMED static request-object construction; service/subfunction semantic interpretation compatible with UDS 0x19/0x02, but exact field-to-wire serialization UNKNOWN"
+      },
+      {
+        "builder_function_elf_va": "0x3E1790",
+        "builder_callsite_elf_va": "0x5C5554",
+        "request_helper_elf_va": "0x5A15A0",
+        "request_helper_callsite_elf_va": "0x5C556C",
+        "service_argument": "0x19",
+        "register_argument_r8": 0,
+        "list_source_integer": "0x1FE",
+        "second_stack_argument": 5,
+        "status": "CONFIRMED static request-object construction; service/subfunction semantic interpretation compatible with UDS 0x19/0x05, but exact field-to-wire serialization UNKNOWN"
+      }
+    ],
+    "additional_service22_builds": [
+      {"builder_function_elf_va":"0x314D28","callsite_elf_va":"0x5C4460","service_argument":"0x22","stack_tuple":["0xF1","0x00","0x97","0x00"],"request_helper_elf_va":"0x5A15A0"},
+      {"builder_function_elf_va":"0x314D28","callsite_elf_va":"0x5C51C0","service_argument":"0x22","stack_tuple":["0x1E","0x00","0x10","0x00"],"request_helper_elf_va":"0x5A15A0"}
+    ]
+  },
+  "clear_dtc_ui_metadata": {
+    "labels": ["OBD Clear DTC", "Clearing trouble codes", "Trouble codes reset done. It's strongly recommended to switch ignition off for at least 20 seconds now. Then switch it on, connect to OBD and read trouble codes again."],
+    "confirmation_text": "Perform clearing all active ECU/TCU trouble codes ?\n\nDANGEROUS ! Don't use it while driving !",
+    "completion_callback_label": "onDTCCleared"
+  },
+  "explicit_unknowns": [
+    "No exact transmitted byte sequence is proven for either service-0x19 request object.",
+    "Integers 0x15E and 0x1FE are observed as list source values; truncation to 0x5E/0xFE and wire order are not proven.",
+    "The generic request/response helper call does not by itself prove a physical adapter TX writer edge.",
+    "The two service-0x22 stack tuples are preserved as builder inputs; their semantic meaning and final serialization are not established here.",
+    "The DTC workflow is not evidence of an exposed Learning/ECU adaptation reader."
+  ],
+  "evidence_files": [
+    "ReverseAOBD/evidence/dtc-service19-request-builder-trace.txt",
+    "ReverseAOBD/evidence/dtc-parser-5c5060-direct-calls.tsv",
+    "ReverseAOBD/evidence/pool_xrefs_clear_dtc.tsv",
+    "ReverseAOBD/evidence/pool_xrefs_dtc_protocol.tsv"
+  ]
+}

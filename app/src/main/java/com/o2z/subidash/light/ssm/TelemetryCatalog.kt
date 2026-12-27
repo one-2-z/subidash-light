@@ -122,6 +122,12 @@ data class UnifiedTelemetryCatalog(
     val tcu: TelemetryEndpointCatalog?,
     /** Static ActiveOBD SSM2 metadata is retained separately until endpoint/post-processing rules are proven. */
     val activeObdSsm2: ActiveObdSsm2Catalog? = null,
+    /** Static ActiveOBD AA builder metadata; never an input to endpoint selection or polling. */
+    val activeObdAa: ActiveObdAaCatalog? = null,
+    /** Static ActiveOBD capabilities memory layout; not mapped to live ECU/TCU support flags. */
+    val activeObdCapabilities: ActiveObdCapabilitiesLayout? = null,
+    /** Separate opaque Iog/Zx decoder-object layout; not the JA bitset state and never a poll filter. */
+    val activeObdCapabilitiesDecoder: ActiveObdCapabilitiesDecoderLayout? = null,
 ) {
     init {
         require(ecu.endpoint == TelemetryEndpoint.ECU)
@@ -159,6 +165,9 @@ data class UnifiedTelemetryCatalog(
             tcuSsmId: String = "",
             tcuDefinitions: List<RrParam> = emptyList(),
             activeObdSsm2: ActiveObdSsm2Catalog? = null,
+            activeObdAa: ActiveObdAaCatalog? = null,
+            activeObdCapabilities: ActiveObdCapabilitiesLayout? = null,
+            activeObdCapabilitiesDecoder: ActiveObdCapabilitiesDecoderLayout? = null,
             provenance: (TelemetryEndpoint, RrParam) -> TelemetryProvenance = { _, _ -> TelemetryProvenance() },
         ): UnifiedTelemetryCatalog {
             fun entries(endpoint: TelemetryEndpoint, definitions: List<RrParam>) = definitions.map { definition ->
@@ -174,6 +183,9 @@ data class UnifiedTelemetryCatalog(
                     TelemetryEndpointCatalog(TelemetryEndpoint.TCU, it.uppercase(), tcuSsmId, entries(TelemetryEndpoint.TCU, tcuDefinitions))
                 },
                 activeObdSsm2 = activeObdSsm2,
+                activeObdAa = activeObdAa,
+                activeObdCapabilities = activeObdCapabilities,
+                activeObdCapabilitiesDecoder = activeObdCapabilitiesDecoder,
             )
         }
 
@@ -192,6 +204,9 @@ data class UnifiedTelemetryCatalog(
             tcuSsmId = tcuInit?.ssmId.orEmpty(),
             tcuDefinitions = tcuInit?.let { RomRaider.available(context, it, tcu = true, profile = profile) }.orEmpty(),
             activeObdSsm2 = ActiveObdSsm2Catalog.load(context),
+            activeObdAa = ActiveObdAaCatalog.load(context),
+            activeObdCapabilities = ActiveObdCapabilitiesLayout.ACTIVEOBD_386,
+            activeObdCapabilitiesDecoder = ActiveObdCapabilitiesDecoderLayout.ACTIVEOBD_386,
             provenance = provenance,
         )
     }

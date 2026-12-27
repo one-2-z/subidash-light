@@ -1,0 +1,165 @@
+﻿active_record,title,address,unit,formula,rsize,bytenr,bitnr,rr_candidate_count,address_status
+1,Accelerator Pedal Travel,000029,%,/255*100,1,4,3,1,ONE_CANDIDATE
+2,Accumulated Count of Overspeed Instances (High RPM),000299,,*1,1,65,7,1,ONE_CANDIDATE
+3,Accumulated Count of Overspeed Instances (Very High RPM),000298,,*1,1,65,8,1,ONE_CANDIDATE
+4,Actual Common Rail Pressure (Time Syncronized),00021F,MPa,*1,1,65,6,1,ONE_CANDIDATE
+5,Actual Fuel Pump Current,0001F9,mA,*1,2,56,8,1,ONE_CANDIDATE
+6,Air Mass,0001E7,mg/cyl,*10,1,53,3,1,ONE_CANDIDATE
+7,Air/Fuel Adjust Voltage,0000D3,V,/50,1,8,1,1,ONE_CANDIDATE
+8,Air/Fuel Correction #1,000009,%,-128/128*100,1,1,6,1,ONE_CANDIDATE
+9,Air/Fuel Correction #2,00000B,%,-128/128*100,1,1,4,1,ONE_CANDIDATE
+10,Air/Fuel Correction #3,0000D0,%,-64/128*10,1,8,4,2,MULTIPLE_CANDIDATES
+11,Air/Fuel Correction #4,00010B,%,-64/128*10,1,34,5,1,ONE_CANDIDATE
+12,Air/Fuel Heater Duty,000037,%,/255*100,1,6,5,1,ONE_CANDIDATE
+13,Air/Fuel Lean Correction,000036,%,/255*100,1,6,6,1,ONE_CANDIDATE
+14,Air/Fuel Learning #1,00000A,%,-128/128*100,1,1,5,1,ONE_CANDIDATE
+15,Air/Fuel Learning #2,00000C,%,-128/128*100,1,1,3,1,ONE_CANDIDATE
+16,Air/Fuel Learning #3,0000D1,%,-128/128*100,1,8,3,1,ONE_CANDIDATE
+17,Air/Fuel Learning #4,00010C,%,-128/128*100,1,34,4,1,ONE_CANDIDATE
+18,Air/Fuel Sensor #1 Current,000042,mA,-128/8,1,7,2,1,ONE_CANDIDATE
+19,Air/Fuel Sensor #1 Heater Current,000053,A,/10,1,10,5,1,ONE_CANDIDATE
+20,Air/Fuel Sensor #1 Lambda,000046,,/128,1,8,6,1,ONE_CANDIDATE
+21,Air/Fuel Sensor #1 Resistance,000044,ohms,*1,1,8,8,1,ONE_CANDIDATE
+22,Air/Fuel Sensor #2 Current,000043,mA,-128/8,1,7,1,1,ONE_CANDIDATE
+23,Air/Fuel Sensor #2 Heater Current,000054,A,/10,1,10,4,1,ONE_CANDIDATE
+24,Air/Fuel Sensor #2 Lambda,000047,,/128,1,8,5,1,ONE_CANDIDATE
+25,Air/Fuel Sensor #2 Resistance,000045,ohms,*1,1,8,7,1,ONE_CANDIDATE
+26,Alternator Duty,00003A,%,*1,1,6,2,1,ONE_CANDIDATE
+27,Atmosphere Pressure,000023,<MISSING>,*1,1,3,1,1,ONE_CANDIDATE
+28,Battery Current,000271,A,-128,1,57,8,1,ONE_CANDIDATE
+29,Battery Temperature,000273,<MISSING>,-40,1,57,7,1,ONE_CANDIDATE
+30,Battery Voltage ECU-side,00001C,V,*2/25,1,3,8,1,ONE_CANDIDATE
+31,Boost Pressure Feedback,0001F0,%,-128,1,54,3,1,ONE_CANDIDATE
+32,CO Adjustment Voltage,000027,V,/50,1,4,5,1,ONE_CANDIDATE
+33,Canister Purge Control (CPC) Valve Duty Ratio,000032,%,/255*100,1,5,2,1,ONE_CANDIDATE
+34,Common Rail Pressure,0001EC,MPa,*1,1,54,6,1,ONE_CANDIDATE
+35,Common Rail Target Pressure,0001EB,MPa,*1,1,54,7,1,ONE_CANDIDATE
+36,Cumulative Ash Ratio (Diesel),000275,%,*1,1,63,8,1,ONE_CANDIDATE
+37,DPF Pressure Difference Inlet/Outlet,000276,<MISSING>,*1,1,63,7,1,ONE_CANDIDATE
+38,DPF Regeneration Count,00029E,,*1,2,65,3,1,ONE_CANDIDATE
+39,Differential Pressure Sensor Voltage,00001F,V,/50,1,3,5,1,ONE_CANDIDATE
+40,EGR Target Valve Opening Angle,0001E8,°,-50,1,53,2,1,ONE_CANDIDATE
+41,EGR Valve Opening Angle,0001E9,°,-50,1,53,1,1,ONE_CANDIDATE
+42,Electric Power Steering Current,0001F5,A,*1,1,54,2,1,ONE_CANDIDATE
+43,Estimated DPF Temperature,00027A,<MISSING>,*5-40,1,63,3,1,ONE_CANDIDATE
+44,Estimated Distance to Oil Change (Diesel),00029A,<MISSING>,*100,1,65,5,1,ONE_CANDIDATE
+45,Estimated Odometer,00010F,<MISSING>,*2,2,34,2,1,ONE_CANDIDATE
+46,Exhaust Gas Recirculation (EGR) Duty,0001EA,%,*1,1,54,8,1,ONE_CANDIDATE
+47,Exhaust Gas Temperature,000106,<MISSING>,*5+200,1,33,2,1,ONE_CANDIDATE
+48,Exhaust Gas Temperature 2,000107,<MISSING>,*5+200,1,33,1,1,ONE_CANDIDATE
+49,Exhaust Gas Temperature at Catalyst Inlet,000277,<MISSING>,*5-40,1,63,6,1,ONE_CANDIDATE
+50,Exhaust Gas Temperature at DPF Inlet,000278,<MISSING>,*5-40,1,63,5,1,ONE_CANDIDATE
+51,Final Injection Amount,0001E3,mm³,/256,2,53,7,1,ONE_CANDIDATE
+52,Final Main Injection Period,000258,ms,/1000,2,69,5,1,ONE_CANDIDATE
+53,Fine Learning Knock Correction,000199,°,-128/4,1,48,1,1,ONE_CANDIDATE
+54,Front O2 Sensor #1 Heater Current,00002B,A,/255*10,1,4,1,1,ONE_CANDIDATE
+55,Front O2 Sensor #1 Voltage,000017,V,/200,2,2,3,1,ONE_CANDIDATE
+56,Front O2 Sensor #2 Heater Current,00002D,A,/255*10,1,5,7,1,ONE_CANDIDATE
+57,Front O2 Sensor #2 Voltage,00001B,V,/200,2,2,1,1,ONE_CANDIDATE
+58,Fuel Injection #1 Pulse,000020,ms,*256/1000,1,3,4,1,ONE_CANDIDATE
+59,Fuel Injection #2 Pulse,000021,ms,*256/1000,1,3,3,1,ONE_CANDIDATE
+60,Fuel Level Sensor Resistance,00010D,ohms,*4/2,1,34,3,1,ONE_CANDIDATE
+61,Fuel Level Sensor Voltage,00002E,V,/50,1,5,6,1,ONE_CANDIDATE
+62,Fuel Pressure,000105,<MISSING>,*2,1,33,3,1,ONE_CANDIDATE
+63,Fuel Pump Duty,00003B,%,/255*100,1,6,1,1,ONE_CANDIDATE
+64,Fuel Tank Air Presser Pressure,000173,MPa,/100,2,34,1,1,ONE_CANDIDATE
+65,Fuel Tank Pressure,000026,<MISSING>,-128/40,1,52,8,1,ONE_CANDIDATE
+66,Fuel Temperature,00002A,<MISSING>,-40,1,4,2,1,ONE_CANDIDATE
+67,Gear Position,00004A,gear,+1,1,9,6,1,ONE_CANDIDATE
+68,IAM (Ignition Advance Multiplier),0000F9,,/16,1,48,1,2,MULTIPLE_CANDIDATES
+69,Idle Speed Control (ISC) Valve Duty Ratio,000035,%,/2,1,6,7,1,ONE_CANDIDATE
+70,Idle Speed Control (ISC) Valve Steps,000038,,*1,1,6,4,1,ONE_CANDIDATE
+71,Ignition Timing,000011,°,-128/2,1,2,7,1,ONE_CANDIDATE
+72,Individual Pump Difference Learning Value,000239,mA,-1000,2,69,6,1,ONE_CANDIDATE
+73,Intake Air Temperature,000012,<MISSING>,-40,1,2,6,1,ONE_CANDIDATE
+74,Intake Air Temperature (combined),0001ED,<MISSING>,-40,1,54,5,1,ONE_CANDIDATE
+75,Interior Heater,000270,,*1,1,56,5,1,ONE_CANDIDATE
+76,Knock Correction Advance,000022,°,-128/2,1,3,2,1,ONE_CANDIDATE
+77,Learned Ignition Timing,000028,°,-128/2,1,4,4,1,ONE_CANDIDATE
+78,Main Injection Period,0001E1,°KW,/5-15,1,53,8,1,ONE_CANDIDATE
+79,Main-Accelerator Sensor Voltage,000103,V,/50,1,33,5,1,ONE_CANDIDATE
+80,Main-Throttle Sensor Voltage,000101,V,/50,1,33,7,1,ONE_CANDIDATE
+81,Manifold Absolute Pressure,00000D,<MISSING>,*1,1,1,2,1,ONE_CANDIDATE
+82,Manifold Relative Pressure,000024,<MISSING>,-128,1,4,8,1,ONE_CANDIDATE
+83,Mass Air Flow,000014,g/s,/100,2,2,5,1,ONE_CANDIDATE
+84,Mass Airflow Sensor Voltage,00001D,V,/50,1,3,7,1,ONE_CANDIDATE
+85,Memorized Cruise Speed,00010A,<MISSING>,*1,1,34,6,1,ONE_CANDIDATE
+86,Micro-Quantity-Injection Final Learning Value 1-1,00023D,ms,-128/200,1,65,2,1,ONE_CANDIDATE
+87,Micro-Quantity-Injection Final Learning Value 1-2,00023E,ms,-128/200,1,65,1,1,ONE_CANDIDATE
+88,Micro-Quantity-Injection Final Learning Value 1-3,00023F,ms,-128/200,1,66,8,1,ONE_CANDIDATE
+89,Micro-Quantity-Injection Final Learning Value 1-4,000240,ms,-128/200,1,66,7,1,ONE_CANDIDATE
+90,Micro-Quantity-Injection Final Learning Value 2-1,000241,ms,-128/200,1,66,6,1,ONE_CANDIDATE
+91,Micro-Quantity-Injection Final Learning Value 2-2,000242,ms,-128/200,1,66,5,1,ONE_CANDIDATE
+92,Micro-Quantity-Injection Final Learning Value 2-3,000243,ms,-128/200,1,66,4,1,ONE_CANDIDATE
+93,Micro-Quantity-Injection Final Learning Value 2-4,000244,ms,-128/200,1,66,3,1,ONE_CANDIDATE
+94,Micro-Quantity-Injection Final Learning Value 3-1,000245,ms,-128/200,1,66,2,1,ONE_CANDIDATE
+95,Micro-Quantity-Injection Final Learning Value 3-2,000246,ms,-128/200,1,66,1,1,ONE_CANDIDATE
+96,Micro-Quantity-Injection Final Learning Value 3-3,000247,ms,-128/200,1,67,8,1,ONE_CANDIDATE
+97,Micro-Quantity-Injection Final Learning Value 3-4,000248,ms,-128/200,1,67,7,1,ONE_CANDIDATE
+98,Micro-Quantity-Injection Final Learning Value 4-1,000249,ms,-128/200,1,67,6,1,ONE_CANDIDATE
+99,Micro-Quantity-Injection Final Learning Value 4-2,00024A,ms,-128/200,1,67,5,1,ONE_CANDIDATE
+100,Micro-Quantity-Injection Final Learning Value 4-3,00024B,ms,-128/200,1,67,4,1,ONE_CANDIDATE
+101,Micro-Quantity-Injection Final Learning Value 4-4,00024C,ms,-128/200,1,67,3,1,ONE_CANDIDATE
+102,Micro-Quantity-Injection Final Learning Value 5-1,00024D,ms,-128/200,1,67,2,1,ONE_CANDIDATE
+103,Micro-Quantity-Injection Final Learning Value 5-2,00024E,ms,-128/200,1,67,1,1,ONE_CANDIDATE
+104,Micro-Quantity-Injection Final Learning Value 5-3,00024F,ms,-128/200,1,69,8,1,ONE_CANDIDATE
+105,Micro-Quantity-Injection Final Learning Value 5-4,000250,ms,-128/200,1,69,7,1,ONE_CANDIDATE
+106,Mileage after Injector Learning,0001FB,<MISSING>,*5,2,56,7,1,ONE_CANDIDATE
+107,Mileage after Injector Replacement,000205,<MISSING>,*5,2,56,6,1,ONE_CANDIDATE
+108,Number of Exhaust Gas Recirculation (EGR) Steps,000039,,*1,1,6,3,1,ONE_CANDIDATE
+109,Number of Times Injected,0001E4,,*1,1,53,6,1,ONE_CANDIDATE
+110,Oil Dilution Ratio (Diesel),00027C,%,*1,1,63,1,1,ONE_CANDIDATE
+111,"Oil Flow Control Solenoid Valve (OCV) Current (Left, Exhaust)",00011D,mA,*32,1,36,3,1,ONE_CANDIDATE
+112,"Oil Flow Control Solenoid Valve (OCV) Current (Left, Intake)",000041,mA,*32,1,7,3,1,ONE_CANDIDATE
+113,"Oil Flow Control Solenoid Valve (OCV) Current (Right, Exhaust)",00011C,mA,*32,1,36,4,1,ONE_CANDIDATE
+114,"Oil Flow Control Solenoid Valve (OCV) Current (Right, Intake)",000040,mA,*32,1,7,4,1,ONE_CANDIDATE
+115,"Oil Flow Control Solenoid Valve (OCV) Duty (Left, Exhaust)",00011B,%,/255*100,1,36,5,1,ONE_CANDIDATE
+116,"Oil Flow Control Solenoid Valve (OCV) Duty (Left, Intake)",00003F,%,/255*100,1,7,5,1,ONE_CANDIDATE
+117,"Oil Flow Control Solenoid Valve (OCV) Duty (Right, Exhaust)",00011A,%,/255*100,1,36,6,1,ONE_CANDIDATE
+118,"Oil Flow Control Solenoid Valve (OCV) Duty (Right, Intake)",00003E,%,/255*100,1,7,6,1,ONE_CANDIDATE
+119,Oil Switching Solenoid Valve (OSV) Current (Left),000117,mA,*32,1,35,1,1,ONE_CANDIDATE
+120,Oil Switching Solenoid Valve (OSV) Current (Right),000116,mA,*32,1,35,2,1,ONE_CANDIDATE
+121,Oil Switching Solenoid Valve (OSV) Duty (Left),000115,%,/255*100,1,35,3,1,ONE_CANDIDATE
+122,Oil Switching Solenoid Valve (OSV) Duty (Right),000114,%,/255*100,1,35,4,1,ONE_CANDIDATE
+123,Oil Temperature,000113,<MISSING>,-40,1,35,5,1,ONE_CANDIDATE
+124,Pressure Differential Sensor,000025,<MISSING>,-128,1,4,7,1,ONE_CANDIDATE
+125,Primary Wastegate Duty Cycle,000030,%,/255*100,1,5,4,1,ONE_CANDIDATE
+126,Quantity Correction Cylinder #1,00025D,ms,-100/100,1,56,4,1,ONE_CANDIDATE
+127,Quantity Correction Cylinder #2,00025E,ms,-100/100,1,56,3,1,ONE_CANDIDATE
+128,Quantity Correction Cylinder #3,00025F,ms,-100/100,1,56,2,1,ONE_CANDIDATE
+129,Quantity Correction Cylinder #4,000260,ms,-100/100,1,56,1,1,ONE_CANDIDATE
+130,Radiator Fan Control,00002F,%,*1,1,5,5,1,ONE_CANDIDATE
+131,Rear O2 Sensor Heater Current,00002C,A,/255*10,1,5,8,1,ONE_CANDIDATE
+132,Rear O2 Sensor Heater Voltage,0000D2,V,/50,1,8,2,1,ONE_CANDIDATE
+133,Rear O2 Sensor Voltage,000019,V,/200,2,2,2,1,ONE_CANDIDATE
+134,Roughness Monitor Cylinder #1,0000CE,,*1,1,48,8,1,ONE_CANDIDATE
+135,Roughness Monitor Cylinder #2,0000CF,,*1,1,48,7,1,ONE_CANDIDATE
+136,Roughness Monitor Cylinder #3,0000D8,,*1,1,48,6,1,ONE_CANDIDATE
+137,Roughness Monitor Cylinder #4,0000D9,,*1,1,48,5,1,ONE_CANDIDATE
+138,Roughness Monitor Cylinder #5,0000EF,,*1,1,48,4,1,ONE_CANDIDATE
+139,Roughness Monitor Cylinder #6,0000F8,,*1,1,48,3,1,ONE_CANDIDATE
+140,Running Distance since last DPF Regeneration,00029C,<MISSING>,*1,2,65,4,1,ONE_CANDIDATE
+141,Secondary Air Flow,000183,g/s,/100,2,34,7,1,ONE_CANDIDATE
+142,Secondary Air Piping Pressure,000108,<MISSING>,*1,1,34,8,2,MULTIPLE_CANDIDATES
+143,Secondary Wastegate Duty Cycle,000031,%,/255*100,1,5,3,1,ONE_CANDIDATE
+144,Soot Accumulation Ratio (Diesel),00027B,%,*1,1,63,2,1,ONE_CANDIDATE
+145,Sub-Accelerator Sensor Voltage,000102,V,/50,1,33,6,1,ONE_CANDIDATE
+146,Sub-Throttle Sensor Voltage,000100,V,/50,1,33,8,1,ONE_CANDIDATE
+147,Target Engine Speed,0001EF,rpm,/4,2,54,4,1,ONE_CANDIDATE
+148,Target Fuel Pump Current,0001F7,mA,*1,2,54,1,1,ONE_CANDIDATE
+149,Target Intake Air Amount,0001E6,mg/cyl,*10,1,53,4,1,ONE_CANDIDATE
+150,Target Intake Manifold Pressure,0001E5,<MISSING>,*1,1,53,5,1,ONE_CANDIDATE
+151,Throttle Motor Duty,0000FA,%,-128/128*100,1,31,6,1,ONE_CANDIDATE
+152,Throttle Motor Voltage,0000FB,V,*2/25,1,31,5,1,ONE_CANDIDATE
+153,Throttle Sensor Closed Voltage,00016B,V,/50,1,31,7,1,ONE_CANDIDATE
+154,Throttle Sensor Voltage,00001E,V,/50,1,9,2,1,ONE_CANDIDATE
+155,Tumble Generator Valve (TGV) Position Sensor (Left),000034,V,/50,1,6,8,1,ONE_CANDIDATE
+156,Tumble Generator Valve (TGV) Position Sensor (Right),000033,V,/50,1,5,1,1,ONE_CANDIDATE
+157,VVL Lift Mode,00011E,,*1,1,36,2,1,ONE_CANDIDATE
+158,"Variable Valve Timing (VVT) Advance Angle Amount (Left, Intake)",00003D,°,-50,1,7,7,1,ONE_CANDIDATE
+159,"Variable Valve Timing (VVT) Advance Angle Amount (Right, Intake)",00003C,°,-50,1,7,8,1,ONE_CANDIDATE
+160,"Variable Valve Timing (VVT) Retard Angle (Left, Exhaust)",000119,°,-50,1,36,7,1,ONE_CANDIDATE
+161,"Variable Valve Timing (VVT) Retard Angle (Right, Exhaust)",000118,°,-50,1,36,8,1,ONE_CANDIDATE
+162,Coolant Temperature,000008,<MISSING>,-40,1,1,7,1,ONE_CANDIDATE
+163,Engine Speed,00000F,rpm,/4,2,1,1,1,ONE_CANDIDATE
+164,Vehicle Speed,000010,<MISSING>,*1,1,2,8,1,ONE_CANDIDATE

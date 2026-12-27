@@ -66,6 +66,28 @@ class IsoTpChannelTest {
         assertArrayEquals(byteArrayOf(0x01, 0xA8.toByte()), f.sent.single())
     }
 
+    @Test fun capturedTwentyNineAddressA8BatchUsesIsoTp89ByteRequestAnd30ByteResponse() {
+        val f = FakeIsoTp()
+        f.received += f.fc() // ECU grants transmission of the request's Consecutive Frames
+        val response = byteArrayOf(0xE8.toByte()) + ByteArray(29) { (it + 1).toByte() }
+        f.received += byteArrayOf(0x10, 0x1E) + response.copyOfRange(0, 6)
+        f.received += f.cf(1, *response.copyOfRange(6, 13).map { it.toInt() and 0xFF }.toIntArray())
+        f.received += f.cf(2, *response.copyOfRange(13, 20).map { it.toInt() and 0xFF }.toIntArray())
+        f.received += f.cf(3, *response.copyOfRange(20, 27).map { it.toInt() and 0xFF }.toIntArray())
+        f.received += f.cf(4, *response.copyOfRange(27, 30).map { it.toInt() and 0xFF }.toIntArray())
+        val request = ByteArray(89).also {
+            it[0] = 0xA8.toByte()
+            it[1] = 0x00
+            for (i in 0 until 29) it[2 + i * 3 + 2] = (i + 1).toByte()
+        }
+
+        assertArrayEquals(response, f.channel.exchange(tx, rx, request))
+        assertEquals(14, f.sent.size) // request FF + 12 CFs + tester FC for the ECU response
+        assertArrayEquals(byteArrayOf(0x10, 0x59, 0xA8.toByte(), 0x00, 0x00, 0x00, 0x01, 0x00), f.sent.first())
+        assertEquals((1..12).toList(), f.sent.subList(1, 13).map { it[0].toInt() and 0x0F })
+        assertArrayEquals(byteArrayOf(0x30, 0x00, 0x00), f.sent.last().copyOfRange(0, 3))
+    }
+
     @Test fun rejectsMalformedSingleFrameLength() {
         val f = FakeIsoTp()
         f.received += byteArrayOf(0x05, 0xE8.toByte(), 0x80.toByte())

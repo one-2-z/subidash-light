@@ -2,6 +2,7 @@ package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ssm.Elm327
 import com.o2z.subidash.light.ssm.ElmCanTransport
+import com.o2z.subidash.light.ssm.EcuParams
 import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.UnifiedTelemetryCatalog
@@ -72,6 +73,16 @@ class ElmCapturedTranscriptTest {
     private fun capturedAa(resource: String): String = javaClass.getResourceAsStream(resource)!!
         .bufferedReader().useLines { lines -> lines.first { it.isNotBlank() && !it.startsWith("#") }.substringAfter('\t') }
 
+    /** The existing FreeSSM-derived base poll filter must agree with RomRaider's per-parameter init capability bits. */
+    private fun assertBaseCapabilityParity(init: com.o2z.subidash.light.ssm.EcuInit, base: List<com.o2z.subidash.light.ssm.RrParam>) {
+        val core = EcuParams.supported(init).toSet()
+        val rr = base.filter { p ->
+            p.kind == com.o2z.subidash.light.ssm.RrParam.Kind.STD && p.target in setOf(1, 3) &&
+                p.addr in EcuParams.pollAddresses && (p.capByte < 0 || init.supports(p.capByte, p.capBit))
+        }.flatMap { it.addresses.toList() }.filter { it in EcuParams.pollAddresses }.toSet()
+        assertEquals("EcuParams capability map must match RomRaider capByte/capBit for ROM ${init.romId}", rr, core)
+    }
+
     @Test fun capturedAaAndFirstA8SnapshotReplayThroughProductionTransport() {
         val adapter = CapturedAdapter(capture())
         val transport = ElmCanTransport(adapter.elm)
@@ -118,6 +129,7 @@ class ElmCapturedTranscriptTest {
         assertEquals(96, init.capabilities.size)
 
         val base = RomRaider.parseBase(File("src/main/assets/romraider_ssm.json").readText())
+        assertBaseCapabilityParity(init, base.first)
         val definitions = RomRaider.availableBaseFrom(
             init = init,
             tcu = false,
@@ -167,6 +179,7 @@ class ElmCapturedTranscriptTest {
         )
 
         val base = RomRaider.parseBase(File("src/main/assets/romraider_ssm.json").readText())
+        assertBaseCapabilityParity(init, base.first)
         val definitions = RomRaider.availableBaseFrom(
             init = init,
             tcu = false,

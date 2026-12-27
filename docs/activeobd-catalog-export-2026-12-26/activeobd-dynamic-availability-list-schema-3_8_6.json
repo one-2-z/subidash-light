@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "source": "ReverseAOBD/evidence/sensor-list-owner-audit.md and sensor-list-population-disasm.txt",
+  "owner": {"type":"ObdServiceIsolate","runtime_cid":"0xB70","isolate_field":"[isolate+0xF50]","initializer":"0x3F168C","constructor":"0x3F16C0"},
+  "lists": [
+    {
+      "field_offset":"0x4B",
+      "storage":"GrowableList",
+      "initial_writer":"0x3F17F4",
+      "append_callback":"0x401EEC",
+      "callback_behavior":"Sibling callback appends numeric Smi/Mint value after a separate provider +0xBB8 validation path.",
+      "filter_inputs":"C59 capability fields PIDFlags (+0x27), VDCExtPIDFlags (+0x37), VDCSYSID (+0x1B) participate in the sibling registration path.",
+      "meaning":"UNKNOWN"
+    },
+    {
+      "field_offset":"0x4F",
+      "storage":"GrowableList",
+      "initial_writer":"0x3F1824",
+      "clear_path":"0x5C03B8 -> 0x290568 / 0x290100",
+      "append_callback":"0x4021B8",
+      "callback_behavior":"After clear, callback conditionally appends original numeric Smi/Mint Map key when provider state and bit-3 validation permit.",
+      "filter_inputs":"C5A provider/stream state and descriptor +0x23 mirror ordinal; indexed provider element bit 3 controls admission. No direct C59 field read in this callback.",
+      "meaning":"UNKNOWN; values are Map keys, not descriptor pointers or proven ecuReg/PID values"
+    }
+  ],
+  "shared_resolution_path": {
+    "resolver":"0x5C69B8",
+    "owner_forwarding":"0x5C0348 -> 0x5C03B8 -> 0x5C3190 -> 0x5C5A0C -> 0x5C69B8",
+    "map_source_candidate":"JA._vJb-rooted Map built from a decoded 164-record SSM2 JSON payload; resolver key lookup and paired descriptor retrieval are recovered. Keys match the SSM2 catalog record-index domain 1..164; they are not ecuReg wire addresses.",
+    "descriptor_lookup":"Map numeric key -> paired LA descriptor; descriptor +0x23 supplies mirror ordinal for provider filtering"
+  },
+  "critical_separation": [
+    "B70 ObdServiceIsolate +0x4F is a numeric GrowableList; JSON model C59 +0x4F is TCUID. Same offset does not mean same field/object/data.",
+    "B70 +0x4B and +0x4F are separate lists with sibling callbacks and distinct filters.",
+    "These are runtime-generated availability/key lists, not static parameter catalogs. No concrete runtime list contents are exported.",
+    "The +0x4F keys belong to the SSM2 catalog record-index domain 1..164; do not equate them with ecuReg wire addresses, Mode44 keys or PIDFlags positions."
+  ]
+}

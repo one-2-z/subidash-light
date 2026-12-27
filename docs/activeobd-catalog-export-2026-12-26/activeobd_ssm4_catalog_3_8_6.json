@@ -1,0 +1,1100 @@
+{
+  "0": {
+    "title": "Engine Speed",
+    "alias": "Rev",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 2,
+      "mirror": "0c",
+      "formula": "/4"
+    }
+  },
+  "1": {
+    "title": "Mass Air Flow",
+    "alias": "MAF",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "mirror": "10",
+      "formula": "/100"
+    }
+  },
+  "2": {
+    "title": "Vehicle Speed",
+    "alias": "Speed",
+    "exportable": false,
+    "valueType": "speed",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "0d",
+      "formula": "*1"
+    }
+  },
+  "3": {
+    "title": "Throttle Opening Angle",
+    "alias": "Throttle",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "11",
+      "formula": "/255*100"
+    }
+  },
+  "4": {
+    "title": "Accel. Opening Angle",
+    "alias": "Accelerator",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0a6",
+      "formula": "/255*100"
+    }
+  },
+  "5": {
+    "title": "A/F Sensor #1",
+    "alias": "A/F Sensor#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0be",
+      "formula": "/128"
+    }
+  },
+  "6": {
+    "title": "Ignition timing adv. #1",
+    "alias": "Timing Adv",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "0e",
+      "formula": "/2-64"
+    }
+  },
+  "9": {
+    "title": "Short term fuel trim B1",
+    "alias": "Trim short 1",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "06",
+      "formula": "/1.28-100"
+    }
+  },
+  "10": {
+    "title": "Long term fuel trim B1",
+    "alias": "Trim long 1",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "07",
+      "formula": "/1.28-100"
+    }
+  },
+  "11": {
+    "title": "Learned Ignition Timing",
+    "alias": "Learned Ignition",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0a5",
+      "formula": "/2-64"
+    }
+  },
+  "12": {
+    "title": "Mani. Absolute Pressure",
+    "alias": "Intake Pressure",
+    "exportable": false,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "0b",
+      "formula": "*1"
+    }
+  },
+  "14": {
+    "title": "VVT Adv. Ang. Amount R",
+    "alias": "VVT Adv Right",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b4",
+      "formula": "-50"
+    }
+  },
+  "15": {
+    "title": "VVT Advance Target Angle Amount R",
+    "alias": "VVT Adv Target R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "28f",
+      "formula": "-50"
+    }
+  },
+  "16": {
+    "title": "VVT Adv. Ang. Amount L",
+    "alias": "VVT Adv Left",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b5",
+      "formula": "-50"
+    }
+  },
+  "17": {
+    "title": "VVT Advance Target Angle Amount L",
+    "alias": "VVT Adv Target L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "290",
+      "formula": "-50"
+    }
+  },
+  "18": {
+    "title": "Exh. VVT Retard Ang. R",
+    "alias": "VVT Ret Exh Right",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0ec",
+      "formula": "-50"
+    }
+  },
+  "19": {
+    "title": "Ex VVT Retard Target Angle R",
+    "alias": "VVT RetExh Target R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "291",
+      "formula": "-50"
+    }
+  },
+  "20": {
+    "title": "Exh. VVT Retard Ang. L",
+    "alias": "VVT Ret Exh Left",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0ed",
+      "formula": "-50"
+    }
+  },
+  "21": {
+    "title": "Ex VVT Retard Target Angle L",
+    "alias": "VVT RetExh Target L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "292",
+      "formula": "-50"
+    }
+  },
+  "22": {
+    "title": "VVT Initial Position Learning Value #1",
+    "alias": "VVT InitLearning#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°CA",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "1ab",
+      "formula": "x*0.0027496757457847-0.08"
+    }
+  },
+  "23": {
+    "title": "VVT Initial Position Learning Value #2",
+    "alias": "VVT InitLearning#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°CA",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "1ac",
+      "formula": "x*0.0027496757457847-0.08"
+    }
+  },
+  "24": {
+    "title": "VVT Ex Initial Position Learning Value #1",
+    "alias": "VVT Ex InitLearn#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°CA",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "1ae",
+      "formula": "x*0.0027496757457847-0.08"
+    }
+  },
+  "25": {
+    "title": "VVT Ex Initial Position Learning Value #2",
+    "alias": "VVT Ex InitLearn#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°CA",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "1af",
+      "formula": "x*0.0027496757457847-0.08"
+    }
+  },
+  "26": {
+    "title": "Number of Cleaning Executions for VVT Self-recovery",
+    "alias": "VVT Recovery Num",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "1be",
+      "formula": "*1"
+    }
+  },
+  "27": {
+    "title": "Number of Cleaning Executions for Ex VVT Self-recovery",
+    "alias": "VVT ExRecovery Num",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "1bf",
+      "formula": "*1"
+    }
+  },
+  "28": {
+    "title": "Control module voltage",
+    "alias": "ECU voltage",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 3,
+    "SSM4": {
+      "psize": 2,
+      "mirror": "42",
+      "formula": "/1000"
+    }
+  },
+  "29": {
+    "title": "Target engine speed",
+    "alias": "Target Rev",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 2,
+      "ext": "121",
+      "formula": "/4"
+    }
+  },
+  "30": {
+    "title": "Target Equivalence Ratio",
+    "alias": "Fuel/Air",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 3,
+    "SSM4": {
+      "psize": 2,
+      "mirror": "44",
+      "formula": "/32767"
+    }
+  },
+  "31": {
+    "title": "Oil Temperature",
+    "alias": "Engine Oil",
+    "exportable": false,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "5c",
+      "formula": "-40"
+    }
+  },
+  "32": {
+    "title": "Intake Air. Temp (IAT)",
+    "alias": "Intake",
+    "exportable": false,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "0f",
+      "formula": "-40"
+    }
+  },
+  "34": {
+    "title": "Ambient Temperature",
+    "alias": "Inlet Air",
+    "exportable": false,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "46",
+      "formula": "-40"
+    }
+  },
+  "35": {
+    "title": "Calculated load value",
+    "alias": "Engine Load",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "04",
+      "formula": "/255*100"
+    }
+  },
+  "36": {
+    "title": "Absolute Load Value",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "mirror": "43",
+      "formula": "/255*100"
+    }
+  },
+  "37": {
+    "title": "Atmosphere Pressure",
+    "alias": "Atmospheric",
+    "exportable": false,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "33",
+      "formula": "*1"
+    }
+  },
+  "43": {
+    "title": "Target Throttle Opening Angle",
+    "alias": "Throttle Target",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "134",
+      "formula": "-50"
+    }
+  },
+  "44": {
+    "title": "Actual Throttle Opening Angle",
+    "alias": "Throttle Actual",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0df",
+      "formula": "-50"
+    }
+  },
+  "45": {
+    "title": "Target Throttle Opening Angle",
+    "alias": "Throttle Target",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "4c",
+      "formula": "/255*100"
+    }
+  },
+  "46": {
+    "title": "Relative Throttle Pos.",
+    "alias": "Throttle Relative",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "45",
+      "formula": "/255*100"
+    }
+  },
+  "53": {
+    "title": "Idle Mass Air Flow",
+    "alias": "Idle MAF",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "289",
+      "formula": "/100"
+    }
+  },
+  "54": {
+    "title": "Idle Mass Air Flow Feedback correct",
+    "alias": "Idle MAF FB Corr",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "28a",
+      "formula": "/100-300"
+    }
+  },
+  "55": {
+    "title": "ISC Learning Value",
+    "alias": "ISC Learning",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "28b",
+      "formula": "/100-300"
+    }
+  },
+  "56": {
+    "title": "Idle A/C load correct",
+    "alias": "Idle A/C correct",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "28c",
+      "formula": "/100"
+    }
+  },
+  "57": {
+    "title": "Electric Load Feedback Val",
+    "alias": "Electric Load FB",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "28d",
+      "formula": "/100"
+    }
+  },
+  "58": {
+    "title": "Idle dirty throttle correct",
+    "alias": "Idle dirty throttle",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "g/s",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "28e",
+      "formula": "/100-300"
+    }
+  },
+  "73": {
+    "title": "Battery Terminal Voltage",
+    "alias": "Battery Terminal",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "321",
+      "formula": "/1000"
+    }
+  },
+  "74": {
+    "title": "Battery Charge/Discharge Current",
+    "alias": "Batt Charge/Disch",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "A",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 4,
+      "ext": "322",
+      "formula": "x/1000-2000"
+    }
+  },
+  "75": {
+    "title": "Estimated Battery Temperature",
+    "alias": "Battery Temp",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "323",
+      "formula": "/2-40"
+    }
+  },
+  "76": {
+    "title": "Remaining Battery Capacity",
+    "alias": "Battery Remaining",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 2,
+      "ext": "324",
+      "formula": "/10"
+    }
+  },
+  "77": {
+    "title": "Knocking Correction",
+    "alias": "Knocking Correct",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "°",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "ext": "114",
+      "formula": "/4-32"
+    }
+  },
+  "79": {
+    "title": "A/F Sensor #1 Current",
+    "alias": "A/F Sensor#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0ba",
+      "formula": "-128/8"
+    }
+  },
+  "80": {
+    "title": "A/F Sensor #1 Resistance",
+    "alias": "A/F Sensor#1 Res",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "ohm",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0bc",
+      "formula": "*1"
+    }
+  },
+  "84": {
+    "title": "Rear O2 Sensor Input Voltage",
+    "alias": "Rear O2 Input",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 3,
+    "SSM4": {
+      "psize": 2,
+      "ext": "0cb",
+      "formula": "/200"
+    }
+  },
+  "85": {
+    "title": "Rear O2 Sensor Offset Voltage",
+    "alias": "Rear O2 Offset",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 3,
+    "SSM4": {
+      "psize": 2,
+      "ext": "0cc",
+      "formula": "/200"
+    }
+  },
+  "86": {
+    "title": "No. of EGR steps",
+    "alias": "EGR steps",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b1",
+      "formula": "*1"
+    }
+  },
+  "87": {
+    "title": "Commanded EGR",
+    "alias": "EGR",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "2c",
+      "formula": "/255*100"
+    }
+  },
+  "88": {
+    "title": "EGR Error",
+    "alias": "EGR Error",
+    "exportable": false,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "2d",
+      "formula": "/1.28-100"
+    }
+  },
+  "89": {
+    "title": "TGV Position Sensor R",
+    "alias": "TGV Right",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0af",
+      "formula": "/50"
+    }
+  },
+  "90": {
+    "title": "TGV Position Sensor L",
+    "alias": "TGV Left",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "V",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b0",
+      "formula": "/50"
+    }
+  },
+  "93": {
+    "title": "OCV Duty R",
+    "alias": "OCV Duty R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b6",
+      "formula": "/255*100"
+    }
+  },
+  "94": {
+    "title": "OCV Duty L",
+    "alias": "OCV Duty L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b7",
+      "formula": "/255*100"
+    }
+  },
+  "95": {
+    "title": "OCV Current R",
+    "alias": "OCV Current R",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b8",
+      "formula": "*32"
+    }
+  },
+  "96": {
+    "title": "OCV Current L",
+    "alias": "OCV Current L",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b9",
+      "formula": "*32"
+    }
+  },
+  "97": {
+    "title": "Exh. OCV Duty R",
+    "alias": "OCV Duty R Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0ee",
+      "formula": "/255*100"
+    }
+  },
+  "98": {
+    "title": "Exh. OCV Duty L",
+    "alias": "OCV Duty L Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 1,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0ef",
+      "formula": "/255*100"
+    }
+  },
+  "99": {
+    "title": "Exh. OCV Current R",
+    "alias": "OCV Current R Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0f0",
+      "formula": "*32"
+    }
+  },
+  "100": {
+    "title": "Exh. OCV Current L",
+    "alias": "OCV Current L Exh",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "mA",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0f1",
+      "formula": "*32"
+    }
+  },
+  "101": {
+    "title": "Roughness Monitor #1",
+    "alias": "Roughness Cyl#1",
+    "exportable": true,
+    "valueType": "other",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "10b",
+      "formula": "*1"
+    }
+  },
+  "102": {
+    "title": "Roughness Monitor #2",
+    "alias": "Roughness Cyl#2",
+    "exportable": true,
+    "valueType": "other",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "10c",
+      "formula": "*1"
+    }
+  },
+  "103": {
+    "title": "Roughness Monitor #3",
+    "alias": "Roughness Cyl#3",
+    "exportable": true,
+    "valueType": "other",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "10d",
+      "formula": "*1"
+    }
+  },
+  "104": {
+    "title": "Roughness Monitor #4",
+    "alias": "Roughness Cyl#4",
+    "exportable": true,
+    "valueType": "other",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "10e",
+      "formula": "*1"
+    }
+  },
+  "105": {
+    "title": "Cylinder Monitor #1",
+    "alias": "Monitor Cyl#1",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 2,
+      "ext": "314",
+      "formula": "/4"
+    }
+  },
+  "106": {
+    "title": "Cylinder Monitor #2",
+    "alias": "Monitor Cyl#2",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 2,
+      "ext": "315",
+      "formula": "/4"
+    }
+  },
+  "107": {
+    "title": "Cylinder Monitor #3",
+    "alias": "Monitor Cyl#3",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 2,
+      "ext": "316",
+      "formula": "/4"
+    }
+  },
+  "108": {
+    "title": "Cylinder Monitor #4",
+    "alias": "Monitor Cyl#4",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "rpm",
+    "decimalPrec": 2,
+    "SSM4": {
+      "psize": 2,
+      "ext": "317",
+      "formula": "/4"
+    }
+  },
+  "125": {
+    "title": "Odometer",
+    "alias": "Odometer",
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 2,
+      "ext": "0e5",
+      "formula": "*2"
+    }
+  },
+  "71": {
+    "title": "Alternator Duty",
+    "alias": "Alternator",
+    "exportable": false,
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0b2",
+      "formula": "*1"
+    }
+  },
+  "140": {
+    "title": "Memorized Cruise Speed",
+    "alias": "Cruise",
+    "exportable": false,
+    "valueType": "speed",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0e3",
+      "formula": "*1"
+    }
+  },
+  "300": {
+    "title": "Oil Temperature",
+    "alias": "Engine Oil",
+    "exportable": false,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "0e7",
+      "formula": "-40"
+    }
+  },
+  "240": {
+    "title": "Cumulative Ash Ratio",
+    "alias": "Ash Ratio",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "149",
+      "formula": "*1"
+    }
+  },
+  "241": {
+    "title": "DPF Pressure Difference Inlet/Outlet",
+    "alias": "DPF Pressure Diff",
+    "exportable": true,
+    "valueType": "pressure",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "mirror": "14A",
+      "formula": "*1"
+    }
+  },
+  "242": {
+    "title": "DPF Estimated Temperature",
+    "alias": "DPF Temp",
+    "exportable": true,
+    "valueType": "temperature",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "14c",
+      "formula": "*5-40"
+    }
+  },
+  "243": {
+    "title": "Soot Accumulation Ratio",
+    "alias": "Soot Ratio",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "14d",
+      "formula": "*1"
+    }
+  },
+  "244": {
+    "title": "Oil Dilution Ratio",
+    "alias": "Oil Dilution",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "%",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "14e",
+      "formula": "*1"
+    }
+  },
+  "245": {
+    "title": "Estimated Distance to Oil Change",
+    "alias": "Dist. to Oil Change",
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 1,
+      "ext": "155",
+      "formula": "*100"
+    }
+  },
+  "246": {
+    "title": "Distance since last DPF Regeneration",
+    "alias": "Dist. since DPF Regen",
+    "exportable": true,
+    "valueType": "distance",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 2,
+      "ext": "156",
+      "formula": "*1"
+    }
+  },
+  "247": {
+    "title": "DPF Regeneration Count",
+    "alias": "DPF Regen. Count",
+    "exportable": true,
+    "valueType": "other",
+    "unitLabel": "",
+    "decimalPrec": 0,
+    "SSM4": {
+      "psize": 2,
+      "ext": "157",
+      "formula": "*1"
+    }
+  }
+}

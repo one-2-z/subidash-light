@@ -1,0 +1,293 @@
+﻿{
+    "schema":  "activeobd.mode44.sample.v1",
+    "source_file":  "obdConnectionCaps.json",
+    "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+    "source_capture":  "Samsung Galaxy S21 app-private app_flutter/obdConnectionCaps.json, extracted 2026-12-26; file device mtime 2026-12-22",
+    "count":  28,
+    "supported_count":  14,
+    "unsupported_count":  14,
+    "evidence_status":  "CONFIRMED sample metadata",
+    "caveat":  "This is a per-vehicle captured capability result. It is not the generic 45-row OBD/CVT descriptor initializer and does not establish a universal catalog.",
+    "records":  [
+                    {
+                        "key":  "OilTemp",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  4,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CoolantTemp",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  6,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CVTTemp",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  2,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CVTRatio",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "AWD",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  2,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "AWDActCur",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "BattVolt",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  4,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "IAM",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  2,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "LockUp",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  2,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "Alternator",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  3,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "Accelerator",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  4,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "EGR",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "MAF",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  4,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "IntakeTemp",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  4,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "Cruise",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  3,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CVTFDeter",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "TMPSFL",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "TMPSFR",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "TMPSRR",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "TMPSRL",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "VDCFR",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "VDCFL",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "VDCRR",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "VDCRL",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CVTPrimRev",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CVTSecRev",
+                        "supported":  false,
+                        "supported_raw":  "false",
+                        "hint":  0,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CVTTurbRev",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  2,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    },
+                    {
+                        "key":  "CVTFWSpeed",
+                        "supported":  true,
+                        "supported_raw":  "true",
+                        "hint":  2,
+                        "source_json":  "obdConnectionCaps.json",
+                        "source_sha256":  "783CC4E0916E76E4F35F2C4FF17E7EC3BAFCE31705BD3F59600439906797D089",
+                        "provenance":  "Captured app-private generated/runtime artifact from test Samsung Galaxy S21; Mode44 key/value pair preserved verbatim",
+                        "evidence":  "CONFIRMED sample values; capability semantics beyond Supported/Hint labels not independently decoded"
+                    }
+                ]
+}

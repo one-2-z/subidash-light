@@ -293,6 +293,32 @@ class SsmExchangeTest {
         )
     }
 
+    @Test fun capturedTwentyNineAddressA8BatchKeepsWireOrderAndE8Positions() {
+        // SubiDash 0.62 CAN trace, ROM 6202154007. The source log's adapter header is
+        // contradictory, so this is a protocol regression vector, not proof of live provenance.
+        val addresses = intArrayOf(
+            0x000008, 0x00000E, 0x00000F, 0x000010, 0x000011, 0x000012, 0x000013,
+            0x000014, 0x000015, 0x00001C, 0x000020, 0x000022, 0x000023, 0x000024,
+            0x000009, 0x00000A, 0x000046, 0x000030, 0x000029, 0x00000D, 0x00003C,
+            0x00003A, 0x0000FA, 0x00010D, 0x000028, 0x0000F9, 0x000199, 0x000113,
+            0x000065,
+        )
+        val values = ByteArray(addresses.size) { (it + 1).toByte() }
+        val transport = Scripted(
+            ArrayDeque(listOf(SsmExchangeResult.Reply(byteArrayOf(0xE8.toByte()) + values))),
+        )
+
+        val result = SsmClient(transport).readDetailed(addresses)
+
+        assertTrue(result is SsmExchangeResult.Reply)
+        assertArrayEquals(values, (result as SsmExchangeResult.Reply).bytes)
+        val request = transport.sentBodies.single()
+        assertEquals(89, request.size) // ISO-TP First Frame declares 0x59 bytes
+        assertArrayEquals(byteArrayOf(0xA8.toByte(), 0x00, 0x00, 0x00, 0x08), request.copyOfRange(0, 5))
+        assertArrayEquals(byteArrayOf(0x00, 0x01, 0x13), request.copyOfRange(2 + 27 * 3, 2 + 28 * 3))
+        assertArrayEquals(byteArrayOf(0x00, 0x00, 0x65), request.copyOfRange(2 + 28 * 3, request.size))
+    }
+
     @Test fun a8ReadRejectsAnExtraE8SuffixAndKeepsRawByteOrder() {
         val extra = Scripted(
             ArrayDeque(listOf(SsmExchangeResult.Reply(byteArrayOf(0xE8.toByte(), 0x11, 0x22, 0x33)))),

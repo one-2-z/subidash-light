@@ -4,6 +4,10 @@ import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrExpr
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.ActiveObdSsm2Catalog
+import com.o2z.subidash.light.ssm.ActiveObdAaCatalog
+import com.o2z.subidash.light.ssm.ActiveObdCapabilitiesLayout
+import com.o2z.subidash.light.ssm.ActiveObdCapabilitiesDecoderLayout
+import com.o2z.subidash.light.ssm.ActiveObdConnectivityType
 import com.o2z.subidash.light.ssm.TelemetryEndpoint
 import com.o2z.subidash.light.ssm.TelemetryEvidence
 import com.o2z.subidash.light.ssm.TelemetryEvidenceKind
@@ -313,5 +317,143 @@ class UnifiedTelemetryCatalogTest {
         assertEquals(17, catalog.descriptors.count { it.unitLabel == "" })
         assertEquals(13, catalog.descriptors.count { it.captureMatch?.header == "7E0" })
         assertEquals(1, catalog.descriptors.count { it.captureMatch?.header == "7E1" })
+    }
+
+    @Test fun bundledActiveObdAaAssetPreservesAll52RawBuilderRecordsAsNonPollableMetadata() {
+        val roots = generateSequence(File(System.getProperty("user.dir") ?: ".")) { it.parentFile }.take(5)
+        val asset = roots.map { File(it, "app/src/main/assets/${ActiveObdAaCatalog.ASSET_NAME}") }
+            .firstOrNull { it.isFile }
+            ?: throw AssertionError("Bundled ActiveOBD AA asset was not found from ${System.getProperty("user.dir")}")
+        val bytes = asset.readBytes()
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+            "%02x".format(it.toInt() and 0xFF)
+        }
+        assertEquals(ActiveObdAaCatalog.ASSET_SHA256, sha256)
+
+        val catalog = ActiveObdAaCatalog.parse(String(bytes, StandardCharsets.UTF_8))
+        assertEquals(52, catalog.descriptors.size)
+        assertEquals(52, catalog.descriptors.map { it.allocationSite }.distinct().size)
+        assertTrue(catalog.descriptors.all { it.endpoint == "UNASSIGNED" && !it.pollable })
+
+        val tpms = catalog.findByShortName("TPMS FrontL").single()
+        assertEquals("0x00370C44", tpms.allocationSite)
+        assertEquals("*1.379", tpms.formulaText)
+        assertEquals(11, tpms.byteIdxRaw)
+        assertEquals(0, tpms.bitIdxRaw)
+        assertEquals("PRESSURE", tpms.unitType)
+        assertEquals(TelemetryEvidenceKind.STATIC_BINARY, tpms.provenance.evidence.kind)
+        assertEquals(TelemetryEvidenceLevel.CONFIRMED, tpms.provenance.evidence.level)
+
+        val gps = catalog.findByShortName("GPS Speed").single()
+        assertEquals(0xFFFF, gps.byteIdxRaw)
+        assertEquals(0, gps.bitIdxRaw)
+        assertEquals("UNASSIGNED", gps.endpoint)
+    }
+
+    @Test fun activeObdCapabilitiesLayoutPreservesSevenOpaqueBitsetsAndTwoSeparateBuffers() {
+        val layout = ActiveObdCapabilitiesLayout.ACTIVEOBD_386
+        assertEquals(7, layout.bitsets.size)
+        assertEquals(6016, layout.totalBitCount)
+        assertEquals(listOf(4, 44, 44, 44, 44, 4, 4), layout.bitsets.map { it.allocationCount })
+        assertEquals(listOf(128, 1408, 1408, 1408, 1408, 128, 128), layout.bitsets.map { it.bitCount })
+        assertEquals(listOf(0x24, 0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C), layout.bitsets.map { it.stateOffset })
+        assertEquals(listOf(0x23, 0x27, 0x2B, 0x2F, 0x33, 0x37, 0x3B), layout.bitsets.map { it.storeOffset })
+        assertTrue(layout.bitsets.all { it.semanticName == null })
+        assertEquals(listOf(0x1C, 0x20), layout.byteBuffers.map { it.stateOffset })
+        assertTrue(layout.byteBuffers.all { it.capacityBytes == null && it.semanticName == null })
+        assertEquals(TelemetryEvidenceKind.STATIC_BINARY, layout.provenance.evidence.kind)
+        assertEquals(TelemetryEvidenceLevel.CONFIRMED, layout.provenance.evidence.level)
+    }
+
+    @Test fun activeObdCapabilitiesDecoderPreserves29OpaqueIogZxFieldsWithoutMergingJaState() {
+        val layout = ActiveObdCapabilitiesDecoderLayout.ACTIVEOBD_386
+        assertEquals("0x003FAD18", layout.decoderAddress)
+        assertEquals("Iog/Zx", layout.receiverType)
+        assertEquals(29, layout.fields.size)
+        assertEquals(29, layout.fields.map { it.sourceFieldSymbol }.distinct().size)
+        assertEquals(29, layout.fields.map { it.sourceFieldOffset }.distinct().size)
+        assertEquals(29, layout.fields.map { it.receiverStoreImmediate }.distinct().size)
+        assertEquals(
+            listOf(
+                "_Lyd", "_wyd", "_xyd", "_yyd", "_zyd", "_Myd", "_Nyd", "_Oyd", "_Pyd",
+                "_Ayd", "_Byd", "_Cyd", "_Dyd", "_Eyd", "_Ryd", "_Syd", "_Vyd", "_Wyd",
+                "_Fyd", "_Qyd", "_Yyd", "_Zyd", "_Iyd", "_Jyd", "_Kyd", "_Tyd", "_Uyd", "_Xyd", "_azd",
+            ),
+            layout.fields.map { it.sourceFieldSymbol },
+        )
+        assertEquals(
+            listOf(0x998, 0x95C, 0x960, 0x964, 0x968, 0x99C, 0x9A0, 0x9A4, 0x9A8, 0x96C,
+                0x970, 0x974, 0x978, 0x97C, 0x9B0, 0x9B4, 0x9C0, 0x9C4, 0x980, 0x9AC,
+                0x9CC, 0x9D0, 0x98C, 0x990, 0x994, 0x9B8, 0x9BC, 0x9C8, 0x9D4),
+            layout.fields.map { it.sourceFieldOffset },
+        )
+        assertEquals(
+            listOf(0x03, 0x43, 0x47, 0x4B, 0x4F, 0x53, 0x57, 0x5B, 0x5F, 0x1B,
+                0x1F, 0x23, 0x27, 0x2B, 0x2F, 0x33, 0x37, 0x3B, 0x3F, 0x63,
+                0x67, 0x6B, 0x07, 0x0B, 0x0F, 0x13, 0x17, 0x6F, 0x73),
+            layout.fields.map { it.receiverStoreImmediate },
+        )
+        assertEquals(
+            listOf(
+                "0x003FAD60", "0x003FAE4C", "0x003FAEF8", "0x003FAFA4", "0x003FB050",
+                "0x003FB0FC", "0x003FB1A8", "0x003FB254", "0x003FB300", "0x003FB3AC",
+                "0x003FB520", "0x003FB694", "0x003FB7EC", "0x003FB944", "0x003FBA9C",
+                "0x003FBBF4", "0x003FBD4C", "0x003FBEA4", "0x003FBFFC", "0x003FC0A4",
+                "0x003FC184", "0x003FC264", "0x003FC344", "0x003FC3F0", "0x003FC49C",
+                "0x003FC548", "0x003FC5F4", "0x003FC6A0", "0x003FC7B8",
+            ),
+            layout.fields.map { it.sourceLoadAddress },
+        )
+        assertEquals(
+            listOf(
+                "0x003FAE2C", "0x003FAED8", "0x003FAF84", "0x003FB030", "0x003FB0DC",
+                "0x003FB188", "0x003FB234", "0x003FB2E0", "0x003FB38C", "0x003FB500",
+                "0x003FB674", "0x003FB7CC", "0x003FB924", "0x003FBA7C", "0x003FBBD4",
+                "0x003FBD2C", "0x003FBE84", "0x003FBFDC", "0x003FC084", "0x003FC164",
+                "0x003FC244", "0x003FC324", "0x003FC3D0", "0x003FC47C", "0x003FC528",
+                "0x003FC5D4", "0x003FC680", "0x003FC790", "0x003FC868",
+            ),
+            layout.fields.map { it.receiverStoreAddress },
+        )
+        assertEquals(7, layout.kyGroups.size)
+        assertEquals(
+            listOf("_Cyd", "_Dyd", "_Eyd", "_Ryd", "_Syd", "_Vyd", "_Wyd"),
+            layout.kyGroups.map { it.sourceFieldSymbol },
+        )
+        assertTrue(layout.kyGroups.all { it.allocationCallAddress.isNotBlank() && it.helperClosureCallAddress.isNotBlank() })
+        assertEquals(
+            listOf(0x23, 0x27, 0x2B, 0x2F, 0x33, 0x37, 0x3B),
+            layout.kyGroups.map { it.receiverStoreImmediate },
+        )
+        assertEquals(
+            listOf("0x003FB78C", "0x003FB8E4", "0x003FBA3C", "0x003FBB94", "0x003FBCEC", "0x003FBE44", "0x003FBF9C"),
+            layout.kyGroups.map { it.allocationCallAddress },
+        )
+        assertEquals(
+            listOf("0x003FB7B4", "0x003FB90C", "0x003FBA64", "0x003FBBBC", "0x003FBD14", "0x003FBE6C", "0x003FBFC4"),
+            layout.kyGroups.map { it.helperClosureCallAddress },
+        )
+        assertEquals(
+            listOf("0x003FB7CC", "0x003FB924", "0x003FBA7C", "0x003FBBD4", "0x003FBD2C", "0x003FBE84", "0x003FBFDC"),
+            layout.kyGroups.map { it.receiverStoreAddress },
+        )
+        assertEquals(TelemetryEvidenceKind.STATIC_BINARY, layout.provenance.evidence.kind)
+        assertEquals(TelemetryEvidenceLevel.CONFIRMED, layout.provenance.evidence.level)
+        assertEquals(
+            "c3c8760ac39268e269c9f60d32bd3ca0f20fdac08005f9f121e82d25bc25205e",
+            ActiveObdCapabilitiesDecoderLayout.SOURCE_LISTING_SHA256,
+        )
+        assertEquals(7, ActiveObdCapabilitiesLayout.ACTIVEOBD_386.bitsets.size)
+    }
+
+    @Test fun activeObdConnectivityEnumPreservesFiveConfirmedObjectPoolOrdinals() {
+        assertEquals(
+            listOf("CONNECTIVITY_TYPE_UNSET", "CONNECTIVITY_TYPE_WIFI", "CONNECTIVITY_TYPE_BLE",
+                "CONNECTIVITY_TYPE_BT_RFCOMM", "CONNECTIVITY_TYPE_MFI"),
+            ActiveObdConnectivityType.entries.sortedBy { it.ordinalValue }.map { it.sourceName },
+        )
+        assertEquals(listOf(0, 1, 2, 3, 4), ActiveObdConnectivityType.entries.map { it.ordinalValue })
+        assertEquals(ActiveObdConnectivityType.BT_RFCOMM, ActiveObdConnectivityType.fromOrdinal(3))
+        assertNull(ActiveObdConnectivityType.fromOrdinal(5))
     }
 }

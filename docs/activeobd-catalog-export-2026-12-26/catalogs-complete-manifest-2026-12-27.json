@@ -1,0 +1,237 @@
+﻿[
+    {
+        "file": "a8-address-list-builder-dataflow-2026-12-27.md",
+        "bytes": 13137,
+        "sha256": "7340D87FB0D7A0929EF5BAE571DD25F4E8A0157CCF6BA653C5E2ABE5AC2F1A78"
+    },
+    {
+        "file": "activeobd_aa_catalog_3_8_6.csv",
+        "bytes": 4136,
+        "sha256": "585390FA64A91B5969846EA0B07CE6C574B2C805F33DF2F04866525543752F4D"
+    },
+    {
+        "file": "activeobd_aa_catalog_3_8_6.json",
+        "bytes": 15971,
+        "sha256": "3B4F9B12B2F43113B75E0C67E2A39CE2DC53547ED5B240D44A026B71656D2EF9"
+    },
+    {
+        "file": "activeobd_catalog_3_8_6_full_recoverable.json",
+        "bytes": 87966,
+        "sha256": "CD7431444925DC51292D88BB3BAAA476ECA0DFEE43D0A9EB84E3FD13AA89C550"
+    },
+    {
+        "file": "activeobd_generic_obd_catalog_3_8_6.csv",
+        "bytes": 25674,
+        "sha256": "186DDF9853A04A478A0663AFA23D70B3D004B5E36F01DF61A5B9C5EE8E94E5FF"
+    },
+    {
+        "file": "activeobd_generic_obd_catalog_3_8_6.json",
+        "bytes": 54416,
+        "sha256": "0521CDA27CBD18375E50738CD9549F3E85486891A2681283DC66737F752605F3"
+    },
+    {
+        "file": "activeobd_sensor_catalog_45.tsv",
+        "bytes": 11753,
+        "sha256": "51933E7D5982E73C848EC62CB68FF3DE2202A52D46EC58A3232BE3758C295480"
+    },
+    {
+        "file": "activeobd_ssm2_catalog_3_8_6.csv",
+        "bytes": 14683,
+        "sha256": "8803048A1D49A7547AB8236C59E7FCE12C08A7A9CE8FFBD2C80F886E1CC5D6E6"
+    },
+    {
+        "file": "activeobd_ssm2_catalog_3_8_6.json",
+        "bytes": 51524,
+        "sha256": "20981D6C8A0B9F847972AE186B2A2B7224D0AB5BA7E9CDB822050005820C2214"
+    },
+    {
+        "file": "activeobd_ssm2_info_item_catalog_164.tsv",
+        "bytes": 56017,
+        "sha256": "E77358C754F035D0F16210BEACA56A94760586DA1325741F3A6697ADE05E09D9"
+    },
+    {
+        "file": "activeobd_ssm2_ssm4_alias_crosswalk.tsv",
+        "bytes": 20115,
+        "sha256": "E325616613362FAEDE9941115551E858D3BDC249E6ADE8F8F1AFA163803964C7"
+    },
+    {
+        "file": "activeobd_ssm4_catalog_3_8_6.json",
+        "bytes": 22263,
+        "sha256": "2D8FB91311DAB5F1F614B89406BE9CD9012C21AED8A2DC97B6F600927530ECAA"
+    },
+    {
+        "file": "activeobd_ssm4_info_item_catalog_86.tsv",
+        "bytes": 24310,
+        "sha256": "A7F4493A976F04300E12DF1891A44B583ABE753DEC05EA3F60BD9365977AE0F0"
+    },
+    {
+        "file": "activeobd-ble-transport-schema.json",
+        "bytes": 32007,
+        "sha256": "F0F396A0AD86D4E18436DAD92A04B752AED373C83F6A83BE1491F31AED8C0D60"
+    },
+    {
+        "file": "activeobd-ble-transport-schema.proto",
+        "bytes": 3480,
+        "sha256": "E7949B4A52D3EAFBF2281411290812C2F129FDA891FAD41DC785FC9D262B09E1"
+    },
+    {
+        "file": "activeobd-dtc-workflow-catalog-3_8_6.json",
+        "bytes": 3304,
+        "sha256": "1160E32B0DDD798CEBDEAB2C1CDFB7616B663B5E98B96010AE6ED0813DCA4BA0"
+    },
+    {
+        "file": "activeobd-dynamic-availability-list-schema-3_8_6.json",
+        "bytes": 2475,
+        "sha256": "901914E953669A6423CF1242075577FF9B6ED05E506BC6FDB106B875F7148A70"
+    },
+    {
+        "file": "activeobd-enum-catalog-3_8_6.json",
+        "bytes": 7270,
+        "sha256": "7BB1EC2A2D46B8BD3678E98B9E04DBF3A2FC82A05F20F9FFEFC1BD5FFD209A55"
+    },
+    {
+        "file": "activeobd-learning-related-scalar-index-3_8_6.json",
+        "bytes": 37265,
+        "sha256": "74509344A9B91BBFC2D674BD9AD69A3F98E9E410C77BF4FD71BDE570ADA36863"
+    },
+    {
+        "file": "activeobd-runtime-profile-sample-6202154007.json",
+        "bytes": 10826,
+        "sha256": "EBCB37237FDCC4FC544FCF046FF90CBFA5CCA037C399F5DD8FDE4E47A25DE7A9"
+    },
+    {
+        "file": "activeobd-session-initialization-catalog-3_8_6.json",
+        "bytes": 4631,
+        "sha256": "1EE5FDA8173A8D426BA72CF921467D2DCF6B5BE8715DDC233AFBD66534999A74"
+    },
+    {
+        "file": "c59-nested-map-key-inventory.csv",
+        "bytes": 9941,
+        "sha256": "CC51D17B0F7E2D16D92ED5440BA12EDE58229ADEBB6D1A2F8BD0F14839B2E1CE"
+    },
+    {
+        "file": "c59-nested-map-key-inventory.json",
+        "bytes": 29922,
+        "sha256": "E6E5522F023AD8C65E03C08AEAAC23FF5896160B8E6BD605019E26199A8ECE8C"
+    },
+    {
+        "file": "can-isotp-a8-00-reassembly-11-logs-2026-12-27.md",
+        "bytes": 17060,
+        "sha256": "3A11AF383034D103D80F8A7038951A7F7812D56BADCE44598CA3001F1DA8965E"
+    },
+    {
+        "file": "capability-gate-to-ssm2-dataflow-2026-12-27.md",
+        "bytes": 17511,
+        "sha256": "A86961DFEE9DE165D1ADB2121F3523D963EA272F8BA6C1C55E0769EC3DCD69D1"
+    },
+    {
+        "file": "capability-metadata-vs-ssm2-audit.md",
+        "bytes": 9054,
+        "sha256": "B7524161B4307574D534A24245B54728D52062B858D45A5DEDC7CB258168DA6E"
+    },
+    {
+        "file": "capability-to-ssm2-applicability-crosswalk-2026-12-27.md",
+        "bytes": 23795,
+        "sha256": "3EA247AEEC9D652A43A16282DC4CE67A881B3B8411B5A6DEE245A81CD29C3F21"
+    },
+    {
+        "file": "catalog-45.md",
+        "bytes": 6221,
+        "sha256": "9EB7DEC76000113D3184BD2868AFE938B4E515A460E15788537ED61FAD3AFCDE"
+    },
+    {
+        "file": "CATALOGS_COMPLETE_2026-12-27.md",
+        "bytes": 13140,
+        "sha256": "B5E614F0949B0A721BC8C11E530C464CDA3AF3433A9E6401F6B467C983531CBA"
+    },
+    {
+        "file": "e8-request-consumer-dataflow-2026-12-27.md",
+        "bytes": 17759,
+        "sha256": "59F5BA061FD6CA09B7A939A5CD27CB8014739DA1402393380A4E0FE20F224BC2"
+    },
+    {
+        "file": "manifest.json",
+        "bytes": 17845,
+        "sha256": "AB82AEB3EA1E309EBAA1CFA4ACA226E2201BD1E63C3F3C6407008CFE0E021E79"
+    },
+    {
+        "file": "mode44-capability-records.csv",
+        "bytes": 9788,
+        "sha256": "37694D698BF79B2740C042F64A7B1453C9D4E7CF0B9CBDC079D193963AD80676"
+    },
+    {
+        "file": "mode44-capability-records.json",
+        "bytes": 20450,
+        "sha256": "87BEA1456A0F8DE51E91F91D451A49356F11C48ABF108ADCFBE98AA3CB2FC2B5"
+    },
+    {
+        "file": "obd-info-item-catalog-reconstruction-2026-12-21.md",
+        "bytes": 10774,
+        "sha256": "DF6353597AB64F8648208C215A34F6E8AD84E5BE29446DEABB9703DA3C4BB40C"
+    },
+    {
+        "file": "raw-e8-formula-validation-2026-12-27.md",
+        "bytes": 15979,
+        "sha256": "2EFD2B22E9FB9AA0A8D32CE296A11CE9E09A77D49F979617318B5042C53E7822"
+    },
+    {
+        "file": "raw-protocol-evidence-a8-e8-inventory-2026-12-27.md",
+        "bytes": 19472,
+        "sha256": "BD9A25C5CC85190965B5A2E0E9F11B03226A782036B1FDEFC48E3B770E583661"
+    },
+    {
+        "file": "README.md",
+        "bytes": 16578,
+        "sha256": "2A84934AE35859A493546FAE8E2100A0637B2595CD71925286E5B7C7F06E6B8B"
+    },
+    {
+        "file": "remaining-ui-capability-metadata-families.md",
+        "bytes": 4211,
+        "sha256": "5833AC20525C5642E0BD721096668C8C140C6AEB20FCB84ED1E44B1F33E6F65F"
+    },
+    {
+        "file": "sensor-catalog-and-availability-audit-2026-12-21.md",
+        "bytes": 21499,
+        "sha256": "AA944C0DD9E3482448576F8DB0C3EBD758979A5B91514B7FC210C3CC162E0674"
+    },
+    {
+        "file": "ssm2-live-evidence-audit-errata-2026-12-27.md",
+        "bytes": 16229,
+        "sha256": "3F47BDDEEE76EC4B81EA4818740715D50EA9D3B450FDE34207E94A5246E6BD85"
+    },
+    {
+        "file": "ssm2-live-evidence-row-matrix-2026-12-27.csv",
+        "bytes": 52326,
+        "sha256": "088F1003C210002F7FF512E797834491A49FE0939914DD602ED3A7F4E2A87086"
+    },
+    {
+        "file": "ssm4-catalog-inventory.md",
+        "bytes": 8943,
+        "sha256": "3D63193FC8CE3E1A52873029A0C115BF445BCE06DF93F9345C10B5F97F074B1A"
+    },
+    {
+        "file": "static-capability-descriptors-evidence.md",
+        "bytes": 6221,
+        "sha256": "0AD980BD668EC220B08A0B850FC1C16B281770199A2EA2F4D57037BFC7D66186"
+    },
+    {
+        "file": "static-capability-descriptors-export.json",
+        "bytes": 14564,
+        "sha256": "D8619D5C3728193EF0044E108C1E2F5DA13142418878043925A2BB2F95CEDC6C"
+    },
+    {
+        "file": "vehicle-capability-catalog.json",
+        "bytes": 7759,
+        "sha256": "7C5F467615AEBE994512762BE54E251FB8D798C446E51A4A53E0D7309766AEC2"
+    },
+    {
+        "file": "vehicle-communication-protocol-catalog.json",
+        "bytes": 12125,
+        "sha256": "5776870E1B5C06E8A16042C342CFF36E1480E1FC9F7D23562EB6888471AA682B"
+    },
+    {
+        "file": "vehicle-identity-catalog.json",
+        "bytes": 6173,
+        "sha256": "123F919D4D820431B98AD2370F4319F0B6178772C2D8EB2A99BF7ACCF91BC6A8"
+    }
+]

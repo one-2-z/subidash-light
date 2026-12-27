@@ -1,0 +1,206 @@
+{
+  "scope": "ActiveOBD 3.8.6 SSM2 descriptors vs stock RomRaider v370 definitions",
+  "active_sha256": "20981d6c8a0b9f847972ae186b2a2b7224d0ab5ba7e9cdb822050005820c2214",
+  "romraider_sha256": "ECBCDD3C60D3FE7B7688C65850778C4F10FFCE9F93C88BB847ED7D0FBD185FFE",
+  "method": "Exact ActiveOBD ecuReg membership in RomRaider byte-address set; endpoint target retained; capability filtering mirrored from EcuInit.supports; exact-ROM ecuparams only. Formula equivalence is a static arithmetic comparison of prefix-normalized ActiveOBD formula strings and RomRaider conversions, not proof of ActiveOBD runtime formula execution.",
+  "global_base": {
+    "romraider_rows": 407,
+    "active_records_with_candidate": 164,
+    "unmatched_active_records": 0,
+    "candidate_rows": 167,
+    "candidate_rows_by_kind": {
+      "STD": 167
+    },
+    "candidate_rows_by_target": {
+      "3": 7,
+      "1": 160
+    },
+    "multiple_candidate_records": {
+      "10": 2,
+      "68": 2,
+      "142": 2
+    },
+    "address_relation_counts": {
+      "EXACT_START": 149,
+      "EXACT_COMPONENT": 18
+    },
+    "formula_relation_counts": {
+      "ALGEBRAIC_MATCH": 161,
+      "NO_MATCH": 6
+    },
+    "selector_relation_counts": {
+      "EXACT_BYTE_AND_BIT": 164,
+      "NO_SELECTOR_MATCH": 2,
+      "BYTE_ONLY": 1
+    },
+    "active_records_with_exact_start": 146,
+    "active_records_with_component_overlap": 18,
+    "candidate_pairs_with_rsize_equal_rr_length": 167,
+    "active_records_without_exact_selector": [
+      65,
+      68,
+      154
+    ],
+    "unit_relation_counts": {
+      "LITERAL_UNIT_MATCH": 81,
+      "UNIT_MISSING_OR_EMPTY": 46,
+      "UNIT_LABEL_DIFFERS": 40
+    }
+  },
+  "capability_comparison": {
+    "rom_a": "52421A4007",
+    "rom_b": "6202154007",
+    "byte_count": 96,
+    "differing_byte_count": 7,
+    "differing_bit_count": 8,
+    "differing_byte_offsets_from_zero": [
+      13,
+      30,
+      36,
+      37,
+      40,
+      41,
+      46
+    ]
+  },
+  "active_selector_state_comparison": {
+    "common_active_records": 162,
+    "changed_active_records": [],
+    "unchanged_active_records": 162
+  },
+  "roms": [
+    {
+      "rom": "52421A4007",
+      "ssm_id": "A21002",
+      "capability_bytes": 96,
+      "active_descriptors": 164,
+      "romraider_available_rows": 97,
+      "romraider_rows_by_scope": {
+        "standard": 50,
+        "switch": 43,
+        "calculated": 4
+      },
+      "romraider_rows_by_target": {
+        "1": 89,
+        "3": 8
+      },
+      "matched_active_records": 44,
+      "unmatched_active_records": 120,
+      "active_records_with_multiple_candidates": 1,
+      "candidate_rows": 45,
+      "endpoint": {
+        "ECU": {
+          "candidate_rows": 40,
+          "active_records_with_candidate": 39,
+          "rr_definition_ids": 40,
+          "algebraic_matches": 39
+        },
+        "TCU": {
+          "candidate_rows": 0,
+          "active_records_with_candidate": 0,
+          "rr_definition_ids": 0,
+          "algebraic_matches": 0
+        },
+        "SHARED_READ_BY_ECU": {
+          "candidate_rows": 5,
+          "active_records_with_candidate": 5,
+          "rr_definition_ids": 5,
+          "algebraic_matches": 5
+        }
+      },
+      "address_relation_counts": {
+        "EXACT_START": 42,
+        "EXACT_COMPONENT": 3
+      },
+      "unit_relation_counts": {
+        "LITERAL_UNIT_MATCH": 24,
+        "UNIT_MISSING_OR_EMPTY": 16,
+        "UNIT_LABEL_DIFFERS": 5
+      },
+      "formula_relation_counts": {
+        "ALGEBRAIC_MATCH": 44,
+        "NO_MATCH": 1
+      },
+      "selector_relation_counts": {
+        "EXACT_BYTE_AND_BIT": 45
+      },
+      "true_capability_bits_on_candidates": 45,
+      "global_selector_evaluation": {
+        "candidate_rows_with_exact_selector": 164,
+        "active_records_with_exact_selector": 162,
+        "active_records_flag_true": 44,
+        "active_records_flag_false": 118,
+        "active_records_flag_unknown": 0
+      },
+      "rom_extended_definition_count": 0,
+      "active_descriptors_matching_rom_extended": 0
+    },
+    {
+      "rom": "6202154007",
+      "ssm_id": "A21002",
+      "capability_bytes": 96,
+      "active_descriptors": 164,
+      "romraider_available_rows": 139,
+      "romraider_rows_by_scope": {
+        "standard": 51,
+        "switch": 42,
+        "calculated": 4,
+        "rom-extended": 42
+      },
+      "romraider_rows_by_target": {
+        "1": 130,
+        "3": 9
+      },
+      "matched_active_records": 44,
+      "unmatched_active_records": 120,
+      "active_records_with_multiple_candidates": 1,
+      "candidate_rows": 45,
+      "endpoint": {
+        "ECU": {
+          "candidate_rows": 40,
+          "active_records_with_candidate": 39,
+          "rr_definition_ids": 40,
+          "algebraic_matches": 39
+        },
+        "TCU": {
+          "candidate_rows": 0,
+          "active_records_with_candidate": 0,
+          "rr_definition_ids": 0,
+          "algebraic_matches": 0
+        },
+        "SHARED_READ_BY_ECU": {
+          "candidate_rows": 5,
+          "active_records_with_candidate": 5,
+          "rr_definition_ids": 5,
+          "algebraic_matches": 5
+        }
+      },
+      "address_relation_counts": {
+        "EXACT_START": 42,
+        "EXACT_COMPONENT": 3
+      },
+      "unit_relation_counts": {
+        "LITERAL_UNIT_MATCH": 24,
+        "UNIT_MISSING_OR_EMPTY": 16,
+        "UNIT_LABEL_DIFFERS": 5
+      },
+      "formula_relation_counts": {
+        "ALGEBRAIC_MATCH": 44,
+        "NO_MATCH": 1
+      },
+      "selector_relation_counts": {
+        "EXACT_BYTE_AND_BIT": 45
+      },
+      "true_capability_bits_on_candidates": 45,
+      "global_selector_evaluation": {
+        "candidate_rows_with_exact_selector": 164,
+        "active_records_with_exact_selector": 162,
+        "active_records_flag_true": 44,
+        "active_records_flag_false": 118,
+        "active_records_flag_unknown": 0
+      },
+      "rom_extended_definition_count": 42,
+      "active_descriptors_matching_rom_extended": 0
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "subidash.activeobd.communication-protocol-catalog.v1",
+  "title": "ActiveOBD 3.8.6 and corroborating Subaru communication protocol inventory",
+  "scope": "Separates application protocol, transport, adapter interface and observed capture. ActiveOBD static evidence is not silently mixed with SubiDash implementation or vehicle captures.",
+  "evidence_labels": {
+    "CONFIRMED": "Directly present in recovered binary/catalog, implementation, or paired raw request/response capture within stated scope.",
+    "INFERRED": "Supported by a correlation or partial path, but a complete protocol/producer/consumer proof is missing.",
+    "UNKNOWN": "Negotiation, implementation, endpoint role, semantics, or applicability is not established."
+  },
+  "layers": [
+    {"name":"Application protocol","examples":["Subaru SSM2","Subaru SSM4","generic OBD/OBD-II"],"note":"Defines commands, responses and data models. Do not equate a transport or adapter name with an application protocol."},
+    {"name":"Physical/link transport","examples":["K-Line","CAN"],"note":"Carries SSM messages. The same SSM command family can be observed over different transports."},
+    {"name":"Adapter/interface","examples":["OpenPort 2.0","USB KKL","ELM327"],"note":"Adapter command/API and framing layer. ELM terminal text is not raw CAN frames."},
+    {"name":"Host connection","examples":["USB serial","Bluetooth SPP/RFCOMM"],"note":"Connection between app and adapter; not itself the ECU diagnostic protocol."}
+  ],
+  "protocols": [
+    {"id":"subaru-ssm2","name":"Subaru SSM2","family":"Subaru enhanced diagnostics","activeobd_static_status":"CONFIRMED","subidash_runtime_status":"CONFIRMED","evidence":"ActiveOBD recovered 164-record SSM2 Info Item catalog; A8/E8 descriptor and parser path; SSM2 mode/library markers. SubiDash has SSM init, A8/E8 reads, A0 blocks, B8 writes and K-Line/CAN transports.","commands_observed":[{"command":"AA","purpose":"CAN-side init/identity and capability response in SubiDash; ActiveOBD AA identity/capability exchange captured","status":"CONFIRMED","boundary":"Do not assume every app/transport uses identical init request framing."},{"command":"BF","purpose":"K-Line SSM init in SubiDash implementation; expected response prefix FF","status":"CONFIRMED","boundary":"SubiDash implementation evidence, not proof that ActiveOBD uses BF on K-Line."},{"command":"A8 00","purpose":"Single-response read of ordered three-byte addresses","status":"CONFIRMED","response":"E8 followed by one data byte per requested address in SubiDash contract and matching captures","boundary":"Length-matched batch response does not prove every address is supported."},{"command":"A8 01","purpose":"Continuous/stream read mode","status":"CONFIRMED_KLINE_IMPLEMENTATION","response":"Repeated E8 payload expected by SubiDash K-Line stream consumer","boundary":"ActiveOBD A8 01 behavior UNKNOWN; one 5242164007 capture has TX only and no RX stream response."},{"command":"A0","purpose":"Block read from a three-byte address for requested byte count","status":"CONFIRMED_SUBIDASH_IMPLEMENTATION","response":"E0 plus exactly requested data bytes","boundary":"Do not present as ActiveOBD-specific behavior without an ActiveOBD capture/path."},{"command":"B8","purpose":"Single-byte write","status":"CONFIRMED_SUBIDASH_IMPLEMENTATION","response":"F8 plus echoed byte","boundary":"Not evidence of ActiveOBD write support."}],"address_format":"A8 addresses are serialized as ordered three-byte values in SubiDash implementation and observed captures.","endpoint_context":{"kline":{"ecu":"80 10 F0","tcu":"80 18 F0","status":"CONFIRMED_IN_KLINE_LOGS"},"can":{"primary":"7E0 TX / 7E8 RX","secondary":"7E1 TX / 7E9 RX","secondary_role":"UNKNOWN","status":"CONFIRMED_CAN_FRAMES; only primary endpoint is identified as ECU in the cited reassembly."}},"evidence_limits":["ActiveOBD 164-row metadata does not prove all entries apply to every ROM.","ActiveOBD descriptor formula execution after E8 remains unproven.","C59 capability fields are not proven to directly select the A8 address list.","A8 01 ActiveOBD support is UNKNOWN."]},
+    {"id":"subaru-ssm4","name":"Subaru SSM4","family":"Subaru enhanced diagnostics version 4","activeobd_static_status":"CONFIRMED_MODE_AND_CATALOG","subidash_runtime_status":"UNKNOWN_NOT_ESTABLISHED_BY_THESE_CAPTURES","catalog":{"records":86,"mirror":21,"ext":65,"source":"activeobd_ssm4_catalog_3_8_6.json and activeobd_ssm4_info_item_catalog_86.tsv"},"binary_markers":["SSM4LIB enum value","OBD_MODE_SSM_ENHANCED_VERSION4","OBD_MODE_SSM_ECU_ONLY_ENHANCED_VERSION4","ObdSSM4DTCParser","ObdServiceSSM4AuthProvider","onSSM4ARequest","respondSSM4A"],"status_detail":"The earlier bounded search in one recovered tree found no records, but a separate embedded PP payload extraction recovered 86 SSM4 records. The existence of catalog/mode/auth/DTC markers is confirmed; live SSM4 negotiation and traffic are not present in the reviewed captures.","unknowns":["Negotiation/selection conditions","Wire request/response format and transport pairing","Runtime availability of all 86 records on a particular vehicle","Exact auth exchange semantics","Whether SubiDash currently implements SSM4"]},
+    {"id":"generic-obd","name":"Generic OBD / OBD-II descriptor family","family":"Generic OBD/CVT data model","activeobd_static_status":"CONFIRMED_DESCRIPTOR_FAMILY","records":45,"source":"activeobd_generic_obd_catalog_3_8_6.json/.csv; first 45 allocations overlap the 52-row AA builder export by exact allocation site","wire_protocol_status":"UNKNOWN","note":"Recovered descriptor initializer is a metadata family, not proof that all 45 rows are standard OBD-II PIDs or that their wire service/address mapping is known."},
+    {"id":"cvt-labelled-capability","name":"CVT-labelled capability / data family","family":"Capability metadata and generic descriptors","status":"CONFIRMED_LABELS_ONLY","evidence":"CVT-labelled fields, Mode44 keys and capability paths exist in recovered data.","note":"Labels such as CVTTemp, CVTRatio, CVT Oil or CVTStream do not establish that a vehicle has a CVT or identify a physical TCU endpoint."}
+  ],
+  "transports": [
+    {"id":"kline-ssm","name":"K-Line carrying SSM","status":"CONFIRMED_BY_LIVE_SUBIDASH_CAPTURES","physical_link":"Single-wire K-Line via serial adapter","adapter_examples":["OpenPort 2.0","USB KKL"],"observed_frames":"SSM packet form 80 <destination> F0 <length> <body> <checksum>; ECU destination 10, TCU destination 18 in captured sessions.","observed_roms":["6202154007","52421A4007","5242164007"],"notes":"Raw TX/RX and adapter submit/completion are present in the cited captures. Keep each ROM/session separate."},
+    {"id":"can-isotp-ssm","name":"CAN with ISO-TP carrying SSM","status":"CONFIRMED_BY_RAW_CAN_CAPTURES","physical_link":"CAN; ISO-TP segmentation and flow control","observed_ids":{"primary_request":"7E0","primary_response":"7E8","secondary_request":"7E1","secondary_response":"7E9"},"notes":"A8 request and E8 response payloads are reconstructed from ISO-TP FF/CF frames; FC frames are transport flow control. Secondary endpoint role remains UNKNOWN unless separately identified."},
+    {"id":"elm-can","name":"ELM327 terminal interface over CAN","status":"CONFIRMED_BY_REAL_TERMINAL_CAPTURES","host_link":"Bluetooth serial / RFCOMM in reviewed captures","adapter_commands":["ATSP6","ATSH7E0","ATCRA7E8","ATSH0007e0","ATSH0007e1"],"diagnostic_payload":"A8/E8 and AA are carried as ELM ASCII commands/replies; ELM handles physical CAN/ISO-TP internally.","notes":"The terminal transcript is not a raw CAN frame capture. Do not invent arbitration frames or ISO-TP PCI bytes from ELM text alone."},
+    {"id":"openport-kline","name":"OpenPort K-Line adapter path","status":"CONFIRMED","interfaces":["USB serial / OpenPort 2.0","OpenPort 1.3-compatible K-Line path in SubiDash implementation"],"notes":"Adapter command completion (`aro`) is not by itself proof of ECU response; pair it with raw RX."},
+    {"id":"usb-kkl","name":"USB KKL serial adapter path","status":"CONFIRMED","interfaces":["USB serial; FTDI/CH340/PL2303/CP210x class adapters"],"notes":"SubiDash implementation configures the serial K-Line path at 4800 8N1. This is implementation detail, not a universal property of every adapter."},
+    {"id":"activeobd-spp","name":"ActiveOBD host-to-adapter Bluetooth SPP/RFCOMM","status":"CONFIRMED_BY_HCI_CAPTURE","evidence":"Samsung S21 HCI snoop and reconstructed RFCOMM ELM terminal transcript; 2,990 A8 terminal commands, all single-address, plus AA identity/capability exchange.","notes":"This describes the phone-to-ELM adapter link. It is not a direct Bluetooth protocol spoken by the ECU and not a raw CAN capture."}
+  ],
+  "capture_matrix": [
+    {"rom":"6202154007","vehicle_provenance":"JDM Legacy 2.5i 2008 AT for 2026-12-25 OpenPort capture","capture":"2026-12-25 OpenPort 2.0 K-Line","transport":"K-Line","evidence":"Live SSM TX/RX; ECU 80 10 F0 and TCU 80 18 F0; A8 00/E8 batches 23, 24 and 12 addresses","status":"LIVE_CAPTURE"},
+    {"rom":"6202154007","vehicle_provenance":"Exact physical vehicle not established by this separate log","capture":"2026-12-13 raw CAN log","transport":"CAN/ISO-TP","evidence":"Raw CAN frames, A8 00/E8, AA identity payload; 7E0/7E8 primary ECU pair; 7E1/7E9 secondary role unknown","status":"LIVE_CAPTURE_WITH_IDENTITY_CAVEAT"},
+    {"rom":"6202154007","vehicle_provenance":"ActiveOBD S21 capture profile","capture":"2026-12-21 ActiveOBD HCI/RFCOMM","transport":"Bluetooth SPP → ELM terminal → CAN internally","evidence":"AA and 2,990 single-address A8/E8 terminal exchanges under 7E0 and 7E1","status":"LIVE_CAPTURE_AT_TERMINAL_LAYER"},
+    {"rom":"52421A4007","vehicle_provenance":"Separate Subaru Outback, manual transmission","capture":"2026-12-05 ELM327/CAN","transport":"ELM327 terminal over CAN","evidence":"AA identity and 28 one-byte A8/E8 terminal exchanges under 7E0","status":"LIVE_SOURCE_WITH_REPLAY_FIXTURE"},
+    {"rom":"52421A4007","vehicle_provenance":"Separate Subaru Outback, manual transmission","capture":"2026-12-12 OpenPort 2.0 Learning","transport":"K-Line","evidence":"P90, E44-E47, three 32-byte blocks and four 64-address FLKC reads with paired E8 responses","status":"LIVE_CAPTURE"},
+    {"rom":"5242164007","vehicle_provenance":"Exact vehicle model not established; log reports AT","capture":"2026-12-12 USB KKL","transport":"K-Line","evidence":"39 ECU and 109 TCU A8 00 requests; 145 length-matched E8 responses; A8 01 54-address transmit-only stream","status":"LIVE_CAPTURE"}
+  ],
+  "explicit_unknowns": [
+    "No reviewed live capture demonstrates SSM4 negotiation or SSM4 request/response traffic.",
+    "ActiveOBD A8 01 behavior is unknown; SubiDash K-Line implementation support must not be attributed to ActiveOBD.",
+    "No evidence in this catalog proves ActiveOBD supports A0 block reads or B8 writes; those commands are documented from SubiDash implementation only.",
+    "The 7E1/7E9 CAN endpoint is not automatically TCU; keep its physical module role unknown.",
+    "ELM327, OpenPort and KKL identify adapter/interface paths, not Subaru application protocols.",
+    "A successful batch E8 response proves a transport-level batch response, not per-address support or semantic correctness."
+  ],
+  "source_documents": [
+    "docs/activeobd-catalog-export-2026-12-26/raw-protocol-evidence-a8-e8-inventory-2026-12-27.md",
+    "docs/activeobd-catalog-export-2026-12-26/can-isotp-a8-00-reassembly-11-logs-2026-12-27.md",
+    "docs/activeobd-catalog-export-2026-12-26/ssm4-catalog-inventory.md",
+    "docs/activeobd-catalog-export-2026-12-26/CATALOGS_COMPLETE_2026-12-27.md",
+    "docs/activeobd-ssm2-crosswalk.md",
+    "docs/rom-52421a4007-learning-kline-capture.md",
+    "docs/rom-52421a4007-elm-can-capture.md",
+    "docs/rom-5242164007-kline-a8-e8-crosswalk-2026-12-26.md",
+    "app/src/main/java/com/o2z/subidash/light/ssm/SsmClient.kt",
+    "app/src/main/java/com/o2z/subidash/light/ssm/Elm327.kt",
+    "app/src/main/java/com/o2z/subidash/light/ssm/IsoTpChannel.kt",
+    "app/src/main/java/com/o2z/subidash/light/ssm/OpenPort2.kt"
+  ]
+}

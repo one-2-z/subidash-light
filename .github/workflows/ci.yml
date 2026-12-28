@@ -221,7 +221,7 @@ jobs:
 
       # Публикация только после прохождения тестов и одобрения protected Environment.
       - name: Опубликовать GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && github.ref_protected
+        if: github.event_name != 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

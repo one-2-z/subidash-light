@@ -68,17 +68,17 @@ class BusListenTest {
         CanBroadcast.clear()
         val now = 1_000_000L
         // 0x140: pedal 50 % (128), rpm 2500 in bits 16..29
-        CanBroadcast.feed(0x140, byteArrayOf(128.toByte(), 0, (2500 and 0xFF).toByte(), (2500 shr 8).toByte(), 0, 0, 0, 0), now)
+        CanBroadcast.feed(0x140, byteArrayOf(128.toByte(), 0, (2500 and 0xFF).toByte(), (2500 shr 8).toByte(), 0, 0, 0, 0), now, elapsedNow = now)
         // 0x360: oil 95 °C, coolant 88 °C (+40)
-        CanBroadcast.feed(0x360, byteArrayOf(0, 0, (95 + 40).toByte(), (88 + 40).toByte(), 0, 0, 0, 0), now)
+        CanBroadcast.feed(0x360, byteArrayOf(0, 0, (95 + 40).toByte(), (88 + 40).toByte(), 0, 0, 0, 0), now, elapsedNow = now)
         // 0xD1: 72 km/h / 0.05625 = 1280
-        CanBroadcast.feed(0xD1, byteArrayOf((1280 and 0xFF).toByte(), (1280 shr 8).toByte(), 0, 0, 0, 0, 0, 0), now)
+        CanBroadcast.feed(0xD1, byteArrayOf((1280 and 0xFF).toByte(), (1280 shr 8).toByte(), 0, 0, 0, 0, 0, 0), now, elapsedNow = now)
         // 0x148: gear 3 in bits 48..51; 0x144: cruise on and active (bits 48, 49)
-        CanBroadcast.feed(0x148, byteArrayOf(0, 0, 0, 0, 0, 0, 3, 0), now)
-        CanBroadcast.feed(0x144, byteArrayOf(0, 0, 0, 0, 0, 0, 3, 0), now)
+        CanBroadcast.feed(0x148, byteArrayOf(0, 0, 0, 0, 0, 0, 3, 0), now, elapsedNow = now)
+        CanBroadcast.feed(0x144, byteArrayOf(0, 0, 0, 0, 0, 0, 3, 0), now, elapsedNow = now)
         // a diagnostic answer is not broadcast
-        CanBroadcast.feed(0x7E8, byteArrayOf(1, 2, 3), now)
-        val v = CanBroadcast.values(now + 100)
+        CanBroadcast.feed(0x7E8, byteArrayOf(1, 2, 3), now, elapsedNow = now)
+        val v = CanBroadcast.values(now + 100, elapsedAt = now + 100)
         assertEquals(2500, v.rpm)
         assertEquals(50.2f, v.pedalPct!!, 0.1f)
         assertEquals(95, v.oilC)
@@ -89,13 +89,25 @@ class BusListenTest {
         assertEquals(true, v.cruiseActive)
         assertEquals(5, CanBroadcast.idsSeen)
         // the diagnostics win; the bus fills only what they left empty
-        val e = CanBroadcast.fill(EcuSnapshot(timeMs = now, rpm = 2490), now + 100)
+        val e = CanBroadcast.fill(EcuSnapshot(timeMs = now, rpm = 2490), now + 100, elapsedAt = now + 100)
         assertEquals(2490, e.rpm)
         assertEquals(88, e.coolantC)
         assertEquals(72, e.speedKmh)
         // old frames are not taken for live ones
-        assertNull(CanBroadcast.values(now + 5000).rpm)
-        assertFalse(CanBroadcast.fresh(now + 5000))
+        assertNull(CanBroadcast.values(now + 5000, elapsedAt = now + 5000).rpm)
+        assertFalse(CanBroadcast.fresh(now + 5000, elapsedAt = now + 5000))
+    }
+
+    @Test fun aNewBusFrameDoesNotRefreshOlderDiagnosticFieldsInMergedSnapshot() {
+        CanBroadcast.clear()
+        val wall = 1_700_000_000_000L
+        CanBroadcast.feed(0xD1, byteArrayOf(0x00, 0x05, 0, 0, 0, 0, 0, 0), wall, elapsedNow = 11_900L)
+        val oldDiagnostic = EcuSnapshot(timeMs = wall, rpm = 2500, sampleElapsedMs = 10_000L)
+
+        val merged = CanBroadcast.fill(oldDiagnostic, wall + 10_000L, elapsedAt = 12_000L)
+        assertEquals(2500, merged.rpm)
+        assertEquals(10_000L, merged.sampleElapsedMs)
+        assertFalse(com.o2z.subidash.light.service.RelayEngine.sampleFresh(merged.sampleElapsedMs, 12_000L))
     }
 
     @Test fun realCamAnglesAreInTheParameterBase() {

@@ -140,7 +140,7 @@ object Shortcuts {
             intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_NEW_TASK)
             // voice and map links come with the application context: then the mode the activity last reported
             val act = ctx as? android.app.Activity
-            val inSplit = if (act != null) android.os.Build.VERSION.SDK_INT >= 24 && act.isInMultiWindowMode else com.o2z.subidash.light.ui.SplitScreen.on.value
+            val inSplit = if (act != null) act.isInMultiWindowMode else com.o2z.subidash.light.ui.SplitScreen.on.value
             // the toggle docks whatever is on top: with our window not there it docks the navigator itself, which
             // the system then shrinks to a strip beside the home screen that the divider can't be dragged out of
             val onTop = com.o2z.subidash.light.service.WakeWatch.appOnScreen
@@ -221,7 +221,7 @@ object Shortcuts {
         val script = "id=${'$'}(am stack list | awk '/^Stack id=/{id=${'$'}2; sub(\"id=\",\"\",id)} /mWindowingMode=split-screen-primary/{print id; exit}'); [ -n \"${'$'}id\" ] && am stack remove ${'$'}id"
         val ok = runCatching { Runtime.getRuntime().exec(arrayOf("su", "-c", script)).waitFor() == 0 }.getOrDefault(false)
         // without root the same accessibility action turns split screen off again
-        if (!ok && (android.os.Build.VERSION.SDK_INT >= 24 && (ctx as? android.app.Activity)?.isInMultiWindowMode == true)) com.o2z.subidash.light.service.SplitService.toggleSplit()
+        if (!ok && (ctx as? android.app.Activity)?.isInMultiWindowMode == true) com.o2z.subidash.light.service.SplitService.toggleSplit()
     }
 
     fun isInstalled(ctx: Context, pkg: String): Boolean =

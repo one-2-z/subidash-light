@@ -1,5 +1,6 @@
 package com.o2z.subidash.light.data
 
+import android.os.SystemClock
 import com.o2z.subidash.light.ssm.LinkDash
 import com.o2z.subidash.light.ssm.RrParam
 
@@ -27,18 +28,18 @@ object CanEcu {
         return linkParams.filter { it.id in keys } + CanChannels.list().map { it.toParam() }
     }
 
-    fun values(now: Long = System.currentTimeMillis()): Map<String, Double> =
-        LinkDash.values(now).mapKeys { PREFIX + it.key }.mapValues { it.value.toDouble() } + CanChannels.values(now)
+    fun values(now: Long = System.currentTimeMillis(), elapsedAt: Long = SystemClock.elapsedRealtime()): Map<String, Double> =
+        LinkDash.values(now, elapsedAt = elapsedAt).mapKeys { PREFIX + it.key }.mapValues { it.value.toDouble() } + CanChannels.values(now, elapsedAt = elapsedAt)
 
     /**
      * [role]'s value (EGT and oil temperature in °C, oil pressure in bar) from an own channel set to it, else from
      * the Link's stream; null without a CANable session.
      */
-    fun role(role: String, now: Long = System.currentTimeMillis()): Float? {
+    fun role(role: String, now: Long = System.currentTimeMillis(), elapsedAt: Long = SystemClock.elapsedRealtime()): Float? {
         if (!active) return null
-        val own = CanChannels.list().filter { it.role == role }.mapNotNull { CanChannels.values(now)[it.id] }.maxOrNull()
+        val own = CanChannels.list().filter { it.role == role }.mapNotNull { CanChannels.values(now, elapsedAt = elapsedAt)[it.id] }.maxOrNull()
         if (own != null) return own.toFloat()
-        val v = LinkDash.values(now)
+        val v = LinkDash.values(now, elapsedAt = elapsedAt)
         // an input with no sensor on it sends 0 (oil pressure "none", oil at −50°): only once it has shown a real value
         return when (role) {
             "oil" -> v["OILT"]?.takeIf { it > -40f }?.also { if (it > 0f) wired += "OILT" }?.takeIf { "OILT" in wired }

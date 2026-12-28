@@ -472,8 +472,12 @@ class LogUploadTest {
         assertTrue(lu.contains("known(includeIdentifiers) + DeviceId.key(ctx)"))
         assertTrue(lu.contains("DeviceId.get(ctx)"))
         assertTrue(lu.contains("if (includeIdentifiers) LogReport.vinPart()"))
-        assertFalse("developer upload UI removed", File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").exists())
-        assertFalse("no upload control in settings", text("ui/CarSetup.kt").contains("LogUploadBlock()"))
+        val uiUpload = text("ui/LogUploadUi.kt")
+        assertTrue(uiUpload.contains("LogUpload.prepareNow(ctx, includeIdentifiers)"))
+        assertTrue(uiUpload.contains("LogUpload.sendNow(ctx, prepared)"))
+        assertTrue(uiUpload.contains("Вот что уйдёт"))
+        assertTrue("manual upload is wired into exchange-log settings", text("ui/CarSetup.kt").contains("LogUploadBlock()"))
+        assertFalse("automatic upload is not silently enabled", uiUpload.contains("LogUpload.auto("))
     }
 
     @Test fun updaterReadsTheGithubReleases() {
@@ -485,7 +489,7 @@ class LogUploadTest {
         // the hardcoded latest.json URL must not come back
         assertFalse(up.contains("URL(\"https://raw.githubusercontent.com/\$REPO/main/latest.json\")"))
         val setup = text("ui/CarSetup.kt")
-        assertFalse(setup.contains("LogUploadBlock()"))
+        assertTrue(setup.contains("LogUploadBlock()"))
         assertTrue(setup.contains("Сохранить в Загрузки"))
     }
 
@@ -499,7 +503,7 @@ class LogUploadTest {
         assertEquals(2, Regex("<exclude domain=\"sharedpref\" path=\"device_id.xml\"").findAll(b).count())
         // the id lives in exactly that file
         assertTrue(text("data/DeviceId.kt").contains("getSharedPreferences(\"device_id\""))
-        assertFalse(File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").exists())
+        assertTrue(File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").exists())
     }
 
     @Test fun scriptMatchesTheClient() {
@@ -625,8 +629,8 @@ class LogUploadKeyTest {
         val sendNow = src.dropWhile { !it.contains("fun sendNow(ctx: Context") }.takeWhile { !it.contains("private val busy") }.joinToString("\n")
         assertTrue(sendNow.contains("sendManual("))
         assertFalse(sendNow.contains("sendOrKeep("))
-        val viewer = File("src/main/java/com/o2z/subidash/light/ui/LogViewer.kt").readText()
-        assertFalse(viewer.contains("Отправить разработчику"))
-        assertFalse(viewer.contains("LogUpload.sendFile"))
+        val ui = File("src/main/java/com/o2z/subidash/light/ui/LogUploadUi.kt").readText()
+        assertTrue(ui.contains("LogUpload.sendNow(ctx, prepared)"))
+        assertTrue(ui.contains("Ручной отчёт не поставлен в очередь") || ui.contains("не поставлен в очередь"))
     }
 }

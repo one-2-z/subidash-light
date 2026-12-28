@@ -18,7 +18,7 @@ A lightweight Android dashboard for Subaru cars. It reads live data from the eng
 - **Media:** own player with an equalizer (or the head unit's own one), Bluetooth audio, Yandex Music, Zaycev streaming, FM radio, Internet Radio and a mini map.
 - **Extra sensors and displays:** SensorBox on an Arduino or ESP32 (ESP32-S3, ESP32-C3 SuperMini) with OLED, LCD, TM1637 and ST7735 displays, and USB colour screens.
 - **Head unit friendly:** it can be the unit's home screen, starts together with it, adapts to 1024×600 and 1280×720 screens and works on a phone in landscape.
-- **Local trip and diagnostic logs**: view, save, or share through Android's system share sheet. Logs are not sent to the developer. GitHub release updates are verified with SHA-256.
+- **Trip and ECU logs**: view and save trip logs, or manually send a reviewed diagnostic report to the developer; VIN and adapter MAC can be hidden. GitHub release updates are verified with SHA-256.
 - **Russian and English** interface, demo mode to try it without a car.
 - **Small:** about 7.75 MB (universal 0.69 APK).
 
@@ -51,7 +51,7 @@ Use the app with the car stationary or with a passenger. Warnings are advisory a
 ## Build
 
 - Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.9.4, JDK 17.
-- `./gradlew assembleRelease` builds the APK, `./gradlew test` runs the unit tests. A Docker recipe is in [BUILD_DOCKER_AGP9.md](BUILD_DOCKER_AGP9.md).
+- `./gradlew assembleRelease` builds the APK; `./gradlew test lintDebug` runs unit tests and Android Lint. The Docker recipe is in [BUILD_DOCKER.md](BUILD_DOCKER.md).
 
 ## Credits
 

@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.ssm
 
+import android.os.SystemClock
+
 /**
  * The dash streams a Link G4+/G4X sends on its CAN by itself, found without asking which one is set in PCLink:
  *
@@ -25,62 +27,98 @@ object LinkDash {
         private set
     @Volatile var lastMs = 0L
         private set
+    private var lastElapsedMs = 0L
 
     // Generic Dash: frames by number; Dash2Pro: frames by id − base
     private val frames = arrayOfNulls<ByteArray>(16)
     private val frameMs = LongArray(16)
+    private val frameElapsedMs = LongArray(16)
     // what was heard before a stream was found
     private val muxSeen = HashMap<Int, Array<ByteArray?>>()
+    private val muxSeenWall = HashMap<Int, LongArray>()
+    private val muxSeenElapsed = HashMap<Int, LongArray>()
     private val plain = HashMap<Int, ByteArray>()
+    private val plainWall = HashMap<Int, Long>()
+    private val plainElapsed = HashMap<Int, Long>()
     private var speedSeen = false
 
     fun reset() {
-        frames.fill(null); frameMs.fill(0); format = null; id = null; lastMs = 0L
-        muxSeen.clear(); plain.clear(); speedSeen = false
+        frames.fill(null); frameMs.fill(0); frameElapsedMs.fill(0); format = null; id = null; lastMs = 0L; lastElapsedMs = 0L
+        muxSeen.clear(); muxSeenWall.clear(); muxSeenElapsed.clear()
+        plain.clear(); plainWall.clear(); plainElapsed.clear(); speedSeen = false
     }
 
     /** A frame off the bus (any id). Returns its Generic Dash frame number when it was that stream (for the monitor). */
-    fun feed(canId: Int, ext: Boolean, d: ByteArray, now: Long = System.currentTimeMillis()): Int? {
+    fun feed(
+        canId: Int,
+        ext: Boolean,
+        d: ByteArray,
+        now: Long = System.currentTimeMillis(),
+        elapsedNow: Long = SystemClock.elapsedRealtime(),
+    ): Int? {
         if (ext || d.size != 8) return null
-        if (format == null) detect(canId, d, now)
+        if (format == null) detect(canId, d, now, elapsedNow)
         val base = id ?: return null
         return when (format) {
             Format.GENERIC -> {
                 val idx = d[0].toInt() and 0xFF
                 if (canId != base || idx > 15) return null
-                frames[idx] = d.copyOf(); frameMs[idx] = now; lastMs = now
+                frames[idx] = d.copyOf(); frameMs[idx] = now; frameElapsedMs[idx] = elapsedNow; lastMs = now; lastElapsedMs = elapsedNow
                 idx
             }
             Format.DASH2PRO -> {
                 val k = canId - base
-                if (k in 0..3) { frames[k] = d.copyOf(); frameMs[k] = now; lastMs = now }
+                if (k in 0..3) { frames[k] = d.copyOf(); frameMs[k] = now; frameElapsedMs[k] = elapsedNow; lastMs = now; lastElapsedMs = elapsedNow }
                 null
             }
             null -> null
         }
     }
 
-    private fun detect(canId: Int, d: ByteArray, now: Long) {
-        if (plain.size < 256 || canId in plain) plain[canId] = d.copyOf()
+    private fun detect(canId: Int, d: ByteArray, now: Long, elapsedNow: Long) {
+        if (plain.size < 256 || canId in plain) {
+            plain[canId] = d.copyOf(); plainWall[canId] = now; plainElapsed[canId] = elapsedNow
+        }
         val idx = d[0].toInt() and 0xFF
-        if (idx <= 15 && (muxSeen.size < 64 || canId in muxSeen)) muxSeen.getOrPut(canId) { arrayOfNulls(16) }[idx] = d.copyOf()
+        if (idx <= 15 && (muxSeen.size < 64 || canId in muxSeen)) {
+            muxSeen.getOrPut(canId) { arrayOfNulls(16) }[idx] = d.copyOf()
+            muxSeenWall.getOrPut(canId) { LongArray(16) }[idx] = now
+            muxSeenElapsed.getOrPut(canId) { LongArray(16) }[idx] = elapsedNow
+        }
         // Dash2Pro: this id could be any of the four; try the base it would make
         for (k in 0..3) {
             val b = canId - k
             val f = (0..3).map { plain[b + it] ?: return@map null }
             if (f.all { it != null } && dash2ProSane(f.map { it!! })) {
-                take(Format.DASH2PRO, b, f.map { it!! }, now); return
+                val ids = (0..3).map { b + it }
+                take(Format.DASH2PRO, b, f.map { it!! }, ids.map { plainWall[it] ?: now },
+                    ids.map { plainElapsed[it] ?: elapsedNow }, now, elapsedNow)
+                return
             }
         }
         muxSeen[canId]?.let { m ->
-            if (m.count { it != null } >= 6 && m[0] != null && m[2] != null && m[3] != null && genericSane(m)) take(Format.GENERIC, canId, m.toList(), now)
+            if (m.count { it != null } >= 6 && m[0] != null && m[2] != null && m[3] != null && genericSane(m)) {
+                take(Format.GENERIC, canId, m.toList(), muxSeenWall.getValue(canId).toList(),
+                    muxSeenElapsed.getValue(canId).toList(), now, elapsedNow)
+            }
         }
     }
 
-    private fun take(f: Format, base: Int, got: List<ByteArray?>, now: Long) {
-        format = f; id = base; lastMs = now
-        got.forEachIndexed { i, b -> if (b != null && i < 16) { frames[i] = b; frameMs[i] = now } }
-        muxSeen.clear(); plain.clear()
+    private fun take(
+        f: Format,
+        base: Int,
+        got: List<ByteArray?>,
+        wallTimes: List<Long>,
+        elapsedTimes: List<Long>,
+        now: Long,
+        elapsedNow: Long,
+    ) {
+        format = f; id = base; lastMs = now; lastElapsedMs = elapsedNow
+        got.forEachIndexed { i, b -> if (b != null && i < 16) {
+            frames[i] = b; frameMs[i] = wallTimes.getOrElse(i) { now }; frameElapsedMs[i] = elapsedTimes.getOrElse(i) { elapsedNow }
+        } }
+        muxSeen.clear(); muxSeenWall.clear(); muxSeenElapsed.clear()
+        plain.clear(); plainWall.clear(); plainElapsed.clear()
     }
 
     private fun u8(d: ByteArray, at: Int) = d[at].toInt() and 0xFF
@@ -99,9 +137,16 @@ object LinkDash {
     }
 
     /** Frame [i] if heard within [maxAge] of [now]. */
-    private fun fr(i: Int, now: Long, maxAge: Long): ByteArray? = frames[i]?.takeIf { now - frameMs[i] <= maxAge }
+    private fun fr(i: Int, elapsedNow: Long, maxAge: Long): ByteArray? =
+        frames[i]?.takeIf { elapsedNow >= frameElapsedMs[i] && elapsedNow - frameElapsedMs[i] <= maxAge }
 
-    fun fresh(at: Long = System.currentTimeMillis()) = id != null && at - lastMs < 2000
+    private fun oldestFreshFrameElapsed(elapsedNow: Long, maxAge: Long = 2000L): Long? =
+        frames.indices.mapNotNull { i ->
+            frameElapsedMs[i].takeIf { frames[i] != null && elapsedNow >= it && elapsedNow - it <= maxAge }
+        }.minOrNull()
+
+    fun fresh(at: Long = System.currentTimeMillis(), elapsedAt: Long = SystemClock.elapsedRealtime()) =
+        id != null && elapsedAt >= lastElapsedMs && elapsedAt - lastElapsedMs < 2000
 
     private val G = setOf(Format.GENERIC)
     private val D = setOf(Format.DASH2PRO)
@@ -140,28 +185,32 @@ object LinkDash {
      * Everything the stream says now, by key: the regular sample's values (RPM, MAP, ECT…) and the channels.
      * Frames older than [maxAgeMs] give nothing.
      */
-    fun all(at: Long = System.currentTimeMillis(), maxAgeMs: Long = 2000): Map<String, Float> {
+    fun all(
+        at: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = 2000,
+        elapsedAt: Long = SystemClock.elapsedRealtime(),
+    ): Map<String, Float> {
         val m = HashMap<String, Float>()
         when (format) {
             Format.DASH2PRO -> {
-                fr(0, at, maxAgeMs)?.let { f ->
+                fr(0, elapsedAt, maxAgeMs)?.let { f ->
                     m["RPM"] = be16(f, 0).toFloat(); m["MAP"] = be16(f, 2).toFloat(); m["ECT"] = u8(f, 4) - 50f
                     m["IAT"] = u8(f, 5) - 50f; m["BATT"] = u8(f, 6) * 0.1f; m["OILT"] = u8(f, 7) - 50f
                 }
-                fr(1, at, maxAgeMs)?.let { f ->
+                fr(1, elapsedAt, maxAgeMs)?.let { f ->
                     m["TPS"] = be16(f, 0) * 0.1f; m["IGN"] = be16(f, 2) * 0.1f - 100f; m["VSS"] = u8(f, 4).toFloat()
                     m["OILP"] = u8(f, 5) * 0.1f; m["FUELP"] = u8(f, 6) * 0.1f; m["ECUT"] = u8(f, 7) - 50f
                 }
-                fr(2, at, maxAgeMs)?.let { f ->
+                fr(2, elapsedAt, maxAgeMs)?.let { f ->
                     m["LAM1"] = be16(f, 0) * 0.001f; m["LAM2"] = be16(f, 2) * 0.001f; m["BARO"] = be16(f, 6) * 0.1f
                 }
-                fr(3, at, maxAgeMs)?.let { f ->
+                fr(3, elapsedAt, maxAgeMs)?.let { f ->
                     m["GEAR"] = u8(f, 0).toFloat(); m["FUELCUT"] = u8(f, 1).toFloat(); m["IGNCUT"] = u8(f, 2).toFloat()
                     m["INJPW"] = be16(f, 3) * 0.001f; m["FAULTS"] = u8(f, 5).toFloat(); m["KNOCK"] = be16(f, 6).toFloat()
                 }
             }
             Format.GENERIC -> {
-                fun v(frame: Int, slot: Int) = fr(frame, at, maxAgeMs)?.let { le(it, slot) }
+                fun v(frame: Int, slot: Int) = fr(frame, elapsedAt, maxAgeMs)?.let { le(it, slot) }
                 fun put(k: String, x: Float?) { if (x != null) m[k] = x }
                 put("RPM", v(0, 0)?.toFloat()); put("MAP", v(0, 1)?.toFloat()); put("MGP", v(0, 2)?.let { it - 100f })
                 put("BARO", v(1, 0)?.let { it * 0.1f }); put("TPS", v(1, 1)?.let { it * 0.1f }); put("IDC", v(1, 2)?.let { it * 0.1f })
@@ -187,14 +236,18 @@ object LinkDash {
     }
 
     /** The channels' values by key (for «Датчики», cards and the log). */
-    fun values(at: Long = System.currentTimeMillis(), maxAgeMs: Long = 2000): Map<String, Float> {
+    fun values(
+        at: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = 2000,
+        elapsedAt: Long = SystemClock.elapsedRealtime(),
+    ): Map<String, Float> {
         val keys = channelsNow().map { it.key }.toSet()
-        return all(at, maxAgeMs).filterKeys { it in keys }
+        return all(at, maxAgeMs, elapsedAt).filterKeys { it in keys }
     }
 
     /** The regular sample: what the gauges, the fuel count and the guard read. */
-    fun snapshot(at: Long = System.currentTimeMillis()): EcuSnapshot {
-        val m = all(at)
+    fun snapshot(at: Long = System.currentTimeMillis(), elapsedAt: Long = SystemClock.elapsedRealtime()): EcuSnapshot {
+        val m = all(at, elapsedAt = elapsedAt)
         val rpm = m["RPM"]?.toInt()?.takeIf { it in 0..15000 }
         val vss = m["VSS"]
         if (vss != null && vss > 1f) speedSeen = true
@@ -214,12 +267,13 @@ object LinkDash {
             lambda = m["LAM1"]?.takeIf { it in 0.5f..1.6f },
             // a speed only once the Link has shown it gets one: zeros from an unwired input are no standstill
             speedKmh = if (speedSeen) vss?.toInt() else null,
+            sampleElapsedMs = oldestFreshFrameElapsed(elapsedAt) ?: elapsedAt,
         )
     }
 
     /** Limiters active now (Generic Dash frame 12): rev, MAP, launch… for the trace. */
-    fun limits(at: Long = System.currentTimeMillis()): List<String> {
-        val f = all(at)["LIMITS"]?.toInt() ?: return emptyList()
+    fun limits(at: Long = System.currentTimeMillis(), elapsedAt: Long = SystemClock.elapsedRealtime()): List<String> {
+        val f = all(at, elapsedAt = elapsedAt)["LIMITS"]?.toInt() ?: return emptyList()
         val names = listOf("RPM limit", "MAP limit", "Speed limit", "Max ignition", "Anti-lag cut", "High supply voltage", "Overrun",
             "Traction", "Low supply voltage", "Launch RPM limit", "Wakeup", "GP RPM limit 1", "CL stepper limit", "GP RPM limit 2",
             "E-throttle limit", "Cyclic idle")

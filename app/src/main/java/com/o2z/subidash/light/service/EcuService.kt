@@ -63,6 +63,7 @@ import com.o2z.subidash.light.ssm.TcuSnapshot
 import com.o2z.subidash.light.ssm.LockState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -93,20 +94,54 @@ private val adapterProber = UsbSerialProber(UsbSerialProber.getDefaultProbeTable
 object EcuLink {
     val mutex = Mutex()
     @Volatile var client: SsmClient? = null
+    /** Service instance that published [client]; an old service must never close a replacement's session. */
+    @Volatile var clientOwner: EcuService? = null
     data class LearningRecoveryRequest(val init: EcuInit, val result: CompletableDeferred<LearnedValues.Result?>)
     /** One Learning retry queued for the session owner; never close or replace [client] from the UI. */
     @Volatile var learningRecovery: LearningRecoveryRequest? = null
     /** Set instead of [client] while the car is read over standard OBD-II. */
     @Volatile var obd: Obd2? = null
+    /** Identity owner prevents an old service's finally block from clearing a replacement session's OBD handle. */
+    @Volatile var obdOwner: EcuService? = null
     /**
      * A request for the usual scanner's «стереть коды» (OBD-II mode 04) while the car is read over SSM: the polling loop
      * takes it up between two reads, leaves SSM for a moment, asks mode 04 and goes back (see [EcuService.obdClearOnce]).
      */
-    @Volatile var clearReq: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+    private val clearRequests = Mode04RequestSlot()
+    internal suspend fun queueClearRequest(request: kotlinx.coroutines.CompletableDeferred<com.o2z.subidash.light.ui.DtcClearOutcome>): Boolean = mutex.withLock {
+        val owner = client ?: return@withLock false
+        clearRequests.enqueue(request, owner)
+    }
+    internal suspend fun claimClearRequest(expectedClient: SsmClient): kotlinx.coroutines.CompletableDeferred<com.o2z.subidash.light.ui.DtcClearOutcome>? = mutex.withLock {
+        if (client !== expectedClient) return@withLock null
+        clearRequests.claim(expectedClient)
+    }
+    internal suspend fun queueDirectObdClearRequest(request: kotlinx.coroutines.CompletableDeferred<com.o2z.subidash.light.ui.DtcClearOutcome>): Boolean = mutex.withLock {
+        val owner = obd ?: return@withLock false
+        clearRequests.enqueue(request, owner)
+    }
+    internal suspend fun claimDirectObdClearRequest(request: kotlinx.coroutines.CompletableDeferred<com.o2z.subidash.light.ui.DtcClearOutcome>): Obd2? = mutex.withLock {
+        val owner = clearRequests.claim(request) ?: return@withLock null
+        if (obd === owner) owner as? Obd2 else {
+            clearRequests.complete(request, com.o2z.subidash.light.ui.DtcClearOutcome.NOT_SENT)
+            null
+        }
+    }
+    /** Call while holding [mutex], immediately before unpublishing a session's client/OBD handle. */
+    internal suspend fun retireQueuedClearRequest(owner: Any) { clearRequests.retireQueued(owner) }
+    internal fun clearRequestPhase(request: kotlinx.coroutines.CompletableDeferred<com.o2z.subidash.light.ui.DtcClearOutcome>): Mode04RequestSlot.Phase = clearRequests.phase(request)
+    internal suspend fun completeClearRequest(request: kotlinx.coroutines.CompletableDeferred<com.o2z.subidash.light.ui.DtcClearOutcome>, outcome: com.o2z.subidash.light.ui.DtcClearOutcome) = clearRequests.complete(request, outcome)
+    internal suspend fun abandonQueuedClearRequest(request: kotlinx.coroutines.CompletableDeferred<com.o2z.subidash.light.ui.DtcClearOutcome>): Boolean = clearRequests.abandonQueued(request)
 
     suspend fun <T> use(block: (SsmClient) -> T): T? = mutex.withLock {
         val c = client ?: return@withLock null
-        runCatching { block(c) }.getOrNull()
+        try {
+            block(c)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     /** Queue a K-line retry only while a CAN client is published; the session owner performs the actual bus switch. */
@@ -149,9 +184,10 @@ internal fun sessionBuses(klineOnly: Boolean, bus: String, lineShared: Boolean, 
 class EcuService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val destroyed = CompletableDeferred<Unit>()
+    private val shutdownTicket = serviceShutdownBarrier.register()
     private val codeWatch = CodeWatch()
     private var pollJob: Job? = null
+    private val adapterLifecycle = AdapterLifecycleGate(initiallyReleased = Repo.adapterReleased.value)
     private val knock by lazy { KnockWatch(this) }
     private val guard = EngineGuard()
     private val tracker by lazy { TripTracker(this) { knock.reset(it); guard.newTrip(it) } }
@@ -248,7 +284,7 @@ class EcuService : Service() {
         SsmTrace.init(this)
         AudioWatch.start(this)
         // the open folder for own RomRaider files, there from the first start for a file manager to find
-        Thread { com.o2z.subidash.light.data.EcuDefs.prepareFolder(this) }.start()
+        scope.launch { com.o2z.subidash.light.data.EcuDefs.prepareFolder(this@EcuService) }
         Alerts.init(this)
         Motion.start(this)
         // the feature switched in the settings: the sensor follows
@@ -295,14 +331,21 @@ class EcuService : Service() {
         }
         when (intent?.action) {
             ACTION_RESET_TRIP -> scope.launch { tracker.resetTrip() }
-            ACTION_START_GPS -> startGps()
+            ACTION_START_GPS -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                    !promoteForegroundForLocation()
+                ) {
+                    Repo.gpsStatus.value = "не удалось включить геолокацию в фоновом сервисе"
+                } else startGps()
+            }
             ACTION_RELEASE -> releaseAdapter()
             ACTION_RECONNECT -> reconnectAdapter()
             ACTION_EXIT -> {
                 com.o2z.subidash.light.RunTrail.note("exit by the user (notification)")
                 exitRequested.tryEmit(Unit)
                 stopService(Intent(this, PlayerService::class.java))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+                stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -341,17 +384,21 @@ class EcuService : Service() {
         com.o2z.subidash.light.RunTrail.note("service: destroyed")
         SsmTrace.log("service: destroyed", keep = true)
         wakeWatch.stop()
-        // directly, not scope.launch {}: scope.cancel() below could cancel that coroutine before it ever ran, and
-        // the trip's last save (save() runs every 30 s while driving) plus the open fuel bucket stayed unsaved.
-        // shutdown() is a few SQLite writes on a @Synchronized method, quick enough for onDestroy.
-        shutdownTracker()
-        logger?.close()
+        // Android calls onDestroy on main. Wait for every service child before closing resources they may still use,
+        // then persist the final trip and close the logger on IO. The completion callback also covers non-USB sessions.
+        scope.coroutineContext[Job]?.invokeOnCompletion {
+            CoroutineScope(Dispatchers.IO).launch {
+                shutdownTracker()
+                runCatching { logger?.close() }
+                logger = null
+                if (activeInstance === this@EcuService) activeInstance = null
+                serviceShutdownBarrier.complete(shutdownTicket)
+            }
+        }
         scope.cancel()
         Motion.stop()
         stopGps()
-        if (activeInstance === this) activeInstance = null
         super.onDestroy()
-        destroyed.complete(Unit)
     }
 
     /** Stop every IO writer and persist the last trip/bucket before a backup replaces the database. */
@@ -367,22 +414,40 @@ class EcuService : Service() {
         runCatching { tracker.shutdown() }
     }
 
+    /** Unpublish and close the session-owned client while excluding one-off UI requests. */
+    private suspend fun closePublishedClient() {
+        withContext(NonCancellable) {
+            EcuLink.mutex.withLock {
+                if (EcuLink.clientOwner !== this@EcuService) return@withLock
+                val dying = EcuLink.client
+                if (dying != null) EcuLink.retireQueuedClearRequest(dying)
+                EcuLink.client = null
+                EcuLink.clientOwner = null
+                runCatching { dying?.close() }
+            }
+        }
+    }
+
     /** Lets another app have the adapter: polling stops and the session's finally closes the cable or socket. */
     private fun releaseAdapter() {
-        if (Repo.adapterReleased.value || Repo.settings.demo) return
-        Repo.adapterReleased.value = true
-        val job = pollJob
+        if (Repo.settings.demo) return
+        var job: Job? = null
+        val transition = adapterLifecycle.transition(toReleased = true) {
+            Repo.adapterReleased.value = true
+            job = pollJob
+        } ?: return
         scope.launch {
             job?.cancelAndJoin()
-            if (!Repo.adapterReleased.value) return@launch
-            SsmTrace.log("adapter released for another app")
-            Repo.link.value = LinkState.NO_CABLE
-            Repo.adapterFound.value = ""
-            Repo.linkMessage.value = "Адаптер свободен для другой программы (BTSSM и т. п.). Подключиться снова: нажмите значок связи вверху"
-            // the last values must not stay on the screen as if they were live
-            Repo.live.value = EcuSnapshot()
-            Repo.tcu.value = null
-            refreshNotification()
+            adapterLifecycle.runIfCurrent(transition) {
+                SsmTrace.log("adapter released for another app")
+                Repo.link.value = LinkState.NO_CABLE
+                Repo.adapterFound.value = ""
+                Repo.linkMessage.value = "Адаптер свободен для другой программы (BTSSM и т. п.). Подключиться снова: нажмите значок связи вверху"
+                // the last values must not stay on the screen as if they were live
+                Repo.live.value = EcuSnapshot()
+                Repo.tcu.value = null
+                refreshNotification()
+            }
         }
     }
 
@@ -394,7 +459,7 @@ class EcuService : Service() {
     private suspend fun linkLossWatch() {
         val loss = com.o2z.subidash.light.data.LinkLoss()
         while (scope.isActive) {
-            if (loss.due(Repo.link.value, System.currentTimeMillis(), Repo.linkHoldUntil.value)) {
+            if (loss.due(Repo.link.value, android.os.SystemClock.elapsedRealtime(), Repo.linkHoldUntil.value)) {
                 SsmTrace.log("link lost for ${com.o2z.subidash.light.data.LINK_LOSS_MS} ms: values cleared")
                 Repo.live.value = EcuSnapshot()
                 Repo.tcu.value = null
@@ -411,21 +476,30 @@ class EcuService : Service() {
     }
 
     private fun reconnectAdapter() {
-        if (!Repo.adapterReleased.value) return
-        Repo.adapterReleased.value = false
+        var old: Job? = null
+        val transition = adapterLifecycle.transition(toReleased = false) {
+            Repo.adapterReleased.value = false
+            old = pollJob
+        } ?: return
         Repo.autoBtPause.reset()
-        val old = pollJob
         scope.launch {
-            old?.join()
-            pollJob = scope.launch { pollLoop() }
-            refreshNotification()
+            old?.cancelAndJoin()
+            adapterLifecycle.runIfCurrent(transition) {
+                if (scope.isActive) {
+                    pollJob = scope.launch { pollLoop() }
+                    refreshNotification()
+                }
+            }
         }
     }
 
-    private suspend fun pollLoop() {
+    private suspend fun pollLoop() = ecuAdapterSessionLease.withLease { pollLoopSession() }
+
+    /** The lease covers every transport type and is held until the previous poll loop has completed its cleanup. */
+    private suspend fun pollLoopSession() {
         val usb = getSystemService(Context.USB_SERVICE) as UsbManager
         var noCableSince = System.currentTimeMillis()
-        while (scope.isActive) {
+        while (scope.isActive && !Repo.adapterReleased.value) {
             val s = Repo.settings
             if (s.demo) { demoLoop(); continue }
             if (Repo.linkDemo.value) {
@@ -667,9 +741,7 @@ class EcuService : Service() {
                 }
             } finally {
                 // 0.61: unpublish first, then close: the learning tab must not pick up a client that is being closed
-                val dying = EcuLink.client
-                EcuLink.client = null
-                runCatching { dying?.close() }
+                closePublishedClient()
                 runCatching { streams?.close() }
                 // before the port is closed: usb-serial's close() closes the connection as well, and on a closed one the
                 // reset quietly does nothing (controlTransfer gives -1, resetDevice false)
@@ -905,7 +977,10 @@ class EcuService : Service() {
         }
         val sock = btSocket(addr, label, quiet) ?: return false
         Repo.adapterFound.value = "Bluetooth $name → ELM327"
-        if (elmSession(Elm327(sock.inputStream, sock.outputStream, sock), "Bluetooth")) return true
+        val elm = closeOnFailure(sock) { connected ->
+            Elm327(connected.inputStream, connected.outputStream, connected)
+        }
+        if (elmSession(elm, "Bluetooth")) return true
         // not an ELM327: perhaps a Multitronics box (on a new connection: the ELM's reset went to it as noise)
         SsmTrace.log("$name: not an ELM327, trying Multitronics")
         val again = btSocket(addr, label, quiet = true) ?: return true
@@ -941,8 +1016,17 @@ class EcuService : Service() {
         val spp = java.util.UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         val dev = bt.getRemoteDevice(addr)
         runCatching { bt.cancelDiscovery() }
-        val sock = runCatching { dev.createRfcommSocketToServiceRecord(spp).also { it.connect() } }
-            .recoverCatching { dev.createInsecureRfcommSocketToServiceRecord(spp).also { it.connect() } }
+        val sock = runCatching {
+            connectCloseable(
+                create = { dev.createRfcommSocketToServiceRecord(spp) },
+                connect = { it.connect() },
+            )
+        }.recoverCatching {
+            connectCloseable(
+                create = { dev.createInsecureRfcommSocketToServiceRecord(spp) },
+                connect = { it.connect() },
+            )
+        }
             .getOrElse { e ->
                 SsmTrace.log("bt connect: $e")
                 if (!quiet) {
@@ -959,7 +1043,9 @@ class EcuService : Service() {
      * five times a second. False if it did not answer as one (the socket is closed either way).
      */
     private suspend fun multitronicsSession(sock: android.bluetooth.BluetoothSocket, name: String): Boolean {
-        val box = com.o2z.subidash.light.ssm.MultitronicsBox(sock.inputStream, sock.outputStream)
+        val box = closeOnFailure(sock) { connected ->
+            com.o2z.subidash.light.ssm.MultitronicsBox(connected.inputStream, connected.outputStream)
+        }
         val mt = com.o2z.subidash.light.ssm.Multitronics
         try {
             Repo.link.value = LinkState.CONNECTING
@@ -999,6 +1085,8 @@ class EcuService : Service() {
             Repo.link.value = LinkState.NO_ECU
             Repo.linkMessage.value = "Multitronics не отвечает"
             return true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             SsmTrace.log("Multitronics: $e")
             Repo.link.value = LinkState.ERROR
@@ -1071,10 +1159,13 @@ class EcuService : Service() {
         Repo.linkMessage.value = "Подключение к Wi-Fi адаптеру $host:$port…"
         SsmTrace.log("=== Wi-Fi $host:$port, шина ${Repo.settings.bus}")
         val sock = runCatching {
-            wifi.socketFactory.createSocket().also {
-                it.connect(java.net.InetSocketAddress(host, port), 2000)
-                it.tcpNoDelay = true
-            }
+            connectCloseable(
+                create = { wifi.socketFactory.createSocket() },
+                connect = {
+                    it.connect(java.net.InetSocketAddress(host, port), 2000)
+                    it.tcpNoDelay = true
+                },
+            )
         }.getOrElse { e ->
             SsmTrace.log("wifi connect: $e")
             if (explicit) {
@@ -1084,7 +1175,10 @@ class EcuService : Service() {
             return false
         }
         Repo.adapterFound.value = "Wi-Fi $host:$port → ELM327"
-        elmSession(Elm327(sock.getInputStream(), sock.getOutputStream(), sock), "Wi-Fi")
+        val elm = closeOnFailure(sock) { connected ->
+            Elm327(connected.getInputStream(), connected.getOutputStream(), connected)
+        }
+        elmSession(elm, "Wi-Fi")
         return true
     }
 
@@ -1096,6 +1190,8 @@ class EcuService : Service() {
         try {
             try {
                 elm.open()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 SsmTrace.log("ELM ($via) does not answer: $e")
                 Repo.link.value = LinkState.ERROR
@@ -1116,8 +1212,7 @@ class EcuService : Service() {
             Repo.linkMessage.value = com.o2z.subidash.light.data.Failure.link(e, "Ошибка связи")
             return true
         } finally {
-            EcuLink.client?.close()
-            EcuLink.client = null
+            closePublishedClient()
             elm.close()
             logger?.close(); logger = null
         }
@@ -1194,12 +1289,18 @@ class EcuService : Service() {
          * A retired exchange poisons its response stream. Unpublish before close; reopen K-line on the same bus,
          * while retired CAN may fall back to K-line or reopen the adapter in explicit CAN mode.
          */
-        fun retireBus(currentClient: SsmClient?): Int? {
+        suspend fun retireBus(currentClient: SsmClient?): Int? {
             val current = transport ?: return null
             if (!current.retired) return null
-            if (EcuLink.client === currentClient) EcuLink.client = null
+            EcuLink.mutex.withLock {
+                if (EcuLink.clientOwner === this@EcuService && EcuLink.client === currentClient) {
+                    currentClient?.let { EcuLink.retireQueuedClearRequest(it) }
+                    EcuLink.client = null
+                    EcuLink.clientOwner = null
+                }
+                runCatching { current.close() }.onFailure { SsmTrace.log("retired transport close: $it") }
+            }
             transport = null
-            runCatching { current.close() }.onFailure { SsmTrace.log("retired transport close: $it") }
             // the index only grows with every silent round (see below): the bus it names is the one it wraps to
             val recoveryIndex = com.o2z.subidash.light.ssm.retiredTransportRecoveryIndex(buses, transportKline, busIdx % buses.size)
             Repo.link.value = LinkState.CONNECTING
@@ -1241,7 +1342,11 @@ class EcuService : Service() {
                     request.result.ensureActive()
                     if (EcuLink.client !== currentClient) false
                     else {
-                        EcuLink.client = null // a CAN transport has no stream to stop first
+                        if (EcuLink.clientOwner === this@EcuService && EcuLink.client === currentClient) {
+                            EcuLink.retireQueuedClearRequest(currentClient)
+                            EcuLink.client = null // a CAN transport has no stream to stop first
+                            EcuLink.clientOwner = null
+                        }
                         runCatching { currentClient.close() }
                             .onFailure { SsmTrace.log("learning CAN close: $it") }
                         true
@@ -1253,7 +1358,7 @@ class EcuService : Service() {
                 // The detour holds the adapter for seconds, and CAN is opened anew after it: the last values stay on
                 // the dash meanwhile, as with a mute ECU brought back. Said «connecting» without that, two seconds
                 // cleared them as a lost link and, with the engine running, could queue an «ECU silent» log upload.
-                Repo.linkHoldUntil.value = learningDetourHold.begin(System.currentTimeMillis())
+                Repo.linkHoldUntil.value = learningDetourHold.begin(android.os.SystemClock.elapsedRealtime())
                 Repo.link.value = LinkState.CONNECTING
                 Repo.linkMessage.value = "CAN отказал чтение Learning (NRC 12), пробую K-line"
                 SsmTrace.log("learning: explicit CAN NRC 12, opening a temporary K-line session", keep = true)
@@ -1278,7 +1383,7 @@ class EcuService : Service() {
                     klineClient.init()
                 }
                 request.result.ensureActive()
-                Repo.linkHoldUntil.value = learningDetourHold.klineReady(System.currentTimeMillis())
+                Repo.linkHoldUntil.value = learningDetourHold.klineReady(android.os.SystemClock.elapsedRealtime())
                 val retryInit = rawInit?.let { com.o2z.subidash.light.data.EcuCaps.apply(it) } ?: return true to null
                 if (!sameLearningEcu(currentInit, retryInit)) {
                     SsmTrace.log("learning: K-line retry saw a different ECU identity; keeping the CAN snapshot", keep = true)
@@ -1286,10 +1391,12 @@ class EcuService : Service() {
                 }
                 val recovered = EcuLink.mutex.withLock {
                     request.result.ensureActive()
+                    EcuLink.client?.takeIf { it !== klineClient }?.let { EcuLink.retireQueuedClearRequest(it) }
                     EcuLink.client = klineClient
+                    EcuLink.clientOwner = this@EcuService
                     LearnedValues.read(this@EcuService, klineClient, retryInit, checkCancelled = {
                         request.result.ensureActive()
-                        Repo.linkHoldUntil.value = learningDetourHold.klineProgress(System.currentTimeMillis())
+                        Repo.linkHoldUntil.value = learningDetourHold.klineProgress(android.os.SystemClock.elapsedRealtime())
                     })
                 }
                 SsmTrace.log("learning: K-line retry finished", keep = true)
@@ -1303,7 +1410,11 @@ class EcuService : Service() {
             } finally {
                 withContext(NonCancellable) {
                     EcuLink.mutex.withLock {
-                        if (EcuLink.client === temporaryClient) EcuLink.client = null
+                        if (EcuLink.clientOwner === this@EcuService && EcuLink.client === temporaryClient) {
+                            temporaryClient?.let { EcuLink.retireQueuedClearRequest(it) }
+                            EcuLink.client = null
+                            EcuLink.clientOwner = null
+                        }
                         runCatching { temporaryClient?.close() ?: temporaryTransport?.close() }
                             .onFailure { SsmTrace.log("learning K-line close: $it") }
                     }
@@ -1312,7 +1423,7 @@ class EcuService : Service() {
                     if (transport === temporaryTransport) transport = null
                     transportKline = buses.getOrNull(originalBusIdx) ?: false
                     busIdx = originalBusIdx
-                    Repo.linkHoldUntil.value = learningDetourHold.beginCanRestore(System.currentTimeMillis())
+                    Repo.linkHoldUntil.value = learningDetourHold.beginCanRestore(android.os.SystemClock.elapsedRealtime())
                 }
             }
         }
@@ -1323,7 +1434,7 @@ class EcuService : Service() {
         try {
         while (scope.isActive && !Repo.settings.demo && SensorBoxLink.ecuLease?.permitted != false) {
             if (pendingLearningRecovery != null && learningDetourHold.requiresCanRestore && canRestoreAttempted) {
-                Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(System.currentTimeMillis())
+                Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(android.os.SystemClock.elapsedRealtime())
             }
             retireBus(EcuLink.client)?.let { nextBus ->
                 if (nextBus < 0) return
@@ -1344,7 +1455,11 @@ class EcuService : Service() {
             val activeTransport = transport ?: continue
             syncListenOnly(activeTransport)
             val client = SsmClient(activeTransport)
-            EcuLink.client = client
+            EcuLink.mutex.withLock {
+                EcuLink.client?.let { EcuLink.retireQueuedClearRequest(it) }
+                EcuLink.client = client
+                EcuLink.clientOwner = this@EcuService
+            }
             // a laptop already on the line: listen to it before we even say hello
             if (activeTransport.passive) { passiveRound(activeTransport, EcuParams.pollAddresses, emptySet()); continue }
             val answer = try {
@@ -1357,14 +1472,14 @@ class EcuService : Service() {
                 silentRounds = 0
                 if (pendingLearningRecovery != null) {
                     canRestoreAttempted = true
-                    Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(System.currentTimeMillis())
+                    Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(android.os.SystemClock.elapsedRealtime())
                 }
                 continue
             }
             if (pendingLearningRecovery != null) {
                 // The first potentially slow CAN open/init has now returned; retries get a shorter refreshed window.
                 canRestoreAttempted = true
-                Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(System.currentTimeMillis())
+                    Repo.linkHoldUntil.value = learningDetourHold.canRestoreProgress(android.os.SystemClock.elapsedRealtime())
             }
             if (answer == null && activeTransport.passive) continue
             // no answer to the diagnostics, but the bus talks by itself: show what it says
@@ -1425,11 +1540,17 @@ class EcuService : Service() {
                     if (kl != null) obdTriedMs = System.currentTimeMillis()
                     echo = false
                     // the OBD link sets the adapter up its own way; SSM starts afresh after it
-                    activeTransport.close()
+                    EcuLink.mutex.withLock {
+                        if (EcuLink.clientOwner === this@EcuService && EcuLink.client === client) {
+                            EcuLink.retireQueuedClearRequest(client)
+                            EcuLink.client = null
+                            EcuLink.clientOwner = null
+                        }
+                        activeTransport.close()
+                    }
                     transport = null
-                    EcuLink.client = null
                     Repo.linkMessage.value = "SSM молчит, пробую стандартный OBD-II…"
-                    val link = runCatching { obd() }.onFailure { SsmTrace.log("obd: $it") }.getOrNull()
+                    val link = runCatchingExceptCancellation { obd() }.onFailure { SsmTrace.log("obd: $it") }.getOrNull()
                     if (link != null && obdSession(link)) silentRounds = 0
                     continue
                 }
@@ -1484,8 +1605,10 @@ class EcuService : Service() {
                 continue
             }
             Repo.pollAddresses.value = addrs.size
-            runCatching { connectChecks(client, init) }.onFailure { SsmTrace.log("connect checks: $it") }
-            runCatching { readRomIam(client, init) }.onFailure { SsmTrace.log("rom iam: $it") }
+            runSuspendCatching { connectChecks(client, init) }
+                .onFailure { SsmTrace.log("connect checks: $it") }
+            runSuspendCatching { readRomIam(client, init) }
+                .onFailure { SsmTrace.log("rom iam: $it") }
             ecuWatch.setup(init)
             tcuWatch.clear()
             // boost once seen on this ROM counts from the start: the boost cards must not leave at every connection
@@ -1595,15 +1718,30 @@ class EcuService : Service() {
                 }
                 // «Сбросить ошибки» on the codes screen: the stream stops, the cable does OBD-II mode 04, the session ends and
                 // starts SSM afresh (the codes go, the learned values stay: only «Сброс ЭБУ» writes SSM's clear memory)
-                val clearAsk = EcuLink.clearReq
-                if (clearAsk != null && !clearAsk.isCompleted) {
-                    EcuLink.clearReq = null
-                    SsmTrace.log("clear codes (OBD-II mode 04): SSM paused")
-                    Repo.linkMessage.value = "Стираю коды ошибок (OBD-II)…"
-                    if (client.streaming) EcuLink.mutex.withLock { runCatching { client.stopStream() } }
-                    activeTransport.close()
-                    EcuLink.client = null
-                    clearAsk.complete(obdClearOnce(obd))
+                val clearAsk = EcuLink.claimClearRequest(client)
+                if (clearAsk != null) {
+                    var outcome = com.o2z.subidash.light.ui.DtcClearOutcome.NOT_SENT
+                    try {
+                        SsmTrace.log("clear codes (OBD-II mode 04): SSM paused")
+                        Repo.linkMessage.value = "Стираю коды ошибок (OBD-II)…"
+                        if (client.streaming) EcuLink.mutex.withLock { runCatchingExceptCancellation { client.stopStream() } }
+                        EcuLink.mutex.withLock {
+                            if (EcuLink.clientOwner === this@EcuService && EcuLink.client === client) {
+                                EcuLink.retireQueuedClearRequest(client)
+                                EcuLink.client = null
+                                EcuLink.clientOwner = null
+                            }
+                            activeTransport.close()
+                        }
+                        outcome = try {
+                            obdClearOnce(obd)
+                        } catch (cancelled: CancellationException) {
+                            outcome = com.o2z.subidash.light.ui.DtcClearOutcome.UNKNOWN
+                            throw cancelled
+                        }
+                    } finally {
+                        withContext(NonCancellable) { EcuLink.completeClearRequest(clearAsk, outcome) }
+                    }
                     return
                 }
                 syncListenOnly(activeTransport)
@@ -1761,7 +1899,7 @@ class EcuService : Service() {
             } finally {
                 // the ECU would go on sending to nobody; whoever comes next starts from a quiet line (a cable taken
                 // from us has no line left to quiet)
-                if (client.streaming && SensorBoxLink.ecuLease?.permitted != false) runCatching { client.stopStream() }
+                if (client.streaming && SensorBoxLink.ecuLease?.permitted != false) runCatchingExceptCancellation { client.stopStream() }
                 // 0: never learnt, or proven wrong by a longer answer (SsmClient.proven)
                 if (client.ecuReadLimit > 0) ecuReadLimits[init.romId] = client.ecuReadLimit else ecuReadLimits.remove(init.romId)
                 if ((activeTransport as? com.o2z.subidash.light.ssm.KLineTransport)?.longGap == true) longGapRoms += init.romId
@@ -1781,7 +1919,7 @@ class EcuService : Service() {
             SsmTrace.log("ECU silent, polling stopped")
             // the hold and the init that follows take about 3.5 s (Серёга's Legacy BP on beta11: mute every 20 s to 3 min,
             // back each time): the last values stay meanwhile instead of dashes and a gap in every graph
-            if (muteHold) Repo.linkHoldUntil.value = System.currentTimeMillis() + com.o2z.subidash.light.data.LINK_RECOVERY_MS
+            if (muteHold) Repo.linkHoldUntil.value = android.os.SystemClock.elapsedRealtime() + com.o2z.subidash.light.data.LINK_RECOVERY_MS
             Repo.link.value = LinkState.NO_ECU
             Repo.linkMessage.value = "Связь с ЭБУ потеряна"
             logger?.close(); logger = null
@@ -1803,9 +1941,11 @@ class EcuService : Service() {
             withContext(NonCancellable) {
                 if (learningDetourHold.phase == LearningDetourHold.Phase.KLINE ||
                     learningDetourHold.phase == LearningDetourHold.Phase.CAN_RESTORE) {
-                    Repo.linkHoldUntil.value = learningDetourHold.fail(System.currentTimeMillis())
+                    Repo.linkHoldUntil.value = learningDetourHold.fail(android.os.SystemClock.elapsedRealtime())
                 }
                 EcuLink.mutex.withLock {
+                    EcuLink.client?.takeIf { EcuLink.clientOwner === this@EcuService }
+                        ?.let { EcuLink.retireQueuedClearRequest(it) }
                     val pending = pendingLearningRecovery
                     val active = activeLearningRecovery
                     val queued = EcuLink.learningRecovery
@@ -2214,25 +2354,32 @@ class EcuService : Service() {
      * way any scan tool does it. The learned values (fuel trims, idle learning) stay. The adapter's [open] makes the link
      * (a K-line gets its fast or 5-baud init, which takes a few seconds), it is closed again at once.
      */
-    private suspend fun obdClearOnce(open: (() -> ObdLink?)?): Boolean {
+    private suspend fun obdClearOnce(open: (() -> ObdLink?)?): com.o2z.subidash.light.ui.DtcClearOutcome {
         // the USB adapter may need a moment after SSM let go of it: try to open the OBD-II link up to three times,
         // and log each failure with its reason (before, one silent try and no reason was written)
         var found: ObdLink? = null
         for (attempt in 1..3) {
-            found = if (open != null) runCatching { open() }.onFailure { SsmTrace.log("clear codes: open try $attempt: $it") }.getOrNull() else null
+            found = if (open != null) runCatchingExceptCancellation { open() }.onFailure { SsmTrace.log("clear codes: open try $attempt: $it") }.getOrNull() else null
             if (found != null) break
             SsmTrace.log("clear codes: no OBD-II link (try $attempt of 3)")
             if (attempt < 3) kotlinx.coroutines.delay(700)
         }
-        val link = found ?: run { SsmTrace.log("clear codes: giving up, no OBD-II link after 3 tries"); return false }
+        val link = found ?: run {
+            SsmTrace.log("clear codes: giving up, no OBD-II link after 3 tries")
+            return com.o2z.subidash.light.ui.DtcClearOutcome.NOT_SENT
+        }
         return try {
             val o = Obd2(link)
             EcuLink.mutex.withLock {
-                if (!runCatching { o.init() }.getOrDefault(false)) { SsmTrace.log("clear codes: OBD-II init failed"); false }
+                if (!runCatchingExceptCancellation { o.init() }.getOrDefault(false)) {
+                    SsmTrace.log("clear codes: OBD-II init failed")
+                    com.o2z.subidash.light.ui.DtcClearOutcome.NOT_SENT
+                }
                 else {
-                    val ok = runCatching { o.clearDtcs() }.getOrDefault(false)
+                    val ok = runCatchingExceptCancellation { o.clearDtcs() }.getOrDefault(false)
                     SsmTrace.log("clear codes: mode 04 ${if (ok) "accepted" else "refused"}")
-                    ok
+                    if (ok) com.o2z.subidash.light.ui.DtcClearOutcome.ACCEPTED
+                    else com.o2z.subidash.light.ui.DtcClearOutcome.UNKNOWN
                 }
             }
         } finally {
@@ -2244,8 +2391,12 @@ class EcuService : Service() {
     private suspend fun obdSession(link: ObdLink): Boolean {
         val obd = Obd2(link)
         try {
-            if (EcuLink.mutex.withLock { runCatching { obd.init() }.getOrDefault(false) } != true) return false
-            EcuLink.obd = obd
+            if (EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.init() }.getOrDefault(false) } != true) return false
+            EcuLink.mutex.withLock {
+                EcuLink.obd?.let { EcuLink.retireQueuedClearRequest(it) }
+                EcuLink.obd = obd
+                EcuLink.obdOwner = this@EcuService
+            }
             ecuWatch.clear(); tcuWatch.clear()
             // a new connection takes up what the last one learned, before anything watches obdMode (CarKind writes it once it
             // knows the car is another make)
@@ -2256,7 +2407,7 @@ class EcuService : Service() {
             Repo.link.value = LinkState.CONNECTED
             Repo.linkMessage.value = "OBD-II · ${link.name}: основные параметры (SSM не ответил)"
             // the VIN once: the make for the trouble codes and OBDb, the car for the header
-            val vin = EcuLink.mutex.withLock { runCatching { obd.vin() }.getOrNull() }
+            val vin = EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.vin() }.getOrNull() }
             SsmTrace.log(if (vin != null) "VIN read ok, ${vin.length} bytes (OBD 09 02)" else "VIN read failed (OBD 09 02)")
             // a Subaru that has spoken SSM on this app before, caught by the K-line OBD try just as the ignition came on:
             // SSM gives it all, so back to it (one older than SSM2 has never answered it and stays here)
@@ -2267,7 +2418,7 @@ class EcuService : Service() {
             }
             if (vin != null) Repo.vin.value = vin
             // the unit's own name and calibration (mode 09), for Настройки → Система instead of the SSM ids
-            val ecuIds = EcuLink.mutex.withLock { runCatching { obd.ecuIds() }.getOrNull() }
+            val ecuIds = EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.ecuIds() }.getOrNull() }
             SsmTrace.log("ECU (OBD 09 0A/04): ${ecuIds ?: "—"}")
             Repo.obdEcu.value = ecuIds.orEmpty()
             var obdb = obdbPoller(vin)
@@ -2291,20 +2442,20 @@ class EcuService : Service() {
                 val avail = obd.extraParams() + (obdb?.params ?: emptyList())
                 if (Repo.rrAvailable.value != avail) Repo.rrAvailable.value = avail
                 Repo.rrPolled.value = avail.filter { it.id in ticked }
-                val snap = EcuLink.mutex.withLock { runCatching { obd.poll(now) }.getOrNull() }
+                val snap = EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.poll(now) }.getOrNull() }
                 if (snap == null) {
                     failures++
                     tracker.tick(now)
                     continue
                 }
                 failures = 0
-                if (obdb != null) EcuLink.mutex.withLock { runCatching { obdb?.poll(link, now) }.onFailure { SsmTrace.log("OBDb: $it") } }
+                if (obdb != null) EcuLink.mutex.withLock { runCatchingExceptCancellation { obdb?.poll(link, now) }.onFailure { SsmTrace.log("OBDb: $it") } }
                 Repo.rrValues.value = obd.extraValues() + (obdb?.values() ?: emptyMap())
                 onSnapshot(snap, now)
                 if (codeWatch.due(now)) {
                     // mode 01 PID 01: one request, the lamp and the stored codes' count
                     codeWatch.done(now)
-                    EcuLink.mutex.withLock { runCatching { obd.readiness() }.getOrNull() }?.let { Repo.checkEngine.value = CheckEngine(it.dtcCount, 0, it.mil) }
+                    EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.readiness() }.getOrNull() }?.let { Repo.checkEngine.value = CheckEngine(it.dtcCount, 0, it.mil) }
                 }
                 // a fast CAN adapter would go round 100 times a second: 5 a second is plenty
                 delay((200 - (System.currentTimeMillis() - now)).coerceAtLeast(0))
@@ -2314,7 +2465,13 @@ class EcuService : Service() {
             return true
         } finally {
             SsmTrace.polling = false
-            EcuLink.obd = null
+            EcuLink.mutex.withLock {
+                if (ownsSessionHandle(EcuLink.obd, EcuLink.obdOwner, obd, this@EcuService)) {
+                    EcuLink.retireQueuedClearRequest(obd)
+                    EcuLink.obd = null
+                    EcuLink.obdOwner = null
+                }
+            }
             Repo.obdMode.value = false
             Repo.rrAvailable.value = emptyList(); Repo.rrPolled.value = emptyList(); Repo.rrValues.value = emptyMap()
             com.o2z.subidash.light.data.RrValueAge.clear(); Repo.rrProvenance.value = emptyMap(); Repo.rrTrustConflicts.value = emptySet()
@@ -2659,7 +2816,7 @@ class EcuService : Service() {
         }
         // on CAN the same unit also answers standard OBD-II: one request (mode 09 PID 02) for a VIN SSM did not give
         if (Repo.vin.value.isNullOrEmpty() && client.transport.isCan) {
-            val r = EcuLink.mutex.withLock { SsmTrace.muted { runCatching { client.transport.exchange(SsmClient.ECU, byteArrayOf(0x09, 0x02)) }.getOrNull() } }
+            val r = EcuLink.mutex.withLock { SsmTrace.muted { runCatchingExceptCancellation { client.transport.exchange(SsmClient.ECU, byteArrayOf(0x09, 0x02)) }.getOrNull() } }
             val vin = r?.takeIf { it.size > 3 && it[0] == 0x49.toByte() && it[1] == 0x02.toByte() }?.let { Obd2.vinOf(it.copyOfRange(3, it.size)) }
             SsmTrace.log(if (vin != null) "VIN read ok, ${vin.length} bytes (OBD 09 02)" else "VIN read failed (OBD 09 02)")
             if (vin != null) Repo.vin.value = vin
@@ -2690,7 +2847,7 @@ class EcuService : Service() {
         val e = cache.optJSONObject(rom) ?: JSONObject().also { cache.put(rom, it) }
         val all = RomRaider.available(this, init, false)
         suspend fun value(p: RrParam): Double? {
-            val raw = EcuLink.mutex.withLock { runCatching { client.read(p.addresses) }.getOrNull() } ?: return null
+            val raw = EcuLink.mutex.withLock { runCatchingExceptCancellation { client.read(p.addresses) }.getOrNull() } ?: return null
             return RomRaider.decode(listOf(p), p.addresses, raw, all)[p.id]
         }
         fun f(k: String) = if (e.has(k)) e.getDouble(k).toFloat() else null
@@ -2723,14 +2880,16 @@ class EcuService : Service() {
      */
     private suspend fun checkCodes(now: Long) {
         if (!codeWatch.due(now)) return
-        codeWatch.done(now)
         // a failed look is only a missed check-engine icon, never a reason to drop the polling
-        val ecu = runCatching { Repo.ecuInit.value?.let { com.o2z.subidash.light.ui.DtcRepo.readCurrent(com.o2z.subidash.light.ui.DtcRepo.defs(this, it), SsmClient.ECU) } }
-            .onFailure { SsmTrace.log("codes: ECU read failed: ${it.message}") }.getOrNull()
+        val ecu = runSuspendCatching {
+            Repo.ecuInit.value?.let { com.o2z.subidash.light.ui.DtcRepo.readCurrent(com.o2z.subidash.light.ui.DtcRepo.defs(this, it), SsmClient.ECU) }
+        }.onFailure { SsmTrace.log("codes: ECU read failed: ${it.message}") }.getOrNull()
         // the transmission only after the engine answered: two more long requests on a line that just lost one
         val tcu = if (Repo.settings.gearbox == "mt") 0 else if (ecu == null) null
-            else runCatching { Repo.tcuInit.value?.let { com.o2z.subidash.light.ui.DtcRepo.readCurrent(com.o2z.subidash.light.ui.DtcRepo.defs(this, it), SsmClient.TCU) } }
+            else runSuspendCatching { Repo.tcuInit.value?.let { com.o2z.subidash.light.ui.DtcRepo.readCurrent(com.o2z.subidash.light.ui.DtcRepo.defs(this, it), SsmClient.TCU) } }
                 .onFailure { SsmTrace.log("codes: TCU read failed: ${it.message}") }.getOrNull()
+        // Cancellation during either suspend read must leave the check due for the next live session.
+        codeWatch.done(now)
         if (ecu == null && tcu == null) return
         val old = Repo.checkEngine.value
         Repo.checkEngine.value = CheckEngine(ecu ?: old?.engine ?: 0, tcu ?: old?.gearbox ?: 0)
@@ -3053,6 +3212,28 @@ class EcuService : Service() {
         }
     }
 
+    /** Add the location type to the already-running service after the user grants location permission. */
+    private fun promoteForegroundForLocation(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) return true
+        val notification = buildNotification("Подключение…")
+        return try {
+            startForeground(
+                1,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            )
+            true
+        } catch (e: Exception) {
+            SsmTrace.log("service: location foreground promotion failed: $e")
+            runCatching {
+                startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            }
+            false
+        }
+    }
+
     private var lastNotifMs = 0L
     private fun refreshNotification() {
         lastNotifMs = 0L
@@ -3104,10 +3285,14 @@ class EcuService : Service() {
             val service = activeInstance
             service?.quiesceForRestore()
             ctx.applicationContext.stopService(Intent(ctx, EcuService::class.java))
-            // onDestroy runs on the main thread; restore runs on IO, so it can wait without blocking that callback.
-            service?.destroyed?.await()
-            return service != null
+            val serviceWasRunning = service != null || serviceShutdownBarrier.hasPending()
+            // stopService is asynchronous; wait for every instance, not only the latest activeInstance.
+            // A replacement may already have overwritten activeInstance while its predecessor is still shutting down.
+            serviceShutdownBarrier.awaitAll()
+            return serviceWasRunning
         }
+
+        private val serviceShutdownBarrier = ServiceShutdownBarrier()
 
         internal fun restartAfterRestoreFailure(ctx: Context) {
             val intent = Intent(ctx.applicationContext, EcuService::class.java)
@@ -3192,94 +3377,6 @@ class EcuService : Service() {
             val i = Intent(ctx, EcuService::class.java).setAction(action)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
-    }
-}
-
-/**
- * Stream restarts each ECU (by ROM) let pass in silence, the line live. A Legacy BP had 104 of 117 stream drops right
- * after a restart (the transmission read in between), one restart in seven, the ECU mute each time until the line was
- * held low. Once: the transmission far less often ([tcuGapMs]); [MAX] times: plain requests for that ROM, which kept
- * its line up far better. An ECU that streams through it all keeps the stream as it was.
- *
- * One mute counts once: the restarts that follow it with no frame in between ([streamed]) are the same silence (a KKL
- * cable on a 4244307006 had two counted 1.6 s apart, and its stream was gone at once).
- *
- * The count lasts a drive: the connections that follow each other less than [DRIVE_GAP_MS] apart. Within it the off
- * decision holds through cable reopens, a service restart or an app relaunch (the Legacy BP's log of 2026-11-16 had
- * 12 session restarts in 65 min, each one starting the 25-address stream afresh before falling back to plain
- * requests); [load] and [save] carry it, with the time of the last connection. The next drive tries the stream again:
- * kept for good (1.0-beta12) it cost Enderold's 572 its fast poll for every drive after one mute in one of them, at
- * 2 rows a second instead of 10. [load] is only called from the constructor; [clock] is the wall clock (the drive
- * spans app restarts), one that went back ends the drive.
- */
-internal class StreamRestarts(
-    load: () -> Map<String, Long> = { emptyMap() },
-    private val save: (Map<String, Long>) -> Unit = { },
-    private val clock: () -> Long = { System.currentTimeMillis() },
-    /** Grows when the owner asks to try the stream once more (the Fast Poll switch on again): the counts go. */
-    private val retries: () -> Int = { 0 },
-) {
-    private var retriesSeen = retries()
-
-    /** [n] silent restarts this drive, the ECU last seen at [atMs] (a connection or a counted restart). */
-    private class Count(val n: Int, val atMs: Long)
-    private val counts = java.util.concurrent.ConcurrentHashMap<String, Count>().also { m ->
-        load().forEach { (rom, at) -> if (rom.isNotBlank()) m[rom] = Count(MAX, at) }
-    }
-    /** ROMs whose last counted restart has had no frame since. */
-    private val mute = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>()) // newKeySet needs API 24
-
-    /** This drive's count for [rom], null when there is none or the drive is over (the entry goes then). */
-    private fun count(rom: String, now: Long): Count? {
-        val c = counts[rom] ?: return null
-        if (now - c.atMs in 0 until DRIVE_GAP_MS) return c
-        counts.remove(rom); mute.remove(rom)
-        if (c.n >= MAX) persist()
-        return null
-    }
-
-    private fun persist() = save(counts.filterValues { it.n >= MAX }.mapValues { it.value.atMs })
-
-    /**
-     * Asked once per connection: true while this drive's restarts have fallen silent [MAX] times. A connection inside
-     * the drive moves its end on, so an ECU that keeps going mute stays on plain requests to the end of it.
-     */
-    fun off(rom: String): Boolean {
-        retries().let { if (it != retriesSeen) { retriesSeen = it; counts.clear(); mute.clear() } }
-        val now = clock()
-        val c = count(rom, now) ?: return false
-        counts[rom] = Count(c.n, now)
-        if (c.n < MAX) return false
-        persist()
-        return true
-    }
-
-    /** A frame came on the stream: the next silent restart is another mute. */
-    fun streamed(rom: String) { mute.remove(rom) }
-
-    /**
-     * No frame since the stream was started again ([run] 0) though it ran in this connection ([frameSeen]), and our
-     * start and stop came back off a live line ([ignored], see KLineTransport.ignoredRequests: not the ignition off).
-     * Returns how many such mutes this ROM has had this drive, 0 when this restart is not one or the same mute goes on.
-     * On the [MAX]-th one the ROM is saved so a service restart or an app relaunch inside the drive doesn't try the
-     * stream again.
-     */
-    fun silent(rom: String, run: Int, frameSeen: Boolean, ignored: Int): Int {
-        if (run > 0 || !frameSeen || ignored < 2) return 0
-        val now = clock()
-        val n = (count(rom, now)?.n ?: 0) + 1
-        if (!mute.add(rom)) return 0
-        counts[rom] = Count(n, now)
-        if (n == MAX) persist()
-        return n
-    }
-
-    fun tcuGapMs(rom: String, tcuEvery: Int) = EcuService.fastTcuGapMs(tcuEvery, counts[rom]?.n ?: 0)
-
-    companion object {
-        const val MAX = 2
-        /** No connection to the ROM this long: the car stood, the next connection is another drive. */
-        const val DRIVE_GAP_MS = 30 * 60_000L
     }
 }
 

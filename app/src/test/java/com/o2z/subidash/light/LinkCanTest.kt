@@ -16,6 +16,11 @@ import org.junit.Test
 class LinkCanTest {
     @Before fun clean() { LinkDash.reset(); CanEcu.reset(); CanEcu.active = false }
 
+    private fun feedLink(id: Int, data: ByteArray, now: Long) = LinkDash.feed(id, false, data, now, elapsedNow = now)
+    private fun linkSnapshot(now: Long) = LinkDash.snapshot(now, elapsedAt = now)
+    private fun linkValues(now: Long) = LinkDash.values(now, elapsedAt = now)
+    private fun linkLimits(now: Long) = LinkDash.limits(now, elapsedAt = now)
+
     @Test fun slcanLinesBecomeFrames() {
         val f = Slcan.parse("t3E8800B80BC800000000")!!
         assertEquals(0x3E8, f.id)
@@ -67,10 +72,11 @@ class LinkCanTest {
     @Test fun genericDashIsFoundAndDecoded() {
         val now = 10_000L
         // another unit's compound-looking chatter on 0x200 must not be taken for the Link
-        for (i in 0 until 8) assertNull(LinkDash.feed(0x200, false, byteArrayOf(i.toByte(), 1, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()), now))
-        dash().forEachIndexed { i, f -> LinkDash.feed(1000, false, f, now + i) }
+        for (i in 0 until 8) assertNull(feedLink(0x200, byteArrayOf(i.toByte(), 1, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()), now))
+        dash().forEachIndexed { i, f -> feedLink(1000, f, now + i) }
         assertEquals(1000, LinkDash.id)
-        val s = LinkDash.snapshot(now + 20)
+        val s = linkSnapshot(now + 20)
+        assertEquals(now.toLong(), s.sampleElapsedMs)
         assertEquals(3000, s.rpm)
         assertEquals(150f, s.mapKpa!!, 0.01f)
         assertEquals(101.3f, s.atmKpa!!, 0.01f)
@@ -84,7 +90,7 @@ class LinkCanTest {
         assertEquals(0.85f, s.lambda!!, 0.001f)
         assertEquals(60, s.speedKmh)
         assertEquals(0.49f, s.boostBar!!, 0.01f)
-        val v = LinkDash.values(now + 20)
+        val v = linkValues(now + 20)
         assertEquals(100f, v["OILT"]!!, 0.01f)
         assertEquals(3.5f, v["OILP"]!!, 0.001f)
         assertEquals(3.0f, v["FUELP"]!!, 0.001f)
@@ -92,32 +98,32 @@ class LinkCanTest {
         assertEquals(0.86f, v["LAM2"]!!, 0.001f)
         assertEquals(-25f, v["CAMEL"]!!, 0.01f)
         assertEquals(40f, v["KNOCK"]!!, 0.01f) // 8 × 5
-        assertEquals(listOf("RPM limit"), LinkDash.limits(now + 20))
+        assertEquals(listOf("RPM limit"), linkLimits(now + 20))
         // frames gone stale: nothing made up
-        assertNull(LinkDash.snapshot(now + 10_000).rpm)
+        assertNull(linkSnapshot(now + 10_000).rpm)
     }
 
     @Test fun wheelSpeedsOnlyOnceTheLinkGetsThem() {
-        dash(wheels = 0).forEach { LinkDash.feed(1000, false, it, 1000L) }
-        assertNull("zeros from an unwired input are no standstill", LinkDash.snapshot(1000L).speedKmh)
-        dash(wheels = 300).forEach { LinkDash.feed(1000, false, it, 2000L) }
-        assertEquals(30, LinkDash.snapshot(2000L).speedKmh)
-        dash(wheels = 0).forEach { LinkDash.feed(1000, false, it, 3000L) }
-        assertEquals(0, LinkDash.snapshot(3000L).speedKmh)
+        dash(wheels = 0).forEach { feedLink(1000, it, 1000L) }
+        assertNull("zeros from an unwired input are no standstill", linkSnapshot(1000L).speedKmh)
+        dash(wheels = 300).forEach { feedLink(1000, it, 2000L) }
+        assertEquals(30, linkSnapshot(2000L).speedKmh)
+        dash(wheels = 0).forEach { feedLink(1000, it, 3000L) }
+        assertEquals(0, linkSnapshot(3000L).speedKmh)
     }
 
     @Test fun oilPressureAlarmOnlyFromAWiredSensor() {
         CanEcu.active = true
         // engine off, sensor not wired: 0 must not read as "no oil pressure"
-        dash().map { if (it[0].toInt() == 8) frame(8, 150, 0, 600) else it }.forEach { LinkDash.feed(1000, false, it, 1000L) }
-        assertNull(CanEcu.role("oilP", 1000L))
-        dash().forEach { LinkDash.feed(1000, false, it, 2000L) }
-        assertEquals(3.5f, CanEcu.role("oilP", 2000L)!!, 0.001f)
+        dash().map { if (it[0].toInt() == 8) frame(8, 150, 0, 600) else it }.forEach { feedLink(1000, it, 1000L) }
+        assertNull(CanEcu.role("oilP", 1000L, elapsedAt = 1000L))
+        dash().forEach { feedLink(1000, it, 2000L) }
+        assertEquals(3.5f, CanEcu.role("oilP", 2000L, elapsedAt = 2000L)!!, 0.001f)
         // once it has shown pressure, a drop to zero is real
-        dash().map { if (it[0].toInt() == 8) frame(8, 150, 0, 600) else it }.forEach { LinkDash.feed(1000, false, it, 3000L) }
-        assertEquals(0f, CanEcu.role("oilP", 3000L)!!, 0.001f)
+        dash().map { if (it[0].toInt() == 8) frame(8, 150, 0, 600) else it }.forEach { feedLink(1000, it, 3000L) }
+        assertEquals(0f, CanEcu.role("oilP", 3000L, elapsedAt = 3000L)!!, 0.001f)
         CanEcu.active = false
-        assertNull(CanEcu.role("oilP", 3000L))
+        assertNull(CanEcu.role("oilP", 3000L, elapsedAt = 3000L))
     }
 
     @Test fun ownChannelReadsBytes() {
@@ -152,10 +158,10 @@ class LinkCanTest {
 
     @Test fun dash2ProIsFoundAndDecoded() {
         // RealDash's "LINK: Short CAN": ids 1000–1003, any order
-        dash2Pro().reversed().forEach { (id, d) -> LinkDash.feed(id, false, d, 5000L) }
+        dash2Pro().reversed().forEach { (id, d) -> feedLink(id, d, 5000L) }
         assertEquals(LinkDash.Format.DASH2PRO, LinkDash.format)
         assertEquals(1000, LinkDash.id)
-        val s = LinkDash.snapshot(5000L)
+        val s = linkSnapshot(5000L)
         assertEquals(2500, s.rpm)
         assertEquals(95f, s.mapKpa!!, 0.01f)
         assertEquals(90, s.coolantC)
@@ -167,7 +173,7 @@ class LinkCanTest {
         assertEquals(100f, s.atmKpa!!, 0.01f)
         assertEquals(2.5f, s.injPwMs!!, 0.0001f)
         assertNull("speed 0 before the Link ever sent one", s.speedKmh)
-        val v = LinkDash.values(5000L)
+        val v = linkValues(5000L)
         assertEquals(95f, v["OILT"]!!, 0.01f)
         assertEquals(4.2f, v["OILP"]!!, 0.001f)
         assertEquals(3.0f, v["FUELP"]!!, 0.001f)
@@ -176,18 +182,18 @@ class LinkCanTest {
         assertEquals(45f, v["ECUT"]!!, 0.01f)
         assertEquals(12f, v["KNOCK"]!!, 0.01f)
         assertNull("Generic Dash only", v["CAMIL"])
-        dash2Pro(vss = 88).forEach { (id, d) -> LinkDash.feed(id, false, d, 6000L) }
-        assertEquals(88, LinkDash.snapshot(6000L).speedKmh)
+        dash2Pro(vss = 88).forEach { (id, d) -> feedLink(id, d, 6000L) }
+        assertEquals(88, linkSnapshot(6000L).speedKmh)
     }
 
     @Test fun dash2ProOnAnotherBaseAndNotFromJunk() {
         // four sequential ids of something else: voltage 25.5 V, coolant 205° — not a Link
-        (0..3).forEach { LinkDash.feed(0x500 + it, false, be(0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF), 1000L) }
+        (0..3).forEach { feedLink(0x500 + it, be(0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF), 1000L) }
         assertNull(LinkDash.format)
         // PCLink set to base 1200
-        dash2Pro().forEach { (id, d) -> LinkDash.feed(id + 200, false, d, 2000L) }
+        dash2Pro().forEach { (id, d) -> feedLink(id + 200, d, 2000L) }
         assertEquals(1200, LinkDash.id)
-        assertEquals(2500, LinkDash.snapshot(2000L).rpm)
+        assertEquals(2500, linkSnapshot(2000L).rpm)
     }
 
     @Test fun linkHomeLayoutShowsWhatTheStreamGives() {

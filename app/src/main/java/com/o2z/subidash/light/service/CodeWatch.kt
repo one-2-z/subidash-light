@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.service
 
+import android.os.SystemClock
+
 /**
  * What the car's units say now about trouble codes: current codes of the engine and the gearbox unit, the lamp where the
  * protocol tells it (OBD-II mode 01). Null in [com.o2z.subidash.light.data.Repo.checkEngine] is «not known», which shows nothing.
@@ -24,19 +26,22 @@ fun currentCodes(table: List<Pair<Int, Int>>, read: Map<Int, Int>): Int = table.
  * time [FIRST_MS] after connecting (the ECU's own start-up checks are over), then every [EVERY_MS]: one extra request
  * per unit in about 1200 of the regular ones. A read or a clear on the screen asks again at once ([ask]).
  */
-class CodeWatch {
+class CodeWatch(private val elapsedNow: () -> Long = SystemClock::elapsedRealtime) {
     private var nextMs = Long.MAX_VALUE
 
+    @Suppress("UNUSED_PARAMETER")
     fun newConnection(now: Long) {
-        nextMs = now + FIRST_MS
+        nextMs = elapsedNow() + FIRST_MS
         asked = false
     }
 
-    fun due(now: Long): Boolean = asked || now >= nextMs
+    @Suppress("UNUSED_PARAMETER")
+    fun due(now: Long): Boolean = asked || elapsedNow() >= nextMs
 
+    @Suppress("UNUSED_PARAMETER")
     fun done(now: Long) {
         asked = false
-        nextMs = now + EVERY_MS
+        nextMs = elapsedNow() + EVERY_MS
     }
 
     companion object {

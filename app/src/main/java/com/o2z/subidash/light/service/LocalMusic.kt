@@ -85,8 +85,8 @@ object LocalMusic {
     fun roots(ctx: Context): List<Root> {
         val sm = ctx.getSystemService(StorageManager::class.java)
         val out = ArrayList<Root>()
-        // the volume list is Android 7.0+; on Android 6 the /storage walk below finds the sticks and cards
-        if (Build.VERSION.SDK_INT >= 24) runCatching {
+        // API 24+ exposes mounted volumes; the /storage walk below also catches head units' extra mount points.
+        runCatching {
             for (v in sm.storageVolumes) {
                 if (v.state != Environment.MEDIA_MOUNTED && v.state != Environment.MEDIA_MOUNTED_READ_ONLY) continue
                 val dir = (if (Build.VERSION.SDK_INT >= 30) v.directory else

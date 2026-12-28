@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.service
 
+import android.os.SystemClock
+
 import com.o2z.subidash.light.data.Manual
 import com.o2z.subidash.light.data.OutChannel
 import com.o2z.subidash.light.data.OutEvent
@@ -42,8 +44,10 @@ class RuleRunner {
     /** A LEVEL or BLOCK rule's state after this sample; a missing value counts as "on" only where losing it should switch on. */
     private fun step(r: OutRule, value: (String) -> Float?, now: Long, noDataOn: Boolean): Boolean {
         val s = st.getOrPut(r.id) { St() }
-        val conds = listOfNotNull(r.main) + r.also
-        if (conds.isEmpty()) return false
+        // LEVEL and BLOCK require a primary condition. A damaged/old JSON rule with only "also" must never
+        // activate an output, nor may its caller assume main is non-null after step() returns true.
+        val main = r.main ?: return false
+        val conds = listOf(main) + r.also
         val cond = conds.all { t -> value(t.src)?.let { holds(t, it, s.active) } ?: noDataOn }
         if (cond == s.active) { s.since = NONE; return s.active }
         if (s.since == NONE) s.since = now
@@ -56,9 +60,12 @@ class RuleRunner {
 
     fun evaluate(c: OutChannel, value: (String) -> Float?, now: Long, allOff: Boolean): OutStatus {
         if (allOff) return OutStatus(false, false, "Выключено кнопкой «Всё выключить»")
-        for (r in c.rules) if (r.enabled && r.kind == RuleKind.BLOCK && step(r, value, now, false)) {
-            val m = r.main!!
-            return OutStatus(false, false, "Не включается: ${say(m.src)} ${value(m.src)?.let { num(m.src, it) } ?: "—"}, запрет ${if (m.above) "выше" else "ниже"} ${num(m.src, m.on)}")
+        for (r in c.rules) {
+            if (!r.enabled || r.kind != RuleKind.BLOCK) continue
+            val m = r.main ?: continue
+            if (step(r, value, now, false)) {
+                return OutStatus(false, false, "Не включается: ${say(m.src)} ${value(m.src)?.let { num(m.src, it) } ?: "—"}, запрет ${if (m.above) "выше" else "ниже"} ${num(m.src, m.on)}")
+            }
         }
         when (c.manual) {
             Manual.ON -> return OutStatus(true, false, "Включено вручную")
@@ -72,12 +79,14 @@ class RuleRunner {
         for (r in c.rules) {
             if (!r.enabled) continue
             when (r.kind) {
-                RuleKind.LEVEL -> if (step(r, value, now, noDataOn)) {
-                    on = true
-                    if (r.blink) blink = true
-                    val m = r.main!!
-                    if (why.isEmpty() || r.blink) why = value(m.src)?.let { "Включено: ${say(m.src)} ${num(m.src, it)} (${if (m.above) "выше" else "ниже"} ${num(m.src, m.on)})" }
-                        ?: "Включено: нет данных о ${say(m.src)}, по правилу «если связи нет» включаю"
+                RuleKind.LEVEL -> {
+                    val m = r.main ?: continue
+                    if (step(r, value, now, noDataOn)) {
+                        on = true
+                        if (r.blink) blink = true
+                        if (why.isEmpty() || r.blink) why = value(m.src)?.let { "Включено: ${say(m.src)} ${num(m.src, it)} (${if (m.above) "выше" else "ниже"} ${num(m.src, m.on)})" }
+                            ?: "Включено: нет данных о ${say(m.src)}, по правилу «если связи нет» включаю"
+                    }
                 }
                 RuleKind.EVENT -> holds[r.id]?.let { until -> if (now < until) { on = true; if (why.isEmpty()) why = "Включено: ${r.event?.title}" } }
                 RuleKind.BLOCK -> Unit
@@ -119,6 +128,7 @@ class RuleRunner {
  */
 object RelayEngine {
     private val runner = RuleRunner()
+    private val commandGate = RelayCommandGate()
     private val sent = HashMap<Int, String>()
     private var session = -1
     private var configHash = 0
@@ -129,38 +139,59 @@ object RelayEngine {
 
     fun start(scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
-            runner.fire(OutEvent.WOKE, System.currentTimeMillis(), Relays.channels.value)
+            runner.fire(OutEvent.WOKE, SystemClock.elapsedRealtime(), Relays.channels.value)
             while (isActive) {
-                runCatching { tick(System.currentTimeMillis()) }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("relays: $it") }
+                runCatching { tick(SystemClock.elapsedRealtime()) }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("relays: $it") }
                 delay(250)
             }
         }
     }
 
     /** A source's value now, or null when it is stale (ECU silent over 2 s) or not there. */
-    fun value(id: String, now: Long = System.currentTimeMillis()): Float? {
+    fun value(id: String, now: Long = SystemClock.elapsedRealtime()): Float? {
         if (id.startsWith("box_")) return SensorBox.readings.value[id.removePrefix("box_")]?.value
         // another output: on 1, off 0, as the last round of the rules left it
         if (id.startsWith("out_")) return id.removePrefix("out_").toIntOrNull()?.let { Relays.status.value[it] }?.let { if (it.want) 1f else 0f }
         val e = Repo.live.value
-        val fresh = now - e.timeMs < 2000 || Repo.demoOn.value
-        if (!fresh) return null
+        val demo = Repo.demoOn.value
+        fun fresh(vararg addresses: Int) = sampleFresh(e.sampleElapsedMs, now, e.ageMs(*addresses).toLong(), demo)
         return when (id) {
-            "coolant" -> e.coolantC?.toFloat()
-            "oil" -> Repo.guard.value.oilC
-            "intake" -> e.intakeC?.toFloat()
-            "atf" -> Repo.tcu.value?.atfC?.toFloat()
-            "rpm" -> e.rpm?.toFloat()
-            "speed" -> e.speedKmh?.toFloat()
-            "boost" -> e.gaugeKpa?.let { it / 100f }
-            "afr" -> e.afr
-            "throttle" -> e.throttlePct
-            "battery" -> e.batteryV
+            "coolant" -> e.coolantC?.takeIf { fresh(com.o2z.subidash.light.ssm.EcuParams.COOLANT) }?.toFloat()
+            "oil" -> Repo.guard.value.oilC?.takeIf { fresh() }
+            "intake" -> e.intakeC?.takeIf { fresh(com.o2z.subidash.light.ssm.EcuParams.INTAKE) }?.toFloat()
+            "atf" -> atfValue(Repo.tcu.value, now, demo)
+            "rpm" -> e.rpm?.takeIf { fresh(com.o2z.subidash.light.ssm.EcuParams.RPM_H, com.o2z.subidash.light.ssm.EcuParams.RPM_L) }?.toFloat()
+            "speed" -> e.speedKmh?.takeIf { fresh(com.o2z.subidash.light.ssm.EcuParams.SPEED) }?.toFloat()
+            "boost" -> e.gaugeKpa?.takeIf {
+                if (e.mapKpa != null && e.atmKpa != null) fresh(com.o2z.subidash.light.ssm.EcuParams.MAP, com.o2z.subidash.light.ssm.EcuParams.ATM)
+                else fresh(com.o2z.subidash.light.ssm.EcuParams.BOOST)
+            }?.let { it / 100f }
+            "afr" -> e.afr?.takeIf { fresh(com.o2z.subidash.light.ssm.EcuParams.AF_SENSOR) }
+            "throttle" -> e.throttlePct?.takeIf { fresh(com.o2z.subidash.light.ssm.EcuParams.THROTTLE) }
+            "battery" -> e.batteryV?.takeIf { fresh(com.o2z.subidash.light.ssm.EcuParams.BATTERY) }
             else -> null
         }
     }
 
+    internal fun sampleFresh(
+        sampleElapsedMs: Long,
+        nowElapsedMs: Long,
+        ageAtSampleMs: Long = 0L,
+        demo: Boolean = false,
+    ): Boolean = demo || (sampleElapsedMs > 0L && ageAtSampleMs >= 0L && nowElapsedMs >= sampleElapsedMs &&
+        nowElapsedMs - sampleElapsedMs + ageAtSampleMs < 2000L)
+
+    internal fun atfValue(tcu: com.o2z.subidash.light.ssm.TcuSnapshot?, nowElapsedMs: Long, demo: Boolean = false): Float? =
+        tcu?.takeIf { sampleFresh(it.sampleElapsedMs, nowElapsedMs, demo = demo) }?.atfC?.toFloat()
+
     private fun tick(now: Long) {
+        val displaySession = commandGate.serialized { tickCommands(now) } ?: return
+        // Display generation is deliberately outside the relay lock; it shares the outbox but not relay state.
+        DisplayEngine.tick(now, displaySession, ::value)
+    }
+
+    /** Must run under [commandGate]: status, sent-cache and relay command decisions are one transaction. */
+    private fun tickCommands(now: Long): Int? {
         val chans = Relays.channels.value
         if (runEdge.engineOn(Repo.live.value.rpm, Repo.link.value == com.o2z.subidash.light.data.LinkState.CONNECTED)) runner.fire(OutEvent.ENGINE_ON, now, chans)
         val allOff = Relays.allOff.value
@@ -168,7 +199,7 @@ object RelayEngine {
         Relays.status.value = chans.associate { c ->
             c.ch to runner.evaluate(c, { value(it, now) }, now, allOff).copy(box = box.getOrNull(c.ch - 1))
         }
-        if (!SensorBoxLink.canDrive()) { session = -1; return }
+        if (!SensorBoxLink.canDrive()) { session = -1; return null }
         val hash = chans.map { it.setup() }.hashCode()
         if (SensorBoxLink.session != session || hash != configHash) {
             session = SensorBoxLink.session
@@ -198,21 +229,26 @@ object RelayEngine {
             }
             if (sent[c.ch] != cmd || (resend && !cmd.startsWith("B"))) { SensorBoxLink.send(cmd); sent[c.ch] = cmd }
         }
-        DisplayEngine.tick(now, session, ::value)
         if (now - lastBeat > 500) {
             // a box in failsafe while the cable stays in (the app stalled for a moment) stays there until armed again
             SensorBoxLink.send(if (Relays.boxFailsafe.value) "H 3000" else "H")
             lastBeat = now
         }
+        return session
     }
 
     /** «Проверить 1 с»: one short pulse, the box's guards still apply. */
-    fun test(ch: Int) = SensorBoxLink.send("P $ch 1000")
+    fun test(ch: Int) {
+        commandGate.testPulse({ Relays.allOff.value }) { SensorBoxLink.send("P $ch 1000") }
+    }
 
     fun panic(on: Boolean) {
-        Relays.allOff.value = on
-        if (on) SensorBoxLink.send("X")
-        sent.clear()
+        commandGate.serialized {
+            Relays.allOff.value = on
+            Repo.settings.relaysAllOff = on
+            if (on) SensorBoxLink.send("X")
+            sent.clear()
+        }
     }
 }
 

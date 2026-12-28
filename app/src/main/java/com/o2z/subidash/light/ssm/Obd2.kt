@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.ssm
 
+import android.os.SystemClock
+
 /**
  * Standard OBD-II (SAE J1979), the fallback when the ECU does not answer Subaru's SSM: any car since the
  * 2000s speaks it, but it only has the basic parameters (no knock, no boost control, no transmission).
@@ -30,9 +32,21 @@ class ElmObd(private val elm: Elm327) : ObdLink {
     fun open(): Boolean {
         elm.cmd("ATD"); elm.cmd("ATE0"); elm.cmd("ATL0"); elm.cmd("ATS0"); elm.cmd("ATH0")
         elm.cmd("ATAT1"); elm.cmd("ATSP0")
-        val r = runCatching { elm.cmd("0100", 15000) }.getOrNull() ?: return false
+        val r = try {
+            elm.cmd("0100", 15000)
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
         if (Elm327.isError(r) || !r.filter { it.isLetterOrDigit() }.contains("4100")) return false
-        protocol = runCatching { elm.cmd("ATDPN") }.getOrDefault("").trim().removePrefix("A")
+        protocol = try {
+            elm.cmd("ATDPN")
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ""
+        }.trim().removePrefix("A")
         SsmTrace.log("OBD protocol $protocol")
         return true
     }
@@ -134,6 +148,8 @@ class Obd2(val link: ObdLink) {
     var supported: Set<Int> = emptySet()
         private set
     private val values = HashMap<Int, ByteArray>()
+    /** Last successful response time per PID; a fresh snapshot may contain cached values for unanswered PIDs. */
+    private val pidSuccessMs = java.util.concurrent.ConcurrentHashMap<Int, Long>()
     private var multi = link.isCan
     private var slowIdx = 0
     private var cycle = 0
@@ -147,6 +163,13 @@ class Obd2(val link: ObdLink) {
      * [SLOW_EVERY]th, the rest not at all.
      */
     @Volatile var watched: Set<String> = emptySet()
+
+    /** True only when this exact PID was present in a valid response within [maxAgeMs]. */
+    fun isPidFresh(pid: Int, now: Long, maxAgeMs: Long): Boolean {
+        if (maxAgeMs < 0L) return false
+        val receivedAt = pidSuccessMs[pid] ?: return false
+        return receivedAt > 0L && now >= receivedAt && now - receivedAt <= maxAgeMs
+    }
 
     /** Reads the "PIDs supported" bitmaps (01 00, 01 20 … 01 C0). */
     fun init(): Boolean {
@@ -201,10 +224,10 @@ class Obd2(val link: ObdLink) {
         val ask = (fast + listOfNotNull(slow.getOrNull(slowIdx++ % slow.size.coerceAtLeast(1))) + extraDue(extra, c)).distinct()
         var got = 0
         if (multi) {
-            for (group in ask.chunked(6)) got += readMany(group)
+            for (group in ask.chunked(6)) got += readMany(group, now)
             if (got == 0 && ask.isNotEmpty()) multi = false // ECU that only takes one PID per request
         }
-        if (!multi) for (pid in ask) got += readMany(listOf(pid))
+        if (!multi) for (pid in ask) got += readMany(listOf(pid), now)
         if (got == 0) return null
         readAdapterVolts(now)
         return decode(now)
@@ -218,7 +241,7 @@ class Obd2(val link: ObdLink) {
         if (v != null) { adapterV = v; adapterVFails = 0 } else { adapterVFails++; if (adapterVFails >= 3) adapterV = null }
     }
 
-    private fun readMany(pids: List<Int>): Int {
+    private fun readMany(pids: List<Int>, now: Long): Int {
         val frames = link.request(byteArrayOf(0x01) + pids.map { it.toByte() }) ?: return 0
         var n = 0
         for (f in frames) {
@@ -228,6 +251,7 @@ class Obd2(val link: ObdLink) {
                 val len = ObdPids.LEN[pid] ?: break
                 if (i + 1 + len > f.size) break
                 values[pid] = f.copyOfRange(i + 1, i + 1 + len)
+                pidSuccessMs[pid] = now
                 n++
                 i += 1 + len
             }
@@ -240,6 +264,7 @@ class Obd2(val link: ObdLink) {
         fun ab(pid: Int) = values[pid]?.takeIf { it.size >= 2 }?.let { ((it[0].toInt() and 0xFF) shl 8) or (it[1].toInt() and 0xFF) }
         return EcuSnapshot(
             timeMs = now,
+            sampleElapsedMs = SystemClock.elapsedRealtime(),
             coolantC = a(0x05)?.let { it - 40 },
             rpm = ab(0x0C)?.let { it / 4 },
             speedKmh = a(0x0D),

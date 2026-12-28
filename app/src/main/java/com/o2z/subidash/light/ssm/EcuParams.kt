@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.ssm
 
+import android.os.SystemClock
+
 /** Age of each byte in a decoded sample. A zero age means it was read for this sample. */
 class ReadAges(
     private val addresses: IntArray,
@@ -55,6 +57,8 @@ data class EcuSnapshot(
     val engineLoadPct: Float? = null,
     /** Per-address age when plain polling deliberately carries forward bytes from an earlier round. */
     val ages: ReadAges? = null,
+    /** Monotonic sample time for expiry; [timeMs] remains wall-clock for logs and display. */
+    val sampleElapsedMs: Long = 0,
 ) {
     val afr: Float? get() = lambda?.let { it * 14.7f }
 
@@ -203,7 +207,14 @@ object EcuParams {
         pollAddresses.filter { a -> capability[a]?.let { (i, bit) -> init.supports(i + 8, bit) } ?: false }.toIntArray()
 
     /** Decodes a read of [addrs]; parameters the ECU was not asked for stay null. */
-    fun decode(addrs: IntArray, raw: ByteArray, now: Long, skip: Set<Int> = emptySet(), ages: ReadAges? = null): EcuSnapshot {
+    fun decode(
+        addrs: IntArray,
+        raw: ByteArray,
+        now: Long,
+        skip: Set<Int> = emptySet(),
+        ages: ReadAges? = null,
+        elapsedNow: Long = SystemClock.elapsedRealtime(),
+    ): EcuSnapshot {
         val v = HashMap<Int, Int>(addrs.size)
         addrs.forEachIndexed { i, a -> if (i < raw.size && a !in skip) v[a] = raw[i].toInt() and 0xFF }
         // knock correction 0xFF (+63.5°) is what an ECU without the parameter sends back
@@ -212,6 +223,7 @@ object EcuParams {
         fun pair(h: Int, l: Int) = g(h)?.let { hi -> g(l)?.let { lo -> (hi shl 8) or lo } }
         return EcuSnapshot(
             timeMs = now,
+            sampleElapsedMs = elapsedNow,
             coolantC = g(COOLANT)?.let { it - 40 },
             rpm = pair(RPM_H, RPM_L)?.let { it / 4 },
             speedKmh = g(SPEED),

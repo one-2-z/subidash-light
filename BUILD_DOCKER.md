@@ -1,40 +1,39 @@
-# Subidash Light: сборка release APK в Docker (инструкция для агента)
+# SubiDash Light: release APK в Docker
 
-Задача: собрать `assembleRelease` и вернуть APK и его размер. Тесты, lint-отчёты и прочие проверки не нужны.
-
-## Шаги
+Единый актуальный образ использует JDK 17, Gradle 9.9.4 из wrapper, AGP 9.3.1,
+Android Platform 37.1 и Build Tools 36.0.0. Старый рецепт для AGP 8.5 / Gradle 8.9
+удалён: он больше не соответствует проекту.
 
 ```bash
-# 1. из корня проекта (где settings.gradle.kts)
+# Из корня репозитория
 docker build -f Dockerfile.build -t subidash-light-build .
 
-# 2. сборка; кэш Gradle в томе, чтобы повторные сборки шли быстро
 docker run --rm -m 6g \
   -v "$PWD":/src \
-  -v subidash-gradle:/gradle \
+  -v subidash-gradle9:/gradle \
   -v subidash-android:/root/.android \
+  -v subidash-build:/src/app/build \
   subidash-light-build
 ```
 
-Результат: `app/build/outputs/apk/release/subidash-light-1.0-beta14.apk`.
-Сообщить: размер файла в МБ (`ls -l app/build/outputs/apk/release/`).
+Результат: `app/build/outputs/apk/release/subidash-light-<версия>.apk`.
+В образе собирается universal APK (`-PnoSplits`); локальные per-ABI варианты
+можно получить обычным `assembleRelease` без этого параметра.
 
 ## Подпись
 
-- Без ключа релиз подписывается debug-ключом из `/root/.android/debug.keystore`. Том `subidash-android` нужен, чтобы ключ был один и тот же между сборками.
-- Такой APK **не встанет поверх** установленной 1.0-beta14 (другая подпись): только с удалением старой версии.
-- Чтобы подписать своим ключом, положить keystore в проект и добавить к `docker run`:
-  ```bash
-  -e GRADLE_ARGS="-PSUBARU_RELEASE_STORE=/src/release.jks -PSUBARU_RELEASE_ALIAS=<alias> -PSUBARU_RELEASE_PASSWORD=<пароль>"
-  ```
-  Keystore и пароль в git не коммитить.
+- Без release-параметров Gradle использует debug signing config. Такой APK не
+  гарантированно обновит установленную production-сборку.
+- Для release key передайте `SUBARU_RELEASE_STORE`, `SUBARU_RELEASE_ALIAS` и
+  `SUBARU_RELEASE_PASSWORD` через `GRADLE_ARGS` или Gradle properties.
+- Не помещайте keystore и пароли в репозиторий, Docker build context или image.
 
-## Если сборка упала
+## Проверка окружения
 
-Вернуть первые строки с `e:` (ошибки Kotlin) или `FAILURE:` с именем задачи, файлом и номером строки. Ничего в коде не исправлять.
+```bash
+docker run --rm -v "$PWD":/src -v subidash-gradle9:/gradle \
+  subidash-light-build bash -c "cd /src && ./gradlew --version"
+```
 
-## Заметки
-
-- Нужно ≥ 6 ГБ RAM контейнеру: `gradle.properties` задаёт `-Xmx3g`, плюс R8.
-- Первая сборка скачивает Gradle 8.9 и зависимости (несколько минут).
-- `lintVitalRelease` входит в `assembleRelease` и проверяет `NewApi`; ошибку из него тоже вернуть как есть.
+Ожидаемая версия wrapper — Gradle 9.9.4. Для повторных сборок можно сохранять
+тома `subidash-gradle9`, `subidash-android` и `subidash-build`.

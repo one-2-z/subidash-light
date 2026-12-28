@@ -8,11 +8,11 @@ import java.util.Date
 import java.util.Locale
 
 /** The earliest code of the process, before any activity or service: the crash handler goes in here. */
-class CarPulseApp : Application() {
+class SubiDashApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
-        // before anything goes online: Android 6–7.0 don't trust Let's Encrypt by themselves (see TlsRoots)
+        // before anything goes online: API 24 (Android 7.0) may need the bundled Let's Encrypt roots (see TlsRoots)
         com.o2z.subidash.light.service.TlsRoots.install(this)
         // how the previous run ended when it left no crash trace (a kill, an ANR, a native crash), and a watch on the
         // main thread that logs where it is stuck before Android's ANR kills the process
@@ -84,6 +84,7 @@ object CrashLog {
                 val t = text(th.name, e, version, System.currentTimeMillis())
                 runCatching { save(dir, t) }
                 runCatching { SsmTrace.log(t, keep = true) }
+                runCatching { SsmTrace.flushAndWait(1_500L) }
                 runCatching { RunTrail.note("crash in \"${th.name}\": $e") }
             } catch (_: Throwable) {
             }

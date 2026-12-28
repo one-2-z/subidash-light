@@ -160,8 +160,8 @@ fun DisplayDetails(board: BoxBoard, id: Int, onGone: () -> Unit) {
     val d = list.firstOrNull { it.id == id } ?: run { onGone(); return }
     val boxInfo by SensorBox.info.collectAsStateWithLifecycle()
     // the preview follows the values (and the test pattern) three times a second
-    val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
-        while (true) { kotlinx.coroutines.delay(330); value = System.currentTimeMillis() }
+    val now by androidx.compose.runtime.produceState(android.os.SystemClock.elapsedRealtime()) {
+        while (true) { kotlinx.coroutines.delay(330); value = android.os.SystemClock.elapsedRealtime() }
     }
     SensorBox.info.collectAsStateWithLifecycle().value
     val (txt, col) = dispStatus(d)

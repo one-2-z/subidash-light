@@ -50,8 +50,8 @@ class CrashLogTest {
 
     @Test fun installedInTheApplication() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
-        assertTrue(manifest.contains("android:name=\".CarPulseApp\""))
-        val app = File("src/main/java/com/o2z/subidash/light/CarPulseApp.kt").readText()
+        assertTrue(manifest.contains("android:name=\".SubiDashApplication\""))
+        val app = File("src/main/java/com/o2z/subidash/light/SubiDashApplication.kt").readText()
         assertTrue(app.contains("Thread.setDefaultUncaughtExceptionHandler"))
         assertTrue(app.contains("prev.uncaughtException(th, e)"))
         assertTrue(app.contains("keep = true"))

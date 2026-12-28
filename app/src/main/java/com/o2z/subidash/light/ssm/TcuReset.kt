@@ -37,6 +37,21 @@ object TcuReset {
     /** FreeSSM's success: the byte the unit says it wrote is the one sent (`bytewritten == val`). */
     fun accepted(echo: Int?): Boolean = echo == CLEAR_MEMORY_2
 
+    enum class ClearDisposition { ACCEPTED, REJECTED, NOT_SENT, UNKNOWN }
+
+    fun clearDisposition(result: SsmExchangeResult): ClearDisposition = when (result) {
+        is SsmExchangeResult.Reply -> if (result.bytes.size == 1 && accepted(result.bytes[0].toInt() and 0xFF))
+            ClearDisposition.ACCEPTED else ClearDisposition.REJECTED
+        is SsmExchangeResult.EcuRefused -> ClearDisposition.REJECTED
+        is SsmExchangeResult.AdapterRefused -> ClearDisposition.NOT_SENT
+        is SsmExchangeResult.NoResponse -> if (result.reason in setOf(
+            SsmExchangeResult.NoResponseReason.PASSIVE,
+            SsmExchangeResult.NoResponseReason.STREAM_BUSY,
+            SsmExchangeResult.NoResponseReason.ADAPTER_NO_ACK,
+        )) ClearDisposition.NOT_SENT else ClearDisposition.UNKNOWN
+        else -> ClearDisposition.UNKNOWN
+    }
+
     // ---- when it is offered ----
 
     /** Why the reset is not offered right now. [text] is shown under the button. */
@@ -49,8 +64,10 @@ object TcuReset {
         NO_LINK("Нет связи с машиной"),
         NO_TCU("Блок АКПП не ответил по SSM"),
         NO_CM2("Этот блок АКПП не сообщает о «Clear Memory 2»: FreeSSM для него этот сброс тоже не предлагает"),
+        NO_DATA("Нет достоверных данных о скорости или оборотах двигателя"),
         MOVING("Остановите машину"),
         ENGINE("Заглушите двигатель, зажигание оставьте включённым"),
+        NO_RANGE("Нет достоверного положения селектора АКПП"),
         RANGE("Поставьте селектор в P"),
     }
 
@@ -67,6 +84,8 @@ object TcuReset {
         val tcu: EcuInit? = null,
         val rpm: Int? = null,
         val speedKmh: Int? = null,
+        /** The live engine snapshot and its speed/RPM bytes must both be no older than the reset safety window. */
+        val sampleFresh: Boolean = false,
         /** [TcuSnapshot.range]: "P/N", "R", "D"… */
         val range: String? = null,
     )
@@ -74,8 +93,8 @@ object TcuReset {
     /**
      * Null when the reset can be offered. FreeSSM itself only needs a transmission unit that answered with the ignition
      * on; the engine off, the car standing and the lever in P are Subaru's own conditions for the Select Monitor work
-     * (4AT(diag): «ignition switch to ON (engine OFF)», «select lever to P range, and apply the parking brake»). Readings
-     * the app does not have do not block.
+     * (4AT(diag): «ignition switch to ON (engine OFF)», «select lever to P range, and apply the parking brake»). Missing
+     * speed or RPM is not evidence that the car is stationary or the engine is off, so it blocks a destructive write.
      */
     fun block(l: Line): Block? = when {
         l.demo -> Block.DEMO
@@ -86,13 +105,30 @@ object TcuReset {
         !l.connected -> Block.NO_LINK
         l.tcu == null -> Block.NO_TCU
         !supported(l.tcu) -> Block.NO_CM2
-        (l.speedKmh ?: 0) > 0 -> Block.MOVING
-        (l.rpm ?: 0) > 0 -> Block.ENGINE
-        l.range != null && l.range !in PARKED -> Block.RANGE
+        !l.sampleFresh -> Block.NO_DATA
+        l.speedKmh == null || l.rpm == null -> Block.NO_DATA
+        l.speedKmh > 0 -> Block.MOVING
+        l.rpm > 0 -> Block.ENGINE
+        l.range == null -> Block.NO_RANGE
+        l.range !in PARKED -> Block.RANGE
         else -> null
     }
 
-    private val PARKED = setOf("P/N", "P", "N")
+    // The available SSM selector bit combines P and N; it cannot prove which of the two is selected.
+    private val PARKED = setOf("P/N", "P")
+
+    /** A cached selector position must not authorize a destructive write after the TCU stopped answering. */
+    fun freshRange(snapshot: TcuSnapshot?, nowMs: Long, maxAgeMs: Long = 3_000L): String? =
+        snapshot?.takeIf { it.timeMs > 0 && nowMs >= it.timeMs && nowMs - it.timeMs <= maxAgeMs }?.range
+
+    /** Shared pre-write gate for both post-cycle and restart recovery. The physical P check is always per invocation. */
+    fun restoreReady(
+        line: Line,
+        snapshot: TcuAdjustmentSnapshot,
+        adj: List<Adjustment>,
+        parkedConfirmed: Boolean,
+    ): Boolean = parkedConfirmed && block(line) == null && line.tcu?.let { snapshot.matches(it) } == true &&
+        snapshot.matchesAdjustments(adj)
 
     /** ELM327s carry SSM in their own frames: the reset is left to a cable that sends our bytes as they are. */
     fun viaElm(t: SsmTransport?): Boolean = t is ElmKLineTransport || t is ElmCanTransport
@@ -188,10 +224,26 @@ object TcuReset {
     }
 
     /** The write: the byte the unit echoed, null with no answer. The polling's ring may drop the TX/RX lines: logged here too. */
-    fun clear(c: SsmClient): Int? {
-        val echo = c.write(ADDR, CLEAR_MEMORY_2, SsmClient.TCU)
-        SsmTrace.log("TCU clear memory 2: sent ${body().toHex(" ")}, answer " + (echo?.let { "F8 %02X, %s".format(it, if (accepted(it)) "taken" else "not taken") } ?: "none"), keep = true)
-        return echo
+    fun clearDetailed(c: SsmClient): SsmExchangeResult {
+        val result = c.writeDetailed(ADDR, CLEAR_MEMORY_2, SsmClient.TCU)
+        val answer = when (result) {
+            is SsmExchangeResult.Reply -> "F8 %02X".format(result.bytes.singleOrNull()?.toInt()?.and(0xFF) ?: -1)
+            is SsmExchangeResult.EcuRefused -> "ECU refused, NRC %02X".format(result.nrc)
+            is SsmExchangeResult.EcuPending -> "ECU pending"
+            is SsmExchangeResult.AdapterRefused -> "adapter refused: ${result.detail}"
+            is SsmExchangeResult.NoResponse -> "no response (${result.reason})"
+            is SsmExchangeResult.Malformed -> "malformed response: ${result.detail}"
+            is SsmExchangeResult.TransportFailure -> "transport failure"
+        }
+        SsmTrace.log("TCU clear memory 2: sent ${body().toHex(" ")}, $answer", keep = true)
+        return result
+    }
+
+    /** Nullable compatibility projection for older callers; the UI uses [clearDetailed] to retain uncertainty. */
+    fun clear(c: SsmClient): Int? = when (val result = clearDetailed(c)) {
+        is SsmExchangeResult.Reply -> result.bytes.singleOrNull()?.toInt()?.and(0xFF)
+        is SsmExchangeResult.TransportFailure -> throw result.error
+        else -> null
     }
 
     /** Puts [old] back with single writes, each echo checked, then reads them all again (ClearMemoryDlg::restoreAdjustmentValues). */
@@ -204,6 +256,14 @@ object TcuReset {
         }
         val now = readAdjustments(c, adj, "after restoring") ?: return false
         return now.contentEquals(old).also { SsmTrace.log("TCU adjustments restored: " + if (it) "all as before" else "some differ", keep = true) }
+    }
+
+    /** Restore a durable snapshot only after both unit identity and the complete ordered address list match. */
+    fun restore(c: SsmClient, init: EcuInit, snapshot: TcuAdjustmentSnapshot): Boolean {
+        if (!snapshot.matches(init)) return false
+        val current = adjustments(init)
+        if (!snapshot.matchesAdjustments(current)) return false
+        return restore(c, current, snapshot.values.toIntArray())
     }
 
     // ---- the ignition cycle after the write ----

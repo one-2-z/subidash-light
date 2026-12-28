@@ -14,13 +14,13 @@ import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
 /**
- * Android 6 and 7.0 (API 23–24) don't know ISRG Root X1, the root of Let's Encrypt, nor its newer roots: every HTTPS
- * site on such a certificate fails there with "Trust anchor for certification path not found". Seen on a budget
- * Android 6 head unit: the internet radio's catalogue (radio-browser.info) never loaded; many stations' streams and logos
- * are on Let's Encrypt too. The roots ship in res/raw (taken from letsencrypt.org, fingerprints checked by TlsRootsTest)
+ * Android 7.0 (API 24) may not know ISRG Root X1, the root of Let's Encrypt, nor its newer roots: an HTTPS site
+ * on such a certificate can fail with "Trust anchor for certification path not found". The bundled roots cover API 24;
+ * Android 7.1.1 (API 25) and later provide these roots themselves.
+ * The roots ship in res/raw (taken from letsencrypt.org, fingerprints checked by TlsRootsTest)
  * and are trusted next to the system's own for every HttpsURLConnection of the app (the radio, the player's streams,
  * covers, the updater, the log upload). Trust is only added: a chain still has to verify up to a root and the host name
- * still has to match. Android 7.1.1 and later have these roots themselves, nothing is changed there.
+ * still has to match. Nothing is changed on API 25 and later.
  */
 object TlsRoots {
     private val RAW = intArrayOf(R.raw.isrg_root_x1, R.raw.isrg_root_x2, R.raw.isrg_root_yr, R.raw.isrg_root_ye)

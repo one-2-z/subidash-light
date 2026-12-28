@@ -3,6 +3,9 @@ package com.o2z.subidash.light
 import com.o2z.subidash.light.data.Manual
 import com.o2z.subidash.light.data.OutEvent
 import com.o2z.subidash.light.data.OutTemplates
+import com.o2z.subidash.light.data.OutRule
+import com.o2z.subidash.light.data.RuleKind
+import com.o2z.subidash.light.data.Threshold
 import com.o2z.subidash.light.service.RuleRunner
 import com.o2z.subidash.light.data.SensorBox
 import org.junit.Assert.assertEquals
@@ -73,6 +76,20 @@ class RelayTest {
         assertFalse(r.evaluate(follower, { if (it == "out_1") 0f else null }, 0, false).want)
         assertTrue(r.evaluate(follower, { if (it == "out_1") 1f else null }, 1, false).want)
         assertFalse(r.evaluate(follower, { if (it == "out_1") 0f else null }, 2, false).want)
+    }
+
+    @Test fun malformedThresholdRulesWithoutMainFailClosed() {
+        val extra = Threshold("coolant", true, 90f, 80f)
+        val channel = tpl("empty")
+        val malformedLevel = channel.copy(rules = listOf(
+            OutRule("bad-level", RuleKind.LEVEL, main = null, also = listOf(extra)),
+        ))
+        val malformedBlock = channel.copy(rules = listOf(
+            OutRule("bad-block", RuleKind.BLOCK, main = null, also = listOf(extra)),
+        ))
+
+        assertFalse(RuleRunner().evaluate(malformedLevel, { 100f }, 1_000L, false).want)
+        assertFalse(RuleRunner().evaluate(malformedBlock, { 100f }, 1_000L, false).want)
     }
 
     @Test fun setupLineMatchesTheFirmware() {

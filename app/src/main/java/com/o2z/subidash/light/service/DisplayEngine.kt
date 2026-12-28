@@ -4,6 +4,7 @@ import com.o2z.subidash.light.data.DispCfg
 import com.o2z.subidash.light.data.DispKind
 import com.o2z.subidash.light.data.DispLine
 import com.o2z.subidash.light.data.Displays
+import android.os.SystemClock
 
 /**
  * Keeps the box's displays showing what the driver chose: sets them up whenever the box (re)connects or the choice
@@ -22,7 +23,7 @@ object DisplayEngine {
     private var lastSend = 0L
 
     /** «Проверить экран»: five seconds of a pattern on every display. */
-    fun test() { testUntil = System.currentTimeMillis() + 5000 }
+    fun test() { testUntil = SystemClock.elapsedRealtime() + 5000 }
 
     /** Asks the box to look for an I2C display again (one plugged in after it started); it answers with its I line. */
     fun findAgain() { rescan = true }

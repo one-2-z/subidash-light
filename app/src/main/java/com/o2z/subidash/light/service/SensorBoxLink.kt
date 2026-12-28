@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.service
 
 import android.hardware.usb.UsbManager
+import android.os.SystemClock
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.o2z.subidash.light.data.BoxFrame
@@ -54,11 +55,11 @@ object SensorBoxLink {
         }
     @Volatile private var paused = false
     /** Lines for the box (output commands, heartbeats), written by the session loop. */
-    private val outbox = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    private val outbox = BoundedSensorBoxOutbox()
     /** Counts the times the box answered anew: the relay engine sets the outputs up again on each. */
     @Volatile var session = 0
 
-    fun send(line: String) { if (outbox.size < 200) outbox.add(line) }
+    fun send(line: String) { outbox.offer(line) }
 
     /** A real box with outputs (firmware 3+) is on the cable. */
     fun canDrive() = SensorBox.info.value?.let { it.via.startsWith("USB") && it.fw >= 3 } == true
@@ -102,7 +103,7 @@ object SensorBoxLink {
         val drivers = present.filter { UsbDeviceRegistry.available(it.device, UsbDeviceRegistry.ECU) }
         flashDevice?.let { f -> if (!SensorBox.enabled.value) return drivers.filter { it.device.deviceName != f } }
         if (!SensorBox.enabled.value) return drivers
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         synchronized(lock) {
             arrivals(ecuSeen, present, now)
             // a Nano's CH340 looks like a KKL cable: never the box's device, and a device this loop has yet to ask
@@ -130,7 +131,7 @@ object SensorBoxLink {
             isArduino(d.device.vendorId) -> "an Arduino board"
             n == lastBoxDevice -> "it answered as the SensorBox"
             synchronized(lock) { n in busy } -> "the SensorBox loop is asking it"
-            synchronized(lock) { boxMayAsk(d) && !first.ecuMayTake(n, false, n in asked, System.currentTimeMillis()) } -> "waiting for the SensorBox loop to ask it first"
+            synchronized(lock) { boxMayAsk(d) && !first.ecuMayTake(n, false, n in asked, SystemClock.elapsedRealtime()) } -> "waiting for the SensorBox loop to ask it first"
             else -> null
         }
     }
@@ -166,14 +167,14 @@ object SensorBoxLink {
         synchronized(lock) {
             if (!first.ecuYields(n, rounds, ecuBoxMayAsk)) return false
             asked -= n
-            first.hold(n, System.currentTimeMillis())
+            first.hold(n, SystemClock.elapsedRealtime())
         }
         SsmTrace.log("SensorBox: no echo on $n for $rounds rounds, asking it whether it is the box")
         return true
     }
 
     /** The head unit woke (ACC on): every device is asked again, the ECU loop waits for that a while. */
-    fun wake() = synchronized(lock) { asked.clear(); first.holdAll(System.currentTimeMillis()) }
+    fun wake() = synchronized(lock) { asked.clear(); first.holdAll(SystemClock.elapsedRealtime()) }
 
     /** Under [lock]: a device not seen on the last look (plugged in, or back after a sleep) has everything asked again. */
     private fun arrivals(seen: HashSet<String>, drivers: List<UsbSerialDriver>, now: Long) {
@@ -223,7 +224,7 @@ object SensorBoxLink {
             synchronized(lock) {
                 asked.retainAll(names) // unplugged: asked again when it comes back
                 first.gone(names)
-                arrivals(boxSeen, drivers, System.currentTimeMillis())
+                arrivals(boxSeen, drivers, SystemClock.elapsedRealtime())
             }
             val candidate = synchronized(lock) {
                 drivers.firstOrNull { d ->
@@ -289,7 +290,7 @@ object SensorBoxLink {
             val buf = ByteArray(16384)
             val line = StringBuilder()
             var canSent: com.o2z.subidash.light.data.BoxCanCfg? = null
-            var lastData = System.currentTimeMillis()
+            var lastData = SystemClock.elapsedRealtime()
             var askedAt = 0L
             while (true) {
                 if (paused || !lease.permitted || !currentCoroutineContext().isActive) return known
@@ -301,7 +302,7 @@ object SensorBoxLink {
                     com.o2z.subidash.light.data.BoxCan.commands(can).forEach { port.write("$it\n".toByteArray(Charsets.ISO_8859_1), 300) }
                     SsmTrace.log("SensorBox CAN: ${com.o2z.subidash.light.data.BoxCan.commands(can).joinToString(" | ")}")
                 }
-                val now = System.currentTimeMillis()
+                val now = SystemClock.elapsedRealtime()
                 if (now - askedAt > 3000 && now - lastData > 1500) {
                     port.write("?\r\n".toByteArray(), 300)
                     askedAt = now
@@ -324,14 +325,14 @@ object SensorBoxLink {
                                 continue
                             }
                             SensorBox.parseInfo(s, "USB $id")?.let {
-                                if (!known) { SsmTrace.log("SensorBox: $s"); outbox.clear(); session++; remember(d.device) }
+                                if (!known) { SsmTrace.log("SensorBox: $s"); outbox.clearNormalPreservingEmergency(); session++; remember(d.device) }
                                 known = true
                                 lastBoxDevice = d.device.deviceName
-                                lastData = System.currentTimeMillis()
+                                lastData = SystemClock.elapsedRealtime()
                                 SensorBox.info.value = it
                                 SensorBox.status.value = ""
                             }
-                            if (known) SensorBox.parseFrame(s)?.let { f -> lastData = System.currentTimeMillis(); SensorBox.apply(f) }
+                            if (known) SensorBox.parseFrame(s)?.let { f -> lastData = SystemClock.elapsedRealtime(); SensorBox.apply(f) }
                             if (known && s == "Y R") DisplayEngine.redraw()
                         }
                     } else if (line.length < 400) line.append(c)
@@ -394,7 +395,7 @@ object SensorBoxLink {
               askPermission: (android.hardware.usb.UsbDevice) -> Unit) {
         notBox = isAdapter
         // before the ECU loop's first look: it waits for this loop to ask the serial devices first
-        synchronized(lock) { first.holdAll(System.currentTimeMillis()) }
+        synchronized(lock) { first.holdAll(SystemClock.elapsedRealtime()) }
         scope.launch(Dispatchers.IO) { loop(scope, usb, list, isAdapter, askPermission) }
     }
 }

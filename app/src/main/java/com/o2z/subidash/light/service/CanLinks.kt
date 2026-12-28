@@ -133,13 +133,23 @@ object CanLinks {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         @Suppress("DEPRECATION")
         val wifi = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
-        val sock = runCatching {
-            (wifi?.socketFactory?.createSocket() ?: java.net.Socket()).also {
-                it.connect(java.net.InetSocketAddress(host, port), 3000)
-                it.tcpNoDelay = true
-            }
-        }.onFailure { SsmTrace.log("CAN tcp $host:$port: $it") }.getOrNull() ?: return null
-        return StreamByteLink(sock.getInputStream(), sock.getOutputStream(), sock, "Wi-Fi $host:$port")
+        val sock = try {
+            connectCloseable(
+                create = { wifi?.socketFactory?.createSocket() ?: java.net.Socket() },
+                connect = {
+                    it.connect(java.net.InetSocketAddress(host, port), 3000)
+                    it.tcpNoDelay = true
+                },
+            )
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            SsmTrace.log("CAN tcp $host:$port: $failure")
+            return null
+        }
+        return closeOnFailure(sock) { connected ->
+            StreamByteLink(connected.getInputStream(), connected.getOutputStream(), connected, "Wi-Fi $host:$port")
+        }
     }
 
     /**
@@ -188,7 +198,11 @@ object CanLinks {
         val name = runCatching { dev.name }.getOrNull() ?: addr
         val type = runCatching { dev.type }.getOrDefault(android.bluetooth.BluetoothDevice.DEVICE_TYPE_UNKNOWN)
         if (type == android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE) return BleUart.connect(ctx, dev)
-        spp()?.let { return StreamByteLink(it.inputStream, it.outputStream, it, "Bluetooth $name") }
+        spp()?.let { socket ->
+            return closeOnFailure(socket) { connected ->
+                StreamByteLink(connected.inputStream, connected.outputStream, connected, "Bluetooth $name")
+            }
+        }
         return if (type != android.bluetooth.BluetoothDevice.DEVICE_TYPE_CLASSIC) BleUart.connect(ctx, dev) else null
     }
 
@@ -247,8 +261,17 @@ class SlcanLinkSource(private val link: ByteLink) : CanSource {
         return out
     }
 
-    override fun transmit(f: CanFrame, permit: CanTx.Permit): Boolean =
-        !silent && permit.covers(f) && runCatching { send(Slcan.format(f)) }.isSuccess
+    override fun transmit(f: CanFrame, permit: CanTx.Permit): Boolean {
+        if (silent || !permit.covers(f)) return false
+        return try {
+            send(Slcan.format(f))
+            true
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     override fun close() { runCatching { send("C") }; link.close() }
 }

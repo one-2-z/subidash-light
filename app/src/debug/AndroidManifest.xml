@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <!-- adb only: writes what the big USB panels would show (ScreenDump.kt) -->
-        <receiver android:name="com.o2z.subidash.light.ScreenDumpReceiver" android:exported="true" />
+        <receiver
+            android:name="com.o2z.subidash.light.ScreenDumpReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

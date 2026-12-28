@@ -61,7 +61,7 @@ object Updater {
             com.o2z.subidash.light.service.Alerts.Level.INFO, 24 * 3600_000L, speak = false)
     }
 
-    private fun fromApi(): Release? = runCatching {
+    private fun fromApi(): Release? = try {
         val c = URL("https://api.github.com/repos/$REPO/releases?per_page=15").openConnection() as HttpURLConnection
         c.setRequestProperty("Accept", "application/vnd.github+json")
         c.setRequestProperty("User-Agent", "SubiDashLight")
@@ -71,7 +71,7 @@ object Updater {
         val withApk = all.mapNotNull { r ->
             val files = r.getJSONArray("assets")
             val assets = (0 until files.length()).map { files.getJSONObject(it) }
-            val name = pickApk(assets.map { it.getString("name") }, r.getString("tag_name")) ?: return@mapNotNull null
+            val name = pickApk(assets.map { it.getString("name") }, r.getString("tag_name"), Build.SUPPORTED_ABIS.toList()) ?: return@mapNotNull null
             val apk = assets.first { it.getString("name") == name }
             val notes = r.optString("body")
             // GitHub's own digest of the asset first, else the line of the release notes
@@ -79,21 +79,26 @@ object Updater {
                 apk.getString("browser_download_url"), apk.optLong("size"), shaOf(apk.optString("digest")).ifEmpty { shaFromNotes(notes) })
         }
         withApk.maxWithOrNull { a, b -> compare(a.tag, b.tag) }
-    }.getOrNull()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
 
     /** «sha256: <64 hex>» in the release notes (the owner puts it there): lower hex, or "". */
     fun shaFromNotes(notes: String?): String =
         Regex("""(?i)sha-?256\s*[:=]?\s*([0-9a-f]{64})""").find(notes.orEmpty())?.groupValues?.get(1)?.lowercase().orEmpty()
 
     /**
-     * Which APK of a release to download: subidash-light-<version>.apk, else any other APK whose name starts with
-     * subidash-light (never another app's file). The app has one APK for every ABI.
+     * Which APK of a release to download: the first supported ABI in Android's preference order, then the universal APK.
+     * A release without either compatible asset is skipped.
      */
-    fun pickApk(names: List<String>, tag: String): String? {
+    fun pickApk(names: List<String>, tag: String, supportedAbis: List<String> = Build.SUPPORTED_ABIS.toList()): String? {
         val ver = tag.trim().removePrefix("v")
         val apks = names.filter { it.endsWith(".apk", ignoreCase = true) }
-        return apks.firstOrNull { it.equals("subidash-light-$ver.apk", ignoreCase = true) }
-            ?: apks.firstOrNull { it.startsWith("subidash-light", ignoreCase = true) }
+        return supportedAbis.firstNotNullOfOrNull { abi ->
+            apks.firstOrNull { it.equals("subidash-light-$ver-$abi.apk", ignoreCase = true) }
+        } ?: apks.firstOrNull { it.equals("subidash-light-$ver.apk", ignoreCase = true) }
     }
 
     /** True when [tag] (e.g. "v0.9-beta7") is newer than [installed] (e.g. "0.9-beta6"). */
@@ -268,6 +273,10 @@ object Updater {
                     }
                 }
                 f.onFailure { t ->
+                    if (t is kotlinx.coroutines.CancellationException) {
+                        _state.update { s -> if (s.operationId == operationId) s.copy(progress = null, cancelable = false, failed = false, status = "Скачивание отменено") else s }
+                        throw t
+                    }
                     val cancelled = !isActive
                     val dir = File(app.cacheDir, "update")
                     val kept = File(dir, partName(r.tag)).length()
@@ -293,6 +302,7 @@ object Updater {
                 }
                 _state.update { s -> if (s.operationId != operationId) s else s.copy(apk = file, progress = 1f, cancelable = false, status = "Готовлю установку…") }
                 val (ok, text) = runCatching { install(app, file) }.getOrElse { t ->
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     SsmTrace.log("update: install failed: $t", keep = true)
                     false to "Не установилось: ${Failure.text(t)}"
                 }
@@ -590,11 +600,15 @@ object Updater {
             if (alive) { showConfirm(ctx, i); return true to WAITING }
             confirm = null
         }
-        return runCatching { session(ctx, apk); true to WAITING }.getOrElse { t ->
+        return try {
+            session(ctx, apk)
+            true to WAITING
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (t: Exception) {
             // the units whose installer service doesn't take sessions still open an APK file
             SsmTrace.log("update: session failed, the file goes to the installer: $t", keep = true)
-            // Android 6's installer opens only a file:// address, and only a file it can read: a copy on the external
-            // storage (file:// to another app is refused from Android 7 on, so the FileProvider from there)
+            // The installer receives the APK through FileProvider with a temporary read grant.
             openFile(ctx, apk)
             true to "Установщик открыт: подтвердите обновление. Если он пишет «конфликт пакетов» — у вас версия с другой " +
                 "подписью (0.8 или собранная самостоятельно): сохраните резервную копию (слева), удалите приложение и поставьте заново"
@@ -603,12 +617,7 @@ object Updater {
 
     /** The APK file straight to the system installer (no session). */
     private fun openFile(ctx: Context, apk: File) {
-        val uri = if (Build.VERSION.SDK_INT < 24) {
-            val dir = ctx.externalCacheDir ?: ctx.cacheDir
-            val copy = File(dir, apk.name).also { if (it != apk) apk.copyTo(it, overwrite = true) }
-            @Suppress("SetWorldReadable") copy.setReadable(true, false)
-            Uri.fromFile(copy)
-        } else FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)
         ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
     }

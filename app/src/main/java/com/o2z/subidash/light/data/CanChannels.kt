@@ -2,6 +2,7 @@ package com.o2z.subidash.light.data
 
 import com.o2z.subidash.light.ssm.RrExpr
 import com.o2z.subidash.light.ssm.RrParam
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -145,7 +146,8 @@ data class CanChannel(
 
 object CanChannels {
     @Volatile private var cache: List<CanChannel>? = null
-    private val values = ConcurrentHashMap<String, Pair<Double, Long>>()
+    private data class Sample(val value: Double, val wallMs: Long, val elapsedMs: Long)
+    private val values = ConcurrentHashMap<String, Sample>()
 
     fun list(): List<CanChannel> = cache ?: runCatching {
         val a = JSONArray(Repo.settings.canChannels)
@@ -177,19 +179,37 @@ object CanChannels {
     }
 
     /** A frame off the bus: every channel it carries takes its value. */
-    fun feed(id: Int, ext: Boolean, d: ByteArray, now: Long = System.currentTimeMillis()) {
-        for (c in list()) if (c.matches(id, ext)) c.decode(d)?.let { values[c.id] = it to now }
+    fun feed(
+        id: Int,
+        ext: Boolean,
+        d: ByteArray,
+        now: Long = System.currentTimeMillis(),
+        elapsedNow: Long = SystemClock.elapsedRealtime(),
+    ) {
+        for (c in list()) if (c.matches(id, ext)) c.decode(d)?.let { values[c.id] = Sample(it, now, elapsedNow) }
     }
 
     /** Values up to [maxAgeMs] old, by channel id. */
-    fun values(now: Long = System.currentTimeMillis(), maxAgeMs: Long = 3000): Map<String, Double> =
-        values.filter { now - it.value.second <= maxAgeMs }.mapValues { it.value.first }
+    fun values(
+        now: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = 3000,
+        elapsedAt: Long = SystemClock.elapsedRealtime(),
+    ): Map<String, Double> = values.filter {
+        isFresh(it.value.elapsedMs, elapsedAt, maxAgeMs)
+    }.mapValues { it.value.value }
+
+    internal fun isFresh(sampleElapsedMs: Long, elapsedAt: Long, maxAgeMs: Long): Boolean =
+        sampleElapsedMs > 0L && maxAgeMs >= 0L && elapsedAt >= sampleElapsedMs && elapsedAt - sampleElapsedMs <= maxAgeMs
 
     fun clearValues() = values.clear()
 
     /** Fresh values of the channels set to [role], each with its unit (see [SensorBox.roleWithUnit]). */
-    fun roleValues(role: String, now: Long = System.currentTimeMillis()): List<Pair<Float, String>> =
-        if (role.isEmpty()) emptyList() else roleValues(list(), values(now), role)
+    fun roleValues(
+        role: String,
+        now: Long = System.currentTimeMillis(),
+        elapsedAt: Long = SystemClock.elapsedRealtime(),
+    ): List<Pair<Float, String>> =
+        if (role.isEmpty()) emptyList() else roleValues(list(), values(now, elapsedAt = elapsedAt), role)
 
     fun roleValues(list: List<CanChannel>, values: Map<String, Double>, role: String): List<Pair<Float, String>> =
         list.filter { it.role == role }.mapNotNull { c -> values[c.id]?.let { it.toFloat() to c.units } }
@@ -198,10 +218,14 @@ object CanChannels {
      * [rr] with the channels' fresh values in place of the old ones: heard while the diagnostics run (an OpenPort
      * listening to the bus), they are read like the ticked parameters. A channel gone quiet leaves no stale number.
      */
-    fun withValues(rr: Map<String, Double>, now: Long = System.currentTimeMillis()): Map<String, Double> {
+    fun withValues(
+        rr: Map<String, Double>,
+        now: Long = System.currentTimeMillis(),
+        elapsedAt: Long = SystemClock.elapsedRealtime(),
+    ): Map<String, Double> {
         val l = list()
         if (l.isEmpty()) return rr
-        val fresh = values(now)
+        val fresh = values(now, elapsedAt = elapsedAt)
         val out = rr - l.map { it.id }.toSet() + fresh
         return if (out == rr) rr else out
     }

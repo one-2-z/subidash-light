@@ -99,7 +99,7 @@ object RadioLogos {
     }
 
     /**
-     * [path] from the first server that answers. When none does, why goes to the log in one line (an Android 6 unit
+     * [path] from the first server that answers. When none does, why goes to the log in one line (a head unit once
      * said «Ничего не нашлось» for every country and the log had nothing on it), and the last failure is returned.
      */
     private fun fetch(path: String): Result<String> {

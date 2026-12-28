@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.ssm
 
+import android.os.SystemClock
+
 /** Transmission (4EAT TCU, SSM2 address 0x18) live data. */
 data class TcuSnapshot(
     val timeMs: Long = 0,
@@ -22,6 +24,8 @@ data class TcuSnapshot(
     /** Engine vs turbine speed, % (needs the engine rpm, filled in by the service). */
     val slipPct: Float? = null,
     val lock: LockState = LockState.UNKNOWN,
+    /** Monotonic sample time for expiry; [timeMs] remains wall-clock for logs and display. */
+    val sampleElapsedMs: Long = 0,
 )
 
 /**
@@ -86,7 +90,13 @@ object TcuParams {
     fun manualSwitch(init: EcuInit?): Boolean = init?.supports(28, 7) == true
 
     /** [init] tells which switch bits of a shared byte are real; without it only the FWD bit is read, as before. */
-    fun decode(addrs: IntArray, raw: ByteArray, now: Long, init: EcuInit? = null): TcuSnapshot {
+    fun decode(
+        addrs: IntArray,
+        raw: ByteArray,
+        now: Long,
+        init: EcuInit? = null,
+        elapsedNow: Long = SystemClock.elapsedRealtime(),
+    ): TcuSnapshot {
         val v = HashMap<Int, Int>()
         addrs.forEachIndexed { i, a -> v[a] = raw[i].toInt() and 0xFF }
         val atf = v[ATF_NEW]?.let { it - 50 } ?: v[ATF_OLD]?.let { ATF_TABLE[it] }
@@ -94,6 +104,7 @@ object TcuParams {
         val manual = v[FWD]?.takeIf { manualSwitch(init) }?.let { it shr 7 and 1 == 1 }
         return TcuSnapshot(
             timeMs = now,
+            sampleElapsedMs = elapsedNow,
             atfC = atf,
             gear = gear,
             turbineRpm = v[TURBINE]?.let { it * 32 },

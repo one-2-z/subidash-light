@@ -49,12 +49,24 @@ interface SlcanIo {
 /** An slcan adapter on a link that is no USB port (a Bluetooth or Wi-Fi bridge): the same lines, no serial settings. */
 class SlcanLinkIo(private val link: ByteLink) : SlcanIo {
     override fun write(cmd: String) { link.write((cmd + "\r").toByteArray(Charsets.US_ASCII)) }
-    override fun read(buf: ByteArray, timeoutMs: Int): Int = runCatching { link.read(buf, timeoutMs) }.getOrDefault(0).coerceAtLeast(0)
+    override fun read(buf: ByteArray, timeoutMs: Int): Int = try {
+        link.read(buf, timeoutMs).coerceAtLeast(0)
+    } catch (cancelled: java.util.concurrent.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        0
+    }
 }
 
 class SlcanUsbIo(private val port: UsbSerialPort) : SlcanIo {
     override fun write(cmd: String) { port.write((cmd + "\r").toByteArray(Charsets.US_ASCII), 500) }
-    override fun read(buf: ByteArray, timeoutMs: Int): Int = runCatching { port.read(buf, timeoutMs) }.getOrDefault(0).coerceAtLeast(0)
+    override fun read(buf: ByteArray, timeoutMs: Int): Int = try {
+        port.read(buf, timeoutMs).coerceAtLeast(0)
+    } catch (cancelled: java.util.concurrent.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        0
+    }
 
     /** The line as [SlcanPort.open] sets it. */
     fun setUp() {

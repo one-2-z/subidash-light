@@ -2,6 +2,7 @@ package com.o2z.subidash.light.ssm
 
 import java.io.Closeable
 import java.util.concurrent.CopyOnWriteArrayList
+import android.os.SystemClock
 
 /**
  * One CAN frame off any adapter: a CANable (slcan), a RealDash CAN or GVRET device on USB, Bluetooth or Wi-Fi, the
@@ -92,11 +93,24 @@ object CanBus {
      * [f] to everyone. [link]: look for the Link's dash stream in it too (a CAN adapter session, a replay; the OpenPort
      * listening to a Subaru's bus does not). Returns the Link's Generic Dash frame number when it was that stream.
      */
-    fun dispatch(f: CanFrame, now: Long = System.currentTimeMillis(), link: Boolean = false): Int? {
-        val mux = if (link && f.bus == 0) LinkDash.feed(f.id, f.ext, f.data, now) else null
+    fun dispatch(
+        f: CanFrame,
+        now: Long = System.currentTimeMillis(),
+        link: Boolean = false,
+        elapsedNow: Long = SystemClock.elapsedRealtime(),
+    ): Int? {
+        val mux = if (link && f.bus == 0) LinkDash.feed(f.id, f.ext, f.data, now, elapsedNow) else null
         CanMonitor.feed(f, now, mux)
-        com.o2z.subidash.light.data.CanChannels.feed(f.id, f.ext, f.data, now)
-        for (l in listeners) runCatching { l.frame(f, mux, now) }
+        com.o2z.subidash.light.data.CanChannels.feed(f.id, f.ext, f.data, now, elapsedNow)
+        for (l in listeners) {
+            try {
+                l.frame(f, mux, now)
+            } catch (cancelled: java.util.concurrent.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A broken observer must not stop the other CAN consumers.
+            }
+        }
         return mux
     }
 }

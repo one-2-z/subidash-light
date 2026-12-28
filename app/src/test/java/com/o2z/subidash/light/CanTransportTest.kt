@@ -10,12 +10,14 @@ import com.o2z.subidash.light.ssm.CanTx
 import com.o2z.subidash.light.ssm.Gvret
 import com.o2z.subidash.light.ssm.RealDashCan
 import com.o2z.subidash.light.ssm.Slcan
+import com.o2z.subidash.light.ssm.SlcanLinkIo
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -332,5 +334,27 @@ class CanTransportTest {
         assertNull(CanProbe.detect(FakeLink { it }, listenMs = 100))
         // a GVRET board's console text is no RealDash stream
         assertNull(CanProbe.detect(FakeLink("ESP32RET build 618\r\n".repeat(20).toByteArray()), order = listOf("realdash"), listenMs = 200))
+    }
+
+    @Test fun transportProbeAndSlcanReadPropagateCancellation() {
+        val cancelled = java.util.concurrent.CancellationException("stop")
+        val link = object : ByteLink {
+            override val label = "cancelled"
+            override fun read(buf: ByteArray, timeoutMs: Int): Int = throw cancelled
+            override fun write(b: ByteArray) = Unit
+            override fun close() = Unit
+        }
+        try {
+            SlcanLinkIo(link).read(ByteArray(8), 10)
+            throw AssertionError("SlcanLinkIo swallowed cancellation")
+        } catch (actual: java.util.concurrent.CancellationException) {
+            assertSame(cancelled, actual)
+        }
+        try {
+            CanProbe.detect(link, order = listOf("realdash"), listenMs = 10)
+            throw AssertionError("CanProbe swallowed cancellation")
+        } catch (actual: java.util.concurrent.CancellationException) {
+            assertSame(cancelled, actual)
+        }
     }
 }

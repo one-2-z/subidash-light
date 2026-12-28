@@ -94,7 +94,7 @@ class RunTrailTest {
     }
 
     @Test fun startedInTheApplicationBeforeEverythingElse() {
-        val app = File("src/main/java/com/o2z/subidash/light/CarPulseApp.kt").readText()
+        val app = File("src/main/java/com/o2z/subidash/light/SubiDashApplication.kt").readText()
         val crash = app.indexOf("CrashLog.install(this)")
         assertTrue(crash in 0 until app.indexOf("RunTrail.start(this"))
         assertTrue(app.indexOf("MainWatch.start()") < app.indexOf("Repo.init(this)"))

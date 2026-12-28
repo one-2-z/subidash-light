@@ -220,6 +220,7 @@ object Relays {
     val boxFailsafe = MutableStateFlow(false)
 
     fun load() {
+        allOff.value = Repo.settings.relaysAllOff
         channels.value = runCatching {
             val a = JSONArray(Repo.settings.relays)
             List(a.length()) { OutChannel.fromJson(a.getJSONObject(it)) }

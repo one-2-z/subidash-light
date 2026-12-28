@@ -79,6 +79,7 @@ fun ThemeDialog(onClose: () -> Unit) {
 @Composable
 private fun TestUiDemoEntry() {
     var open by remember { mutableStateOf(false) }
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     if (open) {
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { open = false },
@@ -86,7 +87,7 @@ private fun TestUiDemoEntry() {
         ) {
             Box(
                 Modifier.fillMaxSize().background(C.Bg)
-                    .clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) { open = false },
+                    .clickable(interactionSource = interactionSource, indication = null) { open = false },
             ) {
                 com.o2z.subidash.light.ui.components.SubieDashboardDemo()
                 Box(

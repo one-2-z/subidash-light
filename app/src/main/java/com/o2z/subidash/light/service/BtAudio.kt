@@ -168,7 +168,7 @@ object BtAudio {
         return got
     }
 
-    internal fun prepare(ctx: Context) { controller(ctx)?.let { c -> if (android.os.Build.VERSION.SDK_INT >= 24) runCatching { c.transportControls.prepare() } } }
+    internal fun prepare(ctx: Context) { controller(ctx)?.let { c -> runCatching { c.transportControls.prepare() } } }
 
     /** The browser's session, up to [ms] when the browser is on its way. */
     internal suspend fun awaitSession(ctx: Context, ms: Long) {

@@ -16,7 +16,7 @@ import java.security.cert.X509Certificate
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.X509TrustManager
 
-/** The Let's Encrypt roots added on Android 6–7.0 (see TlsRoots): the right certificates, and trust only widened. */
+/** The Let's Encrypt roots needed on API 24 (Android 7.0; see TlsRoots): the right certificates, and trust only widened. */
 class TlsRootsTest {
     private val cf = CertificateFactory.getInstance("X.509")
     private fun cert(path: String) = File(path).inputStream().use { cf.generateCertificate(it) as X509Certificate }

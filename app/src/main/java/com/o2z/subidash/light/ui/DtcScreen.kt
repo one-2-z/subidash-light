@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.composables.icons.lucide.*
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -219,23 +220,104 @@ object DtcRepo {
     /** Mode 06: slow on the K-line (a request per test), so only on a tap. */
     suspend fun readObdTests(): List<com.o2z.subidash.light.ssm.ObdPids.TestResult>? = withObd { it.testResults() }
 
-    suspend fun clearObd(): Boolean = withObd { it.clearDtcs() } == true
-
-    /**
-     * The usual scanner's clear: OBD-II mode 04, the codes only. Over OBD-II (another make, or an old unit that never
-     * answered SSM) at once; over SSM the polling service leaves SSM for the few seconds it takes and comes back.
-     * Null: nobody took the request up (no link to the car, the demo), or it took too long.
-     */
-    suspend fun clearCodes(): Boolean? {
-        if (Repo.obdMode.value) return clearObd()
-        val req = kotlinx.coroutines.CompletableDeferred<Boolean>()
-        EcuLink.clearReq = req
-        return try { kotlinx.coroutines.withTimeoutOrNull(30_000) { req.await() } } finally { if (EcuLink.clearReq === req) EcuLink.clearReq = null }
+    /** Standard OBD Mode 04 is also single-flight and tied to the exact published OBD session. */
+    suspend fun clearObd(onPhase: (DtcClearRequestPhase) -> Unit = {}): DtcClearOutcome {
+        val request = kotlinx.coroutines.CompletableDeferred<DtcClearOutcome>()
+        if (!EcuLink.queueDirectObdClearRequest(request)) {
+            onPhase(DtcClearRequestPhase.UNKNOWN)
+            return DtcClearOutcome.NOT_SENT
+        }
+        var outcome = DtcClearOutcome.NOT_SENT
+        return try {
+            onPhase(DtcClearRequestPhase.QUEUED)
+            val expectedObd = EcuLink.claimDirectObdClearRequest(request)
+            if (expectedObd == null) {
+                onPhase(DtcClearRequestPhase.UNKNOWN)
+                return request.await()
+            }
+            onPhase(DtcClearRequestPhase.EXECUTING)
+            outcome = DtcClearOutcome.UNKNOWN // once the clear call begins, cancellation cannot prove it was not sent
+            val result = EcuLink.mutex.withLock {
+                val current = EcuLink.obd
+                if (current !== expectedObd) null
+                else com.o2z.subidash.light.service.runCatchingExceptCancellation { current.clearDtcs() }
+            }
+            outcome = when {
+                result == null -> DtcClearOutcome.NOT_SENT
+                result.getOrNull() == true -> DtcClearOutcome.ACCEPTED
+                else -> DtcClearOutcome.UNKNOWN
+            }
+            onPhase(if (outcome == DtcClearOutcome.ACCEPTED) DtcClearRequestPhase.COMPLETED else DtcClearRequestPhase.UNKNOWN)
+            outcome
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            onPhase(DtcClearRequestPhase.UNKNOWN)
+            throw cancelled
+        } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                EcuLink.completeClearRequest(request, outcome)
+                EcuLink.abandonQueuedClearRequest(request)
+            }
+        }
     }
 
-    private suspend fun <T> withObd(block: (com.o2z.subidash.light.ssm.Obd2) -> T): T? = EcuLink.mutex.withLock {
+    /**
+     * The usual scanner's clear: OBD-II mode 04, the codes only. Over SSM the service owns the hand-off and may already
+     * have started the operation when our deadline expires. In that case the result is unknown, never a refusal.
+     */
+    suspend fun clearCodes(onPhase: (DtcClearRequestPhase) -> Unit = {}): DtcClearOutcome {
+        if (Repo.obdMode.value) {
+            return clearObd(onPhase)
+        }
+        val req = kotlinx.coroutines.CompletableDeferred<DtcClearOutcome>()
+        if (!EcuLink.queueClearRequest(req)) {
+            onPhase(DtcClearRequestPhase.UNKNOWN)
+            return DtcClearOutcome.NOT_SENT
+        }
+        var lastPhase: DtcClearRequestPhase? = null
+        fun reportPhase(phase: DtcClearRequestPhase) {
+            if (lastPhase != phase) {
+                lastPhase = phase
+                onPhase(phase)
+            }
+        }
+        reportPhase(DtcClearRequestPhase.QUEUED)
+        return try {
+            val completed = kotlinx.coroutines.withTimeoutOrNull(30_000) {
+                while (!req.isCompleted) {
+                    reportPhase(when (EcuLink.clearRequestPhase(req)) {
+                        com.o2z.subidash.light.service.Mode04RequestSlot.Phase.QUEUED -> DtcClearRequestPhase.QUEUED
+                        com.o2z.subidash.light.service.Mode04RequestSlot.Phase.EXECUTING -> DtcClearRequestPhase.EXECUTING
+                        com.o2z.subidash.light.service.Mode04RequestSlot.Phase.IDLE -> DtcClearRequestPhase.UNKNOWN
+                    })
+                    kotlinx.coroutines.delay(100)
+                }
+                req.await()
+            }
+            if (completed == null) {
+                reportPhase(DtcClearRequestPhase.UNKNOWN)
+                val withdrawn = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    EcuLink.abandonQueuedClearRequest(req)
+                }
+                if (withdrawn) DtcClearOutcome.NOT_SENT else DtcClearOutcome.UNKNOWN
+            } else {
+                reportPhase(if (completed == DtcClearOutcome.ACCEPTED) DtcClearRequestPhase.COMPLETED else DtcClearRequestPhase.UNKNOWN)
+                completed
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // The service may have claimed the request already. Cancellation stops waiting, not the service-owned work.
+            reportPhase(DtcClearRequestPhase.UNKNOWN)
+            throw cancelled
+        } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                EcuLink.abandonQueuedClearRequest(req)
+            }
+        }
+    }
+
+    private suspend fun <T> withObd(expected: com.o2z.subidash.light.ssm.Obd2? = null, block: (com.o2z.subidash.light.ssm.Obd2) -> T): T? = EcuLink.mutex.withLock {
         val o = EcuLink.obd ?: return@withLock null
-        runCatching { block(o) }.getOrNull()
+        if (expected != null && o !== expected) return@withLock null
+        com.o2z.subidash.light.service.runCatchingExceptCancellation { block(o) }.getOrNull()
     }
 
     /**
@@ -258,8 +340,12 @@ object DtcRepo {
      * only with level 2 (see TcuReset). The codes are gone only after the ignition has been off for a few seconds
      * (FreeSSM asks for the same).
      */
-    suspend fun clear(dest: Int): Boolean =
-        EcuLink.use { it.write(com.o2z.subidash.light.ssm.TcuReset.ADDR, com.o2z.subidash.light.ssm.TcuReset.CLEAR_MEMORY, dest) } == com.o2z.subidash.light.ssm.TcuReset.CLEAR_MEMORY
+    suspend fun clear(dest: Int): DtcClearOutcome = EcuLink.mutex.withLock {
+        val client = EcuLink.client ?: return@withLock DtcClearOutcome.NOT_SENT
+        dtcClearOutcome(
+            client.writeDetailed(com.o2z.subidash.light.ssm.TcuReset.ADDR, com.o2z.subidash.light.ssm.TcuReset.CLEAR_MEMORY, dest),
+        )
+    }
 }
 
 @Composable
@@ -269,6 +355,8 @@ fun DtcScreen() {
     val link by Repo.link.collectAsStateWithLifecycle()
     val ecuInit by Repo.ecuInit.collectAsStateWithLifecycle()
     val tcuInit by Repo.tcuInit.collectAsStateWithLifecycle()
+    val liveState by Repo.live.collectAsStateWithLifecycle()
+    val tcuState by Repo.tcu.collectAsStateWithLifecycle()
     val obdMode by Repo.obdMode.collectAsStateWithLifecycle()
     val vin by Repo.vin.collectAsStateWithLifecycle()
     var unitTcu by remember { mutableStateOf(false) }
@@ -296,6 +384,13 @@ fun DtcScreen() {
     val reset = remember { ResetDtcUseCase() }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmCodes by remember { mutableStateOf(false) }
+    var confirmTcuParked by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(
+        confirmClear, unitTcu, liveState.speedKmh, liveState.rpm, tcuState?.range, link,
+        tcuInit?.romId, tcuInit?.ssmId,
+    ) {
+        if (confirmClear && unitTcu) confirmTcuParked = false
+    }
     var diag by remember { mutableStateOf<DtcRepo.ObdDiag?>(null) }
     var tests by remember { mutableStateOf<List<com.o2z.subidash.light.ssm.ObdPids.TestResult>?>(null) }
     var testsStatus by remember { mutableStateOf("") }
@@ -474,7 +569,10 @@ fun DtcScreen() {
             }
             // «Сброс ЭБУ»: SSM's clear memory, the codes and the learned values with them; over OBD-II there is only the first
             if (!obdMode && !other) {
-                ActionButton(if (unitTcu) "Сброс блока АКПП" else "Сброс ЭБУ", !busy && !com.o2z.subidash.light.data.CanEcu.active, danger = true) { confirmClear = true }
+                ActionButton(if (unitTcu) "Сброс блока АКПП" else "Сброс ЭБУ", !busy && !com.o2z.subidash.light.data.CanEcu.active, danger = true) {
+                    confirmTcuParked = false
+                    confirmClear = true
+                }
             }
             Spacer(Modifier.height(16.dp))
             T(status, 14.sp)
@@ -492,18 +590,17 @@ fun DtcScreen() {
                 if (reportStatus.isNotBlank()) T(reportStatus, 11.sp, C.Sub)
             }
             if (unitTcu) {
-                val tcu by Repo.tcu.collectAsStateWithLifecycle()
                 val tcuStatus by Repo.tcuStatus.collectAsStateWithLifecycle()
                 if (tcuInit == null && tcuStatus.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     T(tcuStatus, 12.sp, C.Orange)
                 }
-                if (tcu?.atfLamp == true || tcu?.diagLamp == true) {
+                if (tcuState?.atfLamp == true || tcuState?.diagLamp == true) {
                     Spacer(Modifier.height(8.dp))
                     T("Лампа AT OIL TEMP горит. Горит постоянно — перегрев ATF. Мигает после пуска (16 вспышек) — блок " +
                         "АКПП записал неисправность: прочитайте ошибки здесь.", 12.sp, C.Orange)
                 }
-                if (tcu?.fwdFuse == true) {
+                if (tcuState?.fwdFuse == true) {
                     Spacer(Modifier.height(8.dp))
                     T("В держатель FWD вставлен предохранитель: блок АКПП отключил задний мост, на приборке горит лампа FWD. " +
                         "Это режим, а не неисправность, кода ошибки в памяти не будет.", 12.sp, C.Orange)
@@ -599,22 +696,36 @@ fun DtcScreen() {
                     "Будут стёрты коды ошибок и погаснет лампа Check Engine, как в обычном диагностическом приложении. " +
                         "Адаптации ЭБУ (топливные коррекции, обучение холостого хода) останутся. " +
                         (if (obdMode) "" else "На несколько секунд приложение перейдёт на стандартный OBD-II и вернётся к SSM: значения на экране на это время замрут. ") +
-                        "Зажигание включено, двигатель лучше заглушить: часть ЭБУ не стирает коды на работающем."
+                        "Перед отправкой автомобиль должен стоять."
                 )
             },
             confirmButton = {
                 TextButton({
                     confirmCodes = false; busy = true; status = "Стираю коды…"
                     scope.launch {
-                        val ok = reset.resetCodesOnly()
-                        hits = null
-                        status = when (ok) {
-                            true -> "ЭБУ принял команду. Коды стёрты, адаптации не тронуты. Подождите, пока вернётся связь, и нажмите «Прочитать ошибки»: " +
-                                "если неисправность осталась, код появится снова."
-                            false -> "ЭБУ не принял стандартное стирание (OBD-II). Для такого ЭБУ остаётся «Сброс ЭБУ»: он стирает и адаптации."
-                            null -> "Не удалось: нет связи с ЭБУ или он не ответил за 30 секунд"
+                        try {
+                            val outcome = reset.resetCodesOnly { phase ->
+                                val message = when (phase) {
+                                    DtcClearRequestPhase.QUEUED -> "Запрос на стирание поставлен в очередь…"
+                                    DtcClearRequestPhase.EXECUTING -> "Сервис выполняет стирание кодов…"
+                                    DtcClearRequestPhase.COMPLETED -> "Сервис завершил попытку стирания…"
+                                    DtcClearRequestPhase.UNKNOWN -> "Результат стирания неизвестен…"
+                                }
+                                scope.launch { status = message }
+                            }
+                            hits = null
+                            status = when (outcome) {
+                                DtcClearOutcome.ACCEPTED -> "ЭБУ ответил на команду. Коды должны быть стёрты, адаптации не тронуты. Подождите, пока вернётся связь, и нажмите «Прочитать ошибки»: " +
+                                    "если неисправность осталась, код появится снова."
+                                DtcClearOutcome.REJECTED -> "ЭБУ явно отклонил команду стирания. Проверьте код отказа в журнале обмена."
+                                DtcClearOutcome.NOT_SENT -> "Команда стирания не отправлена: адаптер или линия отказали до передачи команды."
+                                DtcClearOutcome.UNKNOWN -> "Нет подтверждения: команда могла уже выполняться или завершиться без ответа. Результат неизвестен; не повторяйте сброс сразу — дождитесь связи и сначала прочитайте ошибки."
+                            }
+                        } catch (blocked: DtcResetBlockedException) {
+                            status = blocked.reason
+                        } finally {
+                            busy = false
                         }
-                        busy = false
                     }
                 }) { Text("Сбросить") }
             },
@@ -627,24 +738,44 @@ fun DtcScreen() {
             onDismissRequest = { confirmClear = false },
             title = { Text(if (unitTcu) "Сбросить блок АКПП?" else "Сбросить ЭБУ?") },
             text = {
-                Text(
-                    // FreeSSM's level 1 on the transmission: codes and adjustments, the learned values stay (ClearMemoryDlg)
-                    if (unitTcu) "Блок АКПП сотрёт коды ошибок и вернёт к заводским поправки (Adjustments в FreeSSM), если их меняли. " +
-                        "Адаптации переключений, по FreeSSM и инструкции Subaru, стирает только «Clear Memory 2»: кнопка «Сбросить адаптации АКПП»."
-                    else "ЭБУ сотрёт коды ошибок и сбросит адаптации (топливные коррекции, обучение холостого хода). Первые километры двигатель может работать чуть иначе, пока ЭБУ заново обучится."
-                )
+                Column {
+                    Text(
+                        // FreeSSM's level 1 on the transmission: codes and adjustments, the learned values stay (ClearMemoryDlg)
+                        if (unitTcu) "Блок АКПП сотрёт коды ошибок и вернёт к заводским поправки (Adjustments в FreeSSM), если их меняли. " +
+                            "Адаптации переключений, по FreeSSM и инструкции Subaru, стирает только «Clear Memory 2»: кнопка «Сбросить адаптации АКПП». " +
+                            "Для сброса установите селектор в P и включите стояночный тормоз."
+                        else "ЭБУ сотрёт коды ошибок и сбросит адаптации (топливные коррекции, обучение холостого хода). Первые километры двигатель может работать чуть иначе, пока ЭБУ заново обучится. " +
+                            "Перед сбросом заглушите двигатель, оставив зажигание включённым."
+                    )
+                    if (unitTcu) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = confirmTcuParked, onCheckedChange = { confirmTcuParked = it })
+                            Text("Подтверждаю: селектор физически установлен в P, стояночный тормоз включён")
+                        }
+                    }
+                }
             },
             confirmButton = {
                 TextButton({
                     confirmClear = false; busy = true; status = "Сброс…"
                     scope.launch {
-                        val ok = reset.resetEcuAndCodes(dest)
-                        hits = null
-                        status = if (ok) "Блок принял команду. Теперь выключите зажигание минимум на 5–10 секунд, включите снова, " +
-                            "дождитесь связи и прочитайте ошибки: до этого коды могут ещё показываться." else "Блок не подтвердил сброс"
-                        busy = false
+                        try {
+                            val ok = reset.resetEcuAndCodes(dest, physicalParkConfirmed = confirmTcuParked)
+                            hits = null
+                            status = when (ok) {
+                                DtcClearOutcome.ACCEPTED -> "Блок подтвердил сброс. Теперь выключите зажигание минимум на 5–10 секунд, включите снова, " +
+                                    "дождитесь связи и прочитайте ошибки: до этого коды могут ещё показываться."
+                                DtcClearOutcome.REJECTED -> "Блок явно отклонил команду сброса. Проверьте код отказа в журнале обмена."
+                                DtcClearOutcome.NOT_SENT -> "Команда сброса не отправлена: адаптер или линия отказали до передачи команды."
+                                DtcClearOutcome.UNKNOWN -> "Подтверждение потеряно. Блок мог выполнить сброс, но результат неизвестен. Не повторяйте команду сразу; сначала переподключитесь и проверьте ошибки."
+                            }
+                        } catch (blocked: DtcResetBlockedException) {
+                            status = blocked.reason
+                        } finally {
+                            busy = false
+                        }
                     }
-                }) { Text("Сбросить") }
+                }, enabled = !unitTcu || confirmTcuParked) { Text("Сбросить") }
             },
             dismissButton = { TextButton({ confirmClear = false }) { Text("Отмена") } },
         )

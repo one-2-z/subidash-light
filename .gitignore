@@ -4,6 +4,10 @@ build/
 app/build/
 *.apk
 *.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
 local.properties
 .idea/
 *.iml
@@ -19,6 +23,11 @@ render/*
 
 # Kotlin compiler caches
 .kotlin/
+
+# Local CI reports and Python bytecode caches
+/ci-artifacts/
+__pycache__/
+*.py[cod]
 
 # agent plans and notes, not for the public repo
 docs/superpowers/

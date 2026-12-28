@@ -121,9 +121,11 @@ private fun CustomParamForm(start: CustomParam, liveInit: com.o2z.subidash.light
     var romId by remember(start.id) { mutableStateOf(start.romId) }
     var calc by remember { mutableStateOf(start.calculated) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val customVersion by Repo.customVersion.collectAsStateWithLifecycle()
+    val defsVersion by Repo.defsVersion.collectAsStateWithLifecycle()
     val currentRomId = liveInit?.romId?.uppercase()
     // what a formula may refer to: the base's parameters and the other own ones (not itself: no loops)
-    val known = remember(romId, start.id, Repo.customVersion.value, Repo.defsVersion.value, liveInit?.romId) {
+    val known = remember(romId, start.id, customVersion, defsVersion, liveInit?.romId) {
         val base = liveInit?.takeIf { !romId.isNullOrBlank() && romId != "*" && romId.equals(it.romId, ignoreCase = true) }
             ?.let { com.o2z.subidash.light.ssm.RomRaider.availableBase(ctx, it, false) }
             ?: com.o2z.subidash.light.ssm.RomRaider.load(ctx)

@@ -1356,7 +1356,7 @@ fun rememberNoLink(): Boolean {
     var lost by remember { mutableStateOf(false) }
     LaunchedEffect(watch) {
         while (true) {
-            lost = watch.lost(com.o2z.subidash.light.data.Repo.link.value, System.currentTimeMillis(), com.o2z.subidash.light.data.Repo.linkHoldUntil.value)
+            lost = watch.lost(com.o2z.subidash.light.data.Repo.link.value, android.os.SystemClock.elapsedRealtime(), com.o2z.subidash.light.data.Repo.linkHoldUntil.value)
             kotlinx.coroutines.delay(250)
         }
     }

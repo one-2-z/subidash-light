@@ -40,6 +40,7 @@ import com.o2z.subidash.light.service.btPlayStep
 import com.o2z.subidash.light.service.btReached
 import com.o2z.subidash.light.service.btStillDue
 import com.o2z.subidash.light.service.btToggleDue
+import com.o2z.subidash.light.service.normalizeFytMusicMetadata
 import com.o2z.subidash.light.service.pickBtSession
 import com.o2z.subidash.light.service.pickSession
 import com.o2z.subidash.light.service.radioWakeStep
@@ -211,6 +212,29 @@ class MediaTest {
         assertEquals(RadioWake.SERVICE, radioWakeStep(serviceThere = true, serviceUseless = false))
         assertEquals(RadioWake.ACTIVITY, radioWakeStep(serviceThere = true, serviceUseless = true))
         assertEquals(RadioWake.ACTIVITY, radioWakeStep(serviceThere = false, serviceUseless = false))
+    }
+
+    @Test fun fytExternalMusicMetadataIsBounded() {
+        val normalized = normalizeFytMusicMetadata(
+            title = "t".repeat(600),
+            artist = "a".repeat(700),
+            posMs = Long.MAX_VALUE,
+            totalMs = Long.MAX_VALUE,
+        )
+        assertEquals(512, normalized.title.length)
+        assertEquals(512, normalized.artist.length)
+        assertEquals(24L * 60 * 60 * 1000, normalized.totalMs)
+        assertEquals(normalized.totalMs, normalized.posMs)
+
+        val invalid = normalizeFytMusicMetadata("title", null, -10, -1)
+        assertEquals("title", invalid.title)
+        assertEquals("", invalid.artist)
+        assertEquals(0L, invalid.posMs)
+        assertEquals(0L, invalid.totalMs)
+
+        val beyondTrack = normalizeFytMusicMetadata("title", "artist", 90_000, 60_000)
+        assertEquals(60_000L, beyondTrack.posMs)
+        assertEquals(60_000L, beyondTrack.totalMs)
     }
 
     @Test fun microntekUnmuteNumberComesOnlyFromTheUnitsStub() {

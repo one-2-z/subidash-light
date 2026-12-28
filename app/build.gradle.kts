@@ -171,6 +171,10 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
+tasks.register("printAppVersionName") {
+    doLast { println(android.defaultConfig.versionName) }
+}
+
 // The APK is named after the app: subidash-light-<version>.apk, one per ABI subidash-light-<version>-arm64-v8a.apk. AGP 9 has no
 // applicationVariants and no way to set the output file name: the files it made are renamed once assembleRelease is done.
 // The applicationId is its own (Subidash Light): a new app for Android, it does not install over CarPulse/Subaru Dashboard.
@@ -214,15 +218,16 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.activity:activity-compose:1.9.2")
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.5")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    // KTX extensions are merged into androidx.core:core; core-ktx is now a compatibility-only artifact.
+    implementation("androidx.core:core:1.20.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     // installs the baseline profile (src/main/baseline-prof.txt) on units without a store to do it
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     debugImplementation("androidx.metrics:metrics-performance:1.0.0-beta01")
     implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
     implementation("com.composables:icons-lucide:1.1.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // the Media screen's own player: files from a USB stick, SD card or memory, with a media session
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1") // Internet Radio stations may use HLS playlists

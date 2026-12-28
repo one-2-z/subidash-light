@@ -220,7 +220,10 @@ class GvretSource(
     override fun read(timeoutMs: Int): List<CanFrame> {
         val now = System.currentTimeMillis()
         // SavvyCAN asks every few seconds; a board that dropped the link answers nothing, and the session sees it
-        if (now - lastKeepAlive > 3000) { lastKeepAlive = now; runCatching { link.write(Gvret.keepAlive()) } }
+        if (now - lastKeepAlive > 3000) {
+            lastKeepAlive = now
+            try { link.write(Gvret.keepAlive()) } catch (cancelled: java.util.concurrent.CancellationException) { throw cancelled } catch (_: Exception) { }
+        }
         val out = pending.takeIf { it.isNotEmpty() }?.also { pending = ArrayList() } ?: ArrayList()
         val n = link.read(buf, if (out.isEmpty()) timeoutMs else 1)
         if (n > 0) decoder.feed(buf, 0, n, out)
@@ -229,7 +232,7 @@ class GvretSource(
 
     override fun transmit(f: CanFrame, permit: CanTx.Permit): Boolean {
         if (!permit.covers(f)) return false
-        return runCatching { link.write(Gvret.frame(f)) }.isSuccess
+        return try { link.write(Gvret.frame(f)); true } catch (cancelled: java.util.concurrent.CancellationException) { throw cancelled } catch (_: Exception) { false }
     }
 
     override fun close() = link.close()

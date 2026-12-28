@@ -5014,6 +5014,10 @@ Bluetooth-соединение прервано; переподключаюсь	
 Включено по умолчанию. Выключите, если хотите скрыть VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.	On by default. Turn it off to hide the VIN and adapter MAC; BLE sensor MACs, IP and USB serial are always hidden. Automatic uploads are always anonymized.
 VIN и MAC адаптера включены по вашему выбору.	VIN and adapter MAC are included as requested.
 VIN и MAC адаптера скрыты.	VIN and adapter MAC are hidden.
+Включено по умолчанию. Выключите, если хотите скрыть VIN и MAC адаптера. MAC BLE-датчиков, IP и USB serial скрываются всегда.	On by default. Turn it off to hide the VIN and adapter MAC. BLE sensor MACs, IP and USB serial are always hidden.
+IP, USB serial и MAC BLE-датчиков скрыты всегда. Ниже показан точный текст отчёта. Отправка выполняется только после нажатия кнопки.	IP, USB serial and BLE sensor MACs are always hidden. The exact report text is shown below. It is sent only after you tap Send.
+Отправка сейчас недоступна: адрес приёма не настроен.	Sending is currently unavailable: the receiving address is not configured.
+Не вышло: не удалось отправить журнал. Ручной отчёт не поставлен в очередь: нажмите «Отправить» ещё раз позже.	Failed: could not send the log. The manual report was not queued; tap Send again later.
 {}IP, USB serial и MAC BLE-датчиков скрыты всегда. Это точный текст, другого не отправляется. Неудачная ручная отправка не ставится в очередь авто-повтора.	{}IP, USB serial and BLE sensor MACs are always hidden. This is the exact text; nothing else is sent. Failed manual uploads are not queued for automatic retry.
 Не вышло: {}. Ручной отчёт не поставлен в очередь: нажмите «Отправить» ещё раз позже.	Failed: {}. The manual report was not queued; tap “Send” again later.
 сервер не ответил вовремя	server did not respond in time
@@ -5070,3 +5074,75 @@ ELM CAN: ЭБУ не завершил ответ за {} мс; требуетс�
 Связь с адаптером прервалась во время чтения; показаны уже полученные значения	The adapter link dropped during the read; the values already received are shown
 ELM CAN: предыдущий обмен оставил неизвестную границу ответа; требуется переподключение	ELM CAN: the previous exchange left the response boundary unknown; reconnect required
 Другая тёмная	Alternate dark
+не удалось включить геолокацию в фоновом сервисе	Couldn't enable location in the background service
+Нет достоверных данных о скорости или оборотах двигателя	Reliable speed or engine RPM data is unavailable
+Нет достоверного положения селектора АКПП	Reliable transmission selector position is unavailable
+Будут стёрты коды ошибок и погаснет лампа Check Engine, как в обычном диагностическом приложении. Адаптации ЭБУ (топливные коррекции, обучение холостого хода) останутся. {}Перед отправкой автомобиль должен стоять.	This clears trouble codes and turns off the Check Engine light, as in a regular scan tool. ECU adaptations (fuel trims and idle learning) remain. {}The vehicle must be stationary before the command is sent.
+Не удалось подтвердить стандартное стирание (OBD-II). Для такого ЭБУ остаётся «Сброс ЭБУ»: он стирает и адаптации.	The standard OBD-II clear could not be confirmed. For this ECU, use “Reset ECU”; it also clears adaptations.
+Нет подтверждения: связь могла прерваться после отправки команды. Результат неизвестен; не повторяйте сброс сразу — переподключитесь и сначала прочитайте ошибки.	No confirmation: the connection may have dropped after the command was sent. The result is unknown; do not repeat the reset immediately. Reconnect and read the trouble codes first.
+Блок АКПП сотрёт коды ошибок и вернёт к заводским поправки (Adjustments в FreeSSM), если их меняли. Адаптации переключений, по FreeSSM и инструкции Subaru, стирает только «Clear Memory 2»: кнопка «Сбросить адаптации АКПП». Для сброса установите селектор в P и включите стояночный тормоз.	The TCU will clear trouble codes and return any modified Adjustments to their factory values. According to FreeSSM and Subaru's procedure, shift adaptations are cleared only by “Clear Memory 2” (“Reset transmission adaptations”). Set the selector to P and apply the parking brake before resetting.
+ЭБУ сотрёт коды ошибок и сбросит адаптации (топливные коррекции, обучение холостого хода). Первые километры двигатель может работать чуть иначе, пока ЭБУ заново обучится. Перед сбросом заглушите двигатель, оставив зажигание включённым.	The ECU will clear trouble codes and reset adaptations (fuel trims and idle learning). The engine may behave slightly differently for the first few kilometres while it relearns. Turn the engine off but leave the ignition on before resetting.
+Подтверждаю: селектор физически установлен в P, стояночный тормоз включён	I confirm that the selector is physically in P and the parking brake is applied
+Блок подтвердил сброс. Теперь выключите зажигание минимум на 5–10 секунд, включите снова, дождитесь связи и прочитайте ошибки: до этого коды могут ещё показываться.	The unit confirmed the reset. Turn the ignition off for at least 5–10 seconds, turn it back on, wait for the connection, then read the codes again. They may still appear until then.
+Блок явно отклонил команду сброса. Проверьте код отказа в журнале обмена.	The unit explicitly rejected the reset command. Check the rejection code in the exchange log.
+Команда сброса не отправлена: адаптер или линия отказали до передачи команды.	The reset command was not sent: the adapter or line failed before transmission.
+Подтверждение потеряно. Блок мог выполнить сброс, но результат неизвестен. Не повторяйте команду сразу; сначала переподключитесь и проверьте ошибки.	Confirmation was lost. The unit may have performed the reset, but the result is unknown. Do not repeat the command immediately; reconnect and check the trouble codes first.
+Сброс недоступен в демо-режиме	Reset is unavailable in demo mode
+Сброс недоступен для Link CAN	Reset is unavailable for Link CAN
+Нет связи с автомобилем	No connection to the vehicle
+K-линия отмечена как общая с другим прибором; отправка команд запрещена	The K-line is marked as shared with another device; commands are disabled
+На K-линии обнаружен другой диагностический прибор; дождитесь, пока он освободит линию	Another diagnostic tool was detected on the K-line. Wait until it releases the line.
+Нет свежих данных автомобиля; дождитесь обновления скорости и оборотов	Vehicle data is not fresh. Wait for speed and RPM to update.
+Скорость неизвестна; сброс заблокирован до получения свежих данных	Speed is unknown. Reset is blocked until fresh data is received.
+Автомобиль движется; остановитесь перед сбросом	The vehicle is moving. Stop before resetting.
+Обороты двигателя неизвестны; сброс SSM заблокирован до получения свежих данных	Engine RPM is unknown. SSM reset is blocked until fresh data is received.
+Заглушите двигатель, оставив зажигание включённым	Turn the engine off while leaving the ignition on.
+Нет свежего ответа селектора АКПП; дождитесь обновления положения	No fresh transmission selector response. Wait for the position to update.
+Переведите селектор АКПП в P; положение N не подтверждает безопасную парковку	Move the transmission selector to P. Position N does not confirm safe parking.
+Подтвердите, что селектор физически установлен в P и стояночный тормоз включён	Confirm that the selector is physically in P and the parking brake is applied.
+Сохранены поправки этого блока от {}.	Adjustments for this unit were saved on {}.
+Восстановить сохранённые поправки	Restore saved adjustments
+Снимок Adjustments повреждён или создан несовместимой версией и не может быть восстановлен.	The Adjustments snapshot is damaged or was created by an incompatible version and cannot be restored.
+Повреждённый снимок удалён.	Damaged snapshot deleted.
+Не удалось удалить повреждённый снимок.	Couldn't delete the damaged snapshot.
+Удалить повреждённый снимок	Delete damaged snapshot
+Есть снимок другого блока. Подключите исходный блок для ручного решения; новый сброс пока заблокирован.	A snapshot for another unit exists. Reconnect the original unit to decide what to do with it; a new reset is blocked for now.
+Сохранённые поправки АКПП	Saved transmission adjustments
+Снимок от {}.	Snapshot from {}.
+Снимок сохранён до Clear Memory 2 и сам по себе не доказывает, что блок выполнил сброс. «Вернуть» запишет прежние значения; «Оставить текущие» ничего не запишет в блок и только удалит снимок.	The snapshot was saved before Clear Memory 2; it does not prove that the unit performed the reset. “Restore” writes the previous values. “Keep current values” writes nothing to the unit and only deletes the snapshot.
+Текущий блок или полный список адресов Adjustments не совпадает со снимком. Запись заблокирована.	The current unit or the complete Adjustments address list does not match the snapshot. Writing is blocked.
+Подтверждаю: селектор в P, стояночный тормоз затянут	I confirm: the selector is in P and the parking brake is applied
+Восстановление уже начиналось. Часть значений могла записаться; повторите «Вернуть прежние поправки», чтобы завершить его. Заводские значения пока нельзя гарантировать.	A restore was already started. Some values may have been written; choose “Restore previous adjustments” again to finish it. Factory values cannot yet be guaranteed.
+Восстановление не подтверждено или снимок не удалось удалить. Снимок сохранён; проверьте блок и повторите позже.	The restore was not confirmed or the snapshot could not be deleted. The snapshot is still saved; check the unit and try again later.
+Восстановление…	Restoring…
+Позже	Later
+Не удалось удалить снимок. Он останется доступен для следующего решения.	Couldn't delete the snapshot. It will remain available for a later decision.
+Подтвердите физически: селектор в P, стояночный тормоз затянут.	Physically confirm that the selector is in P and the parking brake is applied.
+Физическое подтверждение положения P отсутствует; сброс не отправлен	Physical confirmation of position P is missing; the reset was not sent
+Есть незавершённый снимок Adjustments. Сначала откройте его и выберите восстановление или заводские значения.	An unfinished Adjustments snapshot exists. Open it first and choose whether to restore it or keep the current values.
+Сессия связи изменилась до отправки сброса; повторите проверку	The connection session changed before the reset was sent. Check again.
+До отправки ответил другой блок АКПП; сброс не отправлен	A different TCU responded before transmission; the reset was not sent.
+Перед записью ответил другой блок АКПП; сброс не отправлен	A different TCU responded before writing; the reset was not sent.
+Не удалось проверить снимок Adjustments; сброс не отправлен	Couldn't validate the Adjustments snapshot; the reset was not sent.
+Не удалось надёжно сохранить поправки; Clear Memory 2 не отправлен	Couldn't safely save the adjustments; Clear Memory 2 was not sent.
+Команда сброса не отправлена: нет результата обмена	The reset command was not sent: no exchange result was received.
+Блок АКПП явно отклонил сброс (NRC 0x#). Команда не принята.	The TCU explicitly rejected the reset (NRC 0x#). The command was not accepted.
+неверным эхом	an invalid echo
+Блок АКПП отклонил команду сброса	The TCU rejected the reset command
+адаптер не готов	adapter not ready
+Команда сброса не отправлена: {}	The reset command was not sent: {}
+Ответ на команду потерян; результат неизвестен	The response to the command was lost; the result is unknown
+Блок снова ответил с прежними SSM/ROM ID, но ответ на команду сброса был потерян. Нельзя достоверно подтвердить, выполнил ли он Clear Memory 2. Не повторяйте сброс: сначала прочитайте ошибки АКПП и проверьте её состояние.	The unit responded again with the same SSM/ROM IDs, but the response to the reset command was lost. It is impossible to confirm whether Clear Memory 2 ran. Do not repeat the reset; read the TCU trouble codes and check its condition first.
+После цикла зажигания ответил другой блок АКПП (ROM {}). Подтверждение Clear Memory # потеряно, поэтому результат неизвестен. Не повторяйте сброс до диагностики.	A different TCU responded after the ignition cycle (ROM {}). Confirmation of Clear Memory # was lost, so the result is unknown. Do not repeat the reset before diagnosis.
+Сохранённый снимок больше не доступен. Обновите состояние блока и откройте восстановление снова.	The saved snapshot is no longer available. Refresh the unit state and open recovery again.
+Прежние поправки возвращены, блок принял все значения; снимок удалён.	The previous adjustments were restored and the unit accepted all values; the snapshot was deleted.
+Восстановление не подтверждено или снимок не удалось удалить. Снимок сохранён для повторной проверки. Проверьте Adjustments в FreeSSM.	The restore was not confirmed or the snapshot could not be deleted. The snapshot remains saved for another check. Verify Adjustments in FreeSSM.
+Подтверждение сброса потеряно	Reset confirmation was lost
+Результат сброса неизвестен	The reset result is unknown
+Восстановление уже начиналось. Часть значений могла записаться; повторите восстановление, чтобы завершить его. Заводские значения пока нельзя гарантировать.	A restore was already started. Some values may have been written; repeat the restore to finish it. Factory values cannot yet be guaranteed.
+Поправки оставлены без изменений. Снимок удалён.	Adjustments were left unchanged. The snapshot was deleted.
+Не удалось удалить снимок. Повторите выбор; снимок пока сохранён.	Couldn't delete the snapshot. Make your choice again; the snapshot is still saved.
+Удаление…	Deleting…
+Зажигание включено, двигатель заглушен, машина стоит, селектор в P, стояночный тормоз затянут. Данные SSM объединяют P и N, поэтому положение P нужно проверить самому.	Ignition on, engine off, vehicle stationary, selector in P, parking brake applied. SSM combines P and N, so you must verify the physical P position yourself.
+Блок не подтвердил приём команды. Она могла быть выполнена, а ответ потерян. Не отправляйте её повторно.	The unit did not confirm receipt. The command may have run and its response may have been lost. Do not send it again.
+Не выполняйте повторный сброс, пока не проверите ошибки и поведение АКПП. При необходимости повторной диагностики сначала убедитесь, что блок отвечает стабильно.	Do not reset again until you have checked the trouble codes and transmission behavior. If further diagnosis is needed, first make sure the unit responds reliably.

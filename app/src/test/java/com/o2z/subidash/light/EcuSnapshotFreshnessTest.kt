@@ -40,4 +40,15 @@ class EcuSnapshotFreshnessTest {
         val sample = EcuSnapshot(rpm = 2_000, coolantC = 88)
         assertEquals(sample, sample.withoutOldValues())
     }
+
+    @Test fun decodeKeepsWallTimeAndMonotonicExpiryTimeSeparately() {
+        val sample = EcuParams.decode(
+            intArrayOf(EcuParams.RPM_H, EcuParams.RPM_L),
+            byteArrayOf(0x0B, 0xB8.toByte()),
+            now = 1_700_000_000_000L,
+            elapsedNow = 42_000L,
+        )
+        assertEquals(1_700_000_000_000L, sample.timeMs)
+        assertEquals(42_000L, sample.sampleElapsedMs)
+    }
 }

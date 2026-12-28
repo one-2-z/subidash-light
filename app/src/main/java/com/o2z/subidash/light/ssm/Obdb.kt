@@ -166,7 +166,13 @@ object Obdb {
             }.sortedBy { lastMs[it] ?: 0L }.take(perCycle)
             for (c in due) {
                 lastMs[c] = now
-                val a = runCatching { link.requestTo(c.tx, c.rx, c.req) }.getOrNull()
+                val a = try {
+                    link.requestTo(c.tx, c.rx, c.req)
+                } catch (cancelled: java.util.concurrent.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
                 // the answer must be to this PID: 62 hi lo / 61 pid
                 if (a == null || a.size < c.skip || (1 until c.skip).any { a[it] != c.req[it] }) {
                     if (((fails[c] ?: 0) + 1).also { fails[c] = it } >= 3) SsmTrace.log("OBDb: %03X %s gets no answer, dropped".format(c.tx, c.req.toHex()))

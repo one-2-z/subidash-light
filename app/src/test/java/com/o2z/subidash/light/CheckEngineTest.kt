@@ -51,13 +51,18 @@ class CheckEngineTest {
     // ---- how often the ECU is asked ----
 
     @Test fun oneCheckSoonAfterConnectingThenRarely() {
-        val w = CodeWatch()
+        var elapsed = 1_000L
+        val w = CodeWatch { elapsed }
         w.newConnection(1000L)
         assertFalse(w.due(1000L))
+        elapsed += CodeWatch.FIRST_MS
         assertTrue(w.due(1000L + CodeWatch.FIRST_MS))
         w.done(1000L + CodeWatch.FIRST_MS)
+        elapsed++
         assertFalse(w.due(1000L + CodeWatch.FIRST_MS + 1))
+        elapsed = 1_000L + CodeWatch.FIRST_MS + CodeWatch.EVERY_MS - 1
         assertFalse(w.due(1000L + CodeWatch.FIRST_MS + CodeWatch.EVERY_MS - 1))
+        elapsed++
         assertTrue(w.due(1000L + CodeWatch.FIRST_MS + CodeWatch.EVERY_MS))
     }
 
@@ -67,13 +72,17 @@ class CheckEngineTest {
     }
 
     @Test fun readingOrClearingOnTheScreenAsksAgainAtOnce() {
-        val w = CodeWatch()
+        var elapsed = 0L
+        val w = CodeWatch { elapsed }
         w.newConnection(0L)
+        elapsed = CodeWatch.FIRST_MS
         w.done(CodeWatch.FIRST_MS)
+        elapsed += 10
         assertFalse(w.due(CodeWatch.FIRST_MS + 10))
         CodeWatch.ask()
         assertTrue(w.due(CodeWatch.FIRST_MS + 10))
         w.done(CodeWatch.FIRST_MS + 10)
+        elapsed += 10
         assertFalse(w.due(CodeWatch.FIRST_MS + 20))
     }
 

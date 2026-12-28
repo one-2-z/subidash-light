@@ -43,6 +43,9 @@ jobs:
       - name: ./gradlew test
         run: ./gradlew test --stacktrace --no-configuration-cache
 
+      - name: ./gradlew :app:lintDebug
+        run: ./gradlew :app:lintDebug --stacktrace --no-configuration-cache
+
       - name: Отчёты тестов (при падении)
         if: failure()
         uses: actions/upload-artifact@v6
@@ -51,9 +54,18 @@ jobs:
           path: app/build/reports/tests/
           if-no-files-found: ignore
 
+      - name: Отчёт Android Lint
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lint-debug-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+
   apk:
     name: Release APK
     runs-on: ubuntu-latest
+    needs: tests
     permissions:
       contents: write
     timeout-minutes: 60
@@ -84,14 +96,16 @@ jobs:
           ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
           test -n "$ANDROID_DEBUG_KEYSTORE"
-          mkdir -p "$HOME/.config/.android"
-          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$HOME/.config/.android/debug.keystore"
+          ANDROID_USER_HOME="${ANDROID_USER_HOME:-$HOME/.android}"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_USER_HOME"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
 
       - name: Проверка восстановленного debug-keystore
         run: |
-          test -s "$HOME/.config/.android/debug.keystore"
+          test -s "$ANDROID_USER_HOME/debug.keystore"
           keytool -list -v \
-            -keystore "$HOME/.config/.android/debug.keystore" \
+            -keystore "$ANDROID_USER_HOME/debug.keystore" \
             -storepass android \
             -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
 
@@ -134,7 +148,7 @@ jobs:
       - name: R8 mapping в артефакты
         uses: actions/upload-artifact@v6
         with:
-          name: subidash-0.69-upgrade-r8-mapping
+          name: subidash-light-r8-mapping
           path: app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
           retention-days: 30
@@ -145,7 +159,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          awk '$0 == "## 0.69" { found=1; next } found && /^## / { exit } found { print }' CHANGELOG.md > "$RUNNER_TEMP/release_notes.txt"
+          VERSION="${GITHUB_REF_NAME#v}"
+          APP_VERSION="$(./gradlew -q :app:printAppVersionName --no-configuration-cache)"
+          test "$VERSION" = "$APP_VERSION"
+          awk -v h="## $VERSION" '$0 == h { found=1; next } found && /^## / { exit } found { print }' CHANGELOG.md > "$RUNNER_TEMP/release_notes.txt"
           test -s "$RUNNER_TEMP/release_notes.txt"
           printf '\n---\n\nКонтрольные суммы SHA-256:\n' >> "$RUNNER_TEMP/release_notes.txt"
           {
@@ -157,5 +174,5 @@ jobs:
           } >> "$RUNNER_TEMP/release_notes.txt"
           gh release create "${GITHUB_REF_NAME}" \
             app/build/outputs/apk/release/*.apk \
-            --title "SubiDash Light 0.69" \
+            --title "SubiDash Light ${VERSION}" \
             --notes-file "$RUNNER_TEMP/release_notes.txt"

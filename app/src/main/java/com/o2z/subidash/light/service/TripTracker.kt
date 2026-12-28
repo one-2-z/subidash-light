@@ -263,6 +263,32 @@ class FuelLevelFilter {
 /** The SensorBox fuel line's learning: points ready, share of the tank covered (null: no such input). */
 val boxProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<Int, Double>?>(null)
 
+/** Serializes the small fuel-accounting handoff between ECU samples and a manually entered refill. */
+internal object FuelAccounting {
+    private val lock = Any()
+    @Volatile private var flushPending: (() -> Unit)? = null
+
+    fun installFlush(action: () -> Unit) {
+        synchronized(lock) { flushPending = action }
+    }
+
+    fun clearFlush() {
+        synchronized(lock) { flushPending = null }
+    }
+
+    fun <T> serialized(block: () -> T): T = synchronized(lock, block)
+
+    fun flushPendingFuel() {
+        flushPending?.invoke()
+    }
+
+    /** Holds the accounting lock from pending-fuel flush through the refill's successful commit. */
+    fun <T> afterFlush(flush: () -> Unit, action: () -> T): T = serialized {
+        flush()
+        action()
+    }
+}
+
 /** Integrates samples into the current trip, buckets, fuel level and learned corrections. */
 /** [onNewTrip] gets the start time of every new trip. */
 class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) -> Unit = {}) {
@@ -299,6 +325,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
     init {
         // the trip in memory is gone after a restart; its saved row stays as it is and a new trip starts
         s.currentTripId = 0
+        FuelAccounting.installFlush { flushFuel() }
     }
     private var sensorLeftL: Double? = null
     private val levelFilter = FuelLevelFilter()
@@ -306,10 +333,17 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
     private var pendingFuel = 0.0
 
     private fun flushFuel() {
-        if (pendingFuel <= 0.0) return
-        s.usedSinceRefillL += pendingFuel
-        s.usedSinceFullL += pendingFuel
-        pendingFuel = 0.0
+        FuelAccounting.serialized {
+            if (pendingFuel > 0.0) {
+                s.usedSinceRefillL += pendingFuel
+                s.usedSinceFullL += pendingFuel
+                pendingFuel = 0.0
+            }
+        }
+    }
+
+    private fun knownFuelLeft(): Double? = FuelAccounting.serialized {
+        if (s.fuelAtRefillL >= 0) (s.fuelAtRefillL - s.usedSinceRefillL - pendingFuel).coerceAtLeast(0.0) else null
     }
     private var lastSpeedKSave = 0L
 
@@ -389,20 +423,22 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         lastLh = lh
 
         if (dFuel > 0) {
-            pendingFuel += dFuel // written to the settings every 30 s, not 4 times a second (flash wear)
+            FuelAccounting.serialized {
+                pendingFuel += dFuel // written to the settings every 30 s, not 4 times a second (flash wear)
+            }
         }
         addToBucket(now, dFuel, dKm)
         if (e.fuelLevelPct != null && s.tankL > 0) {
             // OBD-II gives the level in percent already
             sensorLeftL = e.fuelLevelPct / 100.0 * s.tankL
         } else if (e.fuelSensorV != null || e.fuelSensorOhm != null) {
-            val known = if (s.fuelAtRefillL >= 0) (s.fuelAtRefillL - s.usedSinceRefillL - pendingFuel).coerceAtLeast(0.0) else null
+            val known = knownFuelLeft()
             sensorLeftL = sensorCal.process(e.fuelSensorV, e.fuelSensorOhm, known, speed < 1, s.tankL, now)
         } else {
             // no level from the ECU: the gauge wire on the SensorBox, learnt the same way, if one is wired
             val line = com.o2z.subidash.light.data.SensorBox.role("fuelLevel")
             sensorLeftL = if (line != null && line in 0.05f..15f) {
-                val known = if (s.fuelAtRefillL >= 0) (s.fuelAtRefillL - s.usedSinceRefillL - pendingFuel).coerceAtLeast(0.0) else null
+                val known = knownFuelLeft()
                 val learnt = boxCal.process(line, null, known, speed < 1, s.tankL, now)
                 // standing 15 s (the fuel in the tank settles) with the litres known from a full tank: a point by itself
                 if (speed < 1 && engineOn) {
@@ -478,6 +514,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
     @Synchronized
     fun shutdown() {
         flushFuel()
+        FuelAccounting.clearFlush()
         save(System.currentTimeMillis())
         flushBucket()
     }
@@ -528,8 +565,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
 
     private fun publish(lh: Double, speed: Double) {
         // the learned fuel sender wins when the ECU has one; otherwise count from the refills (SG)
-        val left = sensorLeftL
-            ?: if (s.fuelAtRefillL >= 0) (s.fuelAtRefillL - s.usedSinceRefillL - pendingFuel).coerceAtLeast(0.0) else null
+        val left = sensorLeftL ?: knownFuelLeft()
         val t = trip
         val past = pastTrips ?: db.trips(100).also { pastTrips = it }
         val avg = FuelCalc.rangePer100(t, past)

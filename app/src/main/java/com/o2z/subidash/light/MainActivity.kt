@@ -126,9 +126,11 @@ fun screenRestored(v: String): Screen? = Screen.values().firstOrNull { it.name =
 private val ScreenSaver = androidx.compose.runtime.saveable.Saver<Screen, String>({ screenSaved(it) }, { screenRestored(it) })
 
 class MainActivity : ComponentActivity() {
+    private var locationPermissionGranted = false
+
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
-        com.o2z.subidash.light.ui.SplitScreen.on.value = android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode
+        com.o2z.subidash.light.ui.SplitScreen.on.value = isInMultiWindowMode
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -139,7 +141,7 @@ class MainActivity : ComponentActivity() {
         // told apart in a sent log: a start after a dead process, a recreated activity (saved=true), a plain launch
         SsmTrace.log("start: saved=${savedInstanceState != null} sdk=${android.os.Build.VERSION.SDK_INT}", keep = true)
         lastCfg = android.content.res.Configuration(resources.configuration)
-        com.o2z.subidash.light.ui.SplitScreen.on.value = android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode
+        com.o2z.subidash.light.ui.SplitScreen.on.value = isInMultiWindowMode
         RunTrail.note("activity: create, saved=${savedInstanceState != null}")
         // adb: am start -n com.o2z.subidash.light/.MainActivity --ez demo true [--ez skipSetup true]
         if (intent?.hasExtra("demo") == true) Repo.settings.demo = intent.getBooleanExtra("demo", false)
@@ -317,8 +319,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        com.o2z.subidash.light.ui.SplitScreen.on.value = android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode
+        com.o2z.subidash.light.ui.SplitScreen.on.value = isInMultiWindowMode
         com.o2z.subidash.light.service.WakeWatch.appOnScreen = true
+        startGpsWhenLocationGranted()
         // an update's confirmation that came while the app was in the background is shown now
         com.o2z.subidash.light.data.Updater.onAppResumed(this)
     }
@@ -364,8 +367,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        // Let the running service pick up GPS once location is granted.
-        EcuService.start(this, EcuService.ACTION_START_GPS)
+        startGpsWhenLocationGranted()
+    }
+
+    /** Handle both the initial permission result and a grant made later in Android settings. */
+    private fun startGpsWhenLocationGranted() {
+        val granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            locationPermissionGranted = false
+            return
+        }
+        if (!locationPermissionGranted) {
+            locationPermissionGranted = true
+            EcuService.start(this, EcuService.ACTION_START_GPS)
+        }
     }
 }
 

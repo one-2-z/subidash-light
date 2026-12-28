@@ -241,7 +241,7 @@ class RealDashSource(
     override fun transmit(f: CanFrame, permit: CanTx.Permit): Boolean {
         if (!permit.covers(f)) return false
         val bytes = if (!f.fd && f.data.size <= 8) RealDashCan.setValue44(f) else RealDashCan.frame66(f.id, f.data)
-        return runCatching { link.write(bytes) }.isSuccess
+        return try { link.write(bytes); true } catch (cancelled: java.util.concurrent.CancellationException) { throw cancelled } catch (_: Exception) { false }
     }
 
     override fun close() = link.close()

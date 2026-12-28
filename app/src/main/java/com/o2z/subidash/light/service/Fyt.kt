@@ -53,6 +53,33 @@ data class RadioState(
     val bandText: String get() = when (band) { 0 -> "AM1"; 1 -> "AM2"; 65536 -> "FM1"; 65537 -> "FM2"; 65538 -> "FM3"; else -> "FM" }
 }
 
+internal data class FytMusicMetadata(
+    val title: String,
+    val artist: String,
+    val posMs: Long,
+    val totalMs: Long,
+)
+
+/** Bounds metadata received through the exported stock-player broadcast before it reaches the UI. */
+internal fun normalizeFytMusicMetadata(
+    title: String?,
+    artist: String?,
+    posMs: Long,
+    totalMs: Long,
+): FytMusicMetadata {
+    val boundedTotal = totalMs.coerceIn(0L, MAX_FYT_TRACK_MS)
+    val boundedPosition = posMs.coerceIn(0L, boundedTotal.takeIf { it > 0L } ?: MAX_FYT_TRACK_MS)
+    return FytMusicMetadata(
+        title = title.orEmpty().take(MAX_FYT_TEXT_LENGTH),
+        artist = artist.orEmpty().take(MAX_FYT_TEXT_LENGTH),
+        posMs = boundedPosition,
+        totalMs = boundedTotal,
+    )
+}
+
+private const val MAX_FYT_TEXT_LENGTH = 512
+private const val MAX_FYT_TRACK_MS = 24L * 60 * 60 * 1000
+
 /** Receives `com.fyt.launcher.music` from com.syu.music (sent to the default launcher about once a second). */
 class FytMusicService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -61,13 +88,19 @@ class FytMusicService : Service() {
             val playing = e.getBoolean("play_state", false)
             // the stock player keeps pushing while paused: with BT as the source it must not take BT's place
             if (Fyt.appId.value == 3 && !playing) return@let
-            Fyt.music.value = MusicState(
-                source = "music",
-                title = e.getString("title").orEmpty(),
-                artist = e.getString("play_artist").orEmpty(),
-                playing = playing,
+            val metadata = normalizeFytMusicMetadata(
+                title = e.getString("title"),
+                artist = e.getString("play_artist"),
                 posMs = e.getLong("play_cur", 0),
                 totalMs = e.getLong("play_total", 0),
+            )
+            Fyt.music.value = MusicState(
+                source = "music",
+                title = metadata.title,
+                artist = metadata.artist,
+                playing = playing,
+                posMs = metadata.posMs,
+                totalMs = metadata.totalMs,
                 updatedMs = System.currentTimeMillis(),
             )
         }

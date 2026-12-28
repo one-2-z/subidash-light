@@ -317,6 +317,11 @@ class Settings(ctx: Context) {
         get() = p.getString("relays", "[]")!!
         set(v) = p.edit().putString("relays", v).apply()
 
+    /** The driver's persistent «all outputs off» safety latch. */
+    var relaysAllOff: Boolean
+        get() = p.getBoolean("relaysAllOff", false)
+        set(v) { p.edit().putBoolean("relaysAllOff", v).commit() }
+
 
     /** The SensorBox: on or off, the board, what is wired to which input (JSON, see SensorBox). */
     var sensorBox: String
@@ -900,7 +905,7 @@ object Repo {
     lateinit var settings: Settings
 
     val link = MutableStateFlow(LinkState.NO_CABLE)
-    /** Wall clock until which a lost link keeps the last values: a mute ECU being brought back (see LINK_RECOVERY_MS). */
+    /** Monotonic elapsed-realtime deadline until which a lost link keeps the last values during recovery. */
     val linkHoldUntil = MutableStateFlow(0L)
     val linkMessage = MutableStateFlow("")
     val ecuInit = MutableStateFlow<EcuInit?>(null)

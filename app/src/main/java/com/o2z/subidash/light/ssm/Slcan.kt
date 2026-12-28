@@ -118,7 +118,7 @@ class SlcanPort(private val port: UsbSerialPort) : CanSource {
     override fun transmit(f: CanFrame, permit: CanTx.Permit): Boolean {
         if (silent || !permit.covers(f)) return false
         if (f.data.size > (if (f.fd) CanFrame.MAX_FD else CanFrame.MAX_CLASSIC)) return false
-        return runCatching { send(Slcan.format(f)) }.isSuccess
+        return try { send(Slcan.format(f)); true } catch (cancelled: java.util.concurrent.CancellationException) { throw cancelled } catch (_: Exception) { false }
     }
 
     override fun read(timeoutMs: Int): List<CanFrame> {

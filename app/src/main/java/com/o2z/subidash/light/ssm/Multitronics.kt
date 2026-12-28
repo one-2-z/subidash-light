@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.ssm
 
+import android.os.SystemClock
+
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -165,6 +167,7 @@ object Multitronics {
     /** The regular sample out of [v] ([values]); [tankL] turns the litres left into the tank's percent. */
     fun snapshot(v: Map<String, Float>, now: Long, tankL: Double): EcuSnapshot = EcuSnapshot(
         timeMs = now,
+        sampleElapsedMs = SystemClock.elapsedRealtime(),
         speedKmh = v["SPD"]?.toInt(),
         rpm = v["RPM"]?.toInt(),
         injPwMs = v["INJ"],
@@ -211,7 +214,11 @@ object Multitronics {
 }
 
 /** The box on a byte stream: one request, its answer. */
-class MultitronicsBox(private val input: InputStream, private val output: OutputStream) {
+class MultitronicsBox(
+    private val input: InputStream,
+    private val output: OutputStream,
+    private val elapsedNow: () -> Long = SystemClock::elapsedRealtime,
+) {
     private val frames = Multitronics.Frames()
     private val buf = ByteArray(512)
 
@@ -220,8 +227,8 @@ class MultitronicsBox(private val input: InputStream, private val output: Output
         while (input.available() > 0) input.read(buf, 0, minOf(buf.size, input.available()))
         frames.clear()
         output.write(req); output.flush()
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        val deadline = elapsedNow() + timeoutMs
+        while (elapsedNow() < deadline) {
             if (input.available() > 0) {
                 val n = input.read(buf, 0, minOf(buf.size, input.available()))
                 if (n < 0) throw java.io.IOException("Multitronics: связь потеряна")

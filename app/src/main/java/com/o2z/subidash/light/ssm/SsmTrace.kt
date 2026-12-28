@@ -6,10 +6,17 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
-import java.io.FileWriter
+import java.io.BufferedWriter
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
+import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Raw exchange log for testers (Настройки → «Журнал обмена»): every frame to and from the adapter.
@@ -19,7 +26,7 @@ import java.util.Locale
 object SsmTrace {
     @Volatile var enabled = false
     private var file: File? = null
-    private var w: FileWriter? = null
+    @Volatile private var writer: BoundedTraceWriter? = null
     private val fmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     private const val MAX_LINE_CHARS = 2048
     private const val KEEP = 3000
@@ -55,50 +62,50 @@ object SsmTrace {
     @PublishedApi internal fun muteEnter() { muteDepth.incrementAndGet() }
     @PublishedApi internal fun muteExit() { muteDepth.decrementAndGet() }
 
+    @Synchronized
     fun init(ctx: Context) {
         if (file != null) return
         val dir = File(ctx.getExternalFilesDir(null), "logs").apply { mkdirs() }
         file = File(dir, "ssm_trace.txt")
+        writer = BoundedTraceWriter(file!!)
     }
 
     val path: String? get() = file?.absolutePath
 
     /** [keep]: a rare line from elsewhere (the radio's commands) that must not drown in the polling. */
-    @Synchronized
     fun log(msg: String, keep: Boolean = false) {
         if (muteDepth.get() > 0) return
-        add("${fmt.format(Date())} ${boundedLine(msg)}", keep)
+        val line = synchronized(this) {
+            "${fmt.format(Date())} ${boundedLine(msg)}".also { addToMemory(it, keep) }
+        }
+        write(line, flush = keep)
     }
 
-    private fun add(line: String, keep: Boolean) {
+    private fun addToMemory(line: String, keep: Boolean) {
         val poll = polling && !keep
         val r = if (poll) pollRing else ring
         if (r.size >= (if (poll) KEEP_POLL else KEEP)) r.removeFirst()
         r.addLast(line)
         if (last.size >= KEEP_LAST) last.removeFirst()
         last.addLast(line)
-        write(line)
     }
 
-    private fun write(line: String) {
+    private fun write(line: String, flush: Boolean = false) {
         if (!enabled) return
-        val f = file ?: return
-        runCatching {
-            if (w == null || f.length() > 4_000_000) {
-                w?.close()
-                w = FileWriter(f, f.length() <= 4_000_000)
-            }
-            w!!.write(line + "\n")
-            w!!.flush()
-        }
+        writer?.offer(line, flush)
     }
+
+    /** Best-effort durability barrier used by the uncaught-exception handler before Android's handler runs. */
+    fun flushAndWait(timeoutMs: Long = 1_500L): Boolean = writer?.flushAndWait(timeoutMs) ?: true
 
     /** A line on how evenly things come (see GapLog): many a minute, so apart, and no connection line is pushed out. */
-    @Synchronized
     fun gap(msg: String) {
-        val line = "${fmt.format(Date())} ${boundedLine(msg)}"
-        if (gapRing.size >= KEEP_GAPS) gapRing.removeFirst()
-        gapRing.addLast(line)
+        val line = synchronized(this) {
+            "${fmt.format(Date())} ${boundedLine(msg)}".also {
+                if (gapRing.size >= KEEP_GAPS) gapRing.removeFirst()
+                gapRing.addLast(it)
+            }
+        }
         write(line)
     }
 
@@ -116,13 +123,16 @@ object SsmTrace {
     const val LINE_BYTES = 512
 
     /** The last [n] polling lines copied into the main log: what the ECU was asked just before it fell silent. */
-    @Synchronized
     fun keepPollTail(n: Int) {
-        if (pollRing.isEmpty()) return
-        val tail = pollRing.takeLast(n)
+        val tail = synchronized(this) { pollRing.takeLast(n) }
+        if (tail.isEmpty()) return
         log("--- the last ${tail.size} polling lines ---", keep = true)
         // the lines carry their own stamp already: not stamped a second time
-        tail.forEach { add("  $it", keep = true) }
+        tail.forEach { original ->
+            val line = "  $original"
+            synchronized(this) { addToMemory(line, keep = true) }
+            write(line, flush = true)
+        }
     }
 
     /** The latest [n] lines as they came, the oldest first, without their time stamps. */
@@ -131,9 +141,13 @@ object SsmTrace {
 
     @Synchronized
     fun clear() {
-        runCatching { w?.close() }
-        w = null
-        file?.delete()
+        runCatching { writer?.close() }
+        writer = null
+        file?.let { f ->
+            f.delete()
+            File(f.parentFile, "${f.name}.1").delete()
+            writer = BoundedTraceWriter(f)
+        }
         ring.clear()
         pollRing.clear()
         gapRing.clear()
@@ -183,6 +197,218 @@ object SsmTrace {
         File(dir, name).writeBytes(text)
         dir.path + "/" + name
     }.getOrNull()
+}
+
+/** A bounded, single-owner disk writer. The active file and one rotated file are each capped at 2 MB. */
+internal class BoundedTraceWriter(
+    private val file: File,
+    private val queueCapacity: Int = 512,
+    private val maxFileBytes: Long = 2_000_000L,
+    private val beforeBatch: () -> Unit = {},
+    private val flushIntervalMs: Long = 1_000L,
+    private val nanoTime: () -> Long = System::nanoTime,
+    private val onFlush: () -> Unit = {},
+    private val outputStreamFactory: (File, Boolean) -> java.io.OutputStream = { target, append -> FileOutputStream(target, append) },
+) : AutoCloseable {
+    private class Completion {
+        val latch = CountDownLatch(1)
+        @Volatile var flushed = false
+    }
+    private data class Entry(val line: String?, val flush: Boolean, val completed: Completion? = null)
+
+    init {
+        require(queueCapacity > 0)
+        require(maxFileBytes in 16L..Int.MAX_VALUE.toLong())
+        require(flushIntervalMs > 0L)
+    }
+
+    private val queue = ArrayBlockingQueue<Entry>(queueCapacity)
+    private val dropped = AtomicLong()
+    @Volatile private var closing = false
+    @Volatile private var failed: Throwable? = null
+    private val thread = Thread(::runWriter, "ssm-trace-writer").apply { isDaemon = true; start() }
+
+    fun offer(line: String, flush: Boolean = false) {
+        enqueue(Entry(fitLine(line), flush, if (flush) Completion() else null))?.let { await(it, 1_000L) }
+    }
+
+    /** A queue barrier: acknowledges only after preceding entries are flushed and the file descriptor is synced. */
+    fun flushAndWait(timeoutMs: Long = 1_500L): Boolean {
+        val completed = Completion()
+        if (enqueue(Entry(null, flush = true, completed = completed)) == null) return false
+        return await(completed, timeoutMs) && failed == null
+    }
+
+    private fun enqueue(entry: Entry): Completion? {
+        synchronized(this) {
+            if (closing || failed != null) return null
+            if (!queue.offer(entry)) {
+                // Preserve error/keep entries when ordinary polling floods the bounded queue.
+                val ordinary = queue.firstOrNull { !it.flush }
+                val removed = when {
+                    ordinary != null && queue.remove(ordinary) -> ordinary
+                    entry.flush -> queue.poll()
+                    else -> null
+                }
+                if (removed != null) {
+                    dropped.incrementAndGet()
+                    removed.completed?.latch?.countDown()
+                }
+                if (!queue.offer(entry)) {
+                    dropped.incrementAndGet()
+                    entry.completed?.latch?.countDown()
+                    return null
+                }
+            }
+        }
+        return entry.completed
+    }
+
+    private fun await(completed: Completion, timeoutMs: Long): Boolean = try {
+        completed.latch.await(timeoutMs, TimeUnit.MILLISECONDS) && completed.flushed
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        false
+    }
+
+    private fun fitLine(line: String): String {
+        val bytes = line.toByteArray(StandardCharsets.UTF_8)
+        val budget = maxFileBytes - System.lineSeparator().toByteArray(StandardCharsets.UTF_8).size.toLong()
+        if (bytes.size.toLong() <= budget) return line
+        var end = budget.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        while (end > 0) {
+            val candidate = String(bytes, 0, end, StandardCharsets.UTF_8)
+            if (candidate.toByteArray(StandardCharsets.UTF_8).size.toLong() <= budget) return candidate
+            end--
+        }
+        return ""
+    }
+
+    private fun runWriter() {
+        var out: BufferedWriter? = null
+        var fileOutput: java.io.OutputStream? = null
+        var currentBytes = 0L
+        var inFlight: List<Entry> = emptyList()
+        var lastFlushNanos = nanoTime()
+        try {
+            while (!closing || queue.isNotEmpty()) {
+                val first = try { queue.poll(250, TimeUnit.MILLISECONDS) }
+                catch (_: InterruptedException) { null }
+                if (first == null && queue.isEmpty()) {
+                    val now = nanoTime()
+                    if (out != null && now - lastFlushNanos >= TimeUnit.MILLISECONDS.toNanos(flushIntervalMs)) {
+                        flushOutput(out, fileOutput)
+                        onFlush()
+                        lastFlushNanos = now
+                    }
+                    continue
+                }
+                val batch = ArrayList<Entry>(64)
+                if (first != null) batch += first
+                if (first != null && batch.size < 64) {
+                    val next = try { queue.poll(20, TimeUnit.MILLISECONDS) }
+                    catch (_: InterruptedException) { null }
+                    if (next != null) batch += next
+                }
+                queue.drainTo(batch, 64 - batch.size)
+                val lost = dropped.getAndSet(0)
+                if (lost > 0) batch.add(0, Entry("[trace writer dropped $lost queued lines]", true))
+                if (batch.isEmpty()) continue
+                inFlight = batch
+                try {
+                    beforeBatch()
+                } catch (_: InterruptedException) {
+                    // Closing interrupts the worker to wake queue.poll; an in-flight batch still must be written.
+                }
+                var flush = closing
+                batch.forEach { entry ->
+                    flush = flush || entry.flush
+                    val line = entry.line ?: return@forEach
+                    val bytes = line.toByteArray(StandardCharsets.UTF_8).size.toLong() +
+                        System.lineSeparator().toByteArray(StandardCharsets.UTF_8).size.toLong()
+                    if (out == null) {
+                        currentBytes = file.length()
+                        if (currentBytes + bytes > maxFileBytes) {
+                            rotate()
+                            currentBytes = file.length()
+                        }
+                        fileOutput = outputStreamFactory(file, true)
+                        out = BufferedWriter(OutputStreamWriter(fileOutput, StandardCharsets.UTF_8))
+                    } else if (currentBytes + bytes > maxFileBytes) {
+                        flushOutput(out, fileOutput)
+                        out.close()
+                        out = null
+                        fileOutput = null
+                        rotate()
+                        currentBytes = file.length()
+                        fileOutput = outputStreamFactory(file, true)
+                        out = BufferedWriter(OutputStreamWriter(fileOutput, StandardCharsets.UTF_8))
+                    }
+                    out.write(line)
+                    out.newLine()
+                    currentBytes += bytes
+                }
+                val now = nanoTime()
+                if (flush || now - lastFlushNanos >= TimeUnit.MILLISECONDS.toNanos(flushIntervalMs)) {
+                    flushOutput(out, fileOutput)
+                    onFlush()
+                    lastFlushNanos = now
+                }
+                inFlight.forEach { entry -> entry.completed?.let { it.flushed = true; it.latch.countDown() } }
+                inFlight = emptyList()
+            }
+        } catch (failure: Exception) {
+            // Logging must never take down the caller or the process, but a dead writer must stop accepting work.
+            this.failed = failure
+            closing = true
+        } finally {
+            inFlight.forEach { it.completed?.latch?.countDown() }
+            val abandoned = ArrayList<Entry>()
+            queue.drainTo(abandoned)
+            abandoned.forEach { it.completed?.latch?.countDown() }
+            runCatching { flushOutput(out, fileOutput) }
+            runCatching { out?.close() }
+        }
+    }
+
+    private fun flushOutput(out: BufferedWriter?, output: java.io.OutputStream?) {
+        out?.flush()
+        (output as? FileOutputStream)?.fd?.sync()
+    }
+
+    private fun rotate() {
+        val previous = File(file.parentFile, "${file.name}.1")
+        runCatching { previous.delete() }
+        if (file.exists() && !file.renameTo(previous)) {
+            // A failed rename must still keep the active file bounded.
+            runCatching { file.writeBytes(byteArrayOf()) }
+        } else if (previous.length() > maxFileBytes) {
+            // Older app versions used a larger cap; keep only the newest bounded tail after the first rotation.
+            runCatching {
+                val size = previous.length()
+                val tail = ByteArray(maxFileBytes.toInt())
+                java.io.RandomAccessFile(previous, "r").use { input ->
+                    input.seek(size - tail.size)
+                    input.readFully(tail)
+                }
+                val firstLineEnd = tail.indexOf('\n'.code.toByte())
+                val start = if (firstLineEnd >= 0) firstLineEnd + 1 else 0
+                FileOutputStream(previous, false).use { it.write(tail, start, tail.size - start) }
+            }
+        }
+    }
+
+    override fun close() {
+        synchronized(this) {
+            if (!closing) {
+                closing = true
+                thread.interrupt()
+            }
+        }
+        try { thread.join() } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+    }
+
+    internal fun failure(): Throwable? = failed
 }
 
 fun ByteArray.toHex(sep: String): String = joinToString(sep) { "%02X".format(it.toInt() and 0xFF) }

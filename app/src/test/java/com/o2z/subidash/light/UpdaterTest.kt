@@ -9,17 +9,20 @@ import org.junit.Test
 
 /** The release check of SubiDash Light: the file it takes, the versions it compares, the checksum it insists on. */
 class UpdaterTest {
-    @Test fun picksTheNamedApkThenAnyOfOurs() {
-        val both = listOf("notes.pdf", "subidash-light-0.50.apk", "subidash-light-test.apk")
-        assertEquals("subidash-light-0.50.apk", Updater.pickApk(both, "v0.50"))
-        assertEquals("subidash-light-0.50.apk", Updater.pickApk(both, "0.50"))
-        // a release whose file is named otherwise: still one of ours
-        assertEquals("subidash-light-test.apk", Updater.pickApk(listOf("subidash-light-test.apk"), "v0.50"))
+    @Test fun picksFirstSupportedAbiThenUniversal() {
+        val apks = listOf("notes.pdf", "subidash-light-0.50-armeabi-v7a.apk", "subidash-light-0.50.apk", "subidash-light-0.50-arm64-v8a.apk")
+        assertEquals("subidash-light-0.50-arm64-v8a.apk", Updater.pickApk(apks, "v0.50", listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals("subidash-light-0.50-armeabi-v7a.apk", Updater.pickApk(apks, "0.50", listOf("x86", "armeabi-v7a")))
+        assertEquals("subidash-light-0.50.apk", Updater.pickApk(apks, "0.50", listOf("x86", "x86_64")))
+    }
+
+    @Test fun skipsReleaseWithoutCompatibleOrUniversalApk() {
+        assertNull(Updater.pickApk(listOf("subidash-light-test.apk", "subidash-light-0.50-arm64-v8a.apk"), "v0.50", listOf("x86")))
     }
 
     @Test fun neverAnotherAppsFile() {
-        assertNull(Updater.pickApk(listOf("carpulse-1.0.apk", "other.apk", "notes.txt"), "v0.50"))
-        assertNull(Updater.pickApk(emptyList(), "v0.50"))
+        assertNull(Updater.pickApk(listOf("carpulse-1.0.apk", "other.apk", "notes.txt"), "v0.50", listOf("arm64-v8a")))
+        assertNull(Updater.pickApk(emptyList(), "v0.50", listOf("arm64-v8a")))
     }
 
     @Test fun fileNames() {

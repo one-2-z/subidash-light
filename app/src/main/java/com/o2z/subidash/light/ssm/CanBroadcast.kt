@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.ssm
 
+import android.os.SystemClock
+
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -25,30 +27,38 @@ object CanBroadcast {
         val cruiseActive: Boolean? = null,
     )
 
-    private class Frame(val data: ByteArray, val ms: Long)
+    private class Frame(val data: ByteArray, val ms: Long, val elapsedMs: Long)
 
     private val frames = ConcurrentHashMap<Int, Frame>()
     @Volatile var lastMs = 0L
         private set
-    private var fuelLoggedMs = 0L
+    private var lastElapsedMs = 0L
+    private var fuelLoggedElapsedMs = 0L
 
     /** A frame off the bus (any id): kept by id, the latest wins. */
-    fun feed(id: Int, data: ByteArray, now: Long = System.currentTimeMillis()) {
+    fun feed(
+        id: Int,
+        data: ByteArray,
+        now: Long = System.currentTimeMillis(),
+        elapsedNow: Long = SystemClock.elapsedRealtime(),
+    ) {
         if (id in 0x7E0..0x7EF) return // diagnostics, not broadcast
         // the monitor and the driver's own values off the same bus (a CAN sensor board next to the car's units)
-        CanBus.dispatch(CanFrame(id, false, data), now)
-        frames[id] = Frame(data, now)
+        CanBus.dispatch(CanFrame(id, false, data), now, elapsedNow = elapsedNow)
+        frames[id] = Frame(data, now, elapsedNow)
         lastMs = now
-        if (id == 0x362 && now - fuelLoggedMs > 5000) { fuelLoggedMs = now; SsmTrace.log("CAN 362 (Fuel, not decoded yet)", data) }
+        lastElapsedMs = elapsedNow
+        if (id == 0x362 && elapsedNow - fuelLoggedElapsedMs > 5000) { fuelLoggedElapsedMs = elapsedNow; SsmTrace.log("CAN 362 (Fuel, not decoded yet)", data) }
     }
 
     /** Broadcast frames came in the last [ms]. */
-    fun fresh(now: Long = System.currentTimeMillis(), ms: Long = 2000) = now - lastMs < ms
+    fun fresh(now: Long = System.currentTimeMillis(), ms: Long = 2000, elapsedAt: Long = SystemClock.elapsedRealtime()) =
+        lastElapsedMs > 0L && elapsedAt >= lastElapsedMs && elapsedAt - lastElapsedMs < ms
 
     /** How many different ids are on the bus: to show the driver that listening works at all. */
     val idsSeen: Int get() = frames.size
 
-    fun clear() { frames.clear(); lastMs = 0L }
+    fun clear() { frames.clear(); lastMs = 0L; lastElapsedMs = 0L; fuelLoggedElapsedMs = 0L }
 
     /** [len] bits from bit [start] of [d], little-endian (Intel) as the DBC's "@1+". */
     fun bits(d: ByteArray, start: Int, len: Int): Long {
@@ -62,8 +72,12 @@ object CanBroadcast {
     }
 
     /** What the frames newer than [maxAgeMs] say. */
-    fun values(now: Long = System.currentTimeMillis(), maxAgeMs: Long = 2000): Values {
-        fun f(id: Int) = frames[id]?.takeIf { now - it.ms <= maxAgeMs }?.data
+    fun values(
+        now: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = 2000,
+        elapsedAt: Long = SystemClock.elapsedRealtime(),
+    ): Values {
+        fun f(id: Int) = frames[id]?.takeIf { elapsedAt >= it.elapsedMs && elapsedAt - it.elapsedMs <= maxAgeMs }?.data
         fun ok(v: Long) = v >= 0
         val throttle = f(0x140)
         val temp = f(0x360)
@@ -84,18 +98,34 @@ object CanBroadcast {
         )
     }
 
+    private fun frameElapsed(id: Int, elapsedAt: Long, maxAgeMs: Long = 2000L): Long? =
+        frames[id]?.takeIf { elapsedAt >= it.elapsedMs && elapsedAt - it.elapsedMs <= maxAgeMs }?.elapsedMs
+
     /** [e] with what the bus says filling the gaps the diagnostics left (the bus never overrides them). */
-    fun fill(e: EcuSnapshot, now: Long = System.currentTimeMillis()): EcuSnapshot {
-        if (!fresh(now)) return e
-        val v = values(now)
+    fun fill(
+        e: EcuSnapshot,
+        now: Long = System.currentTimeMillis(),
+        elapsedAt: Long = SystemClock.elapsedRealtime(),
+    ): EcuSnapshot {
+        if (!fresh(now, elapsedAt = elapsedAt)) return e
+        val v = values(now, elapsedAt = elapsedAt)
+        val busTimes = buildList {
+            if (e.rpm == null && v.rpm != null || e.pedalPct == null && v.pedalPct != null) frameElapsed(0x140, elapsedAt)?.let(::add)
+            if (e.speedKmh == null && v.speedKmh != null) frameElapsed(0xD1, elapsedAt)?.let(::add)
+            if (e.coolantC == null && v.coolantC != null) frameElapsed(0x360, elapsedAt)?.let(::add)
+        }
+        val sampleElapsed = listOfNotNull(e.sampleElapsedMs.takeIf { it > 0L }, busTimes.minOrNull()).minOrNull()
+            ?: e.sampleElapsedMs
         return e.copy(
             rpm = e.rpm ?: v.rpm,
             speedKmh = e.speedKmh ?: v.speedKmh?.toInt(),
             coolantC = e.coolantC ?: v.coolantC,
             pedalPct = e.pedalPct ?: v.pedalPct,
+            sampleElapsedMs = sampleElapsed,
         )
     }
 
     /** A sample made from the bus alone: no diagnostics at all (another tool holds them, or the car answers none). */
-    fun snapshot(now: Long = System.currentTimeMillis()): EcuSnapshot = fill(EcuSnapshot(timeMs = now), now)
+    fun snapshot(now: Long = System.currentTimeMillis(), elapsedAt: Long = SystemClock.elapsedRealtime()): EcuSnapshot =
+        fill(EcuSnapshot(timeMs = now, sampleElapsedMs = elapsedAt), now, elapsedAt)
 }

@@ -3,8 +3,10 @@ package com.o2z.subidash.light
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.KLineTransport
 import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.SsmExchangeResult
 import com.o2z.subidash.light.ssm.SsmTransport
 import com.o2z.subidash.light.ssm.TcuReset
+import com.o2z.subidash.light.ssm.TcuAdjustmentSnapshot
 import com.o2z.subidash.light.ssm.TcuReset.Block
 import com.o2z.subidash.light.ssm.TcuReset.Stage
 import org.junit.Assert.assertArrayEquals
@@ -13,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 /** A transmission unit on a fake line: answers reads from [mem], writes with [echo] (null: silence). */
 private class FakeTcu(var echo: ((Int) -> ByteArray?)? = { v -> byteArrayOf(0xF8.toByte(), v.toByte()) }) : SsmTransport {
@@ -70,6 +73,21 @@ class TcuResetTest {
         assertFalse(TcuReset.accepted(null))
     }
 
+    @Test fun clearOutcomeKeepsRefusalSeparateFromUnknownAndNotSent() {
+        assertEquals(TcuReset.ClearDisposition.ACCEPTED, TcuReset.clearDisposition(SsmExchangeResult.Reply(bytes(0x20))))
+        assertEquals(TcuReset.ClearDisposition.REJECTED, TcuReset.clearDisposition(SsmExchangeResult.Reply(bytes(0x40))))
+        assertEquals(TcuReset.ClearDisposition.REJECTED, TcuReset.clearDisposition(SsmExchangeResult.EcuRefused(0xB8, 0x31)))
+        assertEquals(TcuReset.ClearDisposition.NOT_SENT, TcuReset.clearDisposition(SsmExchangeResult.AdapterRefused(null, "busy")))
+        assertEquals(TcuReset.ClearDisposition.NOT_SENT, TcuReset.clearDisposition(
+            SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.PASSIVE),
+        ))
+        assertEquals(TcuReset.ClearDisposition.UNKNOWN, TcuReset.clearDisposition(
+            SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.TIMEOUT),
+        ))
+        assertEquals(TcuReset.ClearDisposition.UNKNOWN, TcuReset.clearDisposition(SsmExchangeResult.Malformed("bad echo")))
+        assertEquals(TcuReset.ClearDisposition.UNKNOWN, TcuReset.clearDisposition(SsmExchangeResult.TransportFailure(IOException("lost"))))
+    }
+
     @Test fun theWriteGoesToTheTransmissionAndItsEchoIsChecked() {
         val t = FakeTcu()
         assertEquals(0x20, TcuReset.clear(SsmClient(t)))
@@ -98,12 +116,17 @@ class TcuResetTest {
     }
 
     @Test fun whenItIsOffered() {
-        val ok = TcuReset.Line(tcu = tcu(CM2), rpm = 0, speedKmh = 0, range = "P/N")
+        val ok = TcuReset.Line(tcu = tcu(CM2), rpm = 0, speedKmh = 0, sampleFresh = true, range = "P/N")
         assertNull(TcuReset.block(ok))
-        // readings the app lacks do not block
-        assertNull(TcuReset.block(ok.copy(rpm = null, speedKmh = null, range = null)))
+        assertEquals(Block.NO_DATA, TcuReset.block(ok.copy(sampleFresh = false)))
+        // unknown speed or RPM must never be treated as a safe zero for a destructive write
+        assertEquals(Block.NO_DATA, TcuReset.block(ok.copy(rpm = null)))
+        assertEquals(Block.NO_DATA, TcuReset.block(ok.copy(speedKmh = null)))
+        assertEquals(Block.NO_DATA, TcuReset.block(ok.copy(rpm = null, speedKmh = null, range = null)))
         assertNull(TcuReset.block(ok.copy(range = "P")))
-        assertNull(TcuReset.block(ok.copy(range = "N")))
+        assertEquals(Block.NO_RANGE, TcuReset.block(ok.copy(range = null)))
+        // The SSM selector bit is P/N combined; standalone N is not a safe state.
+        assertEquals(Block.RANGE, TcuReset.block(ok.copy(range = "N")))
         assertEquals(Block.DEMO, TcuReset.block(ok.copy(demo = true)))
         assertEquals(Block.OBD, TcuReset.block(ok.copy(obd = true)))
         assertEquals(Block.ELM, TcuReset.block(ok.copy(elm = true)))
@@ -120,6 +143,15 @@ class TcuResetTest {
         assertEquals(Block.DEMO, TcuReset.block(ok.copy(demo = true, range = "D", rpm = 800, tcu = null)))
         // a shared line is said as such even when another tester talks on it
         assertEquals(Block.SHARED, TcuReset.block(ok.copy(shared = true, otherTester = true)))
+    }
+
+    @Test fun selectorMustBeFresh() {
+        val snapshot = com.o2z.subidash.light.ssm.TcuSnapshot(timeMs = 10_000, range = "P/N")
+        assertEquals("P/N", TcuReset.freshRange(snapshot, 12_000))
+        assertNull(TcuReset.freshRange(snapshot, 13_001))
+        assertNull(TcuReset.freshRange(snapshot, 9_999))
+        assertNull(TcuReset.freshRange(null, 12_000))
+        assertNull(TcuReset.freshRange(snapshot.copy(timeMs = 0), 12_000))
     }
 
     @Test fun freeSsmAdjustmentsByFlagAndSsmId() {
@@ -143,6 +175,78 @@ class TcuResetTest {
         assertFalse(TcuReset.offerRestore(adj, intArrayOf(104, 0, 3000))) // one out of range: FreeSSM offers nothing
         assertFalse(TcuReset.offerRestore(adj, intArrayOf(120, 0, 0)))
         assertEquals(listOf(0x72 to 104, 0x81 to 1, 0x171 to 0xE8, 0x170 to 0xFD), TcuReset.restoreWrites(adj, intArrayOf(104, 1, 65000)))
+    }
+
+    @Test fun adjustmentSnapshotRoundTripsAndValidatesItsIdentityAddressesAndValues() {
+        val init = tcu(CM2, 33 to 0, 34 to 2)
+        val adj = TcuReset.adjustments(init)
+        val snapshot = TcuAdjustmentSnapshot.create(init, adj, intArrayOf(104, 65000), 123456789L)!!
+
+        val decoded = TcuAdjustmentSnapshot.decode(snapshot.encode())!!
+        assertEquals(snapshot.ssmId, decoded.ssmId)
+        assertEquals(snapshot.romId, decoded.romId)
+        assertEquals(123456789L, decoded.savedAtMs)
+        assertEquals(listOf(0x72, 0x171, 0x170), decoded.addresses)
+        assertEquals(listOf(104, 65000), decoded.values)
+        assertTrue(decoded.matches(init))
+        assertTrue(decoded.matchesAdjustments(adj))
+        assertTrue(TcuAdjustmentSnapshot.decode(decoded.copy(restoreAttempted = true).encode())!!.restoreAttempted)
+        assertFalse(decoded.matches(tcu(33 to 0, 34 to 2, romId = "D3A0C04008")))
+        assertFalse(decoded.matches(tcu(33 to 0, 34 to 2, ssmId = "A01B01")))
+        assertFalse(decoded.copy(addresses = listOf(0x72, 0x170, 0x171)).matchesAdjustments(adj))
+        assertFalse(decoded.copy(values = listOf(104, 3000)).matchesAdjustments(adj))
+        assertNull(TcuAdjustmentSnapshot.decode(snapshot.encode().replace("\"values\":[104,65000]", "\"values\":[104,70000]")))
+        assertNull(TcuAdjustmentSnapshot.decode(snapshot.encode().replace("\"ssmId\":\"A01B00\"", "\"ssmId\":\"NOTHEX\"")))
+        assertNull(TcuAdjustmentSnapshot.decode(snapshot.encode().replace("\"addresses\":[114,369,368]", "\"addresses\":[114,114,368]")))
+        assertNull(TcuAdjustmentSnapshot.decode("{broken"))
+        assertNull(TcuAdjustmentSnapshot.create(init, adj, intArrayOf(120, 65000), 123456789L))
+    }
+
+    @Test fun snapshotRestoreRejectsAnotherIdentityOrChangedAddressCatalogBeforeWriting() {
+        val init = tcu(33 to 0, 34 to 2)
+        val adj = TcuReset.adjustments(init)
+        val snapshot = TcuAdjustmentSnapshot.create(init, adj, intArrayOf(104, 65000), 123456789L)!!
+        val fake = FakeTcu()
+        val client = SsmClient(fake)
+
+        assertFalse(TcuReset.restore(client, tcu(33 to 0, 34 to 2, romId = "D3A0C04008"), snapshot))
+        assertFalse(TcuReset.restore(client, tcu(33 to 0), snapshot))
+        assertTrue(fake.sent.isEmpty())
+    }
+
+    @Test fun snapshotRestoreWritesOnlyAfterTheUserInvokesItAndVerifiesAllValues() {
+        val init = tcu(33 to 0, 34 to 2)
+        val adj = TcuReset.adjustments(init)
+        val snapshot = TcuAdjustmentSnapshot.create(init, adj, intArrayOf(104, 65000), 123456789L)!!
+        val fake = FakeTcu()
+        fake.mem[0x72] = 100
+        fake.mem[0x171] = 0
+        fake.mem[0x170] = 0
+        val client = SsmClient(fake)
+
+        // Merely loading and validating the durable snapshot has no transport side effects.
+        assertTrue(snapshot.matches(init))
+        assertTrue(fake.sent.isEmpty())
+        assertTrue(TcuReset.restore(client, init, snapshot))
+        assertEquals(104, fake.mem[0x72])
+        assertEquals(0xE8, fake.mem[0x171])
+        assertEquals(0xFD, fake.mem[0x170])
+        assertEquals(4, fake.sent.size) // three single-byte writes, then one readback
+    }
+
+    @Test fun recoveryGateRequiresSafeLiveStateIdentityAddressCatalogAndPhysicalParkConfirmation() {
+        val init = tcu(CM2, 33 to 0, 34 to 2)
+        val adj = TcuReset.adjustments(init)
+        val snapshot = TcuAdjustmentSnapshot.create(init, adj, intArrayOf(104, 65000), 123456789L)!!
+        val safe = TcuReset.Line(tcu = init, rpm = 0, speedKmh = 0, sampleFresh = true, range = "P", connected = true)
+
+        assertFalse(TcuReset.restoreReady(safe, snapshot, adj, parkedConfirmed = false))
+        assertTrue(TcuReset.restoreReady(safe, snapshot, adj, parkedConfirmed = true))
+        assertFalse(TcuReset.restoreReady(safe.copy(rpm = null), snapshot, adj, parkedConfirmed = true))
+        assertFalse(TcuReset.restoreReady(safe.copy(speedKmh = 1), snapshot, adj, parkedConfirmed = true))
+        assertFalse(TcuReset.restoreReady(safe.copy(range = null), snapshot, adj, parkedConfirmed = true))
+        assertFalse(TcuReset.restoreReady(safe.copy(tcu = tcu(CM2, 33 to 0, 34 to 2, romId = "D3A0C04008")), snapshot, adj, parkedConfirmed = true))
+        assertFalse(TcuReset.restoreReady(safe, snapshot, TcuReset.adjustments(tcu(CM2, 33 to 0)), parkedConfirmed = true))
     }
 
     @Test fun adjustmentsReadBeforeTheWriteAndPutBack() {

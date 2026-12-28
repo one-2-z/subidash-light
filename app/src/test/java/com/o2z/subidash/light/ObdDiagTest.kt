@@ -1,14 +1,18 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ssm.GenericDtc
+import com.o2z.subidash.light.ssm.EcuSnapshot
 import com.o2z.subidash.light.ssm.Obd2
 import com.o2z.subidash.light.ssm.ObdLink
 import com.o2z.subidash.light.ssm.ObdPids
 import com.o2z.subidash.light.ssm.Obdb
+import com.o2z.subidash.light.ssm.Elm327
+import com.o2z.subidash.light.ssm.ElmObd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +20,7 @@ private fun b(vararg x: Int) = ByteArray(x.size) { x[it].toByte() }
 private fun ascii(s: String) = s.toByteArray(Charsets.US_ASCII)
 
 /** An OBD-II engine unit behind any adapter: [answers] by request hex. */
-private class FakeObd(override val isCan: Boolean, val answers: Map<String, List<ByteArray>>) : ObdLink {
+private class FakeObd(override val isCan: Boolean, var answers: Map<String, List<ByteArray>>) : ObdLink {
     override val name = "fake"
     val asked = ArrayList<String>()
     val toUnit = ArrayList<String>()
@@ -35,6 +39,29 @@ private class FakeObd(override val isCan: Boolean, val answers: Map<String, List
 
 class ObdDiagTest {
     private val vin = "JF1SG5LR59G012345"
+
+    @Test fun elmProtocolDetectionPropagatesCancellation() {
+        val cancelled = java.util.concurrent.CancellationException("stop")
+        var ready = false
+        val input = object : java.io.InputStream() {
+            override fun available(): Int = if (ready) 1 else 0
+            override fun read(): Int { ready = false; return '>'.code }
+        }
+        val output = object : java.io.OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                val command = String(bytes, offset, length).trim()
+                if (command == "0100") throw cancelled
+                ready = true
+            }
+        }
+        try {
+            ElmObd(Elm327(input, output, java.io.Closeable {})).open()
+            throw AssertionError("ElmObd swallowed cancellation")
+        } catch (actual: java.util.concurrent.CancellationException) {
+            assertSame(cancelled, actual)
+        }
+    }
 
     @Test fun vinOnCanAndOnKline() {
         val can = FakeObd(true, mapOf("0902" to listOf(b(0x49, 0x02, 0x01) + ascii(vin))))
@@ -141,6 +168,33 @@ class ObdDiagTest {
         assertEquals(5.0f, s.mafGs!!, 0.01f)
         assertEquals(90.0, obd.extraValues()["OBD_5C"]!!, 0.01)
         assertTrue("the oil temperature asked on its own", o.asked.any { it.contains("5C") })
+    }
+
+    @Test fun pidFreshnessDoesNotAdvanceWhenOnlyOtherPidsAnswer() {
+        val link = FakeObd(true, mapOf(
+            "0100" to listOf(b(0x41, 0x00, 0x00, 0x18, 0x00, 0x00)),
+            "010C0D" to listOf(b(0x41, 0x0C, 0x0B, 0xB8, 0x0D, 0x00)),
+        ))
+        val obd = Obd2(link)
+        assertTrue(obd.init())
+
+        assertEquals(0, obd.poll(1_000)?.speedKmh)
+        assertTrue(obd.isPidFresh(0x0D, 1_000, EcuSnapshot.HOT_AGE_MS.toLong()))
+
+        // A later cycle updates the snapshot through RPM, but the ECU omits speed.
+        link.answers = mapOf("010C0D" to listOf(b(0x41, 0x0C, 0x0B, 0xB8)))
+        val staleSnapshot = obd.poll(4_500)!!
+        assertEquals(750, staleSnapshot.rpm)
+        assertEquals(0, staleSnapshot.speedKmh) // cached display value is intentionally retained
+        assertFalse(obd.isPidFresh(0x0D, 4_500, EcuSnapshot.HOT_AGE_MS.toLong()))
+
+        val missing = Obd2(FakeObd(true, mapOf(
+            "0100" to listOf(b(0x41, 0x00, 0x00, 0x18, 0x00, 0x00)),
+            "010C0D" to listOf(b(0x41, 0x0C, 0x0B, 0xB8)),
+        )))
+        assertTrue(missing.init())
+        assertEquals(750, missing.poll(5_000)?.rpm)
+        assertFalse(missing.isPidFresh(0x0D, 5_000, EcuSnapshot.HOT_AGE_MS.toLong()))
     }
 
     @Test fun troubleCodes() {

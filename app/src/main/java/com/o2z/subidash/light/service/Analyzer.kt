@@ -439,9 +439,9 @@ class Analyzer(
         val thrLimit = (thrIdleMin + 4f).coerceIn(3f, 20f)
         val idleNow = running && speed <= 2 && (thr ?: 0f) < thrLimit && rpm < 1200
         val idleMs = idleHold.ms(idleNow, now)
-        val hotIdle = warm && c != null && c >= warmC && idleMs >= 20_000L
+        val hotIdle = warm && c >= warmC && idleMs >= 20_000L
         val idleCollectMs = idleCollectHold.ms(idleNow, now, 3000L, 10_000L)
-        val collectOk = warm && c != null && c >= warmC && idleCollectMs >= 20_000L
+        val collectOk = warm && c >= warmC && idleCollectMs >= 20_000L
         val cruiseMs = cruiseHold.ms(speed >= 40 && abs(accel) < 1f && thr != null && thr in 5f..40f, now)
         val cruise = warm && cruiseMs >= 10_000L
         val wot = (thr ?: 0f) >= 90f

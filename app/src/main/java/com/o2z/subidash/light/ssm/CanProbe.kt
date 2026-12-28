@@ -22,7 +22,7 @@ object CanProbe {
     ): String? {
         val buf = ByteArray(4096)
         for (proto in order) {
-            val found = runCatching {
+            val found = try {
                 link.setBaud(bauds(proto))
                 when (proto) {
                     "realdash" -> {
@@ -57,7 +57,12 @@ object CanProbe {
                     }
                     else -> false
                 }
-            }.onFailure { log("probe $proto: $it") }.getOrDefault(false)
+            } catch (cancelled: java.util.concurrent.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                log("probe $proto: $failure")
+                false
+            }
             if (found) return proto
         }
         return null

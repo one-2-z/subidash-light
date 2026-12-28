@@ -53,7 +53,11 @@ import com.o2z.subidash.light.data.FuelBoard
 import com.o2z.subidash.light.data.TileCfg
 import com.o2z.subidash.light.data.fuelEffective
 import com.o2z.subidash.light.service.EcuService
+import com.o2z.subidash.light.service.FuelAccounting
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -979,6 +983,8 @@ private fun RefillsTab() {
     var price by remember { mutableStateOf(fmt(Repo.settings.pricePerL, 1)) }
     var full by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // the form at most 0.42 of the width: wider, it left the table's six columns too narrow for their names
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -998,14 +1004,25 @@ private fun RefillsTab() {
             Spacer(Modifier.height(10.dp))
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.Accent)
-                    .clickable {
+                    .clickable(enabled = !adding) {
                         val l = liters.replace(',', '.').toDoubleOrNull()
                         val p = price.replace(',', '.').toDoubleOrNull() ?: Repo.settings.pricePerL
                         if (l == null || l <= 0) {
                             msg = "Введите литры"
                         } else {
-                            msg = RefillLogic.add(l, p, full)
-                            liters = ""
+                            adding = true
+                            scope.launch {
+                                try {
+                                    msg = RefillLogic.add(l, p, full)
+                                    liters = ""
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    msg = "Не удалось добавить заправку: ошибка базы данных"
+                                } finally {
+                                    adding = false
+                                }
+                            }
                         }
                     }
                     .padding(14.dp),
@@ -1049,45 +1066,60 @@ private fun RefillsTab() {
 }
 
 object RefillLogic {
-    fun add(liters: Double, price: Double, full: Boolean): String {
-        val s = Repo.settings
-        s.pricePerL = price
-        val computed = s.usedSinceFullL
-        var note = "Заправка добавлена"
-        if (full) {
-            // Litres put in since the previous full tank (this one + partial refills in between).
-            val partials = Repo.db.refills().takeWhile { !it.full }.sumOf { it.liters }
-            val actual = liters + partials
-            if (s.hadFullRefill && computed >= 20 && actual >= 15 && actual / computed !in 0.5..2.0) {
-                // twice off is not a calibration error but bad data (e.g. a junk MAF reading counted as 250 l/h)
-                note = "Расчёт (${fmt(computed)} л) слишком далёк от факта (${fmt(actual)} л): похоже на сбой данных, " +
-                    "калибровка пропущена. Счёт начат заново с этого бака."
-            } else if (s.hadFullRefill && computed >= 20 && actual >= 15) {
-                // "Full" is never exactly full: only long intervals are trusted, one step is at most ±25 %
-                // and the coefficient as a whole stays within 0.7…1.4, so a bad refill can't run away.
-                val ratio = (actual / computed).coerceIn(0.8, 1.25)
-                s.fuelK = (s.fuelK * ratio).coerceIn(0.7, 1.4)
-                note = "Калибровка: факт ${fmt(actual)} л, расчёт ${fmt(computed)} л → коэф. ${fmt(s.fuelK, 3)}"
-            } else if (s.hadFullRefill) {
-                note = "Полный бак отмечен. Для калибровки мало проехали (нужно от 20 л), коэффициент не менялся."
+    suspend fun add(liters: Double, price: Double, full: Boolean): String = withContext(Dispatchers.IO) {
+        require(liters.isFinite() && liters > 0.0) { "Введите корректное количество литров" }
+        require(price.isFinite() && price >= 0.0) { "Введите корректную цену" }
+        FuelAccounting.afterFlush(FuelAccounting::flushPendingFuel) {
+            // Include every sample accumulated since the last periodic save before taking the refill snapshot.
+            val s = Repo.settings
+            val computed = s.usedSinceFullL
+            var note = "Заправка добавлена"
+            var nextFuelK = s.fuelK
+            var nextFuelAtRefill = s.fuelAtRefillL
+            var nextFuelLevelKnown = s.fuelLevelKnown
+            if (full) {
+                // Litres put in since the previous full tank (this one + partial refills in between).
+                val partials = Repo.db.refills().takeWhile { !it.full }.sumOf { it.liters }
+                val actual = liters + partials
+                if (s.hadFullRefill && computed >= 20 && actual >= 15 && actual / computed !in 0.5..2.0) {
+                    note = "Расчёт (${fmt(computed)} л) слишком далёк от факта (${fmt(actual)} л): похоже на сбой данных, " +
+                        "калибровка пропущена. Счёт начат заново с этого бака."
+                } else if (s.hadFullRefill && computed >= 20 && actual >= 15) {
+                    // "Full" is never exactly full: only long intervals are trusted; the coefficient stays bounded.
+                    val ratio = (actual / computed).coerceIn(0.8, 1.25)
+                    nextFuelK = (s.fuelK * ratio).coerceIn(0.7, 1.4)
+                    note = "Калибровка: факт ${fmt(actual)} л, расчёт ${fmt(computed)} л → коэф. ${fmt(nextFuelK, 3)}"
+                } else if (s.hadFullRefill) {
+                    note = "Полный бак отмечен. Для калибровки мало проехали (нужно от 20 л), коэффициент не менялся."
+                } else {
+                    note = "Полный бак отмечен. Калибровка будет после следующего полного бака."
+                }
+                if (s.tankL > 0) { nextFuelAtRefill = s.tankL; nextFuelLevelKnown = true }
             } else {
-                note = "Полный бак отмечен. Калибровка будет после следующего полного бака."
+                // Unknown previous level counts as empty; the estimate gets exact after a full tank.
+                if (nextFuelAtRefill < 0) nextFuelLevelKnown = false
+                val left = if (nextFuelAtRefill >= 0) (nextFuelAtRefill - s.usedSinceRefillL).coerceAtLeast(0.0) else 0.0
+                val after = left + liters
+                nextFuelAtRefill = if (s.tankL > 0) after.coerceAtMost(s.tankL) else after
+                note = "Добавлено ${fmt(liters)} л. В баке ≈ ${fmt(nextFuelAtRefill, 0)} л"
             }
-            s.hadFullRefill = true
-            s.usedSinceFullL = 0.0
-            if (s.tankL > 0) { s.fuelAtRefillL = s.tankL; s.fuelLevelKnown = true }
-        } else {
-            // Unknown previous level counts as empty; the estimate gets exact after a full tank.
-            if (s.fuelAtRefillL < 0) s.fuelLevelKnown = false
-            val left = if (s.fuelAtRefillL >= 0) (s.fuelAtRefillL - s.usedSinceRefillL).coerceAtLeast(0.0) else 0.0
-            val after = left + liters
-            s.fuelAtRefillL = if (s.tankL > 0) after.coerceAtMost(s.tankL) else after
-            note = "Добавлено ${fmt(liters)} л. В баке ≈ ${fmt(s.fuelAtRefillL, 0)} л"
+
+            val inserted = Repo.db.addRefill(Refill(timeMs = System.currentTimeMillis(), liters = liters, pricePerL = price, full = full, odoComputedL = computed))
+            check(inserted >= 0L) { "База данных не сохранила заправку" }
+
+            // Commit the in-memory counters only after SQLite accepted the refill row.
+            s.pricePerL = price
+            s.fuelK = nextFuelK
+            s.fuelAtRefillL = nextFuelAtRefill
+            s.fuelLevelKnown = nextFuelLevelKnown
+            if (full) {
+                s.hadFullRefill = true
+                s.usedSinceFullL = 0.0
+            }
+            s.usedSinceRefillL = 0.0
+            Repo.touch()
+            note
         }
-        s.usedSinceRefillL = 0.0
-        Repo.db.addRefill(Refill(timeMs = System.currentTimeMillis(), liters = liters, pricePerL = price, full = full, odoComputedL = computed))
-        Repo.touch()
-        return note
     }
 }
 

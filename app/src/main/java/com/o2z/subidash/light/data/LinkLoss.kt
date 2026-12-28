@@ -23,16 +23,16 @@ class LinkLoss(private val graceMs: Long = LINK_LOSS_MS) {
      * True while the link has been out of CONNECTED for [graceMs] or more, whatever states it passed through (a cable
      * that fails to open cycles CONNECTING and ERROR): the screens' «нет связи». State, not an event, unlike [due].
      */
-    fun lost(link: LinkState, nowMs: Long, holdUntilMs: Long = 0L): Boolean {
+    fun lost(link: LinkState, nowElapsedMs: Long, holdUntilElapsedMs: Long = 0L): Boolean {
         if (link == LinkState.CONNECTED) { lostAt = null; said = false; return false }
-        val since = lostAt ?: nowMs.also { lostAt = it }
-        return nowMs - since >= graceMs && nowMs >= holdUntilMs
+        val since = lostAt ?: nowElapsedMs.also { lostAt = it }
+        return nowElapsedMs - since >= graceMs && nowElapsedMs >= holdUntilElapsedMs
     }
 
-    fun due(link: LinkState, nowMs: Long, holdUntilMs: Long = 0L): Boolean {
+    fun due(link: LinkState, nowElapsedMs: Long, holdUntilElapsedMs: Long = 0L): Boolean {
         if (link == LinkState.CONNECTED) { lostAt = null; said = false; return false }
-        val since = lostAt ?: nowMs.also { lostAt = it }
-        if (said || nowMs - since < graceMs || nowMs < holdUntilMs) return false
+        val since = lostAt ?: nowElapsedMs.also { lostAt = it }
+        if (said || nowElapsedMs - since < graceMs || nowElapsedMs < holdUntilElapsedMs) return false
         said = true
         return true
     }

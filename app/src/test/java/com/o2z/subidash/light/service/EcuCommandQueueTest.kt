@@ -588,10 +588,14 @@ class EcuCommandQueueTest {
 
     @Test fun reservationDeadlineKeepsLaneAndOwnerAliveDuringBlockingSyncIo() = runBlocking {
         val ownerDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val now = AtomicLong(0L)
         val deadline = CompletableDeferred<Unit>()
-        val fixture = Fixture(awaitDeadline = { deadlineNanos, _ ->
-            if (deadlineNanos == 100L) deadline.await() else CompletableDeferred<Unit>().await()
-        })
+        val fixture = Fixture(
+            awaitDeadline = { deadlineNanos, _ ->
+                if (deadlineNanos == 100L) deadline.await() else CompletableDeferred<Unit>().await()
+            },
+            nowNanos = now::get,
+        )
         val token = fixture.activate()
         val ownerEntered = CompletableDeferred<Unit>()
         val releaseBlockingIo = CountDownLatch(1)
@@ -615,6 +619,7 @@ class EcuCommandQueueTest {
                     "next"
                 })
             }
+            now.set(100L)
             deadline.complete(Unit)
             assertFalse(reserved.isCompleted)
             assertFalse(laterEntered.isCompleted)

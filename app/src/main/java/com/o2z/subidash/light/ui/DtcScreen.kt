@@ -107,6 +107,14 @@ internal suspend fun directObdClearWithDeadline(
 object DtcRepo {
     private val cache = HashMap<String, List<DtcDef>>()
 
+    private fun sameInit(current: EcuInit?, expected: EcuInit): Boolean =
+        current != null && current.ssmId.equals(expected.ssmId, ignoreCase = true) &&
+            current.romId.equals(expected.romId, ignoreCase = true) &&
+            current.capabilities.contentEquals(expected.capabilities)
+
+    private fun activeInit(dest: Int): EcuInit? =
+        if (dest == SsmClient.TCU) Repo.tcuInit.value else Repo.ecuInit.value
+
     /** Memory is short: the code tables go (read from the assets at the next use); the bytes held, roughly, come back. */
     fun trimCache(): Long = synchronized(cache) {
         val n = cache.values.sumOf { l -> l.sumOf { 48L + 2L * (it.code.length + it.desc.length + it.descRu.length) } }
@@ -182,12 +190,19 @@ object DtcRepo {
      * Reads every status byte the table refers to (in chunks) and returns the set bits. A set bit no definition
      * explains is shown as "???" with its address, like FreeSSM does: better a question than a silent miss.
      */
-    suspend fun read(defs: List<DtcDef>, dest: Int): List<DtcHit>? {
-        if (defs.isEmpty()) return emptyList()
+    suspend fun read(
+        defs: List<DtcDef>,
+        dest: Int,
+        expectedClient: SsmClient,
+        expectedInit: EcuInit,
+    ): List<DtcHit>? {
+        val sessionIsCurrent = { EcuLink.client === expectedClient && sameInit(activeInit(dest), expectedInit) }
+        if (defs.isEmpty()) return if (sessionIsCurrent()) emptyList() else null
         val addrs = (defs.map { it.tmpAddr } + defs.map { it.memAddr }).distinct().sorted()
         val values = HashMap<Int, Int>()
-        for (chunk in addrs.chunked(30)) {
-            val raw = EcuLink.use { it.read(chunk.toIntArray(), dest) } ?: return null
+        val chunks = addrs.chunked(30)
+        val responses = EcuLink.readSsmBatch(expectedClient, chunks.map { it.toIntArray() }, dest, sessionIsCurrent) ?: return null
+        for ((chunk, raw) in chunks.zip(responses)) {
             chunk.forEachIndexed { i, a -> values[a] = raw[i].toInt() and 0xFF }
         }
         // 0xFF = address not implemented by this unit (returns junk), ignore it
@@ -286,14 +301,28 @@ object DtcRepo {
                 return request.await()
             }
             onPhase(DtcClearRequestPhase.EXECUTING)
-            outcome = directObdClearWithDeadline(
-                mutex = EcuLink.mutex,
-                expected = expectedObd,
-                current = { EcuLink.obd },
-                beforeWrite = EcuLink.clearRequestBeforeWrite(request) ?: beforeWrite,
-                clear = { obd -> com.o2z.subidash.light.service.runCatchingExceptCancellation { obd.clearDtcs() }.getOrNull() },
-                onClearStarted = { outcome = DtcClearOutcome.UNKNOWN },
-            )
+            val queued = EcuLink.executeObdTransaction(
+                kind = com.o2z.subidash.light.service.EcuCommandKind.MODE04,
+                timeoutMs = 60_000L,
+                expectedObd = expectedObd,
+            ) {
+                // The final safety callback performs a fresh PID read, so entering it is the first transport boundary.
+                markTransportStarted()
+                directObdClearWithDeadline(
+                    mutex = EcuLink.mutex,
+                    expected = expectedObd,
+                    current = { EcuLink.obd },
+                    beforeWrite = EcuLink.clearRequestBeforeWrite(request) ?: beforeWrite,
+                    clear = { obd -> com.o2z.subidash.light.service.runCatchingExceptCancellation { obd.clearDtcs() }.getOrNull() },
+                    onClearStarted = { outcome = DtcClearOutcome.UNKNOWN },
+                )
+            }
+            outcome = when (queued) {
+                is com.o2z.subidash.light.service.EcuCommandResult.Completed -> queued.value
+                com.o2z.subidash.light.service.EcuCommandResult.NotSent -> DtcClearOutcome.NOT_SENT
+                is com.o2z.subidash.light.service.EcuCommandResult.OutcomeUnknown -> DtcClearOutcome.UNKNOWN
+                is com.o2z.subidash.light.service.EcuCommandResult.Failed -> throw queued.cause
+            }
             onPhase(if (outcome == DtcClearOutcome.ACCEPTED) DtcClearRequestPhase.COMPLETED else DtcClearRequestPhase.UNKNOWN)
             outcome
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -364,21 +393,42 @@ object DtcRepo {
         }
     }
 
-    private suspend fun <T> withObd(expected: com.o2z.subidash.light.ssm.Obd2? = null, block: (com.o2z.subidash.light.ssm.Obd2) -> T): T? = EcuLink.mutex.withLock {
-        val o = EcuLink.obd ?: return@withLock null
-        if (expected != null && o !== expected) return@withLock null
-        com.o2z.subidash.light.service.runCatchingExceptCancellation { block(o) }.getOrNull()
+    private suspend fun <T> withObd(
+        expected: com.o2z.subidash.light.ssm.Obd2? = null,
+        block: (com.o2z.subidash.light.ssm.Obd2) -> T,
+    ): T? {
+        val obd = EcuLink.obd ?: return null
+        if (expected != null && obd !== expected) return null
+        return when (val result = EcuLink.executeObdCommandResult(
+            kind = com.o2z.subidash.light.service.EcuCommandKind.READ,
+            expectedObd = obd,
+        ) {
+            markTransportStarted()
+            com.o2z.subidash.light.service.runCatchingExceptCancellation { block(obd) }.getOrNull()
+        }) {
+            is com.o2z.subidash.light.service.EcuCommandResult.Completed -> result.value
+            com.o2z.subidash.light.service.EcuCommandResult.NotSent,
+            is com.o2z.subidash.light.service.EcuCommandResult.OutcomeUnknown,
+            is com.o2z.subidash.light.service.EcuCommandResult.Failed -> null
+        }
     }
 
     /**
      * Only the "current" bytes of [defs], for the check-engine icon: half of what a read by hand asks. Null with no answer.
      */
-    suspend fun readCurrent(defs: List<DtcDef>, dest: Int): Int? {
-        if (defs.isEmpty()) return 0
+    suspend fun readCurrent(
+        defs: List<DtcDef>,
+        dest: Int,
+        expectedClient: SsmClient,
+        expectedInit: EcuInit,
+    ): Int? {
+        val sessionIsCurrent = { EcuLink.client === expectedClient && sameInit(activeInit(dest), expectedInit) }
+        if (defs.isEmpty()) return if (sessionIsCurrent()) 0 else null
         val addrs = defs.map { it.tmpAddr }.distinct().sorted()
         val values = HashMap<Int, Int>()
-        for (chunk in addrs.chunked(30)) {
-            val raw = EcuLink.use { it.read(chunk.toIntArray(), dest) } ?: return null
+        val chunks = addrs.chunked(30)
+        val responses = EcuLink.readSsmBatch(expectedClient, chunks.map { it.toIntArray() }, dest, sessionIsCurrent) ?: return null
+        for ((chunk, raw) in chunks.zip(responses)) {
             chunk.forEachIndexed { i, a -> values[a] = raw[i].toInt() and 0xFF }
         }
         return com.o2z.subidash.light.service.currentCodes(defs.map { it.tmpAddr to it.bit }, values)
@@ -390,12 +440,28 @@ object DtcRepo {
      * only with level 2 (see TcuReset). The codes are gone only after the ignition has been off for a few seconds
      * (FreeSSM asks for the same).
      */
-    suspend fun clear(dest: Int, beforeWrite: () -> Unit): DtcClearOutcome = withDtcResetWriteLock(EcuLink.mutex) {
-        val client = EcuLink.client ?: return@withDtcResetWriteLock DtcClearOutcome.NOT_SENT
-        beforeWrite()
-        dtcClearOutcome(
-            client.writeDetailed(com.o2z.subidash.light.ssm.TcuReset.ADDR, com.o2z.subidash.light.ssm.TcuReset.CLEAR_MEMORY, dest),
-        )
+    suspend fun clear(dest: Int, beforeWrite: () -> Unit): DtcClearOutcome {
+        val expectedClient = EcuLink.client ?: return DtcClearOutcome.NOT_SENT
+        val queued = EcuLink.executeSsmCommand(
+            kind = com.o2z.subidash.light.service.EcuCommandKind.WRITE,
+            expectedClient = expectedClient,
+        ) { client ->
+            beforeWrite()
+            markTransportStarted()
+            dtcClearOutcome(
+                client.writeDetailed(
+                    com.o2z.subidash.light.ssm.TcuReset.ADDR,
+                    com.o2z.subidash.light.ssm.TcuReset.CLEAR_MEMORY,
+                    dest,
+                ),
+            )
+        }
+        return when (queued) {
+            is com.o2z.subidash.light.service.EcuCommandResult.Completed -> queued.value
+            com.o2z.subidash.light.service.EcuCommandResult.NotSent -> DtcClearOutcome.NOT_SENT
+            is com.o2z.subidash.light.service.EcuCommandResult.OutcomeUnknown -> DtcClearOutcome.UNKNOWN
+            is com.o2z.subidash.light.service.EcuCommandResult.Failed -> throw queued.cause
+        }
     }
 }
 
@@ -463,6 +529,7 @@ fun DtcScreen() {
         val readingObdMode = obdMode
         val readingInit = init
         val readingDest = dest
+        val readingClient = EcuLink.client
         reportStatus = ""
         includeVinInReport = false
         diag = null
@@ -491,7 +558,9 @@ fun DtcScreen() {
                 // Capture the selected unit before I/O; never label a late result with a different unit's ROM.
                 val readDefs = withContext(Dispatchers.IO) { readingInit?.let { DtcRepo.defs(ctx, it) } ?: emptyList() }
                 val r = withContext(Dispatchers.IO) {
-                    if (readingObdMode) DtcRepo.readObd(ctx) else DtcRepo.read(readDefs, readingDest)
+                    if (readingObdMode) DtcRepo.readObd(ctx)
+                    else if (readingInit != null) readingClient?.let { DtcRepo.read(readDefs, readingDest, it, readingInit) }
+                    else null
                 }
                 if (generation != readGeneration) return@launch
                 hits = r

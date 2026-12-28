@@ -15,6 +15,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -149,8 +150,10 @@ class LearningRecoveryLifecycleTest {
 
         try {
             assertTrue(EcuLink.takeLearningRecovery() === first)
-            // A new UI request arrives after the session owner claimed the previous one.
-            EcuLink.learningRecovery = next
+            // The old waiter times out after the owner claimed it; a new UI request then occupies the mailbox.
+            assertNull(EcuLink.awaitLearningRecovery(first, 10L))
+            assertTrue(first.result.isCancelled)
+            EcuLink.mutex.withLock { EcuLink.learningRecovery = next }
 
             assertFalse(EcuLink.clearLearningRecovery(first))
             assertTrue("stale cleanup removed the newer request", EcuLink.learningRecovery === next)

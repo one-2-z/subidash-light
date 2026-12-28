@@ -4,6 +4,7 @@ import com.o2z.subidash.light.ssm.ObdLink
 import com.o2z.subidash.light.ui.DtcClearOutcome
 import com.o2z.subidash.light.ui.DtcResetBlockedException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -114,6 +115,7 @@ class ObdMode04ClearerTest {
         operation.cancelAndJoin()
 
         assertEquals(1, opens)
+        assertTrue(operation.isCancelled)
     }
 
     @Test fun cancellationWhileWaitingForMutexClosesLinkWithoutSending() = runBlocking {
@@ -132,6 +134,7 @@ class ObdMode04ClearerTest {
             delay(1)
             operation.cancel()
             operation.cancelAndJoin()
+            assertTrue(operation.isCancelled)
             assertTrue(link.closed)
             assertTrue(link.requests.isEmpty())
         } finally {
@@ -170,6 +173,30 @@ class ObdMode04ClearerTest {
         }, timeoutMs = 1_000)
 
         assertEquals(DtcClearOutcome.NOT_SENT, result)
+        assertEquals(listOf(0x01), link.requests)
+        assertTrue(link.closed)
+    }
+
+    @Test fun queuedCancellationAtTheWriteEdgeStopsMode04AfterSafetyRead() = runBlocking {
+        val link = initializedLink()
+        var boundaryChecks = 0
+
+        val result = ObdMode04Clearer.clear(
+            { link },
+            beforeWrite = { assertEquals(listOf(0x01), link.requests) },
+            timeoutMs = 1_000,
+            ensureActiveBeforeWrite = {
+                boundaryChecks++
+                if (boundaryChecks == 2) {
+                    throw ObdMode04Clearer.OwnerQueueCancellation(
+                        CancellationException("owner queue cancelled before Mode 04"),
+                    )
+                }
+            },
+        )
+
+        assertEquals(DtcClearOutcome.NOT_SENT, result)
+        assertEquals(2, boundaryChecks)
         assertEquals(listOf(0x01), link.requests)
         assertTrue(link.closed)
     }

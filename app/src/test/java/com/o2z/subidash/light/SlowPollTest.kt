@@ -124,6 +124,24 @@ class SlowPollTest {
         assertEquals(2_000, p.ages(read, 3_000L).of(coldNotAsked))
     }
 
+    @Test fun aNotSentSliceRollsBackAndTheNextAttemptAsksTheSameAddresses() {
+        val p = SlowPoll(slice = 1)
+        p.fill(read, read, answer(read, 0), nowMs = 1_000L)
+        val previousAsked = p.askedLast.copyOf()
+        val previousPriorityAge = p.ages(read, 2_000L).of(read.first())
+
+        val notSent = p.plan(read)
+        p.rollbackPlan()
+
+        assertArrayEquals(previousAsked, p.askedLast)
+        assertEquals(previousPriorityAge, p.ages(read, 2_000L).of(read.first()))
+        val retry = p.plan(read)
+        assertArrayEquals("a command rejected before transport must not consume its slice", notSent, retry)
+
+        p.fill(read, retry, answer(retry, 1), nowMs = 3_000L)
+        assertTrue("a completed retry commits the cursor", !notSent.contentEquals(p.plan(read)))
+    }
+
     @Test fun forgettingALostRoundForgetsItsReadTimesToo() {
         val p = SlowPoll()
         p.fill(read, read, answer(read, 0), nowMs = 1_000L)

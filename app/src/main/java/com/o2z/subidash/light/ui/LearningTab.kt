@@ -38,6 +38,8 @@ import com.composables.icons.lucide.Flame
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Wind
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.service.EcuCommandKind
+import com.o2z.subidash.light.service.EcuCommandResult
 import com.o2z.subidash.light.service.EcuLink
 import com.o2z.subidash.light.ssm.EngineId
 import com.o2z.subidash.light.ssm.LearnedValues
@@ -48,7 +50,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -93,19 +94,40 @@ internal fun LearningTab() {
             try {
                 val job = currentCoroutineContext()[Job]
                 var recoveredOverKline = false
+                var readingInit: com.o2z.subidash.light.ssm.EcuInit? = null
                 // 0.61: a session being reopened leaves the old client closed for a moment: wait and ask once more with the new one
                 val r = withContext(Dispatchers.IO) {
                     var res: Result<LearnedValues.Result> = Result.failure(IllegalStateException("Связь с ЭБУ потеряна"))
                     for (attempt in 1..2) {
-                        res = EcuLink.mutex.withLock {
-                            val c = EcuLink.client ?: return@withLock Result.failure(IllegalStateException("Связь с ЭБУ переоткрывается, повторите"))
-                            // the init of the session that is up now (a reopened session brings its own), not the one at the press
-                            try {
-                                Result.success(LearnedValues.read(ctx, c, Repo.ecuInit.value ?: i, checkCancelled = { job?.ensureActive() }))
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Result.failure(e)
+                        val c = EcuLink.client
+                        if (c == null) {
+                            res = Result.failure(java.io.IOException("Связь с ЭБУ переоткрывается, повторите"))
+                        } else {
+                            val queued = EcuLink.executeSsmCommandResult(
+                                kind = EcuCommandKind.LEARNING,
+                                timeoutMs = 180_000L,
+                                expectedClient = c,
+                            ) {
+                                // The init belongs to the exact session executing this command, not the one at button press.
+                                val activeInit = Repo.ecuInit.value
+                                    ?: return@executeSsmCommandResult Result.failure(IllegalStateException("ЭБУ ещё не завершил SSM init"))
+                                readingInit = activeInit
+                                markTransportStarted()
+                                try {
+                                    Result.success(LearnedValues.read(ctx, c, activeInit, checkCancelled = { job?.ensureActive() }))
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    Result.failure(e)
+                                }
+                            }
+                            res = when (queued) {
+                                is EcuCommandResult.Completed -> queued.value
+                                EcuCommandResult.NotSent -> Result.failure(java.io.IOException("SSM session changed while Learning waited in the command queue"))
+                                is EcuCommandResult.OutcomeUnknown -> Result.failure(
+                                    queued.cause ?: java.io.IOException("Learning read outcome unknown after transport start"),
+                                )
+                                is EcuCommandResult.Failed -> Result.failure(queued.cause)
                             }
                         }
                         // The link failed: closed under the reading, or the adapter went down in the middle of it (then what
@@ -118,7 +140,7 @@ internal fun LearningTab() {
                     }
                     val primary = res.getOrNull()
                     if (primary?.canRefused == true) {
-                        val kline = EcuLink.requestLearningRecovery(Repo.ecuInit.value ?: i)
+                        val kline = EcuLink.requestLearningRecovery(readingInit ?: Repo.ecuInit.value ?: i)
                         if (kline != null) {
                             recoveredOverKline = true
                             Result.success(LearnedValues.mergeRecovery(primary, kline))

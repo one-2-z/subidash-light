@@ -35,6 +35,15 @@ internal class TelemetryWatch(
     private var customDefinitions: Map<String, com.o2z.subidash.light.data.CustomParam> = emptyMap()
     private var activeRomId: String? = null
 
+    private fun sessionCurrent(client: SsmClient): Boolean {
+        val expected = init ?: return false
+        val current = if (tcu) Repo.tcuInit.value else Repo.ecuInit.value
+        return EcuLink.client === client && current != null &&
+            current.ssmId.equals(expected.ssmId, ignoreCase = true) &&
+            current.romId.equals(expected.romId, ignoreCase = true) &&
+            current.capabilities.contentEquals(expected.capabilities)
+    }
+
     /** Drop values when a custom address/formula/role changes or when the engine ROM changes. */
     private fun invalidateChangedCustomValues(romId: String?, definitions: List<com.o2z.subidash.light.data.CustomParam>) {
         if (tcu) return
@@ -196,15 +205,32 @@ internal class TelemetryWatch(
         if (addrs.isEmpty()) return
         val missing = addrs.filter { it !in have }.toIntArray()
         if (missing.size == addrs.size) return poll(client, expectedAgeMs)
-        val raw = if (missing.isEmpty()) ByteArray(0) else EcuLink.mutex.withLock { client.read(missing, dest) }
-        if (raw == null) {
-            answers = false
-            if (++fails >= 3) prune(client)
-            return
+        val result = if (missing.isEmpty()) EcuCommandResult.Completed(ByteArray(0)) else readQueued(client, missing)
+        val raw = when (result) {
+            is EcuCommandResult.Completed -> result.value
+            EcuCommandResult.NotSent -> return
+            is EcuCommandResult.OutcomeUnknown -> {
+                result.cause?.let { throw it }
+                return
+            }
+            is EcuCommandResult.Failed -> throw result.cause
         }
-        fails = 0
-        answers = true
-        take(have + missing, haveRaw + raw, freshAddresses + missing.toSet(), expectedAgeMs)
+        var pruneNeeded = false
+        val accepted = EcuLink.mutex.withLock {
+            if (!sessionCurrent(client)) false
+            else if (raw == null) {
+                answers = false
+                pruneNeeded = ++fails >= 3
+                true
+            } else {
+                fails = 0
+                answers = true
+                take(have + missing, haveRaw + raw, freshAddresses + missing.toSet(), expectedAgeMs)
+                true
+            }
+        }
+        if (!accepted) return
+        if (raw == null && pruneNeeded) prune(client)
     }
 
     suspend fun poll(
@@ -213,16 +239,43 @@ internal class TelemetryWatch(
     ) {
         refresh()
         if (addrs.isEmpty()) return
-        val raw = EcuLink.mutex.withLock { client.read(addrs, dest) }
-        if (raw == null) {
-            answers = false
-            if (++fails >= 3) prune(client)
-            return
+        val result = readQueued(client, addrs)
+        val raw = when (result) {
+            is EcuCommandResult.Completed -> result.value
+            EcuCommandResult.NotSent -> return
+            is EcuCommandResult.OutcomeUnknown -> {
+                result.cause?.let { throw it }
+                return
+            }
+            is EcuCommandResult.Failed -> throw result.cause
         }
-        fails = 0
-        answers = true
-        take(addrs, raw, addrs.toSet(), expectedAgeMs)
+        var pruneNeeded = false
+        val accepted = EcuLink.mutex.withLock {
+            if (!sessionCurrent(client)) false
+            else if (raw == null) {
+                answers = false
+                pruneNeeded = ++fails >= 3
+                true
+            } else {
+                fails = 0
+                answers = true
+                take(addrs, raw, addrs.toSet(), expectedAgeMs)
+                true
+            }
+        }
+        if (!accepted) return
+        if (raw == null && pruneNeeded) prune(client)
     }
+
+    private suspend fun readQueued(client: SsmClient, addresses: IntArray): EcuCommandResult<ByteArray?> =
+        EcuLink.executeSsmCommandResult(
+            kind = EcuCommandKind.READ,
+            expectedClient = client,
+        ) {
+            if (!sessionCurrent(client)) throw kotlinx.coroutines.CancellationException("Telemetry watch belongs to a stale SSM init")
+            markTransportStarted()
+            client.read(addresses, dest)
+        }
 
     fun addressesOf(list: List<RrParam>): IntArray = RomRaider.readList(list.filter { it in params }, all)
 
@@ -245,15 +298,35 @@ internal class TelemetryWatch(
 
     /** The unit keeps refusing the request: keep only the parameters that answer on their own. */
     private suspend fun prune(client: SsmClient) {
-        val ok = params.filter { parameter ->
-            val addresses = RomRaider.readList(listOf(parameter), all)
-            addresses.isNotEmpty() && EcuLink.mutex.withLock { client.read(addresses, dest) } != null
+        val original = params
+        val definitions = all
+        val ok = ArrayList<RrParam>(original.size)
+        for (parameter in original) {
+            val addresses = RomRaider.readList(listOf(parameter), definitions)
+            if (addresses.isEmpty()) continue
+            when (val result = readQueued(client, addresses)) {
+                is EcuCommandResult.Completed -> if (result.value != null) ok += parameter
+                EcuCommandResult.NotSent -> return
+                is EcuCommandResult.OutcomeUnknown -> {
+                    result.cause?.let { throw it }
+                    return
+                }
+                is EcuCommandResult.Failed -> throw result.cause
+            }
         }
-        SsmTrace.log("RomRaider: dropped ${(params - ok.toSet()).joinToString(" ") { it.id }}")
-        RrValueAge.clear((params - ok.toSet()).map { it.id })
-        params = ok
-        addrs = RomRaider.readList(params, all)
-        fails = 0
-        publish()
+        val applied = EcuLink.mutex.withLock {
+            if (!sessionCurrent(client) || params !== original || all !== definitions) false
+            else {
+                val dropped = original - ok.toSet()
+                SsmTrace.log("RomRaider: dropped ${dropped.joinToString(" ") { it.id }}")
+                RrValueAge.clear(dropped.map { it.id })
+                params = ok
+                addrs = RomRaider.readList(params, definitions)
+                fails = 0
+                publish()
+                true
+            }
+        }
+        if (!applied) return
     }
 }

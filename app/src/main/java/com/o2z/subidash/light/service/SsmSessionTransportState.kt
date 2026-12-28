@@ -4,12 +4,11 @@ import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.SsmTransport
 import com.o2z.subidash.light.ssm.retiredTransportRecoveryIndex
-import kotlinx.coroutines.sync.withLock
 
 /** Owns the selected bus index and active SSM transport for one session, not its polling/recovery policy. */
 internal class SsmSessionTransportState(
     val buses: List<Boolean>,
-    private val owner: EcuService,
+    private val publication: SessionHandlePublication<SsmClient, EcuService>,
 ) {
     var busIndex: Int = 0
         private set
@@ -58,12 +57,7 @@ internal class SsmSessionTransportState(
         val current = transport ?: return RetireResult.NotRetired
         if (!current.retired) return RetireResult.NotRetired
         val wasKline = transportKline
-        EcuLink.mutex.withLock {
-            if (EcuLink.clientOwner === owner && EcuLink.client === expectedClient) {
-                expectedClient?.let { EcuLink.retireQueuedClearRequest(it) }
-                EcuLink.client = null
-                EcuLink.clientOwner = null
-            }
+        publication.retireTransport(expectedClient) {
             runCatching { current.close() }
                 .onFailure { SsmTrace.log("retired transport close: $it") }
         }

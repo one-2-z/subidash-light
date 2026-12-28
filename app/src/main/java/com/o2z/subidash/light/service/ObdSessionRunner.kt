@@ -32,7 +32,15 @@ internal class ObdSessionRunner(
     suspend fun run(link: ObdLink, owner: EcuService): Boolean {
         val obd = Obd2(link)
         try {
-            val initialized = EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.init() }.getOrDefault(false) }
+            val initResult = EcuLink.executeObdCommandResult(
+                kind = EcuCommandKind.INITIALIZE,
+                expectedObd = obd,
+                allowUnpublished = true,
+            ) {
+                markTransportStarted()
+                runCatchingExceptCancellation { obd.init() }.getOrDefault(false)
+            }
+            val initialized = (initResult as? EcuCommandResult.Completed)?.value == true
             currentCoroutineContext().ensureActive()
             if (!initialized) return false
             EcuLink.mutex.withLock {
@@ -50,7 +58,11 @@ internal class ObdSessionRunner(
             Repo.link.value = LinkState.CONNECTED
             Repo.linkMessage.value = "OBD-II · ${link.name}: основные параметры (SSM не ответил)"
             // The VIN once: the make for trouble codes and OBDb, the car for the header.
-            val vin = EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.vin() }.getOrNull() }
+            val vinResult = EcuLink.executeObdCommandResult(EcuCommandKind.READ, expectedObd = obd) {
+                markTransportStarted()
+                runCatchingExceptCancellation { obd.vin() }.getOrNull()
+            }
+            val vin = (vinResult as? EcuCommandResult.Completed)?.value
             currentCoroutineContext().ensureActive()
             SsmTrace.log(if (vin != null) "VIN read ok, ${vin.length} bytes (OBD 09 02)" else "VIN read failed (OBD 09 02)")
             // A Subaru that has spoken SSM before may have answered the K-line OBD probe during key-on; return to SSM.
@@ -61,7 +73,11 @@ internal class ObdSessionRunner(
             }
             if (vin != null) Repo.vin.value = vin
             // The unit's own name and calibration (mode 09), for Настройки → Система instead of SSM ids.
-            val ecuIds = EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.ecuIds() }.getOrNull() }
+            val ecuIdResult = EcuLink.executeObdCommandResult(EcuCommandKind.READ, expectedObd = obd) {
+                markTransportStarted()
+                runCatchingExceptCancellation { obd.ecuIds() }.getOrNull()
+            }
+            val ecuIds = (ecuIdResult as? EcuCommandResult.Completed)?.value
             currentCoroutineContext().ensureActive()
             SsmTrace.log("ECU (OBD 09 0A/04): ${ecuIds ?: "—"}")
             Repo.obdEcu.value = ecuIds.orEmpty()
@@ -87,7 +103,18 @@ internal class ObdSessionRunner(
                 val avail = obd.extraParams() + (obdb?.params ?: emptyList())
                 if (Repo.rrAvailable.value != avail) Repo.rrAvailable.value = avail
                 Repo.rrPolled.value = avail.filter { it.id in ticked }
-                val snap = EcuLink.mutex.withLock { runCatchingExceptCancellation { obd.poll(now) }.getOrNull() }
+                val pollResult = EcuLink.executeObdCommandResult(
+                    kind = EcuCommandKind.POLL,
+                    expectedObd = obd,
+                ) {
+                    markTransportStarted()
+                    runCatchingExceptCancellation { obd.poll(now) }.getOrNull()
+                }
+                if (pollResult is EcuCommandResult.NotSent || pollResult is EcuCommandResult.Failed) {
+                    if (EcuLink.obd !== obd) return true
+                    continue
+                }
+                val snap = (pollResult as? EcuCommandResult.Completed)?.value
                 currentCoroutineContext().ensureActive()
                 if (snap == null) {
                     failures++
@@ -95,8 +122,12 @@ internal class ObdSessionRunner(
                     continue
                 }
                 failures = 0
-                if (obdb != null) EcuLink.mutex.withLock {
-                    runCatchingExceptCancellation { obdb?.poll(link, now) }.onFailure { SsmTrace.log("OBDb: $it") }
+                if (obdb != null) {
+                    EcuLink.executeObdCommandResult(EcuCommandKind.READ, expectedObd = obd) {
+                        markTransportStarted()
+                        runCatchingExceptCancellation { obdb?.poll(link, now) }
+                            .onFailure { SsmTrace.log("OBDb: $it") }
+                    }
                 }
                 currentCoroutineContext().ensureActive()
                 Repo.rrValues.value = obd.extraValues() + (obdb?.values() ?: emptyMap())
@@ -105,9 +136,11 @@ internal class ObdSessionRunner(
                     // Mode 01 PID 01: one request, the lamp and the stored codes' count.
                     currentCoroutineContext().ensureActive()
                     codeWatch.done(now)
-                    val readiness = EcuLink.mutex.withLock {
+                    val readinessResult = EcuLink.executeObdCommandResult(EcuCommandKind.READ, expectedObd = obd) {
+                        markTransportStarted()
                         runCatchingExceptCancellation { obd.readiness() }.getOrNull()
                     }
+                    val readiness = (readinessResult as? EcuCommandResult.Completed)?.value
                     currentCoroutineContext().ensureActive()
                     readiness?.let { Repo.checkEngine.value = CheckEngine(it.dtcCount, 0, it.mil) }
                 }

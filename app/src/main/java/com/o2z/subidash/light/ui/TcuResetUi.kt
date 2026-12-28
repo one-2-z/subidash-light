@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.sp
 import com.o2z.subidash.light.data.LinkState
 import com.o2z.subidash.light.data.Failure
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.service.EcuCommandKind
+import com.o2z.subidash.light.service.EcuCommandResult
 import com.o2z.subidash.light.service.EcuLink
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.EcuParams
@@ -197,8 +199,13 @@ private fun TcuAdjustmentRecoveryDialog(
                 if (restoreReady && !busy) {
                     busy = true
                     scope.launch {
-                        val ok = withContext(Dispatchers.IO) {
-                            EcuLink.use { c ->
+                        val expectedClient = EcuLink.client
+                        val queued = if (expectedClient == null) EcuCommandResult.NotSent else {
+                            EcuLink.executeSsmCommandResult(
+                                kind = EcuCommandKind.WRITE,
+                                timeoutMs = 120_000L,
+                                expectedClient = expectedClient,
+                            ) { c ->
                                 val currentLine = resetLine()
                                 val current = currentLine.tcu
                                 val currentAdj = current?.let(TcuReset::adjustments).orEmpty()
@@ -208,12 +215,25 @@ private fun TcuAdjustmentRecoveryDialog(
                                     val finalInit = finalLine.tcu
                                     val finalAdj = finalInit?.let(TcuReset::adjustments).orEmpty()
                                     if (finalInit == null || !TcuReset.restoreReady(finalLine, snapshot, finalAdj, parkedConfirmed)) false
-                                    else if (!store.markRestoreAttempted(snapshot)) false
-                                    else if (!TcuReset.restore(c, finalInit, snapshot)) false
-                                    else store.delete()
+                                    else {
+                                        ensureActiveBeforeTransport()
+                                        if (!store.markRestoreAttempted(snapshot)) false
+                                        else {
+                                            // A restart-recovery restore is the same indivisible multi-write transaction
+                                            // as the in-dialog restore path below.
+                                            ensureActiveBeforeTransport()
+                                            markTransportStarted()
+                                            if (!TcuReset.restore(c, finalInit, snapshot)) false
+                                            else store.delete()
+                                        }
+                                    }
                                 }
                             }
-                        } == true
+                        }
+                        val ok = when (queued) {
+                            is EcuCommandResult.Completed -> queued.value
+                            EcuCommandResult.NotSent, is EcuCommandResult.OutcomeUnknown, is EcuCommandResult.Failed -> false
+                        }
                         restoreAttempted = withContext(Dispatchers.IO) { store.load()?.restoreAttempted == true }
                         busy = false
                         if (ok) onClose()
@@ -298,15 +318,19 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
             val line = resetLine()
             TcuReset.block(line)?.let { error = it.text; step = Step.FAILED; return@launch }
             val init: EcuInit = line.tcu ?: return@launch
-            val transport = EcuLink.client?.transport
+            val expectedClient = EcuLink.client
+            val transport = expectedClient?.transport
             val list = TcuReset.adjustments(init)
             SsmTrace.log("TCU clear memory 2: SSM ID ${init.ssmId}, ROM ID ${init.romId}, ${list.size} adjustments", keep = true)
             var writeStarted = false
             var preflightOld: IntArray? = null
             var durableSnapshot: TcuAdjustmentSnapshot? = null
-            val sent = try {
-                withContext(Dispatchers.IO) {
-                EcuLink.useForWrite { c ->
+            val queued = if (expectedClient == null) EcuCommandResult.NotSent else {
+                EcuLink.executeSsmCommandResult(
+                    kind = EcuCommandKind.WRITE,
+                    timeoutMs = 120_000L,
+                    expectedClient = expectedClient,
+                ) { c ->
                     val current = resetLine()
                     val sameUnit = current.tcu?.let { it.ssmId == init.ssmId && it.romId == init.romId } == true
                     val blocked = TcuReset.block(current)
@@ -321,13 +345,24 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                     } else if (blocked != null) {
                         Sent(null, null, error = blocked.text)
                     } else {
-                        val before = TcuReset.readAdjustments(c, list)
+                        // This is one indivisible SSM transaction: no other queued ECU command may run between
+                        // preflight reads, durable snapshot, destructive clear, and its typed acknowledgement.
+                        markTransportStarted()
+                        val before = try {
+                            TcuReset.readAdjustments(c, list)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            return@executeSsmCommandResult Sent(
+                                null, null, error = Failure.text(failure, "Не удалось выполнить проверку до отправки"),
+                            )
+                        }
                         preflightOld = before
                         if (before == null) Sent(null, null)
                         else {
                             val needsSnapshot = TcuReset.offerRestore(list, before)
                             val snapshot = if (needsSnapshot) TcuAdjustmentSnapshot.create(init, list, before, System.currentTimeMillis()) else null
-                            fun sendAfterPreflight(): Sent {
+                            suspend fun sendAfterPreflight(): Sent {
                                 val writeLine = resetLine()
                                 val writeInit = writeLine.tcu
                                 val writeBlock = TcuReset.block(writeLine)
@@ -341,6 +376,15 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                                 if (reason != null) {
                                     if (snapshot != null) snapshotStore.delete()
                                     return Sent(before, null, snapshot, reason)
+                                }
+                                // A caller timeout/cancellation during preflight must never be followed by a write.
+                                try {
+                                    ensureActiveBeforeTransport()
+                                    markTransportStarted()
+                                } catch (cancelled: CancellationException) {
+                                    // No destructive write has begun, so a snapshot saved for this attempt is no longer pending.
+                                    if (snapshot != null) snapshotStore.delete()
+                                    throw cancelled
                                 }
                                 writeStarted = true
                                 val result = try { TcuReset.clearDetailed(c) }
@@ -359,23 +403,35 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                         }
                     }
                 }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                if (writeStarted) {
-                    // Entering clearDetailed is the conservative send boundary: the adapter may have written a prefix.
-                    Sent(preflightOld, null, durableSnapshot, unknownFailure = failure)
+            }
+            val sent = when (queued) {
+                is EcuCommandResult.Completed -> queued.value
+                EcuCommandResult.NotSent -> Sent(null, null, error = "Сессия ЭБУ изменилась до выполнения команды; запись не отправлена")
+                is EcuCommandResult.OutcomeUnknown -> if (writeStarted) {
+                    Sent(
+                        preflightOld, null, durableSnapshot,
+                        unknownFailure = queued.cause ?: IOException("TCU clear transaction outcome unknown"),
+                    )
                 } else {
-                    if (durableSnapshot != null) withContext(Dispatchers.IO) { snapshotStore.delete() }
-                    Sent(null, null, error = Failure.text(failure, "Не удалось выполнить проверку до отправки"))
+                    val snapshotRemoved = durableSnapshot == null || withContext(Dispatchers.IO) { snapshotStore.delete() }
+                    Sent(
+                        preflightOld,
+                        null,
+                        durableSnapshot.takeUnless { snapshotRemoved },
+                        error = if (snapshotRemoved) "Проверка прервана до записи; сброс не отправлен"
+                        else "Проверка прервана до записи; сброс не отправлен. Не удалось удалить резервный снимок — он оставлен для ручного восстановления.",
+                    )
                 }
+                is EcuCommandResult.Failed -> Sent(
+                    null, null,
+                    error = Failure.text(queued.cause, "Не удалось выполнить проверку до отправки"),
+                )
             }
             val disposition = when {
-                sent?.unknownFailure != null -> TcuReset.ClearDisposition.UNKNOWN
-                else -> sent?.result?.let { TcuReset.clearDisposition(it) }
+                sent.unknownFailure != null -> TcuReset.ClearDisposition.UNKNOWN
+                else -> sent.result?.let { TcuReset.clearDisposition(it) }
             }
-            if (sent?.snapshot != null && disposition in setOf(
+            if (sent.snapshot != null && disposition in setOf(
                     TcuReset.ClearDisposition.REJECTED,
                     TcuReset.ClearDisposition.NOT_SENT,
                 )) {
@@ -383,7 +439,6 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                 withContext(Dispatchers.IO) { snapshotStore.delete() }
             }
             when {
-                sent == null -> error = "Нет связи с адаптером: сброс не отправлен"
                 sent.error != null -> error = sent.error
                 sent.old == null -> error = "Блок АКПП не ответил: сброс не отправлен"
                 disposition == null -> error = "Команда сброса не отправлена: нет результата обмена"
@@ -404,7 +459,7 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                 disposition == TcuReset.ClearDisposition.UNKNOWN -> error = "Ответ на команду потерян; результат неизвестен"
                 else -> error = ""
             }
-            if (sent == null || sent.old == null || disposition == null ||
+            if (sent.old == null || disposition == null ||
                 disposition == TcuReset.ClearDisposition.REJECTED || disposition == TcuReset.ClearDisposition.NOT_SENT
             ) {
                 step = Step.FAILED
@@ -470,23 +525,41 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                 step = Step.RESTORE
                 return@launch
             }
-            val ok = withContext(Dispatchers.IO) {
-                EcuLink.use { c ->
+            val expectedClient = EcuLink.client
+            val queued = if (expectedClient == null) EcuCommandResult.NotSent else {
+                EcuLink.executeSsmCommandResult(
+                    kind = EcuCommandKind.WRITE,
+                    timeoutMs = 120_000L,
+                    expectedClient = expectedClient,
+                ) { c ->
                     val currentLine = resetLine()
                     val current = currentLine.tcu
                     val currentAdj = current?.let(TcuReset::adjustments).orEmpty()
-                    if (current == null || !TcuReset.restoreReady(currentLine, backup, currentAdj, restoreParkedConfirmed)) false
+                    if (current == null ||
+                        !TcuReset.restoreReady(currentLine, backup, currentAdj, restoreParkedConfirmed)) false
                     else {
                         val finalLine = resetLine()
                         val finalInit = finalLine.tcu
                         val finalAdj = finalInit?.let(TcuReset::adjustments).orEmpty()
                         if (finalInit == null || !TcuReset.restoreReady(finalLine, backup, finalAdj, restoreParkedConfirmed)) false
-                        else if (!snapshotStore.markRestoreAttempted(backup)) false
-                        else if (!TcuReset.restore(c, finalInit, backup)) false
-                        else snapshotStore.delete()
+                        else {
+                            ensureActiveBeforeTransport()
+                            if (!snapshotStore.markRestoreAttempted(backup)) false
+                            else {
+                                // Keep the entire multi-byte restore and verification read-back inside one FIFO entry.
+                                ensureActiveBeforeTransport()
+                                markTransportStarted()
+                                if (!TcuReset.restore(c, finalInit, backup)) false
+                                else snapshotStore.delete()
+                            }
+                        }
                     }
                 }
-            } == true
+            }
+            val ok = when (queued) {
+                is EcuCommandResult.Completed -> queued.value
+                EcuCommandResult.NotSent, is EcuCommandResult.OutcomeUnknown, is EcuCommandResult.Failed -> false
+            }
             restoreAttempted = withContext(Dispatchers.IO) { snapshotStore.load()?.restoreAttempted == true }
             note = if (ok) "Прежние поправки возвращены, блок принял все значения; снимок удалён."
             else "Восстановление не подтверждено или снимок не удалось удалить. Снимок сохранён для повторной проверки. Проверьте Adjustments в FreeSSM."

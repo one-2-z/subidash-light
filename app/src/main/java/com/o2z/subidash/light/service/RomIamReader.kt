@@ -7,7 +7,6 @@ import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.SsmTrace
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** Reads and caches ROM-specific IAM constants once; regular polling never includes these addresses. */
@@ -23,7 +22,8 @@ internal class RomIamReader(
         val definitions = RomRaider.available(context, init, false)
 
         suspend fun value(parameter: RrParam): Double? {
-            val raw = EcuLink.mutex.withLock {
+            val raw = EcuLink.executeSsmCommandOrThrow(EcuCommandKind.READ, expectedClient = client) {
+                markTransportStarted()
                 runCatchingExceptCancellation { client.read(parameter.addresses) }.getOrNull()
             } ?: return null
             return RomRaider.decode(listOf(parameter), parameter.addresses, raw, definitions)[parameter.id]

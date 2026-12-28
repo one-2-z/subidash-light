@@ -4,7 +4,6 @@ import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.Obd2
 import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.SsmTrace
-import kotlinx.coroutines.sync.withLock
 
 /** One-time metadata/diagnostic checks immediately after a successful SSM init, before normal polling begins. */
 internal class SsmConnectionChecks(
@@ -15,12 +14,18 @@ internal class SsmConnectionChecks(
         var vin = ""
         publishVin(vin)
         if (init.supports(44, 0)) {
-            val pointer = EcuLink.mutex.withLock { client.read(intArrayOf(0xDA, 0xDB, 0xDC)) }
+            val pointer = EcuLink.executeSsmCommandOrThrow(EcuCommandKind.READ, expectedClient = client) {
+                markTransportStarted()
+                client.read(intArrayOf(0xDA, 0xDB, 0xDC))
+            }
             if (pointer != null && pointer.size == 3) {
                 val address = ((pointer[0].toInt() and 0xFF) shl 16) or
                     ((pointer[1].toInt() and 0xFF) shl 8) or
                     (pointer[2].toInt() and 0xFF)
-                val raw = EcuLink.mutex.withLock { SsmTrace.muted { client.read(IntArray(17) { address + it }) } }
+                val raw = EcuLink.executeSsmCommandOrThrow(EcuCommandKind.READ, expectedClient = client) {
+                    markTransportStarted()
+                    SsmTrace.muted { client.read(IntArray(17) { address + it }) }
+                }
                 val ssmVin = raw?.map { (it.toInt() and 0xFF).toChar() }?.joinToString("")?.trim()
                 if (ssmVin != null && ssmVin.length == 17 && ssmVin.all { it.isLetterOrDigit() }) {
                     vin = ssmVin
@@ -31,7 +36,8 @@ internal class SsmConnectionChecks(
         }
         // A CAN-connected unit can also answer standard OBD-II: one mode 09 PID 02 request for a VIN SSM did not give.
         if (vin.isEmpty() && client.transport.isCan) {
-            val response = EcuLink.mutex.withLock {
+            val response = EcuLink.executeSsmCommandOrThrow(EcuCommandKind.READ, expectedClient = client) {
+                markTransportStarted()
                 SsmTrace.muted {
                     runCatchingExceptCancellation {
                         client.transport.exchange(SsmClient.ECU, byteArrayOf(0x09, 0x02))
@@ -48,7 +54,10 @@ internal class SsmConnectionChecks(
             }
         }
         if (init.supports(19, 5)) {
-            val testMode = EcuLink.mutex.withLock { client.read(intArrayOf(0x61)) }
+            val testMode = EcuLink.executeSsmCommandOrThrow(EcuCommandKind.READ, expectedClient = client) {
+                markTransportStarted()
+                client.read(intArrayOf(0x61))
+            }
             SsmTrace.log("diag: 0x61=${testMode?.firstOrNull()?.let { "%02X".format(it.toInt() and 0xFF) } ?: "—"}", keep = true)
             if (testMode != null && testMode.isNotEmpty() && (testMode[0].toInt() shr 5) and 1 == 1) {
                 onTestModeDetected()

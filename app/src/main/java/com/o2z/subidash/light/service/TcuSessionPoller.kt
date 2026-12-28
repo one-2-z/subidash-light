@@ -32,59 +32,123 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
         var readAddresses = addresses
         if (readAddresses == null) {
             if (now < nextTryMs) return
-            val init = EcuLink.mutex.withLock { client.init(SsmClient.TCU) }
+            val initResult = EcuLink.executeSsmCommandResult(
+                kind = EcuCommandKind.INITIALIZE,
+                expectedClient = client,
+            ) {
+                markTransportStarted()
+                client.init(SsmClient.TCU)
+            }
+            val init = when (initResult) {
+                is EcuCommandResult.Completed -> initResult.value
+                EcuCommandResult.NotSent -> return
+                is EcuCommandResult.OutcomeUnknown -> {
+                    initResult.cause?.let { throw it }
+                    return
+                }
+                is EcuCommandResult.Failed -> throw initResult.cause
+            }
             if (init == null) {
                 // MY1999–2000 (Impreza GC/GF, Forester SF, Legacy BE/BH early): the engine already speaks SSM2 on K-line,
                 // the TCU still the old SSM1 on its own line; FreeSSM can't read those either.
-                Repo.tcuStatus.value = if (answered) QUIET else "Блок АКПП не отвечает по SSM. На Subaru 1999–2000 годов (Impreza GC/GF, Forester SF, " +
-                    "ранние Legacy BE/BH) он работает по старому протоколу SSM1 на другой линии, через K-line его не прочитать " +
-                    "(FreeSSM тоже не видит). У механики блока нет, а через часть Bluetooth-адаптеров он недоступен (надёжнее KKL-кабель)"
+                val current = EcuLink.mutex.withLock {
+                    if (EcuLink.client !== client) false else {
+                        Repo.tcuStatus.value = if (answered) QUIET else "Блок АКПП не отвечает по SSM. На Subaru 1999–2000 годов (Impreza GC/GF, Forester SF, " +
+                            "ранние Legacy BE/BH) он работает по старому протоколу SSM1 на другой линии, через K-line его не прочитать " +
+                            "(FreeSSM тоже не видит). У механики блока нет, а через часть Bluetooth-адаптеров он недоступен (надёжнее KKL-кабель)"
+                        true
+                    }
+                }
+                if (!current) return
                 nextTryMs = now + 60_000
                 return
             }
-            Repo.tcuInit.value = init
+            val published = EcuLink.mutex.withLock {
+                if (EcuLink.client !== client) false else {
+                    Repo.tcuInit.value = init
+                    Repo.tcuStatus.value = "АКПП: ROM ${init.romId}"
+                    true
+                }
+            }
+            if (!published) throw kotlinx.coroutines.CancellationException("TCU init belongs to a retired ECU session")
             watch.setup(init)
             atfOnly = Repo.settings.tcuAtfOnly
             readAddresses = tcuList(init)
             addresses = readAddresses
-            Repo.tcuStatus.value = "АКПП: ROM ${init.romId}"
         }
         if (readAddresses.isEmpty()) return
+        val expectedInit = Repo.tcuInit.value ?: return
         if (Repo.settings.tcuAtfOnly != atfOnly) {
             atfOnly = Repo.settings.tcuAtfOnly
-            readAddresses = tcuList(Repo.tcuInit.value ?: return)
+            readAddresses = tcuList(expectedInit)
             addresses = readAddresses
         }
-        val raw = EcuLink.mutex.withLock { client.read(readAddresses, SsmClient.TCU) }
-        if (raw == null) {
-            misses++
-            // 1.0-beta2 added switch byte 0x6A; some ECUs list it but refuse requests containing it.
-            when (tcuMiss(misses, answered, TcuParams.FWD in readAddresses)) {
-                TcuMiss.DROP_FWD -> {
-                    noForwardRange = true
-                    misses = 0
-                    addresses = readAddresses.filter { it != TcuParams.FWD }.toIntArray()
-                    SsmTrace.log("TCU: no answer with 0x6A, reading without it")
-                }
-                TcuMiss.BACK_OFF -> {
-                    misses = 0
-                    addresses = null
-                    nextTryMs = now + EcuService.TCU_RETRY_MS
-                    Repo.tcu.value = null
-                    Repo.tcuStatus.value = QUIET
-                    SsmTrace.log("TCU: ${EcuService.TCU_MISSES_MAX} requests unanswered, values cleared, init again in ${EcuService.TCU_RETRY_MS / 1000} s")
-                }
-                TcuMiss.NONE -> Unit
+        val readResult = EcuLink.executeSsmCommandResult(
+            kind = EcuCommandKind.TCU_READ,
+            expectedClient = client,
+        ) {
+            if (!sessionCurrent(client, expectedInit)) {
+                throw kotlinx.coroutines.CancellationException("TCU watch belongs to a stale SSM init")
             }
-            return
+            markTransportStarted()
+            client.read(readAddresses, SsmClient.TCU)
         }
-        misses = 0
-        answered = true
+        val raw = when (readResult) {
+            is EcuCommandResult.Completed -> readResult.value
+            EcuCommandResult.NotSent -> return
+            is EcuCommandResult.OutcomeUnknown -> {
+                readResult.cause?.let { throw it }
+                return
+            }
+            is EcuCommandResult.Failed -> throw readResult.cause
+        }
+        val accepted = EcuLink.mutex.withLock {
+            if (!sessionCurrent(client, expectedInit)) false
+            else {
+                if (raw == null) {
+                    misses++
+                    // 1.0-beta2 added switch byte 0x6A; some ECUs list it but refuse requests containing it.
+                    when (tcuMiss(misses, answered, TcuParams.FWD in readAddresses)) {
+                        TcuMiss.DROP_FWD -> {
+                            noForwardRange = true
+                            misses = 0
+                            addresses = readAddresses.filter { it != TcuParams.FWD }.toIntArray()
+                            SsmTrace.log("TCU: no answer with 0x6A, reading without it")
+                        }
+                        TcuMiss.BACK_OFF -> {
+                            misses = 0
+                            addresses = null
+                            nextTryMs = now + EcuService.TCU_RETRY_MS
+                            Repo.tcu.value = null
+                            Repo.tcuStatus.value = QUIET
+                            SsmTrace.log("TCU: ${EcuService.TCU_MISSES_MAX} requests unanswered, values cleared, init again in ${EcuService.TCU_RETRY_MS / 1000} s")
+                        }
+                        TcuMiss.NONE -> Unit
+                    }
+                } else {
+                    misses = 0
+                    answered = true
+                }
+                true
+            }
+        }
+        if (!accepted || raw == null) return
         // The ticked ones this read lacks only: 0x51 and 0x6D were read twice a turn before.
         watch.pollAlongside(client, readAddresses, raw)
-        val snapshot = lockUp(TcuParams.decode(readAddresses, raw, now, Repo.tcuInit.value), Repo.live.value.rpm, now)
-        Repo.tcu.value = snapshot
-        Repo.tcuHistory.add(snapshot)
+        EcuLink.mutex.withLock {
+            if (!sessionCurrent(client, expectedInit)) return@withLock
+            val snapshot = lockUp(TcuParams.decode(readAddresses, raw, now, expectedInit), Repo.live.value.rpm, now)
+            Repo.tcu.value = snapshot
+            Repo.tcuHistory.add(snapshot)
+        }
+    }
+
+    private fun sessionCurrent(client: SsmClient, expected: EcuInit): Boolean {
+        val current = Repo.tcuInit.value ?: return false
+        return EcuLink.client === client &&
+            current.ssmId.equals(expected.ssmId, ignoreCase = true) &&
+            current.romId.equals(expected.romId, ignoreCase = true) &&
+            current.capabilities.contentEquals(expected.capabilities)
     }
 
     /** What to read from the transmission: all it has, or ATF and selector only. */

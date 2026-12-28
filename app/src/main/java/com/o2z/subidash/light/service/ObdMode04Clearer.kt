@@ -16,6 +16,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal object ObdMode04Clearer {
     internal const val DEFAULT_TIMEOUT_MS = 30_000L
 
+    /** Distinguishes queue certainty cancellation from ordinary caller cancellation. */
+    internal class OwnerQueueCancellation(cause: CancellationException) : CancellationException(cause.message) {
+        init { initCause(cause) }
+    }
+
     /** A K-line hand-off has no passive observer once the SSM receive owner is detached. */
     internal fun mode04TransportBlockReason(ssmIsCan: Boolean, obdIsCan: Boolean? = null): String? = when {
         !ssmIsCan -> "Стирание через K-line запрещено: во время OBD hand-off нет пассивного наблюдателя линии"
@@ -54,16 +59,21 @@ internal object ObdMode04Clearer {
         open: (() -> ObdLink?)?,
         beforeWrite: (Obd2) -> Unit,
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+        ensureActiveBeforeWrite: suspend () -> Unit = {},
     ): DtcClearOutcome {
         require(timeoutMs > 0L)
         val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         var clearStarted = false
         val outcome = try {
             withTimeoutOrNull(timeoutMs) {
-                clearWithinDeadline(open, deadlineNanos, beforeWrite) { clearStarted = true }
+                clearWithinDeadline(open, deadlineNanos, beforeWrite, ensureActiveBeforeWrite) { clearStarted = true }
             }
         } catch (_: DeadlineExceeded) {
             null
+        } catch (_: OwnerQueueCancellation) {
+            // The owner queue may cancel after the SSM hand-off marker but before Mode 04 itself.
+            // Do not send the destructive command; the outer queue still reports hand-off certainty separately.
+            return if (clearStarted) DtcClearOutcome.UNKNOWN else DtcClearOutcome.NOT_SENT
         }
         // The ECU may have accepted Mode 04 even when its synchronous request returned after the deadline.
         return outcome ?: if (clearStarted) DtcClearOutcome.UNKNOWN else DtcClearOutcome.NOT_SENT
@@ -80,6 +90,7 @@ internal object ObdMode04Clearer {
         open: (() -> ObdLink?)?,
         deadlineNanos: Long,
         beforeWrite: (Obd2) -> Unit,
+        ensureActiveBeforeWrite: suspend () -> Unit,
         onClearStarted: () -> Unit,
     ): DtcClearOutcome {
         // The USB adapter may need a moment after SSM lets go of it: try to open the OBD-II link up to three times.
@@ -117,6 +128,7 @@ internal object ObdMode04Clearer {
                 } else {
                     // init() is synchronous: a cancelled caller must not send mode 04 after that call returns.
                     checkDeadline(deadlineNanos)
+                    ensureActiveBeforeWrite()
                     try {
                         beforeWrite(obd)
                     } catch (blocked: com.o2z.subidash.light.ui.DtcResetBlockedException) {
@@ -129,6 +141,8 @@ internal object ObdMode04Clearer {
                         return@withLock DtcClearOutcome.NOT_SENT
                     }
                     checkDeadline(deadlineNanos)
+                    // Recheck the FIFO command's cancellation/deadline after safety reads and at the write edge.
+                    ensureActiveBeforeWrite()
                     onClearStarted()
                     val accepted = runCatchingExceptCancellation { obd.clearDtcs() }.getOrDefault(false)
                     // A synchronous request can overrun the deadline; observe it before reporting its result.

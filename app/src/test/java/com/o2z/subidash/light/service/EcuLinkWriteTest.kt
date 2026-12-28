@@ -5,7 +5,7 @@ import com.o2z.subidash.light.ssm.SsmTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -17,7 +17,7 @@ class EcuLinkWriteTest {
         override fun close() = Unit
     }
 
-    @Test fun destructiveUsePropagatesUnexpectedFailureInsteadOfReturningNull() = runBlocking {
+    @Test fun queuedDestructiveCommandPropagatesUnexpectedFailureAfterWriteBoundary() = runBlocking {
         val previousClient = EcuLink.client
         val previousOwner = EcuLink.clientOwner
         val testClient = SsmClient(TestTransport())
@@ -29,20 +29,24 @@ class EcuLinkWriteTest {
             }
 
             try {
-                EcuLink.useForWrite { throw failure }
+                EcuLink.executeSsmCommandOrThrow(EcuCommandKind.WRITE, expectedClient = testClient) {
+                    markTransportStarted()
+                    throw failure
+                }
                 throw AssertionError("the destructive write failure must propagate")
             } catch (actual: IllegalStateException) {
                 assertSame(failure, actual)
             }
         } finally {
             EcuLink.mutex.withLock {
+                EcuLink.retireQueuedClearRequest(testClient)
                 EcuLink.client = previousClient
                 EcuLink.clientOwner = previousOwner
             }
         }
     }
 
-    @Test fun absentClientIsTheOnlyNullResult() = runBlocking {
+    @Test fun absentPublishedClientIsRejectedBeforeQueueAdmission() = runBlocking {
         val previousClient = EcuLink.client
         val previousOwner = EcuLink.clientOwner
         try {
@@ -50,7 +54,11 @@ class EcuLinkWriteTest {
                 EcuLink.client = null
                 EcuLink.clientOwner = null
             }
-            assertNull(EcuLink.useForWrite { Unit })
+            val result = EcuLink.executeSsmCommandResult(EcuCommandKind.WRITE, expectedClient = SsmClient(TestTransport())) {
+                markTransportStarted()
+                Unit
+            }
+            assertEquals(EcuCommandResult.NotSent, result)
         } finally {
             EcuLink.mutex.withLock {
                 EcuLink.client = previousClient
@@ -59,7 +67,7 @@ class EcuLinkWriteTest {
         }
     }
 
-    @Test fun destructiveUseDoesNotSwallowCancellation() = runBlocking {
+    @Test fun queuedDestructiveCommandDoesNotSwallowCancellationCause() = runBlocking {
         val previousClient = EcuLink.client
         val previousOwner = EcuLink.clientOwner
         val testClient = SsmClient(TestTransport())
@@ -70,13 +78,17 @@ class EcuLinkWriteTest {
                 EcuLink.clientOwner = null
             }
             try {
-                EcuLink.useForWrite { throw cancelled }
+                EcuLink.executeSsmCommandOrThrow(EcuCommandKind.WRITE, expectedClient = testClient) {
+                    markTransportStarted()
+                    throw cancelled
+                }
                 throw AssertionError("cancellation must propagate")
             } catch (actual: CancellationException) {
                 assertSame(cancelled, actual)
             }
         } finally {
             EcuLink.mutex.withLock {
+                EcuLink.retireQueuedClearRequest(testClient)
                 EcuLink.client = previousClient
                 EcuLink.clientOwner = previousOwner
             }

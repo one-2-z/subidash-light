@@ -31,6 +31,14 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     private var lastAsked = 0
     private var plannedAtMs = 0L
     private var shortRoundMs = 0.0
+    private data class PlanState(
+        val next: Int,
+        val askedLast: IntArray,
+        val lastAsked: Int,
+        val plannedAtMs: Long,
+    )
+    /** A planned slice is provisional until a successful transport read fills it. */
+    private var pendingPlanState: PlanState? = null
     var askedLast: IntArray = IntArray(0)
         private set
 
@@ -39,6 +47,7 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     /** The addresses of [read] to ask this round, in [read]'s order. */
     fun plan(read: IntArray): IntArray {
         use(read)
+        pendingPlanState = PlanState(next, askedLast.copyOf(), lastAsked, plannedAtMs)
         plannedAtMs = monotonicMs()
         if (units.sumOf { it.size } <= slice || read.any { it !in last }) {
             askedLast = read.copyOf()
@@ -59,9 +68,20 @@ internal class SlowPoll(private val slice: Int = SLICE) {
         }
     }
 
+    /** Undo a slice that never crossed the transport boundary; the next attempt must ask the same addresses. */
+    fun rollbackPlan() {
+        val previous = pendingPlanState ?: return
+        next = previous.next
+        askedLast = previous.askedLast
+        lastAsked = previous.lastAsked
+        plannedAtMs = previous.plannedAtMs
+        pendingPlanState = null
+    }
+
     /** The bytes for all of [read]: those of [asked] fresh from [got], the others as they last read. */
     fun fill(read: IntArray, asked: IntArray, got: ByteArray, nowMs: Long = monotonicMs()): ByteArray {
         val elapsed = (nowMs - plannedAtMs).coerceAtLeast(0L)
+        pendingPlanState = null
         if (asked.size < read.size && elapsed in 1L..30_000L) {
             shortRoundMs = if (shortRoundMs == 0.0) elapsed.toDouble() else shortRoundMs * 0.8 + elapsed * 0.2
         }
@@ -82,6 +102,7 @@ internal class SlowPoll(private val slice: Int = SLICE) {
 
     /** A round was lost: no value from before it is shown as new, the next round reads everything. */
     fun forget() {
+        pendingPlanState = null
         last.clear()
         readAt.clear()
         askedLast = IntArray(0)

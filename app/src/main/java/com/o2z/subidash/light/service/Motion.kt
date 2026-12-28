@@ -71,6 +71,7 @@ data class MotionState(
  */
 object Motion : SensorEventListener {
     private var sm: SensorManager? = null
+    private var owner: Any? = null
     private val tracker = GravityTracker()
     private var zero: FloatArray? = null
     /** The car stood still at the last sample (for the moving-off rewind of [GravityTracker]). */
@@ -83,25 +84,30 @@ object Motion : SensorEventListener {
     private var lastSnapMs = 0L
 
     /** The sensor runs only with the G-meter and tilt feature on; call again when the feature changes. */
-    fun start(ctx: Context) {
+    @Synchronized
+    fun start(ctx: Context, owner: Any) {
         val m = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
         val acc = m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
         if (!Repo.settings.feature("motion")) {
-            stop()
+            stop(owner)
             if (!Repo.motion.value.hasSensor) Repo.motion.value = Repo.motion.value.copy(hasSensor = true)
             return
         }
-        if (sm != null) return
+        if (sm != null) { this.owner = owner; return }
         sm = m
+        this.owner = owner
         m.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME)
         zero = Repo.settings.tiltZero.split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 3 }?.toFloatArray()
         tracker.start(zero)
         Repo.motion.value = Repo.motion.value.copy(hasSensor = true, calibrated = zero != null)
     }
 
-    fun stop() {
+    @Synchronized
+    fun stop(owner: Any) {
+        if (this.owner !== owner) return
         sm?.unregisterListener(this)
         sm = null
+        this.owner = null
     }
 
     override fun onSensorChanged(ev: SensorEvent) {

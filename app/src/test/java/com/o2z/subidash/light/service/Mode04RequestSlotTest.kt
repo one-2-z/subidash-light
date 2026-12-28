@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import com.o2z.subidash.light.ui.DtcClearOutcome
+import com.o2z.subidash.light.ssm.Obd2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -112,5 +113,18 @@ class Mode04RequestSlotTest {
         assertFalse("session teardown must not retire an operation already executing", slot.retireQueued(obdSession))
         slot.complete(request, DtcClearOutcome.ACCEPTED)
         assertEquals(DtcClearOutcome.ACCEPTED, request.await())
+    }
+
+    @Test fun claimedRequestRetainsItsFinalSafetyGateUntilTheWriteBoundary() = runBlocking {
+        val slot = Mode04RequestSlot()
+        val owner = Any()
+        val request = CompletableDeferred<DtcClearOutcome>()
+        val gate: (Obd2) -> Unit = {}
+
+        assertTrue(slot.enqueue(request, owner, gate))
+        assertSame(request, slot.claim(owner))
+        assertSame(gate, slot.beforeWrite(request))
+        slot.complete(request, DtcClearOutcome.NOT_SENT)
+        assertEquals(null, slot.beforeWrite(request))
     }
 }

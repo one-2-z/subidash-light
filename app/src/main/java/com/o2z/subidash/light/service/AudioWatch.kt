@@ -8,11 +8,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.o2z.subidash.light.ssm.SsmTrace
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Who plays on the unit, in the log: each change of Android's active players with the app's screen at that moment.
  * Женя Каминский (KENSHI Pad Pro E90, Android 14, 1.0-beta9+, 2026-11-17): the unit's music from Bluetooth or a stick
- * stops while he goes through CarPulse's screens and comes back only after leaving the app. Nothing in the app asks
+ * stops while he goes through the dashboard's screens and comes back only after leaving the app. Nothing in the app asks
  * for the focus on a screen change, so the next log has to show what starts or stops right then.
  *
  * Only the attributes are visible to an ordinary app (not the player's app), so the app's own music player is named
@@ -26,6 +27,10 @@ object AudioWatch {
     private var lines = 0
     private var last = ""
     private var started = false
+    private var owner: Any? = null
+    private var audioManager: AudioManager? = null
+    private var playbackCallback: AudioManager.AudioPlaybackCallback? = null
+    private var activeRegistration: AtomicBoolean? = null
 
     /** One player as the log shows it: its usage and whether it is ours. */
     data class Player(val usage: Int, val content: Int)
@@ -52,22 +57,56 @@ object AudioWatch {
         else -> "usage$usage"
     }
 
-    fun start(ctx: Context) {
-        if (started) return
+    @Synchronized
+    fun start(ctx: Context, owner: Any) {
+        if (started) { this.owner = owner; return }
         if (Build.VERSION.SDK_INT < 26) return
-        started = true
+        this.owner = owner
         register(ctx)
     }
 
     @androidx.annotation.RequiresApi(26)
+    @Synchronized
     private fun register(ctx: Context) {
         val am = ctx.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        runCatching {
-            am.registerAudioPlaybackCallback(object : AudioManager.AudioPlaybackCallback() {
-                override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) = changed(configs)
-            }, Handler(Looper.getMainLooper()))
-            changed(am.activePlaybackConfigurations)
-        }.onFailure { SsmTrace.log("audio watch: $it") }
+        val active = AtomicBoolean(true)
+        val callback = object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
+                if (active.get()) changed(configs)
+            }
+        }
+        try {
+            am.registerAudioPlaybackCallback(callback, Handler(Looper.getMainLooper()))
+            audioManager = am
+            playbackCallback = callback
+            activeRegistration = active
+            started = true
+            runCatching { changed(am.activePlaybackConfigurations) }
+                .onFailure { SsmTrace.log("audio watch: initial snapshot failed $it") }
+        } catch (failure: Exception) {
+            active.set(false)
+            runCatching { am.unregisterAudioPlaybackCallback(callback) }
+            SsmTrace.log("audio watch: $failure")
+        }
+    }
+
+    /** This observer belongs to EcuService, not the process: no callbacks may outlive the service instance. */
+    @Synchronized
+    fun stop(owner: Any) {
+        if (this.owner !== owner) return
+        this.owner = null
+        val am = audioManager
+        val callback = playbackCallback
+        // A callback already posted to the main Handler cannot be retracted by unregister; invalidate this registration first.
+        activeRegistration?.set(false)
+        activeRegistration = null
+        audioManager = null
+        playbackCallback = null
+        started = false
+        if (am != null && callback != null && Build.VERSION.SDK_INT >= 26) {
+            runCatching { am.unregisterAudioPlaybackCallback(callback) }
+                .onFailure { SsmTrace.log("audio watch: unregister failed $it") }
+        }
     }
 
     @androidx.annotation.RequiresApi(26)

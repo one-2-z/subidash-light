@@ -48,14 +48,61 @@ import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 
 /** One SSM2 trouble code: a bit in the "current" (tmp) and "memorized" (mem) status bytes. */
 data class DtcDef(val code: String, val desc: String, val tmpAddr: Int, val memAddr: Int, val bit: Int, val descRu: String = "")
 
 data class DtcHit(val def: DtcDef, val current: Boolean, val memorized: Boolean)
+
+/** Runs a direct Mode 04 call against one published OBD session with a bounded, monotonic budget. */
+internal suspend fun directObdClearWithDeadline(
+    timeoutMs: Long = 30_000L,
+    mutex: kotlinx.coroutines.sync.Mutex,
+    expected: com.o2z.subidash.light.ssm.Obd2,
+    current: () -> com.o2z.subidash.light.ssm.Obd2?,
+    beforeWrite: (com.o2z.subidash.light.ssm.Obd2) -> Unit,
+    clear: (com.o2z.subidash.light.ssm.Obd2) -> Boolean?,
+    onClearStarted: () -> Unit,
+): DtcClearOutcome {
+    require(timeoutMs > 0L)
+    val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+    var clearStarted = false
+    val result = withTimeoutOrNull(timeoutMs) {
+        mutex.withLock {
+            currentCoroutineContext().ensureActive()
+            if (deadlineNanos - System.nanoTime() <= 0L) return@withLock null
+            val active = current()
+            if (active !== expected) return@withLock null
+            try {
+                beforeWrite(active)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A failed final safety read is fail-closed: do not enter the destructive request.
+                return@withLock null
+            }
+            currentCoroutineContext().ensureActive()
+            if (deadlineNanos - System.nanoTime() <= 0L) return@withLock null
+            clearStarted = true
+            onClearStarted()
+            val accepted = clear(active)
+            currentCoroutineContext().ensureActive()
+            if (deadlineNanos - System.nanoTime() <= 0L) null else accepted
+        }
+    }
+    return when {
+        clearStarted && result != true -> DtcClearOutcome.UNKNOWN
+        result == true -> DtcClearOutcome.ACCEPTED
+        else -> DtcClearOutcome.NOT_SENT
+    }
+}
 
 object DtcRepo {
     private val cache = HashMap<String, List<DtcDef>>()
@@ -221,9 +268,12 @@ object DtcRepo {
     suspend fun readObdTests(): List<com.o2z.subidash.light.ssm.ObdPids.TestResult>? = withObd { it.testResults() }
 
     /** Standard OBD Mode 04 is also single-flight and tied to the exact published OBD session. */
-    suspend fun clearObd(onPhase: (DtcClearRequestPhase) -> Unit = {}): DtcClearOutcome {
+    suspend fun clearObd(
+        onPhase: (DtcClearRequestPhase) -> Unit = {},
+        beforeWrite: (com.o2z.subidash.light.ssm.Obd2) -> Unit,
+    ): DtcClearOutcome {
         val request = kotlinx.coroutines.CompletableDeferred<DtcClearOutcome>()
-        if (!EcuLink.queueDirectObdClearRequest(request)) {
+        if (!EcuLink.queueDirectObdClearRequest(request, beforeWrite)) {
             onPhase(DtcClearRequestPhase.UNKNOWN)
             return DtcClearOutcome.NOT_SENT
         }
@@ -236,17 +286,14 @@ object DtcRepo {
                 return request.await()
             }
             onPhase(DtcClearRequestPhase.EXECUTING)
-            outcome = DtcClearOutcome.UNKNOWN // once the clear call begins, cancellation cannot prove it was not sent
-            val result = EcuLink.mutex.withLock {
-                val current = EcuLink.obd
-                if (current !== expectedObd) null
-                else com.o2z.subidash.light.service.runCatchingExceptCancellation { current.clearDtcs() }
-            }
-            outcome = when {
-                result == null -> DtcClearOutcome.NOT_SENT
-                result.getOrNull() == true -> DtcClearOutcome.ACCEPTED
-                else -> DtcClearOutcome.UNKNOWN
-            }
+            outcome = directObdClearWithDeadline(
+                mutex = EcuLink.mutex,
+                expected = expectedObd,
+                current = { EcuLink.obd },
+                beforeWrite = EcuLink.clearRequestBeforeWrite(request) ?: beforeWrite,
+                clear = { obd -> com.o2z.subidash.light.service.runCatchingExceptCancellation { obd.clearDtcs() }.getOrNull() },
+                onClearStarted = { outcome = DtcClearOutcome.UNKNOWN },
+            )
             onPhase(if (outcome == DtcClearOutcome.ACCEPTED) DtcClearRequestPhase.COMPLETED else DtcClearRequestPhase.UNKNOWN)
             outcome
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -264,12 +311,15 @@ object DtcRepo {
      * The usual scanner's clear: OBD-II mode 04, the codes only. Over SSM the service owns the hand-off and may already
      * have started the operation when our deadline expires. In that case the result is unknown, never a refusal.
      */
-    suspend fun clearCodes(onPhase: (DtcClearRequestPhase) -> Unit = {}): DtcClearOutcome {
+    suspend fun clearCodes(
+        onPhase: (DtcClearRequestPhase) -> Unit = {},
+        beforeWrite: (com.o2z.subidash.light.ssm.Obd2) -> Unit,
+    ): DtcClearOutcome {
         if (Repo.obdMode.value) {
-            return clearObd(onPhase)
+            return clearObd(onPhase, beforeWrite)
         }
         val req = kotlinx.coroutines.CompletableDeferred<DtcClearOutcome>()
-        if (!EcuLink.queueClearRequest(req)) {
+        if (!EcuLink.queueClearRequest(req, beforeWrite)) {
             onPhase(DtcClearRequestPhase.UNKNOWN)
             return DtcClearOutcome.NOT_SENT
         }
@@ -280,8 +330,8 @@ object DtcRepo {
                 onPhase(phase)
             }
         }
-        reportPhase(DtcClearRequestPhase.QUEUED)
         return try {
+            reportPhase(DtcClearRequestPhase.QUEUED)
             val completed = kotlinx.coroutines.withTimeoutOrNull(30_000) {
                 while (!req.isCompleted) {
                     reportPhase(when (EcuLink.clearRequestPhase(req)) {
@@ -340,8 +390,9 @@ object DtcRepo {
      * only with level 2 (see TcuReset). The codes are gone only after the ignition has been off for a few seconds
      * (FreeSSM asks for the same).
      */
-    suspend fun clear(dest: Int): DtcClearOutcome = EcuLink.mutex.withLock {
-        val client = EcuLink.client ?: return@withLock DtcClearOutcome.NOT_SENT
+    suspend fun clear(dest: Int, beforeWrite: () -> Unit): DtcClearOutcome = withDtcResetWriteLock(EcuLink.mutex) {
+        val client = EcuLink.client ?: return@withDtcResetWriteLock DtcClearOutcome.NOT_SENT
+        beforeWrite()
         dtcClearOutcome(
             client.writeDetailed(com.o2z.subidash.light.ssm.TcuReset.ADDR, com.o2z.subidash.light.ssm.TcuReset.CLEAR_MEMORY, dest),
         )
@@ -553,9 +604,9 @@ fun DtcScreen() {
             }
             if (obdMode) vinMake?.let { T(if (it.isEmpty()) " " else "Марка по VIN: $it", 13.sp, C.Sub) }
             if (obdMode) T("Режим OBD-II: стандартные коды, АКПП недоступна", 13.sp, C.Sub)
-            else if (init != null) T(
-                (if (init!!.supports(37, 7)) "Коды Subaru (2-значные)" else "Коды OBD-II") + ", в таблице: ${defs.size}", 13.sp, C.Sub,
-            )
+            else init?.let { current -> T(
+                (if (current.supports(37, 7)) "Коды Subaru (2-значные)" else "Коды OBD-II") + ", в таблице: ${defs.size}", 13.sp, C.Sub,
+            ) }
             Spacer(Modifier.height(20.dp))
             ActionButton("Прочитать ошибки", !busy) { readNow() }
             Spacer(Modifier.height(10.dp))

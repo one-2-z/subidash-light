@@ -7,6 +7,7 @@ import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
+import com.o2z.subidash.light.service.runSuspendCatching
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -43,7 +44,7 @@ object YaLibrary {
         val c = ctx.applicationContext
         val tok = YaAuth.token(c) ?: return Result.failure(YaApi.Err(401, "no token"))
         val g = gen
-        val r = withContext(Dispatchers.IO) { runCatching { job(tok) } }
+        val r = withContext(Dispatchers.IO) { runSuspendCatching { job(tok) } }
         if (YaApi.isAuth(r.exceptionOrNull()) && g == gen) withContext(Dispatchers.Main) { YaAuth.expired(c) }
         return r
     }
@@ -77,7 +78,9 @@ object YaLibrary {
         lists?.takeIf { !force && System.currentTimeMillis() - listsAt < TTL }?.let { return Result.success(it) }
         val uid = YaAuth.uid(ctx)
         return run(ctx) { tok ->
-            val personal = try { YaApi.personal(tok) } catch (e: YaApi.Err) { if (e.auth) throw e; emptyList() } catch (e: Exception) { emptyList() }
+            val personal = try { YaApi.personal(tok) } catch (e: YaApi.Err) { if (e.auth) throw e; emptyList() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { emptyList() }
             personal to YaApi.playlists(tok, uid)
         }.onSuccess { lists = it; listsAt = System.currentTimeMillis() }
     }

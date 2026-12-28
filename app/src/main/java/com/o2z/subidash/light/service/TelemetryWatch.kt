@@ -1,0 +1,259 @@
+package com.o2z.subidash.light.service
+
+import android.content.Context
+import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.data.RrValueAge
+import com.o2z.subidash.light.ssm.EcuInit
+import com.o2z.subidash.light.ssm.RomRaider
+import com.o2z.subidash.light.ssm.RrParam
+import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.SsmTrace
+import com.o2z.subidash.light.ssm.TelemetryCatalogEntry
+import com.o2z.subidash.light.ssm.TelemetryEndpoint
+import com.o2z.subidash.light.ssm.TelemetryEndpointCatalog
+import kotlinx.coroutines.sync.withLock
+
+/** Owns one ROM-specific ECU or TCU watch: definitions, selected addresses, provenance and decode state. */
+internal class TelemetryWatch(
+    private val context: Context,
+    private val dest: Int,
+    private val tcu: Boolean,
+    private val onAvailabilityChanged: (List<RrParam>) -> Unit,
+    private val publish: () -> Unit,
+) {
+    var params: List<RrParam> = emptyList()
+        private set
+    private var avail: List<RrParam> = emptyList()
+    /** Definitions available for this live ROM only; formula dependencies must not resolve against another ROM. */
+    private var all: List<RrParam> = emptyList()
+    /** Endpoint-local catalog over the exact resolver output; UNKNOWN provenance is safer than guessed origins. */
+    private var catalog: TelemetryEndpointCatalog? = null
+    private var addrs = IntArray(0)
+    private var version = -1
+    private var fails = 0
+    private var customRomId: String? = null
+    private var customDefinitions: Map<String, com.o2z.subidash.light.data.CustomParam> = emptyMap()
+    private var activeRomId: String? = null
+
+    /** Drop values when a custom address/formula/role changes or when the engine ROM changes. */
+    private fun invalidateChangedCustomValues(romId: String?, definitions: List<com.o2z.subidash.light.data.CustomParam>) {
+        if (tcu) return
+        val normalizedRom = romId?.uppercase()
+        val next = definitions.associateBy { it.id }
+        val changed = com.o2z.subidash.light.data.CustomParams.changedIds(
+            customRomId, customDefinitions.values.toList(), normalizedRom, definitions,
+        )
+        if (changed.isNotEmpty()) {
+            Repo.rrValues.value = Repo.rrValues.value - changed
+            RrValueAge.clear(changed)
+        }
+        customRomId = normalizedRom
+        customDefinitions = next
+    }
+
+    /** The CarBerry's own VE ticked once by itself, at a connection or at the profile's choice; if unticked, it stays so. */
+    private fun tickVe() {
+        val settings = Repo.settings
+        if (!tcu && !settings.carberryVeTicked && avail.any { it.id == RomRaider.CARBERRY_VE }) {
+            settings.carberryVeTicked = true
+            settings.watchIds = settings.watchIds + RomRaider.CARBERRY_VE
+        }
+    }
+
+    fun setup(init: EcuInit) {
+        val nextRomId = init.romId.uppercase()
+        val oldIds = avail.map { it.id }.toSet()
+        this.init = init
+        profile = Repo.settings.loggerProfile
+        val nextAvail = RomRaider.available(context, init, tcu, profile)
+        if (!tcu && activeRomId != null && !activeRomId.equals(nextRomId, ignoreCase = true)) {
+            val invalid = oldIds + nextAvail.map { it.id }
+            Repo.rrValues.value = Repo.rrValues.value - invalid
+            RrValueAge.clear(invalid)
+        }
+        if (!tcu) invalidateChangedCustomValues(init.romId, com.o2z.subidash.light.data.CustomParams.listForRom(init.romId))
+        avail = nextAvail
+        all = avail
+        catalog = endpointCatalog(init, avail)
+        if (!tcu) activeRomId = nextRomId
+        custom = Repo.customVersion.value
+        defsSeen = Repo.defsVersion.value
+        onAvailabilityChanged(avail)
+        tickVe()
+        SsmTrace.log("RomRaider: ${avail.size} parameters for ${if (tcu) "TCU" else "ECU"} ROM ${init.romId}")
+        version = -1
+        params = emptyList()
+        publish()
+    }
+
+    fun clear() {
+        // A new transport/unit must not display the previous unit's cached SSM values.
+        Repo.rrValues.value = RomRaider.evictWatchValues(Repo.rrValues.value, avail)
+        RrValueAge.clear(avail.map { it.id })
+        avail = emptyList()
+        params = emptyList()
+        addrs = IntArray(0)
+        all = emptyList()
+        catalog = null
+        init = null
+        internal = emptySet()
+        answers = false
+        fails = 0
+        version = -1
+        activeRomId = null
+        onAvailabilityChanged(emptyList())
+        publish()
+    }
+
+    private var internal: Set<String> = emptySet()
+    private var init: EcuInit? = null
+    private var custom = 0
+    /** [Repo.defsVersion] the list was made with: the driver's own RomRaider files and their roles. */
+    private var defsSeen = 0
+    /** The SSM logger profile the list was made with (CarBerry 4.2 adds its channels for one ROM). */
+    private var profile = "stock"
+
+    /** What to read for the ticked parameters. */
+    val addresses: IntArray get() = addrs
+    /** The last read of [addresses] on their own was answered: they can join the engine unit's stream. */
+    var answers = false
+        private set
+
+    /** Brings the list up to date with the ticks and the own addresses; true when it changed. */
+    fun refresh(): Boolean {
+        // Own addresses or definition files added or edited while connected, or another logger profile.
+        com.o2z.subidash.light.data.EcuDefs.stamp(context)
+        val newProfile = !tcu && profile != Repo.settings.loggerProfile
+        val defsChanged = defsSeen != Repo.defsVersion.value
+        if (custom != Repo.customVersion.value || defsChanged || newProfile) {
+            if (newProfile) profile = Repo.settings.loggerProfile
+            val oldIds = avail.map { it.id }.toSet()
+            val nextAvail = init?.let { RomRaider.available(context, it, tcu, profile) }.orEmpty()
+            if (newProfile || defsChanged) {
+                // A definition edit/removal or profile change invalidates both old and newly resolved values.
+                val invalid = oldIds + nextAvail.map { it.id }
+                Repo.rrValues.value = Repo.rrValues.value - invalid
+                RrValueAge.clear(invalid)
+            }
+            if (!tcu) invalidateChangedCustomValues(
+                init?.romId,
+                init?.let { com.o2z.subidash.light.data.CustomParams.listForRom(it.romId) }.orEmpty(),
+            )
+            custom = Repo.customVersion.value
+            defsSeen = Repo.defsVersion.value
+            avail = nextAvail
+            all = avail
+            catalog = init?.let { endpointCatalog(it, avail) }
+            onAvailabilityChanged(avail)
+            tickVe()
+            version = -1
+        }
+        if (version == Repo.watchVersion.value && internal == Repo.internalWatch.value) return false
+        version = Repo.watchVersion.value
+        internal = Repo.internalWatch.value
+        val ids = Repo.settings.watchIds + internal
+        val selection = catalog?.watchSelection(ids) ?: RomRaider.watchSelection(avail, ids)
+        params = selection.first
+        addrs = selection.second
+        fails = 0
+        answers = false
+        publish()
+        return true
+    }
+
+    private fun endpointCatalog(init: EcuInit, definitions: List<RrParam>): TelemetryEndpointCatalog? {
+        val endpoint = if (tcu) TelemetryEndpoint.TCU else TelemetryEndpoint.ECU
+        return runCatching {
+            val provenance = RomRaider.provenanceFor(context, init, tcu, profile, definitions)
+            TelemetryEndpointCatalog(
+                endpoint = endpoint,
+                romId = init.romId.uppercase(),
+                ssmId = init.ssmId,
+                entries = definitions.mapIndexed { index, definition ->
+                    TelemetryCatalogEntry(endpoint, definition, provenance.getOrElse(index) { com.o2z.subidash.light.ssm.TelemetryProvenance() })
+                },
+            )
+        }.onFailure { SsmTrace.log("telemetry catalog: ${if (tcu) "TCU" else "ECU"} snapshot unavailable: ${it.message}") }
+            .getOrNull()
+    }
+
+    /** Provenance lookup is by the exact resolved row instance, never by its possibly duplicated ID. */
+    fun provenanceFor(definition: RrParam): com.o2z.subidash.light.ssm.TelemetryProvenance =
+        catalog?.entries?.firstOrNull { it.definition === definition }?.provenance
+            ?: com.o2z.subidash.light.ssm.TelemetryProvenance()
+
+    fun catalogIdentity(): Pair<String, String>? = init?.let { it.romId to it.ssmId }
+
+    /** [poll] after a read of [have] ([haveRaw] in its order): only addresses missing from that read are asked for. */
+    suspend fun pollAlongside(
+        client: SsmClient,
+        have: IntArray,
+        haveRaw: ByteArray,
+        freshAddresses: Set<Int> = have.toSet(),
+        expectedAgeMs: Long = RrValueAge.DEFAULT_VALUE_OLD_MS,
+    ) {
+        refresh()
+        if (addrs.isEmpty()) return
+        val missing = addrs.filter { it !in have }.toIntArray()
+        if (missing.size == addrs.size) return poll(client, expectedAgeMs)
+        val raw = if (missing.isEmpty()) ByteArray(0) else EcuLink.mutex.withLock { client.read(missing, dest) }
+        if (raw == null) {
+            answers = false
+            if (++fails >= 3) prune(client)
+            return
+        }
+        fails = 0
+        answers = true
+        take(have + missing, haveRaw + raw, freshAddresses + missing.toSet(), expectedAgeMs)
+    }
+
+    suspend fun poll(
+        client: SsmClient,
+        expectedAgeMs: Long = RrValueAge.DEFAULT_VALUE_OLD_MS,
+    ) {
+        refresh()
+        if (addrs.isEmpty()) return
+        val raw = EcuLink.mutex.withLock { client.read(addrs, dest) }
+        if (raw == null) {
+            answers = false
+            if (++fails >= 3) prune(client)
+            return
+        }
+        fails = 0
+        answers = true
+        take(addrs, raw, addrs.toSet(), expectedAgeMs)
+    }
+
+    fun addressesOf(list: List<RrParam>): IntArray = RomRaider.readList(list.filter { it in params }, all)
+
+    fun take(
+        read: IntArray,
+        raw: ByteArray,
+        freshAddresses: Set<Int> = read.toSet(),
+        expectedAgeMs: Long = RrValueAge.DEFAULT_VALUE_OLD_MS,
+    ) {
+        if (params.isEmpty()) return
+        val freshParams = params.filter { parameter ->
+            val dependencies = RomRaider.readList(listOf(parameter), all)
+            dependencies.isNotEmpty() && dependencies.all { it in freshAddresses }
+        }
+        if (freshParams.isEmpty()) return
+        val decoded = RomRaider.decode(freshParams, read, raw, all)
+        Repo.rrValues.value = Repo.rrValues.value + decoded
+        RrValueAge.note(freshParams.filter { it.id in decoded.keys }, expectedAgeMs = expectedAgeMs)
+    }
+
+    /** The unit keeps refusing the request: keep only the parameters that answer on their own. */
+    private suspend fun prune(client: SsmClient) {
+        val ok = params.filter { parameter ->
+            val addresses = RomRaider.readList(listOf(parameter), all)
+            addresses.isNotEmpty() && EcuLink.mutex.withLock { client.read(addresses, dest) } != null
+        }
+        SsmTrace.log("RomRaider: dropped ${(params - ok.toSet()).joinToString(" ") { it.id }}")
+        RrValueAge.clear((params - ok.toSet()).map { it.id })
+        params = ok
+        addrs = RomRaider.readList(params, all)
+        fails = 0
+        publish()
+    }
+}

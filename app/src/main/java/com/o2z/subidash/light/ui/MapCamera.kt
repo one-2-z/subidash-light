@@ -435,7 +435,9 @@ class CameraRig(private val map: MapView, private val live: Boolean = true) : St
         return more
     }
 
-    private fun place(g: GpsFix) = camera.place(g.lat!!, g.lon!!, speedOf(g), g.bearing, ageOf(g), waitedOf(g))
+    private fun place(g: GpsFix): Boolean = g.lat?.let { lat ->
+        g.lon?.let { lon -> camera.place(lat, lon, speedOf(g), g.bearing, ageOf(g), waitedOf(g)) }
+    } ?: false
 
     private fun speedOf(g: GpsFix) = if (g.speedKnown) g.speedKmh else null
 

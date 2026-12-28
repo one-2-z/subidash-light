@@ -48,7 +48,7 @@ object MusicOnStart {
                 // Bluetooth asks again until the phone is there; the others go once (a second play would toggle back)
                 if (tries == 0 || what == "bt") {
                     SsmTrace.log("music on start ($why): $what, try ${tries + 1}")
-                    runCatching { go(app, what) }.onFailure { SsmTrace.log("music on start: $it") }
+                    runSuspendCatching { go(app, what) }.onFailure { SsmTrace.log("music on start: $it") }
                 }
                 tries++
                 delay(STEP_MS); waited += STEP_MS

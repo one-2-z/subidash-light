@@ -6,6 +6,7 @@ import com.hoho.android.usbserial.util.SerialInputOutputManager
 import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 /**
  * The bare K-line of a KKL cable as the ISO inits need it: the bit rate, the line held low, bytes in and out.
@@ -177,7 +178,8 @@ class KLineObd private constructor(private val p: KLinePort, val protocol: Proto
     override fun close() {
         closed = true
         keeper?.interrupt()
-        p.close()
+        // The keeper may already be exchanging under this lock; stop it before restoring the physical port state.
+        synchronized(lock) { p.close() }
     }
 
     companion object {
@@ -349,19 +351,27 @@ class KLineObd private constructor(private val p: KLinePort, val protocol: Proto
          */
         fun open(p: KLinePort): KLineObd? {
             for (attempt in 0 until 4) {
-                val link = runCatching {
-                    when (attempt) {
+                val link = try {
+                    val opened = when (attempt) {
                         0 -> fastInit(p)
                         1 -> fastInit(p, byBaud = true)
                         else -> slowInit(p)
                     }
-                }.onFailure { SsmTrace.log("K-line init: $it") }.getOrNull()
+                    if (opened == null) p.sleep(if (attempt >= 2) 2600 else 400)
+                    opened
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw CancellationException("K-line init interrupted").also { it.initCause(interrupted) }
+                } catch (failure: Exception) {
+                    SsmTrace.log("K-line init: $failure")
+                    null
+                }
                 if (link != null) {
                     SsmTrace.log("K-line OBD: ${link.protocol.title}, key bytes %04X".format(link.keyBytes))
                     return link
                 }
-                // a unit that saw a broken init waits for silence before it listens again
-                p.sleep(if (attempt >= 2) 2600 else 400)
             }
             return null
         }

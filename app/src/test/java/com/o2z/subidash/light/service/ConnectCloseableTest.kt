@@ -4,6 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 import java.io.Closeable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 class ConnectCloseableTest {
     private class TrackedCloseable(private val closeFailure: Throwable? = null) : Closeable {
@@ -80,6 +87,26 @@ class ConnectCloseableTest {
         }
 
         assertSame(setupFailure, result.exceptionOrNull())
+        assertEquals(1, resource.closeCount)
+    }
+
+    @Test fun cancellationClosesAnInFlightBlockingConnection() = runBlocking {
+        val entered = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        val resource = object : Closeable {
+            var closeCount = 0
+            override fun close() { closeCount++; released.countDown() }
+        }
+        val job = launch {
+            connectCancellable(create = { resource }) {
+                entered.countDown()
+                released.await()
+            }
+        }
+
+        withContext(Dispatchers.IO) { assertEquals(true, entered.await(2, TimeUnit.SECONDS)) }
+        job.cancelAndJoin()
+
         assertEquals(1, resource.closeCount)
     }
 }

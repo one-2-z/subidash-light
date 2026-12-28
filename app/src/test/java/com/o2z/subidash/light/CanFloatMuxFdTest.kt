@@ -18,13 +18,13 @@ import org.junit.Test
 import java.io.File
 
 /**
- * IEEE floats, extended multiplexing (SG_MUL_VAL_, m3M) and CAN FD frames. carpulse_mux_float.dbc is written for these
+ * IEEE floats, extended multiplexing (SG_MUL_VAL_, m3M) and CAN FD frames. subi_mux_float.dbc is written for these
  * tests; vw_pq.dbc is opendbc's (MIT, test/resources/dbc/LICENSE-opendbc.txt).
  */
 class CanFloatMuxFdTest {
     private fun bytes(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
-    private val db by lazy { Dbc.parse(File("src/test/resources/dbc/carpulse_mux_float.dbc").readText()) }
+    private val db by lazy { Dbc.parse(File("src/test/resources/dbc/subi_mux_float.dbc").readText()) }
 
     private fun ch(d: CanDb, id: Int, name: String): CanChannel {
         val m = d.messages.first { it.id == id }

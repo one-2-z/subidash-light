@@ -44,7 +44,11 @@ class WakeWatch(private val ctx: Context, private val onSleptWake: () -> Unit, p
     private val sleepWakes = SleepWakes()
 
     private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = wake(i.action ?: "?")
+        override fun onReceive(c: Context, i: Intent) {
+            val action = i.action ?: return
+            if (action !in ACTIONS) return
+            wake(action)
+        }
     }
 
     /** USB lines in this process: a cable that drops and comes back every few seconds must not fill the log. */
@@ -57,6 +61,7 @@ class WakeWatch(private val ctx: Context, private val onSleptWake: () -> Unit, p
     private val offReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val a = i.action ?: return
+            if (a !in OFF_ACTIONS) return
             val usb = a == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED || a == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED
             if (usb && usbLines++ >= MAX_USB_LINES) return
             @Suppress("DEPRECATION")

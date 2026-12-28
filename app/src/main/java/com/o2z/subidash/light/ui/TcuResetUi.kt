@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.o2z.subidash.light.data.LinkState
+import com.o2z.subidash.light.data.Failure
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.EcuLink
 import com.o2z.subidash.light.ssm.EcuInit
@@ -32,6 +33,7 @@ import com.o2z.subidash.light.ssm.TcuReset
 import com.o2z.subidash.light.ssm.TcuAdjustmentSnapshot
 import com.o2z.subidash.light.ssm.TcuAdjustmentSnapshotStore
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,9 +45,9 @@ import java.util.Date
 private fun resetLine(): TcuReset.Line {
     val t = EcuLink.client?.transport
     val live = Repo.live.value
-    val now = System.currentTimeMillis()
-    val sampleFresh = live.timeMs > 0L && now >= live.timeMs &&
-        now - live.timeMs <= DtcResetSafety.MAX_SAMPLE_AGE_MS &&
+    val elapsedNow = android.os.SystemClock.elapsedRealtime()
+    val sampleFresh = live.sampleElapsedMs > 0L && elapsedNow >= live.sampleElapsedMs &&
+        elapsedNow - live.sampleElapsedMs <= DtcResetSafety.MAX_SAMPLE_AGE_MS &&
         (live.ages == null || (
             live.ageMs(EcuParams.SPEED) <= DtcResetSafety.MAX_SAMPLE_AGE_MS &&
                 live.ageMs(EcuParams.RPM_H, EcuParams.RPM_L) <= DtcResetSafety.MAX_SAMPLE_AGE_MS
@@ -61,7 +63,7 @@ private fun resetLine(): TcuReset.Line {
         rpm = live.rpm,
         speedKmh = live.speedKmh,
         sampleFresh = sampleFresh,
-        range = TcuReset.freshRange(Repo.tcu.value, now),
+        range = TcuReset.freshRange(Repo.tcu.value),
     )
 }
 
@@ -113,10 +115,10 @@ fun TcuResetSection() {
     }
     if (hasSavedValue) {
         Spacer(Modifier.height(6.dp))
-        if (savedSnapshot != null) {
-            T("Сохранены поправки этого блока от ${snapshotDateFormat.format(Date(savedSnapshot!!.savedAtMs))}.", 12.sp, C.Violet)
+        savedSnapshot?.let { snapshot ->
+            T("Сохранены поправки этого блока от ${snapshotDateFormat.format(Date(snapshot.savedAtMs))}.", 12.sp, C.Violet)
             ActionButton("Восстановить сохранённые поправки", line.connected) { recoveryOpen = true }
-        } else {
+        } ?: run {
             if (snapshotStore.isCorrupt()) {
                 T("Снимок Adjustments повреждён или создан несовместимой версией и не может быть восстановлен.", 12.sp, C.Orange)
                 TextButton({
@@ -132,7 +134,7 @@ fun TcuResetSection() {
         }
     }
     if (open) TcuResetDialog(snapshotStore) { open = false }
-    if (recoveryOpen && savedSnapshot != null) TcuAdjustmentRecoveryDialog(savedSnapshot!!, snapshotStore) { recoveryOpen = false }
+    if (recoveryOpen) savedSnapshot?.let { TcuAdjustmentRecoveryDialog(it, snapshotStore) { recoveryOpen = false } }
 }
 
 /** Explicit recovery after process/app restart. Nothing is written until the user taps «Вернуть». */
@@ -247,6 +249,7 @@ private class Sent(
     val result: SsmExchangeResult?,
     val snapshot: TcuAdjustmentSnapshot? = null,
     val error: String? = null,
+    val unknownFailure: Throwable? = null,
 )
 
 @Composable
@@ -298,8 +301,12 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
             val transport = EcuLink.client?.transport
             val list = TcuReset.adjustments(init)
             SsmTrace.log("TCU clear memory 2: SSM ID ${init.ssmId}, ROM ID ${init.romId}, ${list.size} adjustments", keep = true)
-            val sent = withContext(Dispatchers.IO) {
-                EcuLink.use { c ->
+            var writeStarted = false
+            var preflightOld: IntArray? = null
+            var durableSnapshot: TcuAdjustmentSnapshot? = null
+            val sent = try {
+                withContext(Dispatchers.IO) {
+                EcuLink.useForWrite { c ->
                     val current = resetLine()
                     val sameUnit = current.tcu?.let { it.ssmId == init.ssmId && it.romId == init.romId } == true
                     val blocked = TcuReset.block(current)
@@ -315,6 +322,7 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                         Sent(null, null, error = blocked.text)
                     } else {
                         val before = TcuReset.readAdjustments(c, list)
+                        preflightOld = before
                         if (before == null) Sent(null, null)
                         else {
                             val needsSnapshot = TcuReset.offerRestore(list, before)
@@ -322,24 +330,27 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                             fun sendAfterPreflight(): Sent {
                                 val writeLine = resetLine()
                                 val writeInit = writeLine.tcu
+                                val writeBlock = TcuReset.block(writeLine)
                                 val reason = when {
                                     !physicalPConfirmed -> "Физическое подтверждение положения P отсутствует; сброс не отправлен"
                                     writeInit == null || !writeInit.ssmId.equals(init.ssmId, true) || !writeInit.romId.equals(init.romId, true) ->
                                         "Перед записью ответил другой блок АКПП; сброс не отправлен"
-                                    TcuReset.block(writeLine) != null -> TcuReset.block(writeLine)!!.text
+                                    writeBlock != null -> writeBlock.text
                                     else -> null
                                 }
                                 if (reason != null) {
                                     if (snapshot != null) snapshotStore.delete()
                                     return Sent(before, null, snapshot, reason)
                                 }
+                                writeStarted = true
                                 val result = try { TcuReset.clearDetailed(c) }
                                 catch (e: IOException) { SsmExchangeResult.TransportFailure(e) }
                                 return Sent(before, result, snapshot)
                             }
                             when {
                                 needsSnapshot && snapshot == null -> Sent(before, null, error = "Не удалось проверить снимок Adjustments; сброс не отправлен")
-                                needsSnapshot && snapshotStore.save(snapshot!!) -> {
+                                needsSnapshot && snapshot?.let { snapshotStore.save(it) } == true -> {
+                                    durableSnapshot = snapshot
                                     sendAfterPreflight()
                                 }
                                 needsSnapshot -> Sent(before, null, error = "Не удалось надёжно сохранить поправки; Clear Memory 2 не отправлен")
@@ -348,8 +359,22 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                         }
                     }
                 }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (writeStarted) {
+                    // Entering clearDetailed is the conservative send boundary: the adapter may have written a prefix.
+                    Sent(preflightOld, null, durableSnapshot, unknownFailure = failure)
+                } else {
+                    if (durableSnapshot != null) withContext(Dispatchers.IO) { snapshotStore.delete() }
+                    Sent(null, null, error = Failure.text(failure, "Не удалось выполнить проверку до отправки"))
+                }
             }
-            val disposition = sent?.result?.let { TcuReset.clearDisposition(it) }
+            val disposition = when {
+                sent?.unknownFailure != null -> TcuReset.ClearDisposition.UNKNOWN
+                else -> sent?.result?.let { TcuReset.clearDisposition(it) }
+            }
             if (sent?.snapshot != null && disposition in setOf(
                     TcuReset.ClearDisposition.REJECTED,
                     TcuReset.ClearDisposition.NOT_SENT,

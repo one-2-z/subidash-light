@@ -508,7 +508,7 @@ class DisplayTest {
         assertEquals(long, rest)
         assertTrue(line.endsWith("…"))
         // cut where a clause ends, not in the middle of a word
-        val two = "Хранятся последние 7 копий. Последняя была вчера в 23:10, папка Download/CarPulse на этом устройстве."
+        val two = "Хранятся последние 7 копий. Последняя была вчера в 23:10, папка Download/SubiDash Light на этом устройстве."
         assertEquals("Хранятся последние 7 копий…", com.o2z.subidash.light.ui.hintLine(two).first)
         // no spaces at all: still cut to the line
         assertTrue(com.o2z.subidash.light.ui.hintLine("а".repeat(100)).first.length <= com.o2z.subidash.light.ui.HINT_MAX)

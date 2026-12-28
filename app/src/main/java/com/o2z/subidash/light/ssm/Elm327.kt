@@ -166,10 +166,13 @@ class ElmCanTransport @JvmOverloads constructor(
         if (transportRetired) return SsmExchangeResult.TransportFailure(ElmTimeout("ELM CAN response boundary is uncertain; reconnect required"))
         return try {
             val response = exchangeRaw(dest, body)
+            val nrc = lastNrc
+            val adapterRefusal = lastAdapterRefusal
+            val malformed = lastMalformed
             when {
-                lastNrc != null -> SsmExchangeResult.EcuRefused(body.firstOrNull()?.toInt()?.and(0xFF) ?: -1, lastNrc!!)
-                lastAdapterRefusal != null -> SsmExchangeResult.AdapterRefused(null, lastAdapterRefusal!!)
-                lastMalformed != null -> SsmExchangeResult.Malformed(lastMalformed!!)
+                nrc != null -> SsmExchangeResult.EcuRefused(body.firstOrNull()?.toInt()?.and(0xFF) ?: -1, nrc)
+                adapterRefusal != null -> SsmExchangeResult.AdapterRefused(null, adapterRefusal)
+                malformed != null -> SsmExchangeResult.Malformed(malformed)
                 response != null -> classifySsmResponse(body, response)
                 else -> SsmExchangeResult.NoResponse(lastNoResponseReason ?: SsmExchangeResult.NoResponseReason.UNKNOWN)
             }

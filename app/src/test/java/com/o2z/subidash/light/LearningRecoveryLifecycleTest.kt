@@ -142,6 +142,25 @@ class LearningRecoveryLifecycleTest {
         }
     }
 
+    @Test fun staleSessionCleanupCannotRemoveANewerLearningRequest() = runBlocking {
+        val first = EcuLink.LearningRecoveryRequest(ecu(), CompletableDeferred())
+        val next = EcuLink.LearningRecoveryRequest(ecu(rom = "6202154007"), CompletableDeferred())
+        EcuLink.learningRecovery = first
+
+        try {
+            assertTrue(EcuLink.takeLearningRecovery() === first)
+            // A new UI request arrives after the session owner claimed the previous one.
+            EcuLink.learningRecovery = next
+
+            assertFalse(EcuLink.clearLearningRecovery(first))
+            assertTrue("stale cleanup removed the newer request", EcuLink.learningRecovery === next)
+        } finally {
+            EcuLink.clearLearningRecovery(next)
+            first.result.cancel()
+            next.result.cancel()
+        }
+    }
+
     @Test fun failedCanRestoreCanCompleteTheWaiterWithoutWaitingForItsTimeout() = runBlocking {
         val request = EcuLink.LearningRecoveryRequest(ecu(), CompletableDeferred())
         EcuLink.learningRecovery = request

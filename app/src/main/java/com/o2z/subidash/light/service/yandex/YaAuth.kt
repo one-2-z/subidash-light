@@ -34,6 +34,7 @@ object YaAuth {
     /** The public OAuth client of the official Yandex Music app for Android (the same in MarshalX/yandex-music-api and yamusic-tui). */
     const val CLIENT_ID = "23cabbbdc6cd418abb4b39c32c41195d"
     const val AUTHORIZE = "https://oauth.yandex.ru/authorize?response_type=token&client_id=$CLIENT_ID"
+    // Keep this Android Keystore alias: existing encrypted Yandex tokens are bound to this non-exportable key.
     private const val ALIAS = "carpulse_yamusic"
 
     /**
@@ -187,7 +188,9 @@ object YaAuth {
     fun date(iso: String?): String {
         if (iso == null || iso.length < 10) return ""
         return runCatching {
-            java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.ROOT).format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(iso.substring(0, 10))!!)
+            val parsed = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(iso.substring(0, 10))
+                ?: return@runCatching ""
+            java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.ROOT).format(parsed)
         }.getOrDefault("")
     }
 
@@ -204,7 +207,7 @@ object YaAuth {
     /** A code for ya.ru/device (see [YaDevice]); throws when the service can't be reached. Only with [codeLogin]. */
     fun requestCode(): YaDevice.Code? {
         val did = java.lang.Long.toHexString(java.util.Random().nextLong()).padStart(16, '0').take(10)
-        return YaDevice.parseCode(oauthPost("device/code", YaApi.form("client_id", CLIENT_ID, "device_id", did, "device_name", "CarPulse")), System.currentTimeMillis())
+        return YaDevice.parseCode(oauthPost("device/code", YaApi.form("client_id", CLIENT_ID, "device_id", did, "device_name", "SubiDash Light")), System.currentTimeMillis())
     }
 
     /** One check of [code]; throws when the request itself fails. The secret goes only to oauth.yandex.ru. */

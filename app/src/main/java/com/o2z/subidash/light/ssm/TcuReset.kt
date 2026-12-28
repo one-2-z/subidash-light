@@ -118,8 +118,20 @@ object TcuReset {
     private val PARKED = setOf("P/N", "P")
 
     /** A cached selector position must not authorize a destructive write after the TCU stopped answering. */
+    fun freshRange(snapshot: TcuSnapshot?): String? =
+        freshRangeAtElapsed(snapshot, android.os.SystemClock.elapsedRealtime())
+
+    /** Explicit monotonic-clock form, useful to callers that already captured the current elapsed time. */
+    fun freshRangeAtElapsed(snapshot: TcuSnapshot?, elapsedNowMs: Long, maxAgeMs: Long = 3_000L): String? =
+        snapshot?.takeIf {
+            it.sampleElapsedMs > 0L && maxAgeMs >= 0L && elapsedNowMs >= it.sampleElapsedMs &&
+                elapsedNowMs - it.sampleElapsedMs <= maxAgeMs
+        }?.range
+
+    /** Source and binary compatibility for callers that still pass wall-clock time; the argument is ignored. */
+    @Deprecated("Selector freshness uses elapsedRealtime; use freshRange(snapshot) or freshRangeAtElapsed")
     fun freshRange(snapshot: TcuSnapshot?, nowMs: Long, maxAgeMs: Long = 3_000L): String? =
-        snapshot?.takeIf { it.timeMs > 0 && nowMs >= it.timeMs && nowMs - it.timeMs <= maxAgeMs }?.range
+        freshRangeAtElapsed(snapshot, android.os.SystemClock.elapsedRealtime(), maxAgeMs)
 
     /** Shared pre-write gate for both post-cycle and restart recovery. The physical P check is always per invocation. */
     fun restoreReady(

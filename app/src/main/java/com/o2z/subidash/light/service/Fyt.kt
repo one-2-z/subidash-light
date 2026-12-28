@@ -84,15 +84,20 @@ private const val MAX_FYT_TRACK_MS = 24L * 60 * 60 * 1000
 class FytMusicService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // This exported compatibility endpoint is only for the stock FYT now-playing push.
+        if (intent?.action != "com.fyt.launcher.music") {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         intent?.extras?.let { e ->
-            val playing = e.getBoolean("play_state", false)
+            val playing = (e.get("play_state") as? Boolean) ?: false
             // the stock player keeps pushing while paused: with BT as the source it must not take BT's place
             if (Fyt.appId.value == 3 && !playing) return@let
             val metadata = normalizeFytMusicMetadata(
-                title = e.getString("title"),
-                artist = e.getString("play_artist"),
-                posMs = e.getLong("play_cur", 0),
-                totalMs = e.getLong("play_total", 0),
+                title = e.get("title") as? String,
+                artist = e.get("play_artist") as? String,
+                posMs = (e.get("play_cur") as? Number)?.toLong() ?: 0L,
+                totalMs = (e.get("play_total") as? Number)?.toLong() ?: 0L,
             )
             Fyt.music.value = MusicState(
                 source = "music",
@@ -296,23 +301,28 @@ object Fyt {
     private val btMeta = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, i: Intent?) {
             val intent = i ?: return
+            if (intent.action != AVRCP_TRACK && intent.action != "com.android.music.metachanged") return
             val avrcp = intent.action == AVRCP_TRACK
             if (!avrcp && appId.value != 3) return
             val md = if (avrcp) runCatching {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra<MediaMetadata>("android.bluetooth.avrcp-controller.profile.extra.METADATA")
             }.getOrNull() else null
-            val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: intent.getStringExtra("track")
-            val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: intent.getStringExtra("artist")
-            val art = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            Log.i(TAG, "bt meta ${intent.action}: title=$title artist=$artist art=${art != null}")
-            if (title.isNullOrBlank()) return
+            val extras = intent.extras
+            val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: (extras?.get("track") as? String)
+            val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: (extras?.get("artist") as? String)
+            val candidateArt = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            // OEM broadcasts are exported for compatibility; bound retained metadata and never log untrusted text.
+            val art = candidateArt?.takeIf { it.width in 1..2048 && it.height in 1..2048 && it.byteCount <= 8 * 1024 * 1024 }
+            val bounded = normalizeFytMusicMetadata(title, artist, 0L, md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
+            Log.i(TAG, "bt meta ${intent.action}: title=${bounded.title.isNotBlank()} artist=${bounded.artist.isNotBlank()} art=${art != null}")
+            if (bounded.title.isBlank()) return
             // the module's own words win while it gives them
             val m = btState
             if (m.title.isNotBlank() && m.title != btMetaTitle) return
-            btMetaTitle = title
-            setBt(m.copy(title = title, artist = artist.orEmpty(), art = art,
-                totalMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 } ?: m.totalMs))
+            btMetaTitle = bounded.title
+            setBt(m.copy(title = bounded.title, artist = bounded.artist, art = art,
+                totalMs = bounded.totalMs.takeIf { it > 0 } ?: m.totalMs))
         }
     }
     /** The title [btMeta] put in, told apart from one the BT module sent. */
@@ -349,16 +359,17 @@ object Fyt {
     }
 
     fun bind(ctx: Context) {
+        val application = ctx.applicationContext
         if (app == null) runCatching {
             val f = IntentFilter(AVRCP_TRACK).apply { addAction("com.android.music.metachanged") }
             // the head unit's Bluetooth module and players are other apps
-            androidx.core.content.ContextCompat.registerReceiver(ctx.applicationContext, btMeta, f, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+            androidx.core.content.ContextCompat.registerReceiver(application, btMeta, f, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         }
-        app = ctx.applicationContext
+        app = application
         // a file on /sdcard, which is still being mounted right after a wake: not on the main thread
         Thread({ loadStations() }, "fyt-stations").start()
         runCatching {
-            app!!.bindService(Intent("com.syu.ms.toolkit").setPackage("com.syu.ms"), conn, Context.BIND_AUTO_CREATE)
+            application.bindService(Intent("com.syu.ms.toolkit").setPackage("com.syu.ms"), conn, Context.BIND_AUTO_CREATE)
         }
     }
 

@@ -609,7 +609,7 @@ private fun OwnFirmware(board: BoxBoard) {
         if (uri == null) return
         msg = "Подготавливаю файл…"
         scope.launch {
-            msg = runCatching {
+            msg = com.o2z.subidash.light.service.runSuspendCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val bytes = if (asset.endsWith(".bin")) com.o2z.subidash.light.flash.FirmwareAssets.bytes(ctx, asset)
                         else ctx.assets.open(asset).use { it.readBytes() }

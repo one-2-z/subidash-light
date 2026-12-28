@@ -241,6 +241,50 @@ class KLineObdTest {
         assertNull(KLineObd.open(line))
     }
 
+    @Test fun interruptedInitPropagatesCancellationInsteadOfTryingAnotherProtocol() {
+        var setBaudCalls = 0
+        val line = object : KLinePort {
+            override fun setBaud(baud: Int) { setBaudCalls++ }
+            override fun setBreak(on: Boolean) = Unit
+            override fun write(b: ByteArray) = Unit
+            override fun read(timeoutMs: Long): Int = -1
+            override fun clearInput() = Unit
+            override fun sleep(ms: Long) { throw InterruptedException("cancel init") }
+        }
+
+        try {
+            val failure = runCatching { KLineObd.open(line) }.exceptionOrNull()
+            assertTrue("interrupted init must propagate cancellation", failure is java.util.concurrent.CancellationException)
+            assertTrue("interrupt status must be restored", Thread.currentThread().isInterrupted)
+            assertEquals("no fallback init after cancellation", 1, setBaudCalls)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test fun interruptedRetryBackoffPropagatesCancellationInsteadOfTryingAnotherProtocol() {
+        var setBaudCalls = 0
+        val line = object : KLinePort {
+            override fun setBaud(baud: Int) { setBaudCalls++ }
+            override fun setBreak(on: Boolean) = Unit
+            override fun write(b: ByteArray) = Unit
+            override fun read(timeoutMs: Long): Int = -1
+            override fun clearInput() = Unit
+            override fun sleep(ms: Long) {
+                if (ms == 400L) throw InterruptedException("cancel retry backoff")
+            }
+        }
+
+        try {
+            val failure = runCatching { KLineObd.open(line) }.exceptionOrNull()
+            assertTrue("interrupted retry backoff must propagate cancellation", failure is java.util.concurrent.CancellationException)
+            assertTrue("interrupt status must be restored", Thread.currentThread().isInterrupted)
+            assertEquals("no fallback init after cancellation", 1, setBaudCalls)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
     @Test fun keepAliveWhenIdle() {
         val line = FakeKLine()
         val link = KLineObd.fastInit(line)!!

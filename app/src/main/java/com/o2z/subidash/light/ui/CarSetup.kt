@@ -359,7 +359,14 @@ internal fun ExchangeLogSettings() {
     Spacer(Modifier.height(8.dp))
     LogUploadBlock()
     Spacer(Modifier.height(8.dp))
-    ActionButton("Очистить журнал", true) { SsmTrace.clear(); saved = "" }
+    ActionButton("Очистить журнал", true) {
+        reportScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val cleared = SsmTrace.clear()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                saved = if (cleared) "" else "Не удалось очистить журнал: запись ещё не завершилась"
+            }
+        }
+    }
 }
 
 /** First start: the gearbox and the adapter; the car itself comes from its ECU. */

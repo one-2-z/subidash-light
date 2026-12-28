@@ -65,10 +65,11 @@ class TcuSelectorTest {
         val addrs = intArrayOf(TcuParams.GEAR, TcuParams.RANGE, TcuParams.FWD)
         // gear raw 1 = 2nd, range bit «2», gate switch on, FWD bit set but not listed
         val raw = byteArrayOf(1, 0x10, 0x81.toByte())
-        val t = TcuParams.decode(addrs, raw, 0L, withSwitch)
+        val t = TcuParams.decode(addrs, raw, 1_700_000_000_000L, withSwitch, elapsedNow = 42_000L)
         assertEquals("M", t.range)
         assertEquals(2, t.gear)
         assertNull(t.fwdFuse)
+        assertEquals(42_000L, t.sampleElapsedMs)
         // the same bytes from a unit that doesn't list the switch: bit 7 ignored, the FWD bit read as before
         val old = TcuParams.decode(addrs, raw, 0L)
         assertEquals("2", old.range)

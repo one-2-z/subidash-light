@@ -143,7 +143,7 @@ class CanObd(private val t: SsmTransport, adapter: String) : ObdLink {
     override fun close() = t.close()
 }
 
-class Obd2(val link: ObdLink) {
+class Obd2(val link: ObdLink, private val elapsedNow: () -> Long = SystemClock::elapsedRealtime) {
     /** Mode 01 PIDs the ECU says it has. */
     var supported: Set<Int> = emptySet()
         private set
@@ -165,10 +165,16 @@ class Obd2(val link: ObdLink) {
     @Volatile var watched: Set<String> = emptySet()
 
     /** True only when this exact PID was present in a valid response within [maxAgeMs]. */
-    fun isPidFresh(pid: Int, now: Long, maxAgeMs: Long): Boolean {
+    fun isPidFresh(pid: Int, nowElapsedMs: Long, maxAgeMs: Long): Boolean {
         if (maxAgeMs < 0L) return false
         val receivedAt = pidSuccessMs[pid] ?: return false
-        return receivedAt > 0L && now >= receivedAt && now - receivedAt <= maxAgeMs
+        return receivedAt > 0L && nowElapsedMs >= receivedAt && nowElapsedMs - receivedAt <= maxAgeMs
+    }
+
+    /** Reads vehicle speed directly for a destructive-operation safety check; cached PID data is not sufficient. */
+    fun readSpeedKmh(): Int? {
+        if (0x0D !in supported || readMany(listOf(0x0D), elapsedNow()) == 0) return null
+        return values[0x0D]?.firstOrNull()?.toInt()?.and(0xFF)
     }
 
     /** Reads the "PIDs supported" bitmaps (01 00, 01 20 … 01 C0). */
@@ -251,7 +257,7 @@ class Obd2(val link: ObdLink) {
                 val len = ObdPids.LEN[pid] ?: break
                 if (i + 1 + len > f.size) break
                 values[pid] = f.copyOfRange(i + 1, i + 1 + len)
-                pidSuccessMs[pid] = now
+                pidSuccessMs[pid] = elapsedNow()
                 n++
                 i += 1 + len
             }
@@ -264,7 +270,7 @@ class Obd2(val link: ObdLink) {
         fun ab(pid: Int) = values[pid]?.takeIf { it.size >= 2 }?.let { ((it[0].toInt() and 0xFF) shl 8) or (it[1].toInt() and 0xFF) }
         return EcuSnapshot(
             timeMs = now,
-            sampleElapsedMs = SystemClock.elapsedRealtime(),
+            sampleElapsedMs = elapsedNow(),
             coolantC = a(0x05)?.let { it - 40 },
             rpm = ab(0x0C)?.let { it / 4 },
             speedKmh = a(0x0D),

@@ -566,10 +566,13 @@ class Analyzer(
                 val before = store.lastIam
                 iamPrevTrip = before
                 if (iam <= 0.8f && ((!before.isNaN() && before - iam >= 0.2f) || x.e.afLearnPct == 0f)) store.iamResetMs = now
-            } else if (iamStart!! <= initial && iam - iamStart!! >= 0.05f && store.iamResetMs == 0L) {
-                store.iamResetMs = now // climbing from an initial-looking value during the drive: the ECU relearns after a reset
-            } else if (iam < iamStart!! - 0.04f && store.iamResetMs != 0L) {
-                store.iamResetMs = 0L // falling, not relearning: knock again, the low-IAM warnings apply
+            } else {
+                val start = iamStart
+                if (start != null && start <= initial && iam - start >= 0.05f && store.iamResetMs == 0L) {
+                    store.iamResetMs = now // climbing from an initial-looking value during the drive: the ECU relearns after a reset
+                } else if (start != null && iam < start - 0.04f && store.iamResetMs != 0L) {
+                    store.iamResetMs = 0L // falling, not relearning: knock again, the low-IAM warnings apply
+                }
             }
         }
         val reset = afterReset(iam, now)
@@ -943,16 +946,21 @@ class Analyzer(
         val target = x.targetBoostKpa
         val wgdc = e.wastegatePct
         // over a target only means something on real boost, with a target that is one: no gate here once sounded at idle
-        val overPlausible = target != null && gauge != null && target >= 30f && gauge >= 15f && rpm >= 2500
-        if (overPlausible && gauge!! > target!! + 15f) overboostAt = now
-        if (overboostHold.ms(overPlausible && gauge!! > target!! + 20f, now) >= 1000L) {
+        val over = target?.takeIf { it >= 30f }?.let { targetKpa ->
+            gauge?.takeIf { it >= 15f && rpm >= 2500 }?.let { gaugeKpa -> gaugeKpa to targetKpa }
+        }
+        if (over != null && over.first > over.second + 15f) overboostAt = now
+        val overTarget = over?.takeIf { it.first > it.second + 20f }
+        if (overboostHold.ms(overTarget != null, now) >= 1000L && overTarget != null) {
+            val gaugeKpa = overTarget.first
+            val targetKpa = overTarget.second
             // over the target with the solenoid nearly letting the wastegate open: it can't bleed enough (creep)
             val text = if (wgdc != null && wgdc <= 20f)
-                "Наддув выше цели: %.2f бар при цели %.2f, хотя соленоид почти отпустил вестгейт (%.0f%%). ".format(gauge!! / 100f, target!! / 100f, wgdc) +
+                "Наддув выше цели: %.2f бар при цели %.2f, хотя соленоид почти отпустил вестгейт (%.0f%%). ".format(gaugeKpa / 100f, targetKpa / 100f, wgdc) +
                     "Вестгейт не стравливает: пружина или сам актуатор, ось калитки; на прямотоке так бывает крип. Это нагружает поршни"
-            else if (wgdc != null) "Наддув выше нормы: %.2f бар при цели %.2f. Это нагружает поршни. Проверьте шланги к актуатору вестгейта и соленоиду".format(gauge!! / 100f, target!! / 100f)
+            else if (wgdc != null) "Наддув выше нормы: %.2f бар при цели %.2f. Это нагружает поршни. Проверьте шланги к актуатору вестгейта и соленоиду".format(gaugeKpa / 100f, targetKpa / 100f)
             // no duty read: nothing here says what the wastegate is doing
-            else "Наддув выше нормы: %.2f бар при цели %.2f. Это нагружает поршни. Проверьте управление наддувом".format(gauge!! / 100f, target!! / 100f)
+            else "Наддув выше нормы: %.2f бар при цели %.2f. Это нагружает поршни. Проверьте управление наддувом".format(gaugeKpa / 100f, targetKpa / 100f)
             say("overboost", if (mods.stockTuneFreeFlow) "$text. $WGDC_NOTE" else text, Alerts.Level.WARN, 10 * 60_000L)
         }
         // fuel cut: full throttle, the injectors suddenly off, right after high boost
@@ -1000,7 +1008,9 @@ class Analyzer(
             val o = x.box.iatOutC
             val inlet = ambient(now) ?: e.intakeC?.toFloat()
             val eff = if (onBoost) Derived.intercoolerEfficiencyPct(i, o, inlet) else null
-            if (eff != null) { icSum += eff / 100.0; icN++; icIn = i!!; icOut = o!!; icInlet = inlet!! }
+            if (eff != null && i != null && o != null && inlet != null) {
+                icSum += eff / 100.0; icN++; icIn = i; icOut = o; icInlet = inlet
+            }
         } else if (pullStart != 0L && (thr ?: 0f) < 80f) {
             val long = now - pullStart >= 1500L
             pullStart = 0L
@@ -1355,7 +1365,7 @@ class Analyzer(
         // line, warned of by the guard, is lower: see engine-ej O05)
         val p = b.oilBar
         val revs = p != null && (x.oilC ?: 0f) >= 90f && runMs >= 10 * 60_000L && rpm in 3300..3700
-        if (oilRevHold.ms(revs && p!! < 5f, now) >= 3000L && p != null) {
+        if (oilRevHold.ms(revs && p?.let { it < 5f } == true, now) >= 3000L && p != null) {
             if (p < 4f) say("oilRevs", "Давление масла на 3500 оборотах горячим %.1f бар. У здорового EJ обычно 5 и выше, около 4 бывает при изношенных вкладышах или маслонасосе. ".format(p) +
                 "Проверьте уровень и вязкость масла", Alerts.Level.WARN, 6 * 3600_000L)
             else say("oilRevs", "Давление масла на 3500 оборотах горячим %.1f бар, чуть ниже привычных владельцам 5 бар. Следите, не падает ли оно от раза к разу".format(p),

@@ -8,7 +8,7 @@
 
 | Source | SHA-256 |
 |---|---|
-| `app/src/main/assets/activeobd_ssm2_catalog_3_8_6.json` | `20981d6c8a0b9f847972ae186b2a2b7224d0ab5ba7e9cdb822050005820c2214` |
+| `docs/activeobd-catalog-export-2026-12-26/activeobd_ssm2_catalog_3_8_6.json` | `20981d6c8a0b9f847972ae186b2a2b7224d0ab5ba7e9cdb822050005820c2214` |
 | `app/src/main/assets/romraider_ssm.json` | `ECBCDD3C60D3FE7B7688C65850778C4F10FFCE9F93C88BB847ED7D0FBD185FFE` |
 
 ActiveOBD input has 164 contiguous SSM2 records and 164 unique `ecuReg` values. Each record has `rsize`, `bytenr`, `bitnr`, and one formula string; optional `unitLabel` and `diesel` are not present on every row. It has no explicit ROM ID, endpoint target, dependency list, or alternative unit conversions.

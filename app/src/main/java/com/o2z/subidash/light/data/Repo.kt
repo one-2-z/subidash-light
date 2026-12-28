@@ -171,31 +171,31 @@ class Settings(ctx: Context) {
 
     /** Navigation panel position: left, right, top, bottom. */
     var navPosition: String
-        get() = p.getString("navPos", "left")!!
+        get() = str("navPos", "left")
         set(v) { p.edit().putString("navPos", v).apply(); Repo.navPosition.value = v }
 
     /** The driver's menu: order and hidden screens; nothing stored is the factory's (see [NavMenu]). */
     var navMenu: NavMenu
-        get() = NavMenu.parse(p.getString("navOrder", "")!!, p.getString("navHidden", "")!!)
+        get() = NavMenu.parse(str("navOrder", ""), str("navHidden", ""))
         set(v) { p.edit().putString("navOrder", v.orderText()).putString("navHidden", v.hiddenText()).apply(); Repo.navMenu.value = v }
 
     /** The mini player: "bottom", "top", "off". */
     var miniPlayer: String
-        get() = p.getString("miniPlayer", "bottom")!!
+        get() = str("miniPlayer", "bottom")
         set(v) { p.edit().putString("miniPlayer", v).apply(); Repo.miniPlayer.value = v }
 
     /** Screens a sideways swipe goes through, in order (Screen names); empty: no carousel. */
     var carousel: List<String>
-        get() = p.getString("carousel", "")!!.split(',').filter { it.isNotBlank() && it != "Video" } // «Видео» is gone: an old list loses it
+        get() = str("carousel", "").split(',').filter { it.isNotBlank() && it != "Video" } // «Видео» is gone: an old list loses it
         set(v) { p.edit().putString("carousel", v.joinToString(",")).apply(); Repo.carousel.value = v }
 
     /** Cells the free layout snaps cards to: "10x6", "8x5", "12x8" or "" (half-percent steps). */
     var freeGrid: String
-        get() = p.getString("freeGrid", "10x6")!!
+        get() = str("freeGrid", "10x6")
         set(v) { p.edit().putString("freeGrid", v).apply(); Repo.freeGrid.value = v }
 
     /** Value shown by the «Датчик k» card ("" = the k-th parameter ticked on «Датчики»). */
-    fun slot(k: Int): String = p.getString("slot$k", "")!!
+    fun slot(k: Int): String = str("slot$k", "")
     fun setSlot(k: Int, id: String) { p.edit().putString("slot$k", id).apply(); Repo.slotVersion.value++ }
 
     /** The page the «Спорт-дисплей» card at [card] ("home.defi", "drive.defi") was left on. */
@@ -209,7 +209,7 @@ class Settings(ctx: Context) {
         set(v) = p.edit().putBoolean("expertMode", v).apply()
     /** How the navigation panel looks: "normal", "icons" (no captions) or "auto" (hidden, a button on the edge opens it). */
     var navStyle: String
-        get() = p.getString("navStyle", if (p.getBoolean("railCompact", false)) "icons" else "normal")!!
+        get() = str("navStyle", if (p.getBoolean("railCompact", false)) "icons" else "normal")
         set(v) { p.edit().putString("navStyle", v).apply(); Repo.navStyle.value = v }
     var homeTipSeen: Boolean
         get() = p.getBoolean("homeTipSeen", false)
@@ -236,47 +236,47 @@ class Settings(ctx: Context) {
      * trip computer on Bluetooth).
      */
     var adapter: String
-        get() = p.getString("adapter", "auto")!!
+        get() = str("adapter", "auto")
         set(v) = p.edit().putString("adapter", v).apply()
 
     /** Paired Bluetooth adapter used when [adapter] is "elm_bt" or "mt_bt" (an ELM327 or a Multitronics). */
     var btAddress: String
-        get() = p.getString("btAddress", "")!!
+        get() = str("btAddress", "")
         set(v) = p.edit().putString("btAddress", v).apply()
 
     var btName: String
-        get() = p.getString("btName", "")!!
+        get() = str("btName", "")
         set(v) = p.edit().putString("btName", v).apply()
 
     /** The SSM logger profile: "stock", or "carberry42" (CarBerry 4.2 channels on top of the stock ones, ROM 3D04EA4605 only). */
     var loggerProfile: String
-        get() = p.getString("loggerProfile", "stock")!!
+        get() = str("loggerProfile", "stock")
         set(v) = p.edit().putString("loggerProfile", v).apply()
 
     /** Parameters from the RomRaider list the user ticked on the «Датчики» screen, comma-separated ids. */
     /** The driver's own ECU addresses (JSON, see CustomParams). */
     var customParams: String
-        get() = p.getString("customParams", "[]")!!
+        get() = str("customParams", "[]")
         set(v) = p.edit().putString("customParams", v).apply()
 
     /** Capability bits turned on by hand per ROM, for sensors the ECU has but doesn't list (JSON, see EcuCaps). */
     var capsForced: String
-        get() = p.getString("capsForced", "{}")!!
+        get() = str("capsForced", "{}")
         set(v) = p.edit().putString("capsForced", v).apply()
 
     /** The driver's own RomRaider definition files in files/defs, in the order they apply (JSON, see EcuDefs). */
     var ecuDefs: String
-        get() = p.getString("ecuDefs", "[]")!!
+        get() = str("ecuDefs", "[]")
         set(v) = p.edit().putString("ecuDefs", v).apply()
 
     /** Roles given to parameters of those files: role → id (JSON, see EcuDefs). */
     var ecuDefRoles: String
-        get() = p.getString("ecuDefRoles", "{}")!!
+        get() = str("ecuDefRoles", "{}")
         set(v) = p.edit().putString("ecuDefRoles", v).apply()
 
     /** Values the driver reads off a CAN stream by id and bytes (see CanChannels), JSON. */
     var canChannels: String
-        get() = p.getString("canChannels", "[]")!!
+        get() = str("canChannels", "[]")
         set(v) = p.edit().putString("canChannels", v).apply()
 
     /** Speed of the bus a CANable listens to, kbit/s: what the sports ECU's dash CAN is set to in its software. */
@@ -291,20 +291,20 @@ class Settings(ctx: Context) {
 
     /** The CAN wizard's answers: "sensor", "car" or "ecu", and the bus picked (CanBusGuide ids). */
     var canScenario: String
-        get() = p.getString("canScenario", "")!!
+        get() = str("canScenario", "")
         set(v) = p.edit().putString("canScenario", v).apply()
     var canBusId: String
-        get() = p.getString("canBusId", "")!!
+        get() = str("canBusId", "")
         set(v) = p.edit().putString("canBusId", v).apply()
 
     /** The fuel gauge wire's hand-made calibration, "volts,litres;…" (see FuelLine). */
     var fuelLinePoints: String
-        get() = p.getString("fuelLinePoints", "")!!
+        get() = str("fuelLinePoints", "")
         set(v) = p.edit().putString("fuelLinePoints", v).apply()
 
     /** The colour screen on its own USB (JSON, see UsbScreen). */
     var usbScreen: String
-        get() = p.getString("usbScreen", "{}")!!
+        get() = str("usbScreen", "{}")
         set(v) = p.edit().putString("usbScreen", v).apply()
 
     /** The SensorBox displays (JSON, see Displays). */
@@ -329,10 +329,10 @@ class Settings(ctx: Context) {
         set(v) = p.edit().putString("sensorBox", v).apply()
 
     var watchIds: Set<String>
-        get() = p.getString("watch", "")!!.split(',').filter { it.isNotBlank() }.toSet()
+        get() = str("watch", "").split(',').filter { it.isNotBlank() }.toSet()
         set(v) { p.edit().putString("watch", v.joinToString(",")).apply(); Repo.watchVersion.value++ }
 
-    private fun str(k: String, d: String) = p.getString(k, d)!!
+    private fun str(k: String, d: String): String = p.getString(k, d) ?: d
     private fun putStr(k: String, v: String) = p.edit().putString(k, v).apply()
 
     /**
@@ -367,7 +367,7 @@ class Settings(ctx: Context) {
             val built = p.getInt("fastPollOffBuild", 0)
             if (built != com.o2z.subidash.light.BuildConfig.VERSION_CODE) return emptyMap()
             // "ROM@ms"; a bare ROM (1.0-beta12) has no time and is a drive long over
-            return p.getString("fastPollOffRoms", "")!!.split(',').mapNotNull { e ->
+            return str("fastPollOffRoms", "").split(',').mapNotNull { e ->
                 val at = e.substringAfter('@', "").toLongOrNull() ?: return@mapNotNull null
                 e.substringBefore('@').takeIf { it.isNotBlank() }?.let { it to at }
             }.toMap()
@@ -391,18 +391,18 @@ class Settings(ctx: Context) {
 
     /** CSV log columns switched off (keys of LogColumns); everything else is written. */
     var logOff: Set<String>
-        get() = p.getString("logOff", "")!!.split(',').filter { it.isNotBlank() }.toSet()
+        get() = str("logOff", "").split(',').filter { it.isNotBlank() }.toSet()
         set(v) = p.edit().putString("logOff", v.joinToString(",")).apply()
 
     /** Player app the Media screen's «Приложения» shows and controls: a package, "fyt" for the unit's stock player. */
     var musicApp: String
-        get() = p.getString("musicApp", "")!!
+        get() = str("musicApp", "")
         set(v) = p.edit().putString("musicApp", v).apply()
 
     /** The Media screen's source: "files" (own player), "bt", "radio" (the head unit's tuner), "yandex" (Yandex Music
      *  in the own player), "apps". */
     var mediaSource: String
-        get() = p.getString("mediaSource", "files")!!
+        get() = str("mediaSource", "files")
         set(v) = p.edit().putString("mediaSource", v).apply()
 
     /** Media's source starts on its own when the unit or the app comes on (Ruen16, Михаил: Медиа, play, back each time). */
@@ -412,12 +412,12 @@ class Settings(ctx: Context) {
 
     /** The screen the dashboard was on: it opens there again after the unit's sleep or a restart. */
     var lastScreen: String
-        get() = p.getString("lastScreen", "")!!
+        get() = str("lastScreen", "")
         set(v) = p.edit().putString("lastScreen", v).apply()
 
     /** The last «Обучение» reading (LearnedValues.Result as JSON), shown until the next one. */
     var learnedLast: String
-        get() = p.getString("learnedLast", "")!!
+        get() = str("learnedLast", "")
         set(v) = p.edit().putString("learnedLast", v).apply()
 
 
@@ -508,7 +508,7 @@ class Settings(ctx: Context) {
 
     /** USB devices that once answered as the SensorBox, "VID:PID" or "VID:PID/serial", comma separated. */
     var boxUsbIds: String
-        get() = str("boxUsbIds", "")
+        get() = p.getString("boxUsbIds", "")!!
         set(v) = putStr("boxUsbIds", v)
 
     /** Last automatic look for a newer release (see Updater.checkDaily). */
@@ -528,17 +528,17 @@ class Settings(ctx: Context) {
 
     /** Times of the automatic sends (comma-separated, ms): the hour and day limits read them. */
     var logUploadHistory: String
-        get() = p.getString("logUploadHistory", "")!!
+        get() = str("logUploadHistory", "")
         set(v) = p.edit().putString("logUploadHistory", v).apply()
 
     /** Wi-Fi ELM327 address, "host:port"; almost all of them are 192.168.0.10:35000. */
     var wifiHost: String
-        get() = p.getString("wifiHost", "192.168.0.10:35000")!!
+        get() = str("wifiHost", "192.168.0.10:35000")
         set(v) = p.edit().putString("wifiHost", v).apply()
 
     /** Bus the ECU is on: "kline", "can" or "auto" (K-line first, then CAN). CAN needs the OpenPort. */
     var bus: String
-        get() = p.getString("bus", "auto")!!
+        get() = str("bus", "auto")
         set(v) = p.edit().putString("bus", v).apply()
 
     /** OpenPort 2.0: also listen to what the units send on CAN by themselves (ssm/CanBroadcast). */
@@ -561,12 +561,12 @@ class Settings(ctx: Context) {
 
     /** The OBDb set picked for this car ("Toyota-RAV4"); "" = the only one downloaded for the VIN's make. */
     var obdbRepo: String
-        get() = p.getString("obdbRepo", "")!!
+        get() = str("obdbRepo", "")
         set(v) = p.edit().putString("obdbRepo", v).apply()
 
     /** The header text when the ECU has not said which car it is (or the driver's own name). */
     var carTitle: String
-        get() = p.getString("carTitle", "SUBIEDASH")!!
+        get() = str("carTitle", "SUBIEDASH")
         set(v) { p.edit().putString("carTitle", v).apply(); Repo.carVersion.value++ }
 
     /** The driver typed the header's name himself: it stays even when the ECU says which car it is. */
@@ -575,53 +575,53 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("carTitleCustom", carTitle !in setOf("SUBIEDASH", "FORESTER SG5", "FORESTER SH", "IMPREZA", "LEGACY", "SUBARU", ""))
         set(v) { p.edit().putBoolean("carTitleCustom", v).apply(); Repo.carVersion.value++ }
     var carSub: String
-        get() = p.getString("carSub", "2003   EJ20 turbo")!!
+        get() = str("carSub", "2003   EJ20 turbo")
         set(v) { p.edit().putString("carSub", v).apply(); Repo.carVersion.value++ }
 
     /** "at" (automatic, TCU at 0x18) or "mt" (manual: no transmission unit, no АКПП screen). */
     var gearbox: String
-        get() = p.getString("gearbox", "at")!!
+        get() = str("gearbox", "at")
         set(v) { p.edit().putString("gearbox", v).apply(); Repo.carVersion.value++ }
 
     /** Automatic AWD layout for the split estimate: "mpt" (front-biased clutch) or "vtd" (45:55 centre diff). */
     var awd: String
-        get() = p.getString("awd", "mpt")!!
+        get() = str("awd", "mpt")
         set(v) { p.edit().putString("awd", v).apply(); Repo.carVersion.value++ }
 
 
     /** «Тип машины»: "auto" (by the ECU and the VIN), "subaru", "other" (any car on plain OBD-II, see CarKind). */
     var carKind: String
-        get() = p.getString("carKind", "auto")!!
+        get() = str("carKind", "auto")
         set(v) { p.edit().putString("carKind", v).apply(); Repo.carVersion.value++ }
     /** What "auto" decided at the last connection ("subaru" / "other"), for the start before the car answers. */
     var carKindLast: String
-        get() = p.getString("carKindLast", "subaru")!!
+        get() = str("carKindLast", "subaru")
         set(v) = p.edit().putString("carKindLast", v).apply()
     /** The VIN of the last car that gave one: its make for the header, the logo and the start-up screen. */
     var lastVin: String
-        get() = p.getString("lastVin", "")!!
+        get() = str("lastVin", "")
         set(v) = p.edit().putString("lastVin", v).apply()
     /** «Логотип в шапке»: "auto" (by the car), "subaru", "custom" (own picture, [logoImage]), "none". */
     var logoMode: String
-        get() = p.getString("logoMode", "auto")!!
+        get() = str("logoMode", "auto")
         set(v) { p.edit().putString("logoMode", v).apply(); Repo.carVersion.value++ }
     var logoImage: String
-        get() = p.getString("logoImage", "")!!
+        get() = str("logoImage", "")
         set(v) { p.edit().putString("logoImage", v).apply(); Repo.carVersion.value++ }
     /**
      * «Экран загрузки»: "subaru" (the Subaru emblem, the default), "car" (the logo of the car's make), "custom" (own
      * picture, [splashImage]), "name".
      */
     var splashMode: String
-        get() = p.getString("splashMode", "subaru")!!
+        get() = str("splashMode", "subaru")
         set(v) { p.edit().putString("splashMode", v).apply(); Repo.carVersion.value++ }
     var splashImage: String
-        get() = p.getString("splashImage", "")!!
+        get() = str("splashImage", "")
         set(v) { p.edit().putString("splashImage", v).apply(); Repo.carVersion.value++ }
 
     /** The ROM ID of the last ECU: another one = another car (its own boost, MAF and load scales). */
     var lastRomId: String
-        get() = p.getString("lastRomId", "")!!
+        get() = str("lastRomId", "")
         set(v) = p.edit().putString("lastRomId", v).apply()
 
     /** «Цвет предупреждений» as ARGB; 0 = the theme's orange (ui.WarnColor). */
@@ -643,7 +643,7 @@ class Settings(ctx: Context) {
     /** «Доработки машины» (see [CarMods]); read by the rules on every sample, so kept parsed. */
     @Volatile private var carModsCache: CarMods? = null
     var carMods: CarMods
-        get() = carModsCache ?: CarMods.parse(p.getString("carMods", "")!!).also { carModsCache = it }
+        get() = carModsCache ?: CarMods.parse(str("carMods", "")).also { carModsCache = it }
         set(v) { carModsCache = v; p.edit().putString("carMods", v.encode()).apply() }
 
     /** Injector opening time (dead time) at 14 V, ms, for the same count; 0 = the usual 0.6 (see FuelCalc.deadTimeMs). */
@@ -659,12 +659,12 @@ class Settings(ctx: Context) {
 
     /** What this app last wrote as another make's home layout (see OtherLayoutMark); "" = nothing. */
     var otherLayoutMark: String
-        get() = p.getString("otherLayoutMark", "")!!
+        get() = str("otherLayoutMark", "")
         set(v) { p.edit().putString("otherLayoutMark", v).apply() }
 
     /** Home screen cards (see HomeLayout), "" = factory layout. */
     var homeTiles: String
-        get() = p.getString("homeTiles", "")!!
+        get() = str("homeTiles", "")
         set(v) { p.edit().putString("homeTiles", v).apply(); Repo.homeTiles.value = v }
 
     /** Keep polling, fuel counting and logging when the app is not on screen (the service outlives the UI). */
@@ -689,7 +689,7 @@ class Settings(ctx: Context) {
 
     /** App the mini-map opens on a tap: a package, or "" for the "Навигатор" shortcut. */
     var mapApp: String
-        get() = p.getString("mapApp", "")!!
+        get() = str("mapApp", "")
         set(v) { p.edit().putString("mapApp", v).apply() }
 
     /** The «Карта с маршрутом» card's zoom (13…19) and turning (north up), the same on every screen that shows it. */
@@ -700,7 +700,7 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("mapCardNorth", false)
         set(v) { p.edit().putBoolean("mapCardNorth", v).apply() }
 
-    /** Daily backup into Download/CarPulse (see Backup). */
+    /** Daily backup into Download/SubiDash Light; Backup still imports legacy CarPulse archives. */
     var autoBackup: Boolean
         get() = p.getBoolean("autoBackup", true)
         set(v) { p.edit().putBoolean("autoBackup", v).apply() }
@@ -710,27 +710,27 @@ class Settings(ctx: Context) {
         set(v) { p.edit().putLong("lastAutoBackupMs", v).apply() }
 
     /** Layout of any editable screen (see Board), by its settings key. */
-    fun board(key: String) = p.getString(key, "")!!
+    fun board(key: String) = str(key, "")
     fun setBoard(key: String, v: String) { p.edit().putString(key, v).apply(); Repo.boardFlow(key).value = v }
 
     /**
      * The background of a dial or the player card: "" (the default, as it always was) or "palette" (the colour of the
      * chosen palette). Kept per card id, so the layout string keeps its format and old layouts read the same.
      */
-    fun plateOf(id: String): String = p.getString("plate_$id", "")!!
+    fun plateOf(id: String): String = str("plate_$id", "")
     fun setPlate(id: String, v: String) { p.edit().putString("plate_$id", v).apply(); Repo.plateTick.value++ }
 
     /** EXPERIMENTAL (0.57-ui.5): what a dial's side half-arc shows: [which] "tach"/"speedo", [side] "l"/"r"; "" = nothing. */
-    fun sideArc(which: String, side: String): String = p.getString("sidearc_${which}_$side", "")!!
+    fun sideArc(which: String, side: String): String = str("sidearc_${which}_$side", "")
     fun setSideArc(which: String, side: String, v: String) { p.edit().putString("sidearc_${which}_$side", v).apply(); Repo.plateTick.value++ }
 
     /** EXPERIMENTAL (0.57-ui.6): what a dial slot ("tach"/"speedo") shows instead of the dial: "" / "player" / "navmap". */
-    fun dialSlot(which: String): String = p.getString("dialslot_$which", "")!!
+    fun dialSlot(which: String): String = str("dialslot_$which", "")
     fun setDialSlot(which: String, v: String) { p.edit().putString("dialslot_$which", v).apply(); Repo.plateTick.value++ }
 
     /** EXPERIMENTAL (0.57-ui.6): what the middle of the home block shows: "player" or "arc". */
     var clusterCentre: String
-        get() = p.getString("clusterCentre", "player")!!
+        get() = str("clusterCentre", "player")
         set(v) { p.edit().putString("clusterCentre", v).apply(); Repo.plateTick.value++ }
 
     /** EXPERIMENTAL (0.57-ui.5): the frosted-glass look: see-through cards over a coloured background. */
@@ -739,17 +739,17 @@ class Settings(ctx: Context) {
         set(v) { p.edit().putBoolean("glass", v).apply(); com.o2z.subidash.light.ui.C.applyGlass(v) }
 
     /** A plain text setting by its key: the own presets and each board's layout before a preset (see PresetStore). */
-    fun text(key: String): String = p.getString(key, "")!!
+    fun text(key: String): String = str(key, "")
     fun setText(key: String, v: String) = p.edit().putString(key, v).apply()
 
     /** The cluster route's destination (Place.format, "" = none), kept so the route comes back after a restart. */
     var navDest: String
-        get() = p.getString("navDest", "")!!
+        get() = str("navDest", "")
         set(v) { p.edit().putString("navDest", v).apply() }
 
     /** The last places driven to, newest first, one Place.format per line. */
     var navRecent: String
-        get() = p.getString("navRecent", "")!!
+        get() = str("navRecent", "")
         set(v) { p.edit().putString("navRecent", v).apply() }
 
     /** Also send the destination to the navigator, so it guides along the same way. */
@@ -770,20 +770,20 @@ class Settings(ctx: Context) {
     /** Interface colour theme: an ui.AccentTheme id or "custom:RRGGBB". */
     /** The look of the interface (ui/Palette); the hue is [accentTheme], kept when the look changes. */
     var uiTheme: String
-        get() = p.getString("uiTheme", com.o2z.subidash.light.ui.Palette.MINIMAL_DARK.id)!! // EXPERIMENTAL (0.57-ui.1)
+        get() = str("uiTheme", com.o2z.subidash.light.ui.Palette.MINIMAL_DARK.id) // EXPERIMENTAL (0.57-ui.1)
         set(v) { p.edit().putString("uiTheme", v).apply(); com.o2z.subidash.light.ui.C.applyPalette(v) }
 
     var accentTheme: String
-        get() = p.getString("accentTheme", "violet")!!
+        get() = str("accentTheme", "violet")
         set(v) { p.edit().putString("accentTheme", v).apply(); com.o2z.subidash.light.ui.C.applyTheme(v) }
 
     /** Gauge designs (see DialStyles), separately for the tachometer and the speedometer. */
     var tachStyle: String
-        get() = p.getString("tachStyle", "neon")!!
+        get() = str("tachStyle", "neon")
         set(v) { p.edit().putString("tachStyle", v).apply(); Repo.dialStyles.value = v to speedoStyle }
 
     var speedoStyle: String
-        get() = p.getString("speedoStyle", "neon")!!
+        get() = str("speedoStyle", "neon")
         set(v) { p.edit().putString("speedoStyle", v).apply(); Repo.dialStyles.value = tachStyle to v }
 
     /** Generated data instead of the car, to look at the screens. */

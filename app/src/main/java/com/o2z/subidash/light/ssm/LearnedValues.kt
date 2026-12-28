@@ -440,7 +440,7 @@ object LearnedValues {
 
         // not one answer: the ECU isn't talking, there is no point in waiting through a table
         // A clean CAN NRC 0x12 is evidence for an owner-mediated K-line retry, not ECU silence.
-        if (transportFailure != null && scalarAnswered == 0) throw transportFailure!!
+        transportFailure?.takeIf { scalarAnswered == 0 }?.let { throw it }
         if (asked > 0 && missed == asked && !canRefused) {
             throw transportFailure ?: IllegalStateException("ЭБУ не ответил")
         }
@@ -515,7 +515,8 @@ object LearnedValues {
             val cols = loadLimits.size + 1
             val n = rows * cols
             // the table's own address when the ROM lists it (E173): the offset from IAM differs between ROMs
-            val base = if (iam32 != null) params["E173"]?.addr ?: (iam32.addr + 0x14) else iam16!!.addr + 2
+            val base = if (iam32 != null) params["E173"]?.addr ?: (iam32.addr + 0x14) else
+                (iam16?.addr ?: throw IllegalStateException("Для прошивки ${init.romId} в базе RomRaider нет адресов обучения, прочитать таблицу не получится")) + 2
             // unreadable (in one frame, in 16 addresses, in 4): the IAM and the A/F trims stay, the driver is told which part failed
             // the table has an address of its own in the definitions, or the 16-bit one does; else its address is a guess
             spareAsk = iam32 != null && params["E173"] == null

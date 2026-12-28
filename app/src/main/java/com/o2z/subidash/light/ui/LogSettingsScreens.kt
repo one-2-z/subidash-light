@@ -161,7 +161,8 @@ fun LogScreen() {
                                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "import.csv"
                             val dir = File(ctx.cacheDir, "import").apply { deleteRecursively(); mkdirs() }
                             File(dir, name.replace('/', '_')).also { out ->
-                                ctx.contentResolver.openInputStream(uri)!!.use { i -> out.outputStream().use { i.copyTo(it) } }
+                                (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Не удалось открыть CSV-файл"))
+                                    .use { i -> out.outputStream().use { i.copyTo(it) } }
                             }
                         }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("csv open: $it") }.getOrNull()
                     }
@@ -627,7 +628,8 @@ private fun BackupSettings() {
         backupScope.launch {
             val result = runCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
-                    ctx.contentResolver.openOutputStream(uri)!!.use { com.o2z.subidash.light.data.Backup.write(ctx, it) }
+                    (ctx.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("Не удалось создать файл резервной копии"))
+                        .use { com.o2z.subidash.light.data.Backup.write(ctx, it) }
                 }
             }
             saving = false
@@ -669,9 +671,10 @@ private fun BackupSettings() {
                     restoring = true
                     msg = "Восстанавливаю копию…"
                     restoreScope.launch {
-                        val result = runCatching {
+                        val result = com.o2z.subidash.light.service.runSuspendCatching {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                ctx.contentResolver.openInputStream(selected)!!.use { com.o2z.subidash.light.data.Backup.restore(ctx, it) } ?: ""
+                                (ctx.contentResolver.openInputStream(selected) ?: throw java.io.IOException("Не удалось открыть резервную копию"))
+                                    .use { com.o2z.subidash.light.data.Backup.restore(ctx, it) } ?: ""
                             }
                         }
                         restoring = false

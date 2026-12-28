@@ -26,7 +26,7 @@ class LogUploadTest {
         override fun post(url: String, id: String, key: String, payload: String): LogUpload.Result = throw OutOfMemoryError("test")
     }
 
-    private fun tmp() = File(System.getProperty("java.io.tmpdir"), "carpulse-up-" + System.nanoTime()).apply { mkdirs() }
+    private fun tmp() = File(System.getProperty("java.io.tmpdir"), "subidash-light-up-" + System.nanoTime()).apply { mkdirs() }
     private val on = LogUpload.State(enabled = true, endpoint = url)
     private val prep = { LogUpload.prepare("s", "h", "12:00:00.000 x", emptySet()) }
 
@@ -354,10 +354,15 @@ class LogUploadTest {
     }
 
     @Test fun everyVinReadIsUnderTheMute() {
-        val svc = text("service/EcuService.kt").lines()
-        val reads = svc.filter { it.contains("IntArray(17)") || it.contains("byteArrayOf(0x09, 0x02)") }
+        val svc = text("service/SsmConnectionChecks.kt").lines()
+        val reads = svc.withIndex().filter { (_, line) ->
+            line.contains("IntArray(17)") || line.contains("byteArrayOf(0x09, 0x02)")
+        }
         assertEquals(2, reads.size)
-        reads.forEach { assertTrue(it, it.contains("SsmTrace.muted")) }
+        reads.forEach { (index, line) ->
+            val enclosingLines = svc.subList((index - 4).coerceAtLeast(0), index + 1)
+            assertTrue(line, enclosingLines.any { it.contains("SsmTrace.muted") })
+        }
         val obd = text("ssm/Obd2.kt").lines()
         val info02 = obd.filter { it.contains("info(0x02)") }
         assertEquals(1, info02.size); assertTrue(info02[0].contains("SsmTrace.muted"))

@@ -57,13 +57,12 @@ class SsmTraceWriterTest {
         }
     }
 
-    @Test fun waitingForKeepFlushDoesNotHoldTheProducerMonitor() {
+    @Test fun keepOfferDoesNotWaitForDiskFlushAndBarrierCanWaitExplicitly() {
         val dir = tempDir("ssm-trace-contention-")
         val file = File(dir, "trace.txt")
         val writing = CountDownLatch(1)
         val release = CountDownLatch(1)
         val keepDone = CountDownLatch(1)
-        val secondDone = CountDownLatch(1)
         val writer = BoundedTraceWriter(file, beforeBatch = {
             writing.countDown()
             release.await()
@@ -76,19 +75,13 @@ class SsmTraceWriterTest {
             keepThread.start()
             assertTrue("keep flush did not reach the writer", writing.await(5, TimeUnit.SECONDS))
 
-            val producerThread = Thread {
-                writer.offer("next-line")
-                secondDone.countDown()
-            }
-            producerThread.start()
-            assertTrue("a second producer was blocked by the keep flush", secondDone.await(500, TimeUnit.MILLISECONDS))
+            assertTrue("keep offer waited for the blocked disk writer", keepDone.await(500, TimeUnit.MILLISECONDS))
 
             release.countDown()
-            assertTrue("keep flush did not complete", keepDone.await(5, TimeUnit.SECONDS))
+            assertTrue("explicit flush barrier did not complete", writer.flushAndWait(5_000))
             writer.close()
             val text = file.readText()
             assertTrue(text.contains("keep-line"))
-            assertTrue(text.contains("next-line"))
         } finally {
             release.countDown()
             writer.close()
@@ -212,6 +205,35 @@ class SsmTraceWriterTest {
             assertTrue("writer failure was not retained", writer.failure() is IOException)
             assertFalse("dead writer accepted another flush", writer.flushAndWait(50))
         } finally {
+            writer.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun boundedCloseReportsAWriterThatHasNotReleasedItsFileYet() {
+        val dir = tempDir("ssm-trace-close-timeout-")
+        val file = File(dir, "trace.txt")
+        val writing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val writer = BoundedTraceWriter(file, beforeBatch = {
+            writing.countDown()
+            while (true) {
+                try {
+                    release.await()
+                    break
+                } catch (_: InterruptedException) {
+                    // Model a filesystem operation that does not respond to thread interruption.
+                }
+            }
+        })
+        try {
+            writer.offer("held-open")
+            assertTrue("writer did not enter the blocked operation", writing.await(5, TimeUnit.SECONDS))
+            assertFalse("bounded close claimed success while the writer still owned the file", writer.closeWithin(50))
+            release.countDown()
+            assertTrue("writer did not terminate after the blocking operation completed", writer.closeWithin(5_000))
+        } finally {
+            release.countDown()
             writer.close()
             dir.deleteRecursively()
         }

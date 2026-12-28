@@ -202,7 +202,7 @@ class MainActivity : ComponentActivity() {
                     com.o2z.subidash.light.ui.theme.SubieTheme {
                     com.o2z.subidash.light.ui.SmoothRoot()
                     Box(Modifier.fillMaxSize()) {
-                        // the «CarPulse» picture goes up first, so it is on the screen while the app itself is being
+                        // the brand splash goes up first, so it is on the screen while the app itself is being
                         // composed, which is most of a cold start; the others come over the app as they always did
                         var appOn by remember { mutableStateOf(true) }
                         if (appOn) {

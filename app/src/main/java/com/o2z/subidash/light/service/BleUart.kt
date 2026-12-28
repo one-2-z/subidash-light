@@ -14,9 +14,30 @@ import com.o2z.subidash.light.ssm.SsmTrace
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+
+/** Owns a resource created inside a cancellable callback setup, including cancellation racing with creation. */
+internal class CancellableResource<T : Any>(private val closeResource: (T) -> Unit) {
+    private var resource: T? = null
+    private var closed = false
+
+    @Synchronized fun attach(value: T) {
+        if (closed) closeResource(value) else resource = value
+    }
+
+    @Synchronized fun close() {
+        if (closed) return
+        closed = true
+        resource?.let(closeResource)
+        resource = null
+    }
+}
 
 /**
  * A BLE "serial port": the UART-like GATT services CAN-to-BLE bridges use (RealDash CAN boards on an ESP32 among them).
@@ -93,71 +114,111 @@ class BleUart private constructor(private val gatt: BluetoothGatt, override val 
 
         /** Connects, finds a UART service and turns its notifications on; null (with the reason in the trace) when it can't. */
         @Suppress("DEPRECATION")
-        fun connect(ctx: Context, dev: BluetoothDevice, timeoutMs: Long = 12_000): BleUart? {
-            val ready = CountDownLatch(1)
+        suspend fun connect(ctx: Context, dev: BluetoothDevice, timeoutMs: Long = 12_000): BleUart? {
             var link: BleUart? = null
-            var failed: String? = null
-            lateinit var gattRef: BluetoothGatt
-            val cb = object : BluetoothGattCallback() {
-                override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-                    if (newState == BluetoothProfile.STATE_CONNECTED) {
-                        // a bigger MTU carries a 66 frame in one notification; refused, the default 23 still works
-                        if (!g.requestMtu(247)) g.discoverServices()
-                    } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                        link?.lost = true
-                        if (ready.count > 0) { failed = "disconnected ($status)"; ready.countDown() }
+            val failure = AtomicReference<String?>(null)
+            val connected = withTimeoutOrNull(timeoutMs.coerceAtLeast(1)) {
+                suspendCancellableCoroutine { continuation ->
+                    val cancelled = AtomicBoolean(false)
+                    val owner = CancellableResource<BluetoothGatt> { gatt ->
+                        runCatching { gatt.disconnect() }
+                        runCatching { gatt.close() }
                     }
-                }
 
-                override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
-                    link?.mtu = mtu
-                    pendingMtu = mtu
-                    g.discoverServices()
-                }
-
-                var pendingMtu = 23
-
-                override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-                    val found = SERVICES.firstNotNullOfOrNull { (s, w, n) ->
-                        val svc = g.getService(s) ?: return@firstNotNullOfOrNull null
-                        val wc = svc.getCharacteristic(w) ?: return@firstNotNullOfOrNull null
-                        val nc = svc.getCharacteristic(n) ?: return@firstNotNullOfOrNull null
-                        wc to nc
+                    continuation.invokeOnCancellation {
+                        cancelled.set(true)
+                        owner.close()
                     }
-                    if (found == null) { failed = "no UART service"; ready.countDown(); return }
-                    val l = BleUart(g, "BLE ${dev.name ?: dev.address}").also { it.rx = found.first; it.mtu = pendingMtu }
-                    link = l
-                    g.setCharacteristicNotification(found.second, true)
-                    val d = found.second.getDescriptor(CCCD)
-                    if (d == null) { ready.countDown(); return }
-                    d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                    if (!g.writeDescriptor(d)) ready.countDown()
-                }
+                    fun finish(value: BleUart?) {
+                        if (value == null) owner.close()
+                        if (continuation.isActive) {
+                            continuation.resume(value) { _, _, _ -> owner.close() }
+                        }
+                    }
 
-                override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) { ready.countDown() }
+                    val cb = object : BluetoothGattCallback() {
+                        override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+                            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                                if (cancelled.get() || !continuation.isActive) return
+                                // a bigger MTU carries a 66 frame in one notification; refused, the default 23 still works
+                                if (!g.requestMtu(247)) g.discoverServices()
+                            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                                link?.lost = true
+                                if (!cancelled.get() && continuation.isActive) {
+                                    failure.set("disconnected ($status)")
+                                    finish(null)
+                                }
+                            }
+                        }
 
-                override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) { link?.writeDone?.release() }
+                        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                            if (cancelled.get() || !continuation.isActive) return
+                            link?.mtu = mtu
+                            pendingMtu = mtu
+                            g.discoverServices()
+                        }
 
-                // before Android 13 the value comes on the characteristic; from 13 on, as its own argument
-                @Deprecated("Deprecated in Java")
-                override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
-                    if (Build.VERSION.SDK_INT < 33) link?.incoming(c.value)
-                }
+                        var pendingMtu = 23
 
-                override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-                    link?.incoming(value)
+                        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                            if (cancelled.get() || !continuation.isActive) return
+                            val found = SERVICES.firstNotNullOfOrNull { (s, w, n) ->
+                                val svc = g.getService(s) ?: return@firstNotNullOfOrNull null
+                                val wc = svc.getCharacteristic(w) ?: return@firstNotNullOfOrNull null
+                                val nc = svc.getCharacteristic(n) ?: return@firstNotNullOfOrNull null
+                                wc to nc
+                            }
+                            if (found == null) {
+                                failure.set("no UART service")
+                                finish(null)
+                                return
+                            }
+                            val l = BleUart(g, "BLE ${dev.name ?: dev.address}").also { it.rx = found.first; it.mtu = pendingMtu }
+                            link = l
+                            g.setCharacteristicNotification(found.second, true)
+                            val d = found.second.getDescriptor(CCCD)
+                            if (d == null) { finish(l); return }
+                            d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                            if (!g.writeDescriptor(d)) finish(l)
+                        }
+
+                        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+                            if (cancelled.get() || !continuation.isActive) return
+                            finish(link)
+                        }
+
+                        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+                            if (!cancelled.get()) link?.writeDone?.release()
+                        }
+
+                        // before Android 13 the value comes on the characteristic; from 13 on, as its own argument
+                        @Deprecated("Deprecated in Java")
+                        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+                            if (!cancelled.get() && Build.VERSION.SDK_INT < 33) link?.incoming(c.value)
+                        }
+
+                        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+                            if (!cancelled.get()) link?.incoming(value)
+                        }
+                    }
+                    try {
+                        val gatt = dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
+                        if (gatt == null) {
+                            continuation.resume(null)
+                        } else {
+                            owner.attach(gatt)
+                        }
+                    } catch (failure: Throwable) {
+                        continuation.resumeWith(Result.failure(failure))
+                    }
                 }
             }
-            gattRef = dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE) ?: return null
-            if (!ready.await(timeoutMs, TimeUnit.MILLISECONDS)) failed = "timeout"
-            val l = link
-            if (failed != null || l == null) {
-                SsmTrace.log("BLE ${dev.address}: ${failed ?: "no link"}")
-                runCatching { gattRef.disconnect() }; runCatching { gattRef.close() }
+            if (connected == null) {
+                SsmTrace.log("BLE ${dev.address}: ${failure.get() ?: "timeout"}")
                 return null
             }
-            runCatching { gattRef.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
-            return l
+            runCatching { connected.gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
+            return connected
         }
     }
 }

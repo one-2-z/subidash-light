@@ -359,6 +359,22 @@ class CanToolsTest {
     }
 
     @Test
+    fun cancelWhileWaitingIsNotLostWhenProbeStarts() {
+        CanBaudProbe.request()
+        CanBaudProbe.cancel()
+        val bus = FakeBus(250)
+        var saved = false
+
+        CanBaudProbe.runOn(bus, canableFw = false) { saved = true }
+
+        val finished = CanBaudProbe.state.value as CanBaudProbe.State.Finished
+        assertTrue(finished.outcome is CanBaudProbe.Outcome.Cancelled)
+        assertFalse("L" in bus.sent)
+        assertFalse(saved)
+        CanBaudProbe.state.value = CanBaudProbe.State.Idle
+    }
+
+    @Test
     fun listenCommandReadsReplies() {
         val bus = FakeBus(500, canL = false)
         assertEquals(SlcanListen.Reply.OK, SlcanListen.command(bus, "S6"))

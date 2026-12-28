@@ -11,6 +11,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import com.o2z.subidash.light.service.LocalMusic
+import com.o2z.subidash.light.service.runSuspendCatching
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,9 +52,8 @@ object YaMusic {
 
     private val known = ConcurrentHashMap<String, YaApi.Track>()
     private val links = ConcurrentHashMap<String, Pair<YaApi.Stream, Long>>()
-    // not ConcurrentHashMap.newKeySet(): that is Android 7+, and Android 6 units are in the budget (minSdk 23)
-    private val mp3Only: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
-    private val previews: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
+    private val mp3Only = ConcurrentHashMap.newKeySet<String>()
+    private val previews = ConcurrentHashMap.newKeySet<String>()
     private val failures = ConcurrentHashMap<String, Throwable>()
     private val retried = HashSet<String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -140,7 +140,7 @@ object YaMusic {
         val tok = YaAuth.token(ctx) ?: run { fail(YaApi.Err(401, "no token")); return }
         loadingMore = true
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { YaApi.waveNew(tok, seeds, emptyList()) } }
+            val r = withContext(Dispatchers.IO) { runSuspendCatching { YaApi.waveNew(tok, seeds, emptyList()) } }
             loadingMore = false
             if (g != gen) return@launch
             val b = r.getOrNull()
@@ -277,7 +277,7 @@ object YaMusic {
         val sd = seeds.toList()
         val g = gen
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { if (ses.isEmpty()) YaApi.waveNew(tok, sd, q) else YaApi.waveMore(tok, ses, q) } }
+            val r = withContext(Dispatchers.IO) { runSuspendCatching { if (ses.isEmpty()) YaApi.waveNew(tok, sd, q) else YaApi.waveMore(tok, ses, q) } }
             loadingMore = false
             if (g != gen) return@launch
             ui.value = ui.value.copy(loading = false)
@@ -315,7 +315,7 @@ object YaMusic {
         val tok = app?.let(YaAuth::token) ?: return
         val ses = waveSession
         val batch = waveBatch
-        scope.launch(Dispatchers.IO) { runCatching { YaApi.waveFeedback(tok, ses, batch, type, t?.key, sec) } }
+        scope.launch(Dispatchers.IO) { runSuspendCatching { YaApi.waveFeedback(tok, ses, batch, type, t?.key, sec) } }
     }
 
     private fun report(t: YaApi.Track, sec: Double) {
@@ -325,7 +325,7 @@ object YaMusic {
         val uid = YaAuth.uid(c)
         val pid = playId
         val src = if (wave) YaApi.FROM else "carpulse-playlist"
-        scope.launch(Dispatchers.IO) { runCatching { YaApi.playAudio(tok, uid, t, src, pid, sec) } }
+        scope.launch(Dispatchers.IO) { runSuspendCatching { YaApi.playAudio(tok, uid, t, src, pid, sec) } }
     }
 
     // ---- ♥ and 👎 ------------------------------------------------------------------------------------------

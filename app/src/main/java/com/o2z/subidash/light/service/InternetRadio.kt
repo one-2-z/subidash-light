@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -24,6 +25,12 @@ import java.util.concurrent.ConcurrentHashMap
 object InternetRadio {
     const val PREFIX = "ir:"
     private const val PREFS = "internet_radio"
+
+    /** Arbitrary community/user radio hosts are supported, but only ordinary HTTP(S) stream URLs are playable. */
+    internal fun isPlayableStreamUrl(value: String): Boolean = runCatching {
+        val uri = URI(value.trim())
+        uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank() && uri.rawUserInfo == null
+    }.getOrDefault(false)
 
     private val known = ConcurrentHashMap<String, RadioLogos.Station>()
     private val liveTracks = ConcurrentHashMap<String, Pair<String, String>>()
@@ -76,7 +83,7 @@ object InternetRadio {
             val a = JSONArray(raw)
             (0 until a.length()).mapNotNull { i ->
                 runCatching { RadioLogos.Station.of(a.getJSONObject(i)) }.getOrNull()
-            }.filter { it.url.startsWith("http") }
+            }.filter { isPlayableStreamUrl(it.url) }
         }.getOrDefault(emptyList())
     }
 
@@ -86,7 +93,7 @@ object InternetRadio {
             val a = JSONArray(raw)
             (0 until a.length()).mapNotNull { i ->
                 runCatching { RadioLogos.Station.of(a.getJSONObject(i)) }.getOrNull()
-            }.filter { it.url.startsWith("http") }
+            }.filter { isPlayableStreamUrl(it.url) }
         }.getOrDefault(emptyList())
     }
 
@@ -131,7 +138,7 @@ object InternetRadio {
     }
 
     fun playQueue(ctx: Context, stations: List<RadioLogos.Station>, index: Int, shuffle: Boolean = false) {
-        val playable = stations.filter { it.url.startsWith("http") }
+        val playable = stations.filter { isPlayableStreamUrl(it.url) }
         if (playable.isEmpty()) return
         val selected = stations.getOrNull(index)
         val selectedIndex = playable.indexOfFirst { it.id == selected?.id || it.url == selected?.url }.coerceAtLeast(0)
@@ -171,7 +178,7 @@ object InternetRadio {
             val a = JSONArray(raw)
             (0 until a.length()).mapNotNull { i ->
                 runCatching { RadioLogos.Station.of(a.getJSONObject(i)) }.getOrNull()
-            }.filter { it.url.startsWith("http") }
+            }.filter { isPlayableStreamUrl(it.url) }
         }.getOrDefault(emptyList())
         if (stations.isEmpty()) return false
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -198,7 +205,7 @@ object InternetRadio {
         }
         scope.launch {
             val list = favorites(ctx).ifEmpty {
-                withContext(Dispatchers.IO) { runCatching { popular(ctx) }.getOrDefault(emptyList()) }
+                withContext(Dispatchers.IO) { runSuspendCatching { popular(ctx) }.getOrDefault(emptyList()) }
             }
             if (list.isNotEmpty()) playQueue(ctx, list, 0)
         }

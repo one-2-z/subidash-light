@@ -88,10 +88,10 @@ object LinkDash {
         // Dash2Pro: this id could be any of the four; try the base it would make
         for (k in 0..3) {
             val b = canId - k
-            val f = (0..3).map { plain[b + it] ?: return@map null }
-            if (f.all { it != null } && dash2ProSane(f.map { it!! })) {
+            val f = (0..3).mapNotNull { plain[b + it] }
+            if (f.size == 4 && dash2ProSane(f)) {
                 val ids = (0..3).map { b + it }
-                take(Format.DASH2PRO, b, f.map { it!! }, ids.map { plainWall[it] ?: now },
+                take(Format.DASH2PRO, b, f, ids.map { plainWall[it] ?: now },
                     ids.map { plainElapsed[it] ?: elapsedNow }, now, elapsedNow)
                 return
             }
@@ -132,7 +132,10 @@ object LinkDash {
     }
 
     private fun genericSane(m: Array<ByteArray?>): Boolean {
-        val rpm = le(m[0]!!, 0); val ect = le(m[2]!!, 2) - 50; val volts = le(m[3]!!, 1) * 0.01f
+        val rpmFrame = m.getOrNull(0) ?: return false
+        val ectFrame = m.getOrNull(2) ?: return false
+        val voltageFrame = m.getOrNull(3) ?: return false
+        val rpm = le(rpmFrame, 0); val ect = le(ectFrame, 2) - 50; val volts = le(voltageFrame, 1) * 0.01f
         return rpm <= 12000 && ect in -40..150 && volts in 6f..18f
     }
 

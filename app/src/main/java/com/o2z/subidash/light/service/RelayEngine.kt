@@ -16,10 +16,22 @@ import com.o2z.subidash.light.data.Threshold
 import com.o2z.subidash.light.data.LostState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+/** Update a command cache only after its writer has accepted the command. */
+internal fun <K> offerIfChanged(
+    cache: MutableMap<K, String>, key: K, command: String, force: Boolean = false,
+    offer: (String) -> Boolean,
+): Boolean {
+    if (cache[key] == command && !force) return false
+    if (!offer(command)) return false
+    cache[key] = command
+    return true
+}
 
 /**
  * The outputs' rules, pure: [evaluate] gets the values through a function and the time as a number, so the tests run
@@ -136,14 +148,21 @@ object RelayEngine {
     private var lastResend = 0L
     private var lastBeat = 0L
     private val runEdge = RunEdge()
+    @Volatile private var loop: Job? = null
 
+    @Synchronized
     fun start(scope: CoroutineScope) {
-        scope.launch(Dispatchers.IO) {
+        if (loop?.isActive == true) return
+        val started = scope.launch(Dispatchers.IO) {
             runner.fire(OutEvent.WOKE, SystemClock.elapsedRealtime(), Relays.channels.value)
             while (isActive) {
                 runCatching { tick(SystemClock.elapsedRealtime()) }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("relays: $it") }
                 delay(250)
             }
+        }
+        loop = started
+        started.invokeOnCompletion {
+            synchronized(this) { if (loop === started) loop = null }
         }
     }
 
@@ -202,12 +221,17 @@ object RelayEngine {
         if (!SensorBoxLink.canDrive()) { session = -1; return null }
         val hash = chans.map { it.setup() }.hashCode()
         if (SensorBoxLink.session != session || hash != configHash) {
-            session = SensorBoxLink.session
+            val nextSession = SensorBoxLink.session
+            val nextConfigured = chans.map { it.ch }.toSet()
+            val setup = buildList {
+                (configured - nextConfigured).forEach { add("C $it -") }
+                chans.forEach { add(it.setup()) }
+                add("H 3000")
+            }
+            if (!SensorBoxLink.sendBatch(setup)) return null
+            session = nextSession
             configHash = hash
-            (configured - chans.map { it.ch }.toSet()).forEach { SensorBoxLink.send("C $it -") }
-            chans.forEach { SensorBoxLink.send(it.setup()) }
-            configured = chans.map { it.ch }.toSet()
-            SensorBoxLink.send("H 3000")
+            configured = nextConfigured
             sent.clear()
         }
         val resend = now - lastResend > 3000
@@ -227,12 +251,11 @@ object RelayEngine {
                 c.pwm(board) && c.level < 100 -> "W ${c.ch} ${c.level * 255 / 100}"
                 else -> "O ${c.ch} 1"
             }
-            if (sent[c.ch] != cmd || (resend && !cmd.startsWith("B"))) { SensorBoxLink.send(cmd); sent[c.ch] = cmd }
+            offerIfChanged(sent, c.ch, cmd, resend && !cmd.startsWith("B"), SensorBoxLink::send)
         }
         if (now - lastBeat > 500) {
             // a box in failsafe while the cable stays in (the app stalled for a moment) stays there until armed again
-            SensorBoxLink.send(if (Relays.boxFailsafe.value) "H 3000" else "H")
-            lastBeat = now
+            if (SensorBoxLink.send(if (Relays.boxFailsafe.value) "H 3000" else "H")) lastBeat = now
         }
         return session
     }

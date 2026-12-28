@@ -54,7 +54,8 @@ fun AppToast(modifier: Modifier = Modifier) {
     val t by com.o2z.subidash.light.service.Toasts.current.collectAsStateWithLifecycle()
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(t) {
-        if (t != null && SystemClock.elapsedRealtime() - t!!.first < 3000) {
+        val toast = t
+        if (toast != null && SystemClock.elapsedRealtime() - toast.first < 3000) {
             visible = true; delay(2600); visible = false
         }
     }

@@ -1,6 +1,8 @@
 package com.o2z.subidash.light.service
 
 import com.o2z.subidash.light.data.Repo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -104,11 +106,18 @@ object Maintenance {
         return s.odoBaseKm + (Repo.db.totals().first - s.odoBaseTripsKm).coerceAtLeast(0.0)
     }
 
+    /** Read the trip total away from the UI thread. A database failure remains a failed read for the caller to handle. */
+    suspend fun odometerOnIo(): Double? = withContext(Dispatchers.IO) { odometer() }
+
     fun setOdometer(km: Double) {
+        val tripsKm = Repo.db.totals().first
+        Repo.settings.odoBaseTripsKm = tripsKm
         Repo.settings.odoBaseKm = km
-        Repo.settings.odoBaseTripsKm = Repo.db.totals().first
         Repo.maintenanceVersion.value++
     }
+
+    /** Persist a new baseline and capture its trip offset on IO as one ordered operation. */
+    suspend fun setOdometerOnIo(km: Double) = withContext(Dispatchers.IO) { setOdometer(km) }
 
     /** Engine hours now (counted by the app while the engine runs, the user can set the starting value). */
     fun hours(): Double = Repo.settings.engineHours
@@ -120,6 +129,9 @@ object Maintenance {
 
     /** "Сделано сейчас": today's date, odometer and engine hours. */
     fun markDone(item: ServiceItem) = update(item.copy(lastKm = odometer() ?: item.lastKm, lastMs = System.currentTimeMillis(), lastHours = hours()))
+
+    /** UI action variant: capture the odometer off main before saving the maintenance entry. */
+    suspend fun markDoneOnIo(item: ServiceItem) = withContext(Dispatchers.IO) { markDone(item) }
 
     /** The most urgent due job as a sentence, for the daily reminder. */
     fun dueText(): String? {

@@ -23,12 +23,13 @@ object GaugeImages {
     /** Saves the picture behind [uri]; returns its name for the style, or null if it is not an image. */
     fun import(ctx: Context, uri: Uri): String? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        ctx.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
+        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: throw java.io.IOException("Не удалось открыть выбранное изображение")
         var sample = 1
         while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SIZE) sample *= 2
-        val src = ctx.contentResolver.openInputStream(uri)!!.use {
+        val src = ctx.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: return null
+        } ?: throw java.io.IOException("Не удалось повторно открыть выбранное изображение")
         val side = minOf(src.width, src.height)
         val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
         val out = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)

@@ -375,6 +375,7 @@ class RomRaiderXmlTest {
     fun theBaseExportedReadsBackAsTheBase() {
         val json = java.io.File("src/main/assets/romraider_ssm.json").readText()
         val xml = RomRaiderXml.exportBase(json)
+        assertTrue(xml.contains("<logger version=\"SubiDash Light base\">"))
         val defs = RomRaiderXml.parse(xml)
         val (std, rom) = RomRaider.parseBase(json)
         assertEquals(std.size, defs.params.size)

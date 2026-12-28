@@ -629,7 +629,7 @@ internal fun TurnHint(h: Shown, accent: Color, m: Modifier) {
             ) {
                 // the navigators' arrows are glyphs: drawn white, whatever colour the app gave them
                 if (vec != null) Icon(vec, null, tint = Color.White, modifier = Modifier.size(30.dp))
-                else Image(pic!!, null, Modifier.size(32.dp), colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn))
+                else pic?.let { Image(it, null, Modifier.size(32.dp), colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn)) }
             }
             Spacer(Modifier.width(10.dp))
         }
@@ -771,7 +771,7 @@ fun DestinationDialog(onClose: () -> Unit) {
         note = "ищу…"
         val g = Repo.gps.value
         scope.launch {
-            val r = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Routing.search(q, g?.lat, g?.lon) } }
+            val r = com.o2z.subidash.light.service.runSuspendCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Routing.search(q, g?.lat, g?.lon) } }
             found = r.getOrDefault(emptyList())
             note = when {
                 r.isFailure -> "нет связи с поиском, проверьте интернет"

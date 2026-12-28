@@ -258,8 +258,14 @@ fun TurboCard(info: String, m: Modifier) {
 fun ServiceCard(info: String, m: Modifier) {
     val version by Repo.maintenanceVersion.collectAsStateWithLifecycle()
     val data by Repo.dataVersion.collectAsStateWithLifecycle()
-    // the odometer comes from the trips table: read it when trips or the plan change, not on every frame
-    val odo = androidx.compose.runtime.remember(version, data) { Maintenance.odometer() }
+    // The odometer comes from the trips table; refresh on IO when trips or the plan change.
+    val odoState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Double?>(null) }
+    androidx.compose.runtime.LaunchedEffect(version, data) {
+        odoState.value = try { Maintenance.odometerOnIo() }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { null }
+    }
+    val odo = odoState.value
     val items = androidx.compose.runtime.remember(version) { Maintenance.items() }
     val now = System.currentTimeMillis()
     val next = items.filter { it.on }.maxByOrNull { it.used(odo, now) ?: -1f }

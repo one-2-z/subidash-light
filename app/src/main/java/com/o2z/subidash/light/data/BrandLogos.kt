@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.LruCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
+import java.net.URI
 
 /**
  * Logos for the header and the start-up screen: the make's logo from the app's assets, else downloaded once into
@@ -40,6 +41,7 @@ object BrandLogos {
 
     /** The logo of [slug] from [url] into files/brands, in the background, at most every 10 minutes per make. */
     fun download(ctx: Context, slug: String, url: String) {
+        if (!isSafeRemoteLogoUrl(url)) return
         val app = ctx.applicationContext
         synchronized(tried) {
             val now = System.currentTimeMillis()
@@ -49,6 +51,7 @@ object BrandLogos {
         Thread {
             runCatching {
                 val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                c.instanceFollowRedirects = false
                 c.connectTimeout = 6000
                 c.readTimeout = 8000
                 val bytes = try {
@@ -75,16 +78,27 @@ object BrandLogos {
         }.start()
     }
 
+    /** The bundled catalogue pins remote logos to the upstream raw GitHub host; never let it opt into cleartext. */
+    internal fun isSafeRemoteLogoUrl(value: String): Boolean = runCatching {
+        val uri = URI(value)
+        val host = uri.host ?: return@runCatching false
+        val path = uri.rawPath ?: return@runCatching false
+        uri.scheme.equals("https", true) && host.equals("raw.githubusercontent.com", true) &&
+            uri.rawUserInfo == null && uri.port in setOf(-1, 443) &&
+            path.startsWith("/filippofilip95/car-logos-dataset/") && uri.rawQuery == null && uri.rawFragment == null
+    }.getOrDefault(false)
+
     /** A picture from the gallery as the own logo or start-up picture ([which] "logo" / "splash"), kept in files/brands. */
     fun importCustom(ctx: Context, which: String, uri: Uri) {
         val name = runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            ctx.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                ?: throw java.io.IOException("Не удалось открыть выбранное изображение")
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
-            val src = ctx.contentResolver.openInputStream(uri)!!.use {
+            val src = ctx.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-            } ?: return
+            } ?: throw java.io.IOException("Не удалось повторно открыть выбранное изображение")
             val k = MAX_SIDE.toFloat() / maxOf(src.width, src.height)
             val out = if (k < 1f) Bitmap.createScaledBitmap(src, (src.width * k).toInt(), (src.height * k).toInt(), true) else src
             val n = "${which}_${System.currentTimeMillis()}.png"

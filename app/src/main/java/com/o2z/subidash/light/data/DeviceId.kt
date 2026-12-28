@@ -50,7 +50,9 @@ object DeviceId {
 
     /** From the system's id, the hardware serial and the package, each only if good; null when neither id is. */
     fun derive(androidId: String?, pkg: String, serial: String? = null): String? {
-        val parts = listOf(androidId, serial).filterNot { isBad(it) }.map { it!!.trim().lowercase() }
+        val parts = listOf(androidId, serial).mapNotNull { value ->
+            value?.takeUnless(::isBad)?.trim()?.lowercase()
+        }
         if (parts.isEmpty()) return null
         return fromBytes(MessageDigest.getInstance("SHA-256").digest((parts + pkg).joinToString("|").toByteArray()))
     }

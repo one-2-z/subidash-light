@@ -193,6 +193,8 @@ object BtAudio {
     data class Announced(val title: String = "", val artist: String = "", val playing: Boolean? = null)
     val announced = kotlinx.coroutines.flow.MutableStateFlow(Announced())
     private var listening = false
+    /** Process-wide by design: AudioPlatforms caches Microntek backends across mode switches and service restarts. */
+    private var announcementReceiver: android.content.BroadcastReceiver? = null
     private var heard = 0
 
     /**
@@ -200,9 +202,9 @@ object BtAudio {
      * broadcasts ("com.android.music.metachanged" and the like): taken from there when they do, and the first ones
      * that come go to the log, to see what a unit sends.
      */
+    @Synchronized
     internal fun listenAnnouncements(ctx: Context) {
         if (listening) return
-        listening = true
         val f = android.content.IntentFilter().apply {
             listOf(
                 "com.android.music.metachanged", "com.android.music.playstatechanged", "com.android.music.musicservicecommand",
@@ -211,23 +213,41 @@ object BtAudio {
         }
         val r = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
+                if (i.action !in ANNOUNCEMENT_ACTIONS) return
                 val x = i.extras
                 if (heard < 30) {
                     heard++
-                    SsmTrace.log("bt: broadcast ${i.action} " + (x?.keySet()?.joinToString(",") { k -> "$k=${x.get(k)}".take(60) } ?: ""), keep = true)
+                    // These broadcasts are exported for OEM compatibility. Log field names, never untrusted values.
+                    SsmTrace.log("bt: broadcast ${i.action} fields=${x?.keySet()?.sorted()?.joinToString(",") ?: "—"}", keep = true)
                 }
                 if (x == null) return
-                fun str(vararg k: String) = k.firstNotNullOfOrNull { x.getString(it)?.takeIf { v -> v.isNotBlank() } }
+                fun str(vararg k: String) = k.firstNotNullOfOrNull { key ->
+                    (x.get(key) as? String)?.take(MAX_ANNOUNCEMENT_TEXT)?.takeIf { it.isNotBlank() }
+                }
                 val title = str("track", "title", "music_title", "song", "name") ?: return
-                val playing = listOf("playing", "isPlaying", "isplaying").firstOrNull { x.containsKey(it) }?.let { x.getBoolean(it) }
+                val playing = listOf("playing", "isPlaying", "isplaying").firstNotNullOfOrNull { key ->
+                    x.get(key) as? Boolean
+                }
                 announced.value = Announced(title, str("artist", "music_artist", "singer").orEmpty(), playing)
             }
         }
-        runCatching {
+        try {
             if (android.os.Build.VERSION.SDK_INT >= 33) ctx.applicationContext.registerReceiver(r, f, Context.RECEIVER_EXPORTED)
             else ctx.applicationContext.registerReceiver(r, f)
+            announcementReceiver = r
+            listening = true
+        } catch (failure: Exception) {
+            announcementReceiver = null
+            listening = false
+            SsmTrace.log("bt: announcement receiver registration failed: $failure", keep = true)
         }
     }
+
+    private const val MAX_ANNOUNCEMENT_TEXT = 512
+    private val ANNOUNCEMENT_ACTIONS = setOf(
+        "com.android.music.metachanged", "com.android.music.playstatechanged", "com.android.music.musicservicecommand",
+        "com.microntek.music.report", "com.microntek.bt.report", "com.microntek.btmusic.report", "com.microntek.musicinfo",
+    )
 
     /**
      * Connects once to the Bluetooth stack's media browser service (com.android.bluetooth's AVRCP controller); false
@@ -246,7 +266,7 @@ object BtAudio {
             var b: MediaBrowser? = null
             b = MediaBrowser(app, ComponentName(svc.packageName, svc.name), object : MediaBrowser.ConnectionCallback() {
                 override fun onConnected() {
-                    browsed.value = runCatching { MediaController(app, b!!.sessionToken) }.getOrNull()
+                    browsed.value = b?.sessionToken?.let { token -> runCatching { MediaController(app, token) }.getOrNull() }
                     SsmTrace.log("bt: browser ${svc.packageName} connected", keep = true)
                 }
                 override fun onConnectionSuspended() { browsed.value = null }

@@ -235,7 +235,10 @@ private fun ScreenFlash(id: String) {
     androidx.compose.runtime.DisposableEffect(working) { view.keepScreenOn = working; onDispose { view.keepScreenOn = false } }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null || m == null) return@rememberLauncherForActivityResult
-        val b = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull()
+        val b = runCatching {
+            (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Не удалось открыть файл прошивки"))
+                .use { it.readBytes() }
+        }.getOrNull()
         val why = if (b == null) "Не удалось прочитать файл" else EspFlasher.checkImage(b)
         msg = why ?: ""
         if (why == null) EspFlasher.start(ctx, m, id, b)
@@ -245,10 +248,11 @@ private fun ScreenFlash(id: String) {
         if (uri == null || m == null) return@rememberLauncherForActivityResult
         msg = "Загружаю и проверяю прошивку…"
         scope.launch {
-            msg = runCatching {
+            msg = com.o2z.subidash.light.service.runSuspendCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val bytes = com.o2z.subidash.light.flash.FirmwareAssets.bytes(ctx, m.asset)
-                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                    (ctx.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("Не удалось создать файл прошивки"))
+                        .use { it.write(bytes) }
                 }
                 "Сохранено"
             }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
@@ -260,10 +264,11 @@ private fun ScreenFlash(id: String) {
         if (uri == null || asset == null) return@rememberLauncherForActivityResult
         msg = "Загружаю и проверяю прошивку…"
         scope.launch {
-            msg = runCatching {
+            msg = com.o2z.subidash.light.service.runSuspendCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val bytes = com.o2z.subidash.light.flash.FirmwareAssets.bytes(ctx, asset)
-                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                    (ctx.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("Не удалось создать файл прошивки"))
+                        .use { it.write(bytes) }
                 }
                 "Сохранено"
             }.getOrElse { com.o2z.subidash.light.ssm.SsmTrace.log("save: $it"); "Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
@@ -278,7 +283,9 @@ private fun ScreenFlash(id: String) {
         Spacer(Modifier.height(4.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip("Сохранить .bin (ревизия 3+)", false, { save.launch(m.asset.substringAfterLast('/')) }, Lucide.FileDown)
-            Chip("Сохранить .bin (до ревизии 3)", false, { savePre3.launch(m.assetPre3!!.substringAfterLast('/')) }, Lucide.FileDown)
+            m.assetPre3?.let { asset ->
+                Chip("Сохранить .bin (до ревизии 3)", false, { savePre3.launch(asset.substringAfterLast('/')) }, Lucide.FileDown)
+            }
         }
         if (msg.isNotEmpty()) T(msg, 12.sp, if (msg == "Сохранено") C.Green else C.Orange)
         return

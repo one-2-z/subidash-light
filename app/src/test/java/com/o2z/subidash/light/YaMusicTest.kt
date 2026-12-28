@@ -30,6 +30,15 @@ class YaMusicTest {
         assertNull("a part missing", YaApi.parseDownloadInfo("<download-info><host>h</host><path>/p</path></download-info>"))
     }
 
+    @Test fun downloadInfoUrlMustBeHttpsOnYandexHostBeforeOAuthHeaderCanBeSent() {
+        assertTrue(YaApi.isTrustedDownloadInfoUrl("https://storage.mds.yandex.net/get-mp3/x"))
+        assertTrue(YaApi.isTrustedDownloadInfoUrl("https://music.yandex.ru/download"))
+        assertFalse(YaApi.isTrustedDownloadInfoUrl("http://storage.mds.yandex.net/file"))
+        assertFalse(YaApi.isTrustedDownloadInfoUrl("https://evil.example/yandex.net"))
+        assertFalse(YaApi.isTrustedDownloadInfoUrl("https://yandex.net@evil.example/file"))
+        assertFalse(YaApi.isTrustedDownloadInfoUrl("https://evil.yandex.net.example/file"))
+    }
+
     @Test fun variantIsTheBestUpTo320AacOnATie() {
         val arr = JSONArray("""[
             {"codec":"mp3","bitrateInKbps":192},{"codec":"aac","bitrateInKbps":192},{"codec":"mp3","bitrateInKbps":320},

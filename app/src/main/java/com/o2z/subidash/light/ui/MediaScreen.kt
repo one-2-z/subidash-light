@@ -440,7 +440,8 @@ internal fun GlowCover(art: Bitmap?, placeholder: ImageVector, playing: Boolean,
                     // mirrored left and right, bass at the bottom
                     val half = abs(((k.toFloat() / rays) * 2f) - 1f)
                     val v = when (drive) {
-                        RoundCover.Drive.LEVELS -> levels!![((1f - half) * (levels.size - 1)).toInt().coerceIn(0, levels.size - 1)]
+                        RoundCover.Drive.LEVELS -> levels?.getOrNull(((1f - half) * (levels.size - 1)).toInt().coerceIn(0, levels.size - 1))
+                            ?: RoundCover.REST_LEVEL
                         RoundCover.Drive.WAVE -> RoundCover.wave(k, rays, t)
                         RoundCover.Drive.STILL -> RoundCover.REST_LEVEL
                     }
@@ -869,11 +870,13 @@ private fun FilesPanel() {
         ) {
             Icon(if (atRoot) Lucide.Folder else Lucide.ArrowLeft, null, tint = if (atRoot) C.Sub else C.Violet, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
+            val currentDir = dir
+            val currentRoot = root
             val path = when {
                 dir == FAV_ROOT -> "Избранные папки"
                 dir == RECENT_ROOT -> "Недавно игравшие папки"
-                root == null || dir == null -> ""
-                else -> dir!!.path.removePrefix(root.dir.path).trim('/')
+                currentRoot == null || currentDir == null -> ""
+                else -> currentDir.path.removePrefix(currentRoot.dir.path).trim('/')
             }
             T(if (path.isEmpty()) (root?.name ?: "—") else path.replace("/", "  ›  "), 14.sp, C.Text, FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
             val d = dir

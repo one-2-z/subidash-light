@@ -19,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Microntek (MTCB/MTCD/MTCE, PX5 and others) has the BT chip outside Android: its sound comes on a channel of the
@@ -128,6 +129,9 @@ private class MtcBtService(private val ctx: Context) {
     @Volatile private var binder: IBinder? = null
     @Volatile private var conn: ServiceConnection? = null
     @Volatile private var code: Int? = null
+    // Binder.transact is synchronous and cannot be safely interrupted. Never let repeated timeouts
+    // accumulate one permanently blocked worker per button press.
+    private val transactionInFlight = AtomicBoolean(false)
 
     /** The transaction it was sent with; null when it couldn't be, for any reason. */
     suspend fun unmute(): Int? = withContext(Dispatchers.IO) {
@@ -135,8 +139,17 @@ private class MtcBtService(private val ctx: Context) {
             if (!systemApp()) return@withContext null
             val c = code ?: readCode()?.also { code = it } ?: return@withContext null
             val b = binder?.takeIf { it.isBinderAlive } ?: bound() ?: return@withContext null
-            // on its own thread: a service that hangs holds that one and not the press, and the hop still comes
-            val sent = audioScope.async(Dispatchers.IO) { transact(b, c) }
+            // on its own thread: a service that hangs holds that one and not the press, and the hop still comes.
+            // A timed-out Binder call may remain blocked in native code; suppress another until it actually returns.
+            if (!transactionInFlight.compareAndSet(false, true)) return@withContext null
+            val sent = try {
+                audioScope.async(Dispatchers.IO) {
+                    try { transact(b, c) } finally { transactionInFlight.set(false) }
+                }
+            } catch (failure: Throwable) {
+                transactionInFlight.set(false)
+                throw failure
+            }
             val answered = withTimeoutOrNull(TRANSACT_MS) { sent.await() }
             if (answered == null) SsmTrace.log("bt: musicUnmute got no answer in $TRANSACT_MS ms", keep = true)
             if (answered == null) release()

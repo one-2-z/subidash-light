@@ -22,12 +22,14 @@ function world() {
     constructor(name, bytes) { this.name = name; this.bytes = bytes; this.created = new Date(clock); this.id = 'f' + Math.random(); this.parent = null; }
     getId() { return this.id; }
     getDateCreated() { return this.created; }
+    getName() { return this.name; }
     setTrashed() { this.parent.files = this.parent.files.filter(f => f !== this); }
   }
   const iter = list => { let i = 0; const c = list.slice(); return { hasNext: () => i < c.length, next: () => c[i++] }; };
   class Folder {
     constructor(name, parent) { this.name = name; this.parent = parent; this.files = []; this.dirs = []; this.description = null; this.id = 'd' + Math.random(); }
     getId() { return this.id; }
+    getName() { return this.name; }
     getDescription() { return this.description; }
     setDescription(d) { this.description = d; return this; }
     getFoldersByName(n) { return iter(this.dirs.filter(d => d.name === n)); }
@@ -59,7 +61,7 @@ function world() {
       DigestAlgorithm: { SHA_256: 'SHA_256' },
       Charset: { UTF_8: 'UTF_8' },
     },
-    ContentService: { createTextOutput: t => ({ text: t }) },
+    ContentService: { MimeType: { TEXT: 'text/plain' }, createTextOutput: t => ({ text: t, setMimeType(type) { this.mimeType = type; return this; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in props ? props[k] : null),
@@ -85,7 +87,7 @@ function world() {
     return vm.runInContext('doPost', sandbox)({ parameter, postData: { contents: body } }).text;
   };
   w.cleanup = () => vm.runInContext('dailyCleanup', sandbox)();
-  w.dir = id => { const r = driveRoot.dirs.find(d => d.name === 'CarPulse logs'); return r && r.dirs.find(d => d.name === id); };
+  w.dir = id => { const r = driveRoot.dirs.find(d => d.name === sandbox.ROOT_FOLDER_NAME); return r && r.dirs.find(d => d.name === id); };
   w.unverified = id => { const d = w.dir(id); return d && d.dirs.find(x => x.name === 'unverified'); };
   w.clearIdCounts = () => Object.keys(cache).forEach(k => delete cache[k]);
   return w;
@@ -98,7 +100,7 @@ const tests = {
     const d = w.dir('ABCD2345');
     assert.strictEqual(d.getDescription(), hash(KEY_A));
     assert.strictEqual(d.files.length, 1);
-    assert.match(d.files[0].name, new RegExp(`^log-\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}-${hash(KEY_A).slice(0, 6)}\\.txt\\.gz$`));
+    assert.match(d.files[0].name, new RegExp(`^log-\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}-${hash(KEY_A).slice(0, 8)}\\.txt\\.gz$`));
     assert.strictEqual(w.unverified('ABCD2345'), undefined);
     assert.deepStrictEqual(Buffer.from(d.files[0].bytes.map(b => b & 0xff)), zlib.gzipSync('hello'));
   },
@@ -120,7 +122,7 @@ const tests = {
     assert.strictEqual(w.post('ABCD2345', KEY_B), 'ok');
     const u = w.unverified('ABCD2345');
     assert.strictEqual(u.files.length, 1);
-    assert.ok(u.files[0].name.includes(`-${hash(KEY_B).slice(0, 6)}.txt.gz`));
+    assert.ok(u.files[0].name.includes(`-${hash(KEY_B).slice(0, 8)}.txt.gz`));
     assert.strictEqual(w.dir('ABCD2345').files.length, 1);
     assert.strictEqual(w.dir('ABCD2345').getDescription(), hash(KEY_A));
   },
@@ -174,13 +176,15 @@ const tests = {
     const w = world();
     w.post('AAAA2345', KEY_A);
     for (let i = 0; i < 200; i++) { w.post('AAAA2345', KEY_A); w.clearIdCounts(); }
-    w.props.countOther = '100';
+    w.props.quotaDay = '2026-11-01';
+    w.props.otherCount = '100';
+    w.props.verifiedCount = '200';
     assert.strictEqual(w.post('AAAA2345', KEY_A), 'day limit');
     assert.strictEqual(w.post('EEEE2345', KEY_B), 'day limit');
     w.advance(24 * 3600 * 1000);
     assert.strictEqual(w.post('AAAA2345', KEY_A), 'ok');
     assert.strictEqual(w.post('EEEE2345', KEY_B), 'ok');
-    assert.strictEqual(w.props.countOther, '1');
+    assert.strictEqual(w.props.otherCount, '1');
   },
   'an id stops at 30 a day, other ids go on'() {
     const w = world();
@@ -194,7 +198,7 @@ const tests = {
   'a refused id is not counted against the day'() {
     const w = world();
     for (let i = 0; i < 31; i++) w.post('ABCD2345', undefined);
-    assert.strictEqual(w.props.countOther, '30');
+    assert.strictEqual(w.cache['id:2026-11-01:ABCD2345'], '30');
   },
   'bad id'() {
     const w = world();

@@ -447,14 +447,16 @@ object YaApi {
         if (i < 0) throw Err(404, "no stream")
         val v = variants.getJSONObject(i)
         val infoUrl = v.optString("downloadInfoUrl", "").ifEmpty { throw Err(404, "no download info") }
+        if (!isTrustedDownloadInfoUrl(infoUrl)) throw Err(502, "untrusted download-info URL")
         val c = URL(infoUrl).openConnection() as HttpURLConnection
         val body = try {
+            c.instanceFollowRedirects = false
             c.connectTimeout = CONNECT_MS
             c.readTimeout = READ_MS
             c.setRequestProperty("User-Agent", UA)
             c.setRequestProperty("Authorization", "OAuth $token")
             val code = c.responseCode
-            if (code >= 400) throw Err(code, "download-info $code")
+            if (code !in 200..299) throw Err(code, "download-info $code")
             read(c.inputStream, 64 shl 10)
         } finally {
             c.disconnect()
@@ -463,4 +465,12 @@ object YaApi {
         val codec = v.optString("codec", "mp3")
         return Stream(directUrl(d[0], d[1], d[2], d[3], codec), codec, v.optInt("bitrateInKbps", 0), v.optBoolean("preview", false))
     }
+
+    /** The API response controls this URL; never send an OAuth token to an arbitrary host or cleartext endpoint. */
+    internal fun isTrustedDownloadInfoUrl(value: String): Boolean = runCatching {
+        val uri = java.net.URI(value)
+        val host = uri.host?.lowercase() ?: return@runCatching false
+        uri.scheme.equals("https", true) && uri.rawUserInfo == null && uri.port in setOf(-1, 443) &&
+            (host == "yandex.net" || host.endsWith(".yandex.net") || host == "yandex.ru" || host.endsWith(".yandex.ru"))
+    }.getOrDefault(false)
 }

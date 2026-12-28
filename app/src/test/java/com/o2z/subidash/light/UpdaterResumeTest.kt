@@ -61,7 +61,7 @@ class UpdaterResumeTest {
         try { run("http://127.0.0.1:${ss.localPort}/apk", seen) } finally { ss.close() }
     }
 
-    private fun tmp() = File(System.getProperty("java.io.tmpdir"), "carpulse-upd-" + System.nanoTime() + ".part")
+    private fun tmp() = File(System.getProperty("java.io.tmpdir"), "subidash-light-upd-" + System.nanoTime() + ".part")
 
     @Test fun aCutDownloadGoesOnFromWhereItStopped() {
         serve(cuts = 2) { url, seen ->

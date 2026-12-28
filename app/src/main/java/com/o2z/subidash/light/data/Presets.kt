@@ -457,8 +457,9 @@ object PresetAdapt {
                 t0.copy(id = up.to, style = styled(up.to, t0))
             }
             val id = if (t.id.startsWith("@")) role(t.id, f)?.let { r ->
-                if (standIns(r, f, p.free, board.key) == null) r
-                else standIns(r, f, p.free, board.key)!!.firstOrNull { works(it) && it !in planned && it !in used }
+                val standInOptions = standIns(r, f, p.free, board.key)
+                if (standInOptions == null) r
+                else standInOptions.firstOrNull { works(it) && it !in planned && it !in used }
             } else {
                 val s = standIns(t.id, f, p.free, board.key)
                 if (s == null) t.id.takeIf { it in known } else (p.swaps[t.id] ?: s).firstOrNull { works(it) && it !in planned && it !in used }

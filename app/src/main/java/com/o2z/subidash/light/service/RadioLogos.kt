@@ -92,7 +92,12 @@ object RadioLogos {
             c.instanceFollowRedirects = false
             val code = c.responseCode
             if (code !in 300..399) return c
-            u = URL(URL(u), c.getHeaderField("Location") ?: return c).toString()
+            val next = URL(URL(u), c.getHeaderField("Location") ?: return c)
+            if (!isSafeLogoUrl(next.toString())) {
+                c.disconnect()
+                error("radio catalogue refused an unsafe logo redirect")
+            }
+            u = next.toString()
             c.disconnect()
         }
         error("too many redirects")
@@ -130,7 +135,17 @@ object RadioLogos {
     class Loaded(val stations: List<Station>, val error: Throwable? = null)
 
     /** A logo that is the station's own picture, not a catalogue site's generic icon. */
-    private fun goodLogo(url: String) = url.startsWith("http") && !url.contains("radiomap.eu/2015/images/icon") && !url.endsWith("favicon.ico")
+    private fun goodLogo(url: String) = isSafeLogoUrl(url) &&
+        !url.contains("radiomap.eu/2015/images/icon") && !url.endsWith("favicon.ico")
+
+    /** Catalogue favicons are third-party input: never fetch cleartext, credentials, IP literals or local hostnames. */
+    private fun isSafeLogoUrl(value: String): Boolean = runCatching {
+        val uri = java.net.URI(value)
+        val host = uri.host?.lowercase() ?: return@runCatching false
+        uri.scheme.equals("https", true) && uri.rawUserInfo == null && uri.port in setOf(-1, 443) &&
+            !host.endsWith(".localhost") && !host.endsWith(".local") && !host.endsWith(".internal") &&
+            !host.matches(Regex("[0-9.]+")) && ':' !in host
+    }.getOrDefault(false)
 
     private fun key(name: String) = name.lowercase().replace(Regex("[^a-zа-яё0-9]"), "")
 
@@ -174,7 +189,7 @@ object RadioLogos {
         }
         val localText = get("/json/stations/bycountrycodeexact/$cc?order=votes&reverse=true&limit=200&hidebroken=true")
         val localStations = localText?.let { runCatching { parse(it, needLogo = false) }.getOrDefault(emptyList()) }.orEmpty()
-        val text = if (localStations.isNotEmpty()) localText!! else get("/json/stations/topvote/200?hidebroken=true")
+        val text = localText.takeIf { localStations.isNotEmpty() } ?: get("/json/stations/topvote/200?hidebroken=true")
             ?: return runCatching { parse(f.readText(), needLogo = false) }.getOrDefault(emptyList())
         val stations = if (localStations.isNotEmpty()) localStations else runCatching { parse(text, needLogo = false) }.getOrDefault(emptyList())
         if (stations.isNotEmpty()) runCatching { f.parentFile?.mkdirs(); f.writeText(text) }
@@ -236,11 +251,24 @@ object RadioLogos {
 
     /** The logo picture, from the cache or downloaded once. Blocking. */
     fun bitmap(ctx: Context, url: String): Bitmap? {
-        if (url.isBlank()) return null
+        if (!isSafeLogoUrl(url)) return null
         val f = File(ctx.filesDir, "radio/logo_${url.hashCode().toUInt().toString(16)}")
         if (!f.exists()) runCatching {
-            val bytes = open(url).inputStream.use { it.readBytes() }
-            if (bytes.size in 200..2_000_000) { f.parentFile?.mkdirs(); f.writeBytes(bytes) }
+            val connection = open(url)
+            val bytes = try {
+                connection.inputStream.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        if (out.size() > 2_000_000) error("radio logo too large")
+                    }
+                    out.toByteArray()
+                }
+            } finally { connection.disconnect() }
+            if (bytes.size >= 200) { f.parentFile?.mkdirs(); f.writeBytes(bytes) }
         }
         return runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

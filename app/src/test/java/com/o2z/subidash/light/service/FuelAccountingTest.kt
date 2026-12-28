@@ -6,6 +6,20 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class FuelAccountingTest {
+    @Test fun oldTrackerCannotClearNewTrackersFlushHandler() {
+        val calls = mutableListOf<String>()
+        val oldAction: () -> Unit = { calls += "old" }
+        val newAction: () -> Unit = { calls += "new" }
+
+        FuelAccounting.installFlush(oldAction)
+        FuelAccounting.installFlush(newAction)
+        FuelAccounting.clearFlush(oldAction)
+        FuelAccounting.flushPendingFuel()
+        FuelAccounting.clearFlush(newAction)
+
+        assertEquals(listOf("new"), calls)
+    }
+
     @Test fun flushRunsBeforeInsertAndFailedInsertKeepsAccountedFuel() {
         var pendingFuel = 3.25
         var usedSinceRefill = 8.0

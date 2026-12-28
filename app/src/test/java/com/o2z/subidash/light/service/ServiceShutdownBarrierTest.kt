@@ -33,4 +33,25 @@ class ServiceShutdownBarrierTest {
         restore.await()
         assertTrue(restore.isCompleted)
     }
+
+    @Test fun replacementWaitsForPredecessorsButNotItsOwnShutdownTicket() = runBlocking {
+        val barrier = ServiceShutdownBarrier()
+        val old = barrier.register()
+        val replacement = barrier.register()
+        var started = false
+
+        val startup = async {
+            ServiceRestoreAdmission.duringServiceInitialization {
+                barrier.awaitPredecessors(replacement)
+                started = true
+            }
+        }
+        yield()
+        assertFalse("replacement installed workers before predecessor shutdown", started)
+
+        barrier.complete(old)
+        startup.await()
+        assertTrue(started)
+        assertFalse(replacement.isCompleted)
+    }
 }

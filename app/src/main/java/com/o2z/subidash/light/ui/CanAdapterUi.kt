@@ -204,8 +204,11 @@ private fun CanWifiHost() {
             if (searching) return@Chip
             searching = true
             scope.launch {
-                found = withContext(Dispatchers.IO) { CanLinks.discover(ctx.applicationContext, 4000) }
-                searching = false
+                try {
+                    found = withContext(Dispatchers.IO) { CanLinks.discover(ctx.applicationContext, 4000) }
+                } finally {
+                    searching = false
+                }
             }
         }, Lucide.Search)
         found?.forEach { (name, hp) -> Chip("$name · $hp", host == hp, { host = hp; CanConfig.tcpHost = hp }) }
@@ -315,7 +318,7 @@ private fun CanSendTool() {
         T(when {
             idText.isBlank() -> "Впишите ID и данные"
             frame == null -> "Неверный кадр: ID в hex (до 7FF или 1FFFFFFF), данные парами hex, до 8 байт (CAN FD до 64)"
-            result != null -> "${frame}: ${result!!.text}"
+            result != null -> "${frame}: ${result?.text.orEmpty()}"
             source == null -> "Сейчас нет CAN-сессии: кадр проверится, но отправлять некуда"
             else -> "Через ${source.title}: $frame"
         }, 13.sp, when { result?.ok == false || (frame == null && idText.isNotBlank()) -> C.Orange; result?.ok == true -> C.Green; else -> C.Sub },

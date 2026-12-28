@@ -149,7 +149,7 @@ class PaletteTest {
         val picker = text("ThemePicker.kt")
         assertTrue(picker.substring(picker.indexOf("fun ThemeDialog"), picker.indexOf("fun UiThemeChooser")).contains("UiThemeChooser()"))
         val repo = File("src/main/java/com/o2z/subidash/light/data/Repo.kt").readText()
-        assertTrue(repo.contains("p.getString(\"uiTheme\", com.o2z.subidash.light.ui.Palette.MINIMAL_DARK.id)"))
+        assertTrue(repo.contains("str(\"uiTheme\", com.o2z.subidash.light.ui.Palette.MINIMAL_DARK.id)"))
         assertTrue("applied at the start", repo.contains("C.applyPalette(settings.uiTheme)"))
     }
 

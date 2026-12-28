@@ -91,7 +91,7 @@ object RulesHost {
             get() = p.getFloat("boostBase", 0f)
             set(v) = p.edit().putFloat("boostBase", v).apply()
         override var boostNorm: String
-            get() = p.getString("boostNorm", "")!!
+            get() = p.getString("boostNorm", "").orEmpty()
             set(v) = p.edit().putString("boostNorm", v).apply()
         override var lastAfLearn: Float
             get() = p.getFloat("lastAfLearn", Float.NaN)
@@ -103,14 +103,14 @@ object RulesHost {
             get() = p.getLong("ambientMs", 0L)
             set(v) = p.edit().putLong("ambientMs", v).apply()
         override var gears: String
-            get() = p.getString("gears", "")!!
+            get() = p.getString("gears", "").orEmpty()
             set(v) = p.edit().putString("gears", v).apply()
         override var spool: String
-            get() = p.getString("spool", "")!!
+            get() = p.getString("spool", "").orEmpty()
             set(v) = p.edit().putString("spool", v).apply()
         // the all-time knock map: a few KB, saved at most every half minute (see Analyzer.commit)
         override var knockMap: String
-            get() = p.getString("knockMap", "")!!
+            get() = p.getString("knockMap", "").orEmpty()
             set(v) = p.edit().putString("knockMap", v).apply()
         override var spikeDrives: Int
             get() = p.getInt("spikeDrives", 0)

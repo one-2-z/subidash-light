@@ -4,6 +4,15 @@ import android.os.SystemClock
 
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.Closeable
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Multitronics MPC-800 trip computer over Bluetooth (serial port profile), as its own app (com.magictronics,
@@ -218,19 +227,46 @@ class MultitronicsBox(
     private val input: InputStream,
     private val output: OutputStream,
     private val elapsedNow: () -> Long = SystemClock::elapsedRealtime,
+    private val cancellationResource: Closeable = Closeable {},
 ) {
     private val frames = Multitronics.Frames()
     private val buf = ByteArray(512)
 
     /** Sends [req] and waits up to [timeoutMs] for an answer to the same command; null when none came. */
-    fun request(req: ByteArray, timeoutMs: Long): IntArray? {
-        while (input.available() > 0) input.read(buf, 0, minOf(buf.size, input.available()))
+    suspend fun request(req: ByteArray, timeoutMs: Long): IntArray? = suspendCancellableCoroutine { continuation ->
+        // Closing the owning socket is what reliably unblocks Android's Bluetooth stream if read/write ignores interrupts.
+        val closed = AtomicBoolean(false)
+        fun closeForCancellation() {
+            if (closed.compareAndSet(false, true)) runCatching { cancellationResource.close() }
+        }
+        continuation.invokeOnCancellation { closeForCancellation() }
+        CoroutineScope(continuation.context).launch(Dispatchers.IO) {
+            try {
+                continuation.resume(requestBlocking(req, timeoutMs) { continuation.isActive }) { _, _, _ -> closeForCancellation() }
+            } catch (failure: Throwable) {
+                continuation.resumeWithException(failure)
+            }
+        }
+    }
+
+    private fun requestBlocking(req: ByteArray, timeoutMs: Long, isActive: () -> Boolean): IntArray? {
+        if (!isActive()) throw CancellationException("Multitronics request cancelled")
+        while (input.available() > 0) {
+            if (!isActive()) throw CancellationException("Multitronics request cancelled")
+            val available = input.available()
+            if (available <= 0) break
+            input.read(buf, 0, minOf(buf.size, available))
+        }
         frames.clear()
+        if (!isActive()) throw CancellationException("Multitronics request cancelled")
         output.write(req); output.flush()
         val deadline = elapsedNow() + timeoutMs
         while (elapsedNow() < deadline) {
+            if (!isActive()) throw CancellationException("Multitronics request cancelled")
             if (input.available() > 0) {
-                val n = input.read(buf, 0, minOf(buf.size, input.available()))
+                val available = input.available()
+                if (available <= 0) continue
+                val n = input.read(buf, 0, minOf(buf.size, available))
                 if (n < 0) throw java.io.IOException("Multitronics: связь потеряна")
                 frames.feed(buf, n).firstOrNull { it[2] == (req[2].toInt() and 0xFF) }?.let { return it }
             } else Thread.sleep(5)

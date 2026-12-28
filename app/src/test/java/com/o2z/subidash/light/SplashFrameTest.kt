@@ -9,7 +9,7 @@ import java.io.File
 class SplashFrameTest {
     @Test fun theStartUpScreenShowsNoCar() {
         val repo = File("src/main/java/com/o2z/subidash/light/data/Repo.kt").readText()
-        assertTrue("p.getString(\"splashMode\", \"subaru\")" in repo)
+        assertTrue("str(\"splashMode\", \"subaru\")" in repo)
         val brand = File("src/main/java/com/o2z/subidash/light/ui/BrandLogo.kt").readText()
         for (mode in listOf("subaru", "car", "custom", "name")) assertTrue(mode, "\"$mode\" to" in brand)
         val res = File("src/main/res/drawable-nodpi")

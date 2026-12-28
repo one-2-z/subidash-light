@@ -153,7 +153,7 @@ object GearSlots {
     }
 
     /** What [slot] reads: the shared manual place says which range it is in. */
-    fun label(range: String?, slot: String): String = if (slot == LOW && range in MANUAL) range!! else slot
+    fun label(range: String?, slot: String): String = range?.takeIf { slot == LOW && it in MANUAL } ?: slot
 
     /** The gear goes with a driving position only: in P, R or N the unit's gear number says nothing to the driver. */
     fun gearShown(range: String?, gear: Int?): Int? =
@@ -419,7 +419,7 @@ fun NavMapCard(info: String, m: Modifier) {
             dg != null && dg.maneuverDistance.isNotEmpty() -> DgisDashboard.kind(dg.maneuverIcon).let { k ->
                 Shown(dg.maneuverDistance, dg.maneuverDescription.ifEmpty { turnWords(k) }, if (k == null) hint?.icon else null, k)
             }
-            hint != null -> hint!!.let { n -> Shown(com.o2z.subidash.light.data.DistanceUnits.navText(n.title), n.text, n.icon, null) }
+            hint != null -> hint?.let { n -> Shown(com.o2z.subidash.light.data.DistanceUnits.navText(n.title), n.text, n.icon, null) }
             p?.next != null -> Shown(Routing.distanceText(p.toNextM), Routing.say(p.next) + p.next.road.takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty(),
                 null, Routing.kind(p.next))
             else -> null

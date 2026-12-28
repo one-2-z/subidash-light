@@ -66,7 +66,14 @@ class OpenPort2(private val port: UsbSerialPort) {
         firmware = command("ati").substringAfter(':', "").trim()
         command("ata") // close channels left open by another program
         // the battery on OBD pin 16 as the adapter sees it: without it the K-line and CAN stay dead (no echo either)
-        runCatching { command("atr 16").trim().split(' ').getOrNull(2)?.toIntOrNull() }.getOrNull()?.let { mv ->
+        val pin16 = try {
+            command("atr 16").trim().split(' ').getOrNull(2)?.toIntOrNull()
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        pin16?.let { mv ->
             vbatt = mv
             SsmTrace.log("OpenPort: OBD pin 16 at %.1f V".format(mv / 1000f))
         }
@@ -93,18 +100,23 @@ class OpenPort2(private val port: UsbSerialPort) {
         SsmTrace.log(">> $cmd $my" + (payload?.let { " + " + it.toHex(" ") } ?: ""))
         port.write(out, 1000)
         val deadline = System.currentTimeMillis() + timeoutMs
-        while (true) {
-            val left = deadline - System.currentTimeMillis()
-            if (left <= 0) throw IOException("OpenPort: нет ответа на «$cmd»")
-            val r = replies.poll(left, TimeUnit.MILLISECONDS) ?: continue
-            SsmTrace.log("<< $r")
-            if (r.startsWith("ari")) {
-                if (cmd == "ati") return r else continue
+        try {
+            while (true) {
+                val left = deadline - System.currentTimeMillis()
+                if (left <= 0) throw IOException("OpenPort: нет ответа на «$cmd»")
+                val r = replies.poll(left, TimeUnit.MILLISECONDS) ?: continue
+                SsmTrace.log("<< $r")
+                if (r.startsWith("ari")) {
+                    if (cmd == "ati") return r else continue
+                }
+                val parts = r.substring(3).trim().split(' ').filter { it.isNotEmpty() }
+                if (parts.lastOrNull()?.toIntOrNull() != my) continue // stale reply of an earlier command
+                if (r[2] == 'e') throw OpenPortError(parts.firstOrNull()?.toIntOrNull() ?: -1, cmd)
+                return r
             }
-            val parts = r.substring(3).trim().split(' ').filter { it.isNotEmpty() }
-            if (parts.lastOrNull()?.toIntOrNull() != my) continue // stale reply of an earlier command
-            if (r[2] == 'e') throw OpenPortError(parts.firstOrNull()?.toIntOrNull() ?: -1, cmd)
-            return r
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.util.concurrent.CancellationException("OpenPort command interrupted").also { it.initCause(interrupted) }
         }
     }
 

@@ -589,8 +589,6 @@ private fun ColumnScope.WebLogin(done: (Boolean, String) -> Unit) {
             }
             w.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = check(r.url.toString())
-                @Deprecated("for Android 6")
-                override fun shouldOverrideUrlLoading(v: WebView, url: String) = check(url)
                 override fun onPageStarted(v: WebView, url: String?, f: Bitmap?) { if (check(url)) v.stopLoading() }
                 override fun onPageFinished(v: WebView, url: String?) {
                     if (finished) return

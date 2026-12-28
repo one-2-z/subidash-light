@@ -10,7 +10,6 @@ import com.o2z.subidash.light.service.RadioState
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,15 +134,23 @@ class TsRadio(private val ctx: Context) : RadioBackend {
     override suspend fun on() {
         if (link?.alive == true) { running.value = true; return }
         if (!opening.compareAndSet(false, true)) return
+        var accepted = false
         try {
-            val job = audioScope.async(Dispatchers.IO) { runCatching { open() }.onFailure { SsmTrace.log("ts: open failed: $it", keep = true) } }
-            if (withTimeoutOrNull(8000) { job.await() } == null) SsmTrace.log("ts: no answer in 8 s", keep = true)
+            withTimeoutOrNull(8000) { withContext(Dispatchers.IO) { open() } }
+            accepted = link?.alive == true
+            if (!accepted) SsmTrace.log("ts: no answer in 8 s", keep = true)
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            SsmTrace.log("ts: open failed: $failure", keep = true)
         } finally {
+            if (!accepted) drop()
             opening.set(false)
         }
     }
 
     private suspend fun open() {
+        var accepted = false
+        try {
         val got = CompletableDeferred<IBinder?>()
         val c = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) { got.complete(service) }
@@ -167,6 +174,11 @@ class TsRadio(private val ctx: Context) : RadioBackend {
         running.value = true
         startPoll()
         SsmTrace.log("ts: radio fingerprint ok", keep = true)
+        accepted = true
+        } finally {
+            // A timeout/cancellation must not leave a late binding or tuner published.
+            if (!accepted) drop()
+        }
     }
 
     override suspend fun off() {

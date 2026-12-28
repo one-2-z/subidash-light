@@ -42,11 +42,15 @@ object FuelLine {
      */
     fun learn(volts: Float, litres: Float, gap: Float = 3f) {
         val near = points.value.minByOrNull { kotlin.math.abs(it.second - litres) }
-        val d = near?.let { kotlin.math.abs(it.second - litres) }
-        points.value = when {
-            near == null || d!! >= gap -> (points.value.filter { kotlin.math.abs(it.first - volts) > 0.03f } + (volts to litres)).sortedBy { it.first }
-            d <= gap / 2 -> points.value.map { if (it == near) (it.first + (volts - it.first) / 3f) to it.second else it }.sortedBy { it.first }
-            else -> return
+        if (near == null) {
+            points.value = (points.value.filter { kotlin.math.abs(it.first - volts) > 0.03f } + (volts to litres)).sortedBy { it.first }
+        } else {
+            val distance = kotlin.math.abs(near.second - litres)
+            if (distance >= gap) {
+                points.value = (points.value.filter { kotlin.math.abs(it.first - volts) > 0.03f } + (volts to litres)).sortedBy { it.first }
+            } else if (distance <= gap / 2) {
+                points.value = points.value.map { if (it == near) (it.first + (volts - it.first) / 3f) to it.second else it }.sortedBy { it.first }
+            } else return
         }
         save()
     }

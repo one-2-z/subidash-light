@@ -213,11 +213,14 @@ class EngineGuard {
     private fun camCheck(inL: Float?, inR: Float?, exL: Float?, exR: Float?, e: EcuSnapshot, dt: Float) {
         fun ok(x: Float?) = x != null && !x.isNaN() && x in -60f..120f
         val idle = (e.rpm ?: 0) in 550..1200 && (e.speedKmh ?: 0) == 0 && (e.coolantC ?: 0) >= 75
-        val skewIn = if (ok(inL) && ok(inR)) kotlin.math.abs(inL!! - inR!!) else 0f
-        val skewEx = if (ok(exL) && ok(exR)) kotlin.math.abs(exL!! - exR!!) else 0f
+        val intake = inL?.takeIf(::ok)?.let { left -> inR?.takeIf(::ok)?.let { right -> left to right } }
+        val exhaust = exL?.takeIf(::ok)?.let { left -> exR?.takeIf(::ok)?.let { right -> left to right } }
+        val skewIn = intake?.let { kotlin.math.abs(it.first - it.second) } ?: 0f
+        val skewEx = exhaust?.let { kotlin.math.abs(it.first - it.second) } ?: 0f
         camSkewMs = if (idle && maxOf(skewIn, skewEx) >= 12f) camSkewMs + (dt * 1000).toLong() else 0L
         if (camSkewMs < 15_000L) return
-        val (kind, l, r) = if (skewEx >= skewIn) Triple("выпускные", exL!!, exR!!) else Triple("впускные", inL!!, inR!!)
+        val (kind, pair) = if (skewEx >= skewIn) "выпускные" to exhaust else "впускные" to intake
+        val (l, r) = pair ?: return
         Alerts.raise("camSkew", "Левый и правый $kind распредвалы стоят по-разному: %.0f° и %.0f°. Так бывает, когда ремень ГРМ перескочил на зуб или не работает клапан AVCS одной стороны. Проверьте метки ГРМ"
             .format(l, r), Alerts.Level.WARN, 6 * 3600_000L)
     }

@@ -295,7 +295,7 @@ class UnifiedTelemetryCatalogTest {
 
     @Test fun bundledActiveObdAssetMatchesTheRecovered164RowEvidenceSet() {
         val roots = generateSequence(File(System.getProperty("user.dir") ?: ".")) { it.parentFile }.take(5)
-        val asset = roots.map { File(it, "app/src/main/assets/${ActiveObdSsm2Catalog.ASSET_NAME}") }
+        val asset = roots.map { File(it, "docs/activeobd-catalog-export-2026-12-26/${ActiveObdSsm2Catalog.ASSET_NAME}") }
             .firstOrNull { it.isFile }
             ?: throw AssertionError("Bundled ActiveOBD SSM2 asset was not found from ${System.getProperty("user.dir")}")
         val bytes = asset.readBytes()
@@ -321,7 +321,7 @@ class UnifiedTelemetryCatalogTest {
 
     @Test fun bundledActiveObdAaAssetPreservesAll52RawBuilderRecordsAsNonPollableMetadata() {
         val roots = generateSequence(File(System.getProperty("user.dir") ?: ".")) { it.parentFile }.take(5)
-        val asset = roots.map { File(it, "app/src/main/assets/${ActiveObdAaCatalog.ASSET_NAME}") }
+        val asset = roots.map { File(it, "docs/activeobd-catalog-export-2026-12-26/${ActiveObdAaCatalog.ASSET_NAME}") }
             .firstOrNull { it.isFile }
             ?: throw AssertionError("Bundled ActiveOBD AA asset was not found from ${System.getProperty("user.dir")}")
         // Git may check this text asset out with CRLF on Windows; pin its canonical LF content hash.

@@ -256,7 +256,7 @@ object RomRaider {
             val (std, rom) = base ?: (loadBase(ctx) ?: return emptyList<RrParam>().also { all = it; loaded = stamp }).also { base = it }
             val user = runCatching { com.o2z.subidash.light.data.EcuDefs.read(ctx) }.getOrDefault(emptyList())
             val ok = user.filter { it.defs != null }
-            val m = RomRaiderXml.merge(std, rom, ok.map { it.entry.name to it.defs!! })
+            val m = RomRaiderXml.merge(std, rom, ok.mapNotNull { loaded -> loaded.defs?.let { loaded.entry.name to it } })
             userFiles = user.map { u ->
                 val k = ok.indexOf(u)
                 if (k < 0) u else com.o2z.subidash.light.data.EcuDefs.Loaded(u.entry, u.defs, null, m.stats[k], sha256 = u.sha256)

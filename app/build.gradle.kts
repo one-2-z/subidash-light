@@ -16,6 +16,10 @@ abstract class PrepareHardwareAssetsTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sourceFiles: ConfigurableFileCollection
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val activeObdCatalogFiles: ConfigurableFileCollection
+
     @get:Internal
     abstract val hardwareRoot: DirectoryProperty
 
@@ -32,6 +36,9 @@ abstract class PrepareHardwareAssetsTask : DefaultTask() {
             val target = File(output, relative.path)
             target.parentFile.mkdirs()
             source.copyTo(target, overwrite = true)
+        }
+        activeObdCatalogFiles.files.forEach { source ->
+            source.copyTo(File(output, source.name), overwrite = true)
         }
     }
 }
@@ -97,6 +104,9 @@ android {
             include("sensorbox/bin/manifest.json")
             include("usbscreen/bin/manifest.json", "usbscreen/bin/manifest-big.json")
         })
+        activeObdCatalogFiles.from(fileTree("../docs/activeobd-catalog-export-2026-12-26") {
+            include("activeobd_ssm2_catalog_3_8_6.json", "activeobd_aa_catalog_3_8_6.json")
+        })
     }
     androidComponents.onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(prepareHardwareAssets) { it.outputDirectory }
@@ -111,6 +121,7 @@ android {
                 "sensorbox/hex/sensorbox-nano.hex", "sensorbox/hex/sensorbox-uno.hex",
                 "sensorbox/hex/sensorbox-32u4.hex", "sensorbox/hex/sensorbox-mega.hex",
                 "sensorbox/bin/manifest.json", "usbscreen/bin/manifest.json", "usbscreen/bin/manifest-big.json",
+                "activeobd_ssm2_catalog_3_8_6.json", "activeobd_aa_catalog_3_8_6.json",
             )
             check(actual == expected) {
                 "Unexpected hardware assets. Missing=${expected - actual}; extra=${actual - expected}"
@@ -208,7 +219,7 @@ val keepMapping by tasks.registering(Copy::class) {
 tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(keepMapping) }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
@@ -224,17 +235,18 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     // installs the baseline profile (src/main/baseline-prof.txt) on units without a store to do it
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // DebugWatch uses JankStats to measure frame timing in debug builds.
     debugImplementation("androidx.metrics:metrics-performance:1.0.0-beta01")
-    implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
+    implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
     implementation("com.composables:icons-lucide:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // the Media screen's own player: files from a USB stick, SD card or memory, with a media session
-    implementation("androidx.media3:media3-exoplayer:1.4.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.4.1") // Internet Radio stations may use HLS playlists
-    implementation("androidx.media3:media3-session:1.4.1")
+    implementation("androidx.media3:media3-exoplayer:1.11.2")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.2") // Internet Radio stations may use HLS playlists
+    implementation("androidx.media3:media3-session:1.11.2")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     // the QR code of the Telegram group in Настройки, Связь (encoder only, no camera)
-    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:core:3.6.0")
     testImplementation("junit:junit:4.13.2")
     // the real org.json in unit tests (Android's is a stub there): the SensorBox catalogue is parsed with it
     testImplementation("org.json:json:20240303")

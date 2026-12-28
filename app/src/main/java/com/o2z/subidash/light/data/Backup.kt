@@ -111,6 +111,7 @@ private const val OLD_PREFIX = "carpulse-"
      */
     suspend fun restore(ctx: Context, input: InputStream): String? = withContext(NonCancellable + Dispatchers.IO) {
         val tmp = File(ctx.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
+        var restoreAdmission: com.o2z.subidash.light.service.ServiceRestoreAdmission.Lease? = null
         try {
             extractArchive(input, tmp)
             val sourceDb = File(tmp, "databases/$DB")
@@ -123,6 +124,9 @@ private const val OLD_PREFIX = "carpulse-"
             val replacements = restoreFiles(tmp, ctx)
             val db = ctx.getDatabasePath(DB)
             val applied = ArrayList<AppliedFile>()
+            // Close admission before stopping the current service: a concurrent Android restart must not install
+            // new database writers between stopForRestore() and the atomic replacement/rollback.
+            restoreAdmission = com.o2z.subidash.light.service.ServiceRestoreAdmission.acquireForRestore()
             // stopService() is asynchronous with respect to the IO dispatcher: quiesce and join every service writer first.
             val serviceWasRunning = com.o2z.subidash.light.service.EcuService.stopForRestore(ctx)
             var restoreFailure: Throwable? = null
@@ -173,6 +177,7 @@ private const val OLD_PREFIX = "carpulse-"
             }
             null
         } finally {
+            restoreAdmission?.close()
             tmp.deleteRecursively()
         }
     }

@@ -171,27 +171,32 @@ class ObdDiagTest {
     }
 
     @Test fun pidFreshnessDoesNotAdvanceWhenOnlyOtherPidsAnswer() {
+        val elapsed = java.util.concurrent.atomic.AtomicLong(1_000L)
         val link = FakeObd(true, mapOf(
             "0100" to listOf(b(0x41, 0x00, 0x00, 0x18, 0x00, 0x00)),
             "010C0D" to listOf(b(0x41, 0x0C, 0x0B, 0xB8, 0x0D, 0x00)),
         ))
-        val obd = Obd2(link)
+        val obd = Obd2(link) { elapsed.get() }
         assertTrue(obd.init())
 
-        assertEquals(0, obd.poll(1_000)?.speedKmh)
+        val first = obd.poll(1_000)!!
+        assertEquals(0, first.speedKmh)
+        assertEquals(1_000L, first.sampleElapsedMs)
         assertTrue(obd.isPidFresh(0x0D, 1_000, EcuSnapshot.HOT_AGE_MS.toLong()))
 
         // A later cycle updates the snapshot through RPM, but the ECU omits speed.
+        elapsed.set(4_500L)
         link.answers = mapOf("010C0D" to listOf(b(0x41, 0x0C, 0x0B, 0xB8)))
         val staleSnapshot = obd.poll(4_500)!!
         assertEquals(750, staleSnapshot.rpm)
         assertEquals(0, staleSnapshot.speedKmh) // cached display value is intentionally retained
         assertFalse(obd.isPidFresh(0x0D, 4_500, EcuSnapshot.HOT_AGE_MS.toLong()))
 
+        val missingElapsed = java.util.concurrent.atomic.AtomicLong(5_000L)
         val missing = Obd2(FakeObd(true, mapOf(
             "0100" to listOf(b(0x41, 0x00, 0x00, 0x18, 0x00, 0x00)),
             "010C0D" to listOf(b(0x41, 0x0C, 0x0B, 0xB8)),
-        )))
+        ))) { missingElapsed.get() }
         assertTrue(missing.init())
         assertEquals(750, missing.poll(5_000)?.rpm)
         assertFalse(missing.isPidFresh(0x0D, 5_000, EcuSnapshot.HOT_AGE_MS.toLong()))

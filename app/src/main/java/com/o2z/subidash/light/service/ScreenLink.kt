@@ -61,7 +61,7 @@ object ScreenLink {
                     val lease = UsbDeviceRegistry.claim(d.device, UsbDeviceRegistry.SCREEN) ?: continue
                     active += n
                     scope.launch(Dispatchers.IO) {
-                        try { runCatching { session(ctx, usb, d, lease) }.onFailure { SsmTrace.log("screen $n: $it") } }
+                        try { runSuspendCatching { session(ctx, usb, d, lease) }.onFailure { SsmTrace.log("screen $n: $it") } }
                         finally { lease.close(); active -= n }
                     }.invokeOnCompletion { lease.close(); active -= n }
                 }

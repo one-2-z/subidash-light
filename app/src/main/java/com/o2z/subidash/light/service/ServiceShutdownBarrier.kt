@@ -28,4 +28,13 @@ internal class ServiceShutdownBarrier {
             snapshot.forEach { it.await() }
         }
     }
+
+    /** A new service waits for every predecessor but must not wait for its own shutdown ticket. */
+    suspend fun awaitPredecessors(ticket: CompletableDeferred<Unit>) {
+        while (true) {
+            val snapshot = synchronized(lock) { pending.filter { it !== ticket } }
+            if (snapshot.isEmpty()) return
+            snapshot.forEach { it.await() }
+        }
+    }
 }

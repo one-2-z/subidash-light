@@ -60,6 +60,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 
 /**
  * «Мониторинг»: engine guard (IAM, knock, turbo, oil, thermostat), the ECU's learned values, the knock map and
@@ -309,8 +310,7 @@ private fun KnockBoostTab() {
             KnockGrid(map, g.turboCar, picked) { picked = if (picked == it) null else it }
             Spacer(Modifier.height(6.dp))
             val cell = picked?.let { map.cells[it] }
-            if (picked != null) {
-                val i = picked!!
+            picked?.let { i ->
                 val col = i % com.o2z.subidash.light.data.KnockMap.COLS
                 val row = i / com.o2z.subidash.light.data.KnockMap.COLS
                 val r = com.o2z.subidash.light.data.KnockMap.RPM
@@ -320,7 +320,7 @@ private fun KnockBoostTab() {
                 NoteBox("$rpm, $load: " + if (cell == null) "откатов не было" else
                     "${cell.count} откат(ов)" + (if (cell.count > 0) ", до %.1f°".format(cell.worstDeg) else "") +
                         if (cell.shift > 0) ", при переключении АКПП ${cell.shift}" else "")
-            } else {
+            } ?: run {
                 ColorLegend(listOf(C.Orange to "мало", C.Red to "часто", C.Violet to "при переключении АКПП (вероятно ложные)"))
                 Spacer(Modifier.height(4.dp))
                 T("Считаются откаты от 0,3°. На сбросе газа, на малой нагрузке ниже 3000 об/мин и на холодном моторе не считаются: это шум датчика. Нажмите на клетку, чтобы увидеть подробности.", 12.sp, C.Sub)
@@ -783,11 +783,22 @@ private fun spacedDistance(km: Double) = spaced(com.o2z.subidash.light.data.Dist
 
 @Composable
 private fun ServiceTab() {
-    Repo.maintenanceVersion.collectAsStateWithLifecycle().value
-    val odo = Maintenance.odometer()
+    val maintenanceVersion by Repo.maintenanceVersion.collectAsStateWithLifecycle()
+    val dataVersion by Repo.dataVersion.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val odoState = remember { mutableStateOf<Double?>(null) }
+    val odo = odoState.value
+    androidx.compose.runtime.LaunchedEffect(maintenanceVersion, dataVersion) {
+        odoState.value = try { Maintenance.odometerOnIo() }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { null }
+    }
     val now = System.currentTimeMillis()
     val items = Maintenance.items()
-    var odoText by remember(com.o2z.subidash.light.data.DistanceUnits.miles) { mutableStateOf(odo?.let { com.o2z.subidash.light.data.DistanceUnits.distanceField(it) } ?: "") }
+    var odoText by remember(com.o2z.subidash.light.data.DistanceUnits.miles) { mutableStateOf("") }
+    androidx.compose.runtime.LaunchedEffect(odo, com.o2z.subidash.light.data.DistanceUnits.miles) {
+        if (odoText.isBlank() && odo != null) odoText = com.o2z.subidash.light.data.DistanceUnits.distanceField(odo)
+    }
     var editing by remember { mutableStateOf<ServiceItem?>(null) }
     val fmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -800,7 +811,9 @@ private fun ServiceTab() {
             NumberField("Пробег по одометру, ${com.o2z.subidash.light.data.DistanceUnits.distanceUnit}", odoText) { odoText = it }
             Spacer(Modifier.height(8.dp))
             val odoTyped = com.o2z.subidash.light.data.DistanceUnits.distanceFromField(odoText, odo)
-            ActionButton("Сохранить пробег", odoTyped != null) { odoTyped?.let { Maintenance.setOdometer(it) } }
+            ActionButton("Сохранить пробег", odoTyped != null) {
+                odoTyped?.let { km -> scope.launch { Maintenance.setOdometerOnIo(km); odoState.value = km } }
+            }
             Spacer(Modifier.height(14.dp))
             var hoursText by remember { mutableStateOf("%.1f".format(java.util.Locale.US, Maintenance.hours())) }
             Box(Modifier.fillMaxWidth().height(1.dp).background(C.Border))
@@ -854,7 +867,11 @@ private fun ServiceTab() {
                             Box(Modifier.weight(1f).height(1.dp).background(C.Border))
                         }
                     }
-                    items(list, key = { it.id }) { ServiceRow(it, odo, now, fmt) { editing = it } }
+                    items(list, key = { it.id }) { item ->
+                        ServiceRow(item, odo, now, fmt, onEdit = { editing = item }, onMarkDone = {
+                            scope.launch { Maintenance.markDoneOnIo(item) }
+                        })
+                    }
                 }
             }
         }
@@ -915,7 +932,10 @@ private fun StatusPill(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 
 /** One job: its icon, the interval, how much of it is used, what is left, and «Сделано». */
 @Composable
-private fun ServiceRow(it: ServiceItem, odo: Double?, now: Long, fmt: SimpleDateFormat, onEdit: () -> Unit) {
+private fun ServiceRow(
+    it: ServiceItem, odo: Double?, now: Long, fmt: SimpleDateFormat,
+    onEdit: () -> Unit, onMarkDone: () -> Unit,
+) {
     val st = serviceState(it, odo, now)
     val used = it.used(odo, now)
     val km = it.kmLeft(odo)?.roundToInt()
@@ -966,7 +986,7 @@ private fun ServiceRow(it: ServiceItem, odo: Double?, now: Long, fmt: SimpleDate
         Spacer(Modifier.width(10.dp))
         Row(
             Modifier.clip(RoundedCornerShape(10.dp)).background(C.Purple.copy(alpha = 0.3f))
-                .clickable { Maintenance.markDone(it) }.padding(horizontal = 12.dp, vertical = 9.dp),
+                .clickable(onClick = onMarkDone).padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Lucide.Check, null, tint = C.Text, modifier = Modifier.size(15.dp))
@@ -987,6 +1007,7 @@ private fun DialogSection(icon: androidx.compose.ui.graphics.vector.ImageVector,
 
 @Composable
 private fun ServiceDialog(item: ServiceItem, onClose: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val fmt = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
     val dayFmt = remember { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()) }
     var name by remember { mutableStateOf(item.name) }
@@ -1036,7 +1057,9 @@ private fun ServiceDialog(item: ServiceItem, onClose: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Chip("Сегодня", false, {
                         lastDate = fmt.format(Date())
-                        Maintenance.odometer()?.let { lastKm = com.o2z.subidash.light.data.DistanceUnits.distanceField(it) }
+                        scope.launch {
+                            Maintenance.odometerOnIo()?.let { lastKm = com.o2z.subidash.light.data.DistanceUnits.distanceField(it) }
+                        }
                         lastHours = "%.0f".format(Maintenance.hours())
                     }, Lucide.CalendarCheck)
                 }

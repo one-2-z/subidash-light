@@ -33,45 +33,48 @@ object DisplayEngine {
 
     fun tick(now: Long, boxSession: Int, value: (String) -> Float?) {
         if (!SensorBoxLink.canDisplay()) { session = -1; return }
-        if (rescan) { rescan = false; SensorBoxLink.send("Y S"); session = -1 }
+        if (rescan) { if (SensorBoxLink.send("Y S")) rescan = false; session = -1 }
         if (redraw) { redraw = false; session = -1 }
         val list = Displays.list.value
         val tc = com.o2z.subidash.light.data.SensorBox.tcCs.value
         val hash = list.hashCode() * 31 + tc.hashCode()
         val test = now < testUntil
         if (boxSession != session || hash != configHash || test != wasTest) {
+            val setup = buildList {
+                for (d in list) when {
+                    d.kind.lcd -> add("Y L ${d.kind.w} ${d.kind.h}")
+                    d.kind.oled -> add("Y O ${d.kind.h} ${d.kind.code}")
+                    d.kind == DispKind.TM1637 -> if (d.clk.isNotEmpty() && d.dio.isNotEmpty()) {
+                        add("Y T ${d.clk} ${d.dio}")
+                        add("Y B ${d.bright}")
+                    }
+                    d.kind.colour -> if (d.dc.isNotEmpty() && (d.cs.isNotEmpty() || !d.kind.cs))
+                        add("Y C ${d.kind.code} ${d.cs.ifEmpty { "-" }} ${d.dc}")
+                }
+                if (list.none { it.kind == DispKind.TM1637 }) add("Y T -")
+                if (list.none { it.kind.colour }) add("Y C -")
+                // the extra thermocouples' CS pins (the box keeps them off the outputs)
+                add("Y K " + listOf("TC1", "TC2", "TC3").joinToString(" ") { tc[it]?.takeIf { p -> p.isNotEmpty() } ?: "-" })
+                // a layout change or the end of a test leaves old rows behind: start clean
+                add("Z")
+            }
+            if (!SensorBoxLink.sendBatch(setup)) return
             session = boxSession
             configHash = hash
             wasTest = test
             sent.clear()
-            for (d in list) when {
-                d.kind.lcd -> SensorBoxLink.send("Y L ${d.kind.w} ${d.kind.h}")
-                d.kind.oled -> SensorBoxLink.send("Y O ${d.kind.h} ${d.kind.code}")
-                d.kind == DispKind.TM1637 -> if (d.clk.isNotEmpty() && d.dio.isNotEmpty()) {
-                    SensorBoxLink.send("Y T ${d.clk} ${d.dio}")
-                    SensorBoxLink.send("Y B ${d.bright}")
-                }
-                d.kind.colour -> if (d.dc.isNotEmpty() && (d.cs.isNotEmpty() || !d.kind.cs))
-                    SensorBoxLink.send("Y C ${d.kind.code} ${d.cs.ifEmpty { "-" }} ${d.dc}")
-            }
-            if (list.none { it.kind == DispKind.TM1637 }) SensorBoxLink.send("Y T -")
-            if (list.none { it.kind.colour }) SensorBoxLink.send("Y C -")
-            // the extra thermocouples' CS pins (the box keeps them off the outputs)
-            SensorBoxLink.send("Y K " + listOf("TC1", "TC2", "TC3").joinToString(" ") { tc[it]?.takeIf { p -> p.isNotEmpty() } ?: "-" })
-            // a layout change or the end of a test leaves old rows behind: start clean
-            SensorBoxLink.send("Z")
             last = 0L
         }
         if (now - last < 500) return
         last = now
         // values that do not change send nothing: a bare H tells the box the app is still there
-        if (list.isNotEmpty() && now - lastSend > 2000) { SensorBoxLink.send("H"); lastSend = now }
+        if (list.isNotEmpty() && now - lastSend > 2000 && SensorBoxLink.send("H")) lastSend = now
         for (d in list) {
             if (d.kind.colour) {
                 for (op in if (test) Displays.colourTest(d.kind) else Displays.colourOps(d, value, ::warn)) {
                     val cmd = Displays.wire(op, d.kind)
                     val key = "${d.id}:${op.key}"
-                    if (sent[key] != cmd) { SensorBoxLink.send(cmd); sent[key] = cmd; lastSend = now }
+                    if (offerIfChanged(sent, key, cmd, offer = SensorBoxLink::send)) lastSend = now
                 }
                 continue
             }
@@ -84,7 +87,7 @@ object DisplayEngine {
                     else -> "L ${l.row} ${l.scale} ${Displays.wire(l.text, d.kind)}"
                 }
                 val key = "${d.id}:${l.row}"
-                if (sent[key] != cmd) { SensorBoxLink.send(cmd); sent[key] = cmd; lastSend = now }
+                if (offerIfChanged(sent, key, cmd, offer = SensorBoxLink::send)) lastSend = now
             }
         }
     }

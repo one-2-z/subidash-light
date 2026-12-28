@@ -43,6 +43,8 @@ object SsmTrace {
     private val last = ArrayDeque<String>(KEEP_LAST)
     /** Set by the service while it polls a connected ECU. */
     @Volatile var polling = false
+    /** A clear is serialized without holding the trace monitor while the disk writer drains. */
+    private var clearing = false
 
     private val muteDepth = java.util.concurrent.atomic.AtomicInteger(0)
 
@@ -66,8 +68,9 @@ object SsmTrace {
     fun init(ctx: Context) {
         if (file != null) return
         val dir = File(ctx.getExternalFilesDir(null), "logs").apply { mkdirs() }
-        file = File(dir, "ssm_trace.txt")
-        writer = BoundedTraceWriter(file!!)
+        val traceFile = File(dir, "ssm_trace.txt")
+        file = traceFile
+        writer = BoundedTraceWriter(traceFile)
     }
 
     val path: String? get() = file?.absolutePath
@@ -139,19 +142,43 @@ object SsmTrace {
     @Synchronized
     fun tail(n: Int = KEEP_LAST): List<String> = last.takeLast(n).map { it.substringAfter(' ') }
 
-    @Synchronized
-    fun clear() {
-        runCatching { writer?.close() }
-        writer = null
-        file?.let { f ->
+    fun clear(timeoutMs: Long = 5_000L): Boolean {
+        require(timeoutMs > 0L)
+        val oldWriter: BoundedTraceWriter?
+        val target: File?
+        synchronized(this) {
+            if (clearing) return false
+            clearing = true
+            oldWriter = writer
+            writer = null
+            target = file
+            ring.clear()
+            pollRing.clear()
+            gapRing.clear()
+            last.clear()
+        }
+
+        // Do not hold SsmTrace's monitor while waiting for fsync/close: live ECU logging must remain non-blocking.
+        val stopped = oldWriter?.closeWithin(timeoutMs) ?: true
+        if (!stopped) {
+            synchronized(this) {
+                // Keep the closing writer so a later clear can finish its shutdown; never start a second writer
+                // against the same file while the previous one is still alive.
+                if (writer == null) writer = oldWriter
+                clearing = false
+            }
+            return false
+        }
+
+        target?.let { f ->
             f.delete()
             File(f.parentFile, "${f.name}.1").delete()
-            writer = BoundedTraceWriter(f)
         }
-        ring.clear()
-        pollRing.clear()
-        gapRing.clear()
-        last.clear()
+        synchronized(this) {
+            if (target != null && file === target && writer == null) writer = BoundedTraceWriter(target)
+            clearing = false
+        }
+        return true
     }
 
     /** What the tester sends: the phone and settings first, then the recent exchange. */
@@ -229,7 +256,7 @@ internal class BoundedTraceWriter(
     private val thread = Thread(::runWriter, "ssm-trace-writer").apply { isDaemon = true; start() }
 
     fun offer(line: String, flush: Boolean = false) {
-        enqueue(Entry(fitLine(line), flush, if (flush) Completion() else null))?.let { await(it, 1_000L) }
+        enqueue(Entry(fitLine(line), flush))
     }
 
     /** A queue barrier: acknowledges only after preceding entries are flushed and the file descriptor is synced. */
@@ -398,13 +425,32 @@ internal class BoundedTraceWriter(
         }
     }
 
-    override fun close() {
+    private fun beginClose() {
         synchronized(this) {
             if (!closing) {
                 closing = true
                 thread.interrupt()
             }
         }
+    }
+
+    /** Requests shutdown and waits at most [timeoutMs]; false means the writer may still own the file. */
+    fun closeWithin(timeoutMs: Long): Boolean {
+        require(timeoutMs > 0L)
+        beginClose()
+        if (Thread.currentThread() === thread) return false
+        return try {
+            thread.join(timeoutMs)
+            !thread.isAlive
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+    }
+
+    override fun close() {
+        beginClose()
+        if (Thread.currentThread() === thread) return
         try { thread.join() } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
     }
 

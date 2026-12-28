@@ -469,6 +469,7 @@ object Updater {
         var total = total0
         if (total > 0 && from >= total) return total
         var url = URL(url0)
+        require(allowedUpdateTransport(url)) { "Update URL must use HTTPS" }
         var c: HttpURLConnection
         var hops = 0
         // GitHub answers with a redirect to its file storage
@@ -481,7 +482,13 @@ object Updater {
             c.setRequestProperty("Accept-Encoding", "identity")
             if (from > 0) c.setRequestProperty("Range", "bytes=$from-")
             val code = c.responseCode
-            if (code in 300..399 && hops++ < 8) { url = URL(url, c.getHeaderField("Location")); c.disconnect(); continue }
+            if (code in 300..399 && hops++ < 8) {
+                val next = URL(url, c.getHeaderField("Location"))
+                c.disconnect()
+                require(allowedUpdateTransport(next)) { "Update redirect must use HTTPS" }
+                url = next
+                continue
+            }
             if (code == 416 && from > 0) {
                 // nothing after what is there: whole, if the size agrees; else the part is wrong, from the start
                 c.disconnect()
@@ -532,6 +539,10 @@ object Updater {
             c.disconnect()
         }
     }
+
+    /** HTTP is permitted only for loopback test servers; release metadata/assets must use HTTPS. */
+    internal fun allowedUpdateTransport(url: URL): Boolean = url.protocol == "https" ||
+        (url.protocol == "http" && url.host in setOf("127.0.0.1", "localhost", "::1"))
 
     private fun sha256(f: File): ByteArray {
         val md = MessageDigest.getInstance("SHA-256")

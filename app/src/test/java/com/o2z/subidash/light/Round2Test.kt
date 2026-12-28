@@ -116,7 +116,7 @@ class Round2Test {
         assertTrue(g.contains("otherState == com.o2z.subidash.light.data.TurboState.TURBO"))
         assertFalse(g.contains("overboost target comes from the ROM") && false)
         assertTrue(g.contains("boostNormCar = "))
-        val svc = src("service/EcuService.kt")
+        val svc = src("service/ObdSessionRunner.kt")
         assertTrue(svc.indexOf("updateOtherTurbo { it.connected() }") in 1 until svc.indexOf("Repo.obdMode.value = true"))
         val ck = src("data/CarKind.kt")
         assertTrue(ck.contains("it.identified(useVin)"))

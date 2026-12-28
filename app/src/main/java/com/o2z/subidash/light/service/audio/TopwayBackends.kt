@@ -8,6 +8,7 @@ import com.o2z.subidash.light.service.RadioState
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,8 @@ private const val TW_SEEK = 1025
 private const val TW_SOURCE = 769
 private const val TW_SOURCE_HI = 40465
 private const val TW_CLASS = "android.tw.john.TWUtil"
+// TWUtil's reflected registration key is a vendor contract; changing it can break callbacks on the head unit.
+private const val TW_HANDLER_NAME = "carpulse"
 
 class TopwayRadio(private val ctx: Context) : RadioBackend {
     private val capsState = MutableStateFlow(emptySet<RadioCap>())
@@ -91,7 +94,8 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
     /** The open on its own thread with a limit; the mark stays if it doesn't come back, so a hang isn't repeated. */
     private suspend fun openWithin(limitMs: Long): Any? {
         val done = CompletableDeferred<Any?>()
-        val abandoned = AtomicBoolean(false)
+        val gate = Any()
+        var abandoned = false
         TwMark.begin(ctx)
         val t = Thread({
             var util: Any? = null
@@ -105,7 +109,7 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
                     util = null
                 } else {
                     val h = object : Handler(Looper.getMainLooper()) { override fun handleMessage(msg: Message) { onMessage(msg) } }
-                    cls.getMethod("addHandler", String::class.java, Handler::class.java).invoke(util, "carpulse", h)
+                    cls.getMethod("addHandler", String::class.java, Handler::class.java).invoke(util, TW_HANDLER_NAME, h)
                     cls.getMethod("start").invoke(util)
                 }
             } catch (e: Throwable) {
@@ -114,17 +118,45 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
                 util = null
             }
             TwMark.end(ctx)
-            if (abandoned.get()) util?.let { close(it) } else done.complete(util)
+            val closeLate = synchronized(gate) {
+                if (abandoned) true else { done.complete(util); false }
+            }
+            if (closeLate) util?.let { close(it) }
         }, "tw-open")
         t.isDaemon = true
         t.start()
-        val got = withTimeoutOrNull(limitMs) { done.await() }
-        if (got == null) abandoned.set(true)
-        return got
+        var adopted = false
+        try {
+            val got = withTimeoutOrNull(limitMs) { done.await() }
+            if (got != null) {
+                adopted = true
+                return got
+            }
+            val completedBeforeAbandon = synchronized(gate) {
+                abandoned = true
+                done.isCompleted
+            }
+            if (completedBeforeAbandon) {
+                val completed = done.await()
+                adopted = true
+                return completed
+            }
+            return null
+        } finally {
+            // Cancellation is also abandonment. If the worker already published, this side owns closing it;
+            // otherwise the worker observes abandoned under the same gate and closes its late result.
+            if (!adopted) {
+                val completedBeforeAbandon = synchronized(gate) {
+                    abandoned = true
+                    done.isCompleted
+                }
+                if (completedBeforeAbandon) withContext(NonCancellable) { done.await()?.let(::close) }
+            }
+        }
     }
 
     private fun close(util: Any) {
-        runCatching { util.javaClass.getMethod("removeHandler", String::class.java).invoke(util, "carpulse") }
+        runCatching { util.javaClass.getMethod("removeHandler", String::class.java).invoke(util, TW_HANDLER_NAME) }
         runCatching { util.javaClass.getMethod("close").invoke(util) }
     }
 

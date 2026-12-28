@@ -76,7 +76,7 @@ fun CanImportChip() {
         if (uri == null) return@rememberLauncherForActivityResult
         val name = uri.lastPathSegment?.substringAfterLast('/') ?: "файл"
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { CanImport.parse(readText(ctx, uri)) } }
+            val r = withContext(Dispatchers.IO) { com.o2z.subidash.light.service.runSuspendCatching { CanImport.parse(readText(ctx, uri)) } }
             r.onSuccess { db = it; file = name; msg = "" }
             r.onFailure { msg = "$name: " + com.o2z.subidash.light.data.Failure.link(it, "файл не прочитан"); bad = true }
         }

@@ -544,8 +544,7 @@ abstract class KLineTransport @JvmOverloads constructor(
                 answeredReads += dest
                 when (val result = classifySsmResponse(body, lost)) {
                     is SsmExchangeResult.EcuPending -> {
-                        if (pendingDeadline == null) pendingDeadline = System.currentTimeMillis() + pendingTimeoutMs
-                        deadline = pendingDeadline!!
+                        deadline = pendingDeadline ?: (System.currentTimeMillis() + pendingTimeoutMs).also { pendingDeadline = it }
                         SsmTrace.log("K-line: ECU response pending (NRC 78), waiting for final response")
                     }
                     else -> return result
@@ -568,8 +567,7 @@ abstract class KLineTransport @JvmOverloads constructor(
                 if (plainRead && len > 0 && frame[4] == 0xE8.toByte()) answeredReads += dest
                 when (val result = classifySsmResponse(body, frame.copyOfRange(4, 4 + len))) {
                     is SsmExchangeResult.EcuPending -> {
-                        if (pendingDeadline == null) pendingDeadline = System.currentTimeMillis() + pendingTimeoutMs
-                        deadline = pendingDeadline!!
+                        deadline = pendingDeadline ?: (System.currentTimeMillis() + pendingTimeoutMs).also { pendingDeadline = it }
                         SsmTrace.log("K-line: ECU response pending (NRC 78), waiting for final response")
                     }
                     else -> return result

@@ -150,9 +150,12 @@ private fun CustomParamForm(start: CustomParam, liveInit: com.o2z.subidash.light
             Spacer(Modifier.width(8.dp))
             Chip("Сохранить", error == null, {
                 if (error == null) {
-                    CustomParams.put(start.copy(name = name.trim(), addr = if (calc) -1 else addrInt!!, len = len, storage = storage,
-                        formula = formula.trim().ifBlank { "x" }, units = units.trim(), decimals = dec, role = role, romId = romId))
-                    onDone()
+                    val address = if (calc) -1 else addrInt
+                    if (address != null) {
+                        CustomParams.put(start.copy(name = name.trim(), addr = address, len = len, storage = storage,
+                            formula = formula.trim().ifBlank { "x" }, units = units.trim(), decimals = dec, role = role, romId = romId))
+                        onDone()
+                    }
                 }
             })
         }

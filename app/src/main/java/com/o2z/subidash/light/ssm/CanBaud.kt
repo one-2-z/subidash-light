@@ -159,8 +159,8 @@ object CanBaudProbe {
     /** The session lets go of the port and runs [runOn] instead of reading. */
     val requested: Boolean get() = state.value is State.Waiting
 
-    fun request() { state.value = State.Waiting }
-    fun cancel() { if (state.value is State.Waiting) state.value = State.Idle else cancelled = true }
+    fun request() { cancelled = false; state.value = State.Waiting }
+    fun cancel() { cancelled = true; if (state.value is State.Waiting) state.value = State.Idle }
     @Volatile private var cancelled = false
 
     /** The best speed of [results], or null when none looks like a bus. */
@@ -239,7 +239,6 @@ object CanBaudProbe {
      * is known by now ([CanProbe]), the speed is what is looked for.
      */
     fun runOn(io: SlcanIo, canableFw: Boolean, onSaved: (Int) -> Unit) {
-        cancelled = false
         val out = run(io, canableFw, cancel = { cancelled },
             progress = { k, done -> state.value = State.Trying(k, done) })
         if (out is Outcome.Found) onSaved(out.kbit)

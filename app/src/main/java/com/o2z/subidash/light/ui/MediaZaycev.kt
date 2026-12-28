@@ -151,7 +151,7 @@ private fun ColumnScope.TrackPage(key: String, from: String, load: suspend (Int)
     var emptyText by remember(key) { mutableStateOf("Здесь пока пусто") }
 
     LaunchedEffect(key) {
-        val r = withContext(Dispatchers.IO) { runCatching { load(1) } }
+        val r = withContext(Dispatchers.IO) { com.o2z.subidash.light.service.runSuspendCatching { load(1) } }
         val page = r.getOrNull()
         tracks = page?.tracks
         more = page?.more ?: false
@@ -188,7 +188,7 @@ private fun ColumnScope.TrackPage(key: String, from: String, load: suspend (Int)
                     if (loadingMore) return@ListRow
                     loadingMore = true
                     scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { load(nextPage) } }
+                        val r = withContext(Dispatchers.IO) { com.o2z.subidash.light.service.runSuspendCatching { load(nextPage) } }
                         loadingMore = false
                         val page = r.getOrNull()
                         val add = page?.tracks

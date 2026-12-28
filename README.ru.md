@@ -50,8 +50,8 @@
 
 ## Сборка
 
-- Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.2, Gradle 9.9.4, JDK 17.
-- `./gradlew assembleRelease` собирает APK; `./gradlew test lintDebug` запускает модульные тесты и Android Lint. Рецепт для Docker — в [BUILD_DOCKER.md](BUILD_DOCKER.md).
+- Kotlin, Jetpack Compose (Material 3), Android Gradle Plugin 9.3.1, Gradle 9.9.4, JDK 17.
+- `./gradlew assembleRelease` собирает APK; `./gradlew test lintDebug` запускает модульные тесты и Android Lint. Те же проверки выполняются в GitHub Actions при каждом изменении.
 
 ## Благодарности
 

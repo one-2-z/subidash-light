@@ -322,7 +322,8 @@ private class FitTextPolicy(
     ): androidx.compose.ui.layout.MeasureResult {
         val cw = constraints.maxWidth
         val ch = constraints.maxHeight
-        if (cw != w || ch != h || result == null) {
+        val cached = result?.takeIf { cw == w && ch == h }
+        val r = cached ?: run {
             w = cw
             h = ch
             sp = sizeFor(cw, ch)
@@ -333,12 +334,11 @@ private class FitTextPolicy(
                 ),
                 text, styleColor,
             )
-            result = measurer.measure(
+            measurer.measure(
                 text, final, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, maxLines = maxLines,
                 constraints = if (textAlign != null) Constraints(minWidth = cw, maxWidth = cw, maxHeight = ch) else Constraints(maxWidth = cw, maxHeight = ch),
-            )
+            ).also { result = it }
         }
-        val r = result!!
         val width = r.size.width.coerceIn(constraints.minWidth, cw)
         val height = r.size.height.coerceIn(constraints.minHeight, ch)
         return layout(width, height) {

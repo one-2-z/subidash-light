@@ -103,7 +103,7 @@ fun EcuDefsBlock() {
     if (folder != null) {
         Spacer(Modifier.height(4.dp))
         SettingHint("Или положите .xml в папку $folder (через любой файловый менеджер): файлы оттуда читаются сами, по порядку имён. " +
-            "Вся база приложения в том же формате лежит там же в base/carpulse_base.xml: копируйте из неё то, что надо поправить")
+            "Вся база приложения в том же формате лежит там же в base/subidash-light_base.xml: копируйте из неё то, что надо поправить")
     }
     if (msg.isNotEmpty()) { Spacer(Modifier.height(4.dp)); T(msg, 12.sp, if (bad) C.Red else C.Green) }
     files.forEach { f ->

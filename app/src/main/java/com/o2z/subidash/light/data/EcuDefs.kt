@@ -34,6 +34,9 @@ object EcuDefs {
 
     private const val DIR = "defs"
     private const val MAX_BYTES = 8 shl 20
+    private const val BASE_XML = "subidash-light_base.xml"
+    // Retained as a compatibility copy for file-manager bookmarks and existing driver workflows.
+    private const val LEGACY_BASE_XML = "carpulse_base.xml"
 
     /** Bumped when the files change: RomRaider reads them again. */
     @Volatile var stamp = 0
@@ -58,7 +61,7 @@ object EcuDefs {
 
     private const val README = "Сюда можно класть свои определения RomRaider для SubiDash Light: logger.xml целиком или кусок с\n" +
         "элементами parameter, ecuparam, switch (адреса и формулы для ЭБУ, которых нет в базе или где она ошибается).\n\n" +
-        "В base/carpulse_base.xml лежит вся база приложения в том же формате: копируйте оттуда то, что надо поправить\n" +
+        "В base/$BASE_XML лежит вся база приложения в том же формате: копируйте оттуда то, что надо поправить\n" +
         "(сама она не читается и обновляется с новой версией приложения).\n\n" +
         "По умолчанию parameter и switch без атрибута rom остаются общими для всех прошивок (как в старых файлах).\n" +
         "Чтобы ограничить такое переопределение, добавьте rom=\"52421A4007\"; несколько ROM можно перечислить через запятую.\n" +
@@ -69,7 +72,7 @@ object EcuDefs {
         "видно в Настройки → Машина и адаптер → Свои определения RomRaider.\n"
 
     /**
-     * The open folder made, with the bundled base in base/carpulse_base.xml as a RomRaider logger.xml to copy from
+     * The open folder made, with the bundled base in base/$BASE_XML as a RomRaider logger.xml to copy from
      * (not read: the base is the base already), written again when a new version of the app brings another base.
      * Writes a couple of megabytes: not on the main thread.
      */
@@ -78,13 +81,30 @@ object EcuDefs {
         runCatching {
             val json = ctx.assets.open("romraider_ssm.json").bufferedReader().readText()
             val out = File(dir, "base").apply { mkdirs() }
-            val mark = File(out, ".base_stamp")
-            val stamp = json.hashCode().toString()
-            val xml = File(out, "carpulse_base.xml")
-            if (xml.isFile && mark.isFile && mark.readText() == stamp) return
-            xml.writeText(RomRaiderXml.exportBase(json))
-            mark.writeText(stamp)
+            writeBaseExport(out, json.hashCode().toString(), RomRaiderXml.exportBase(json))
         }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("defs folder: base not written: $it") }
+    }
+
+    /**
+     * Writes the new reference export while retaining the previous filename for compatibility. On an upgrade from a
+     * version that only wrote [LEGACY_BASE_XML], preserve its bytes when the stamp is current and add the new filename.
+     * Neither file is loaded by [read]; they are examples for the driver to copy into a custom definition.
+     */
+    internal fun writeBaseExport(out: File, stamp: String, contents: String): File {
+        val current = File(out, BASE_XML)
+        val legacy = File(out, LEGACY_BASE_XML)
+        val mark = File(out, ".base_stamp")
+
+        if (!current.isFile && legacy.isFile) runCatching { legacy.copyTo(current, overwrite = false) }
+        if (current.isFile && mark.isFile && mark.readText() == stamp) {
+            if (!legacy.isFile) runCatching { current.copyTo(legacy, overwrite = false) }
+            return current
+        }
+
+        current.writeText(contents)
+        legacy.writeText(contents)
+        mark.writeText(stamp)
+        return current
     }
 
     private fun folderFiles(ctx: Context): List<File> =

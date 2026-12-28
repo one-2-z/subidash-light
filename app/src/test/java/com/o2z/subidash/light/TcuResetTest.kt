@@ -146,12 +146,21 @@ class TcuResetTest {
     }
 
     @Test fun selectorMustBeFresh() {
-        val snapshot = com.o2z.subidash.light.ssm.TcuSnapshot(timeMs = 10_000, range = "P/N")
-        assertEquals("P/N", TcuReset.freshRange(snapshot, 12_000))
-        assertNull(TcuReset.freshRange(snapshot, 13_001))
-        assertNull(TcuReset.freshRange(snapshot, 9_999))
-        assertNull(TcuReset.freshRange(null, 12_000))
-        assertNull(TcuReset.freshRange(snapshot.copy(timeMs = 0), 12_000))
+        val snapshot = com.o2z.subidash.light.ssm.TcuSnapshot(timeMs = 1_700_000_000_000L, sampleElapsedMs = 10_000, range = "P/N")
+        assertEquals("P/N", TcuReset.freshRangeAtElapsed(snapshot, 12_000))
+        assertNull(TcuReset.freshRangeAtElapsed(snapshot, 13_001))
+        assertNull(TcuReset.freshRangeAtElapsed(snapshot, 9_999))
+        assertNull(TcuReset.freshRangeAtElapsed(null, 12_000))
+        assertNull(TcuReset.freshRangeAtElapsed(snapshot.copy(sampleElapsedMs = 0), 12_000))
+        assertNull(TcuReset.freshRangeAtElapsed(snapshot, 12_000, maxAgeMs = -1))
+
+        // Wall-clock jumps in either direction cannot change the age of the selector sample.
+        assertEquals("P/N", TcuReset.freshRangeAtElapsed(snapshot.copy(timeMs = 1), 12_000))
+        assertEquals("P/N", TcuReset.freshRangeAtElapsed(snapshot.copy(timeMs = Long.MAX_VALUE), 12_000))
+
+        // The compatibility overload must fail closed when monotonic provenance is absent.
+        val legacy = snapshot.copy(timeMs = 10_000L, sampleElapsedMs = 0L)
+        assertNull(TcuReset.freshRange(legacy, 12_000L))
     }
 
     @Test fun freeSsmAdjustmentsByFlagAndSsmId() {

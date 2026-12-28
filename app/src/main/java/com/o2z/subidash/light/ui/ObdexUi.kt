@@ -51,14 +51,15 @@ fun ObdexDetails(code: String) {
             T("Причины, симптомы и примерная цена ремонта из открытой базы obdex. Базу нужно скачать один раз, " +
                 "около ${Obdex.SIZE_MB} МБ. Тексты в ней на английском.", 12.sp, C.Sub)
             Spacer(Modifier.height(6.dp))
-            if (progress != null) T(progress!!, 12.sp, C.Violet)
+            val progressText = progress
+            if (progressText != null) T(progressText, 12.sp, C.Violet)
             else Chip("Скачать базу", false, {
-                failed = false
-                scope.launch {
-                    val n = withContext(Dispatchers.IO) { Obdex.download(ctx.filesDir) }
-                    failed = n == null
-                }
-            })
+                    failed = false
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) { Obdex.download(ctx.filesDir) }
+                        failed = n == null
+                    }
+                })
             if (failed) T("Не удалось скачать (нет интернета?). Попробуйте ещё раз", 12.sp, C.Orange)
         }
         return

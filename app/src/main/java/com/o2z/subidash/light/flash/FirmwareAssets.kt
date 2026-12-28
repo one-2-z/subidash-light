@@ -83,11 +83,12 @@ object FirmwareAssets {
             return@synchronized target
         }
         if (target.exists()) target.delete()
-        if (!target.parentFile!!.exists() && !target.parentFile!!.mkdirs()) {
+        val parent = target.parentFile ?: throw IllegalStateException("Некорректный путь к кэшу прошивок")
+        if (!parent.exists() && !parent.mkdirs()) {
             throw IllegalStateException("Не удалось создать каталог кэша прошивок")
         }
 
-        val temp = File(target.parentFile, target.name + ".part")
+        val temp = File(parent, target.name + ".part")
         temp.delete()
         var connection: HttpURLConnection? = null
         try {

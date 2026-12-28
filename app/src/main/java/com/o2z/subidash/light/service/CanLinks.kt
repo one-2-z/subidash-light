@@ -23,8 +23,14 @@ import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.StreamByteLink
 import com.o2z.subidash.light.ssm.UsbByteLink
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Opening the CAN adapter the driver set up (protocol and link in [CanConfig]): a USB serial device the ECU loop found,
@@ -38,6 +44,9 @@ object CanLinks {
     /** USB devices that answered as no CAN adapter, by device name: asked again after [RETRY_MS] (a RealDash board on a quiet bus). */
     private val notCan = ConcurrentHashMap<String, Long>()
     private const val RETRY_MS = 20_000L
+    /** NsdManager permits only one resolveService request at a time, including across overlapping searches. */
+    private val nsdResolveMutex = Mutex()
+    private var pendingNsdResolve: CompletableDeferred<Pair<String, String>?>? = null
 
     /** The ESP32RET's own Wi-Fi network: it is the access point at 192.168.4.1, GVRET on port 23. */
     const val DEFAULT_TCP = "192.168.4.1:23"
@@ -129,12 +138,12 @@ object CanLinks {
     }
 
     /** A TCP connection to [host]:[port], over the Wi-Fi network when there is one (it has no internet: Android skips it otherwise). */
-    fun tcp(ctx: Context, host: String, port: Int): ByteLink? {
+    suspend fun tcp(ctx: Context, host: String, port: Int): ByteLink? {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         @Suppress("DEPRECATION")
         val wifi = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
         val sock = try {
-            connectCloseable(
+            connectCancellable(
                 create = { wifi?.socketFactory?.createSocket() ?: java.net.Socket() },
                 connect = {
                     it.connect(java.net.InetSocketAddress(host, port), 3000)
@@ -156,7 +165,7 @@ object CanLinks {
      * GVRET boards announcing themselves on the local network (ESP32RET: mDNS "_telnet._tcp" on port 23), as
      * "name" to "host:port". Waits up to [ms].
      */
-    fun discover(ctx: Context, ms: Long = 4000): List<Pair<String, String>> {
+    suspend fun discover(ctx: Context, ms: Long = 4000): List<Pair<String, String>> {
         val nsd = ctx.getSystemService(Context.NSD_SERVICE) as? android.net.nsd.NsdManager ?: return emptyList()
         val found = java.util.Collections.synchronizedList(ArrayList<android.net.nsd.NsdServiceInfo>())
         val listener = object : android.net.nsd.NsdManager.DiscoveryListener {
@@ -167,32 +176,69 @@ object CanLinks {
             override fun onServiceFound(info: android.net.nsd.NsdServiceInfo) { found += info }
             override fun onServiceLost(info: android.net.nsd.NsdServiceInfo) {}
         }
-        runCatching { nsd.discoverServices("_telnet._tcp.", android.net.nsd.NsdManager.PROTOCOL_DNS_SD, listener) }.onFailure { return emptyList() }
-        Thread.sleep(ms)
-        runCatching { nsd.stopServiceDiscovery(listener) }
-        // one resolve at a time: the manager refuses a second while one runs
-        return found.toList().distinctBy { it.serviceName }.mapNotNull { info ->
-            val done = CountDownLatch(1)
-            var out: Pair<String, String>? = null
-            @Suppress("DEPRECATION")
-            runCatching {
-                nsd.resolveService(info, object : android.net.nsd.NsdManager.ResolveListener {
-                    override fun onResolveFailed(i: android.net.nsd.NsdServiceInfo, errorCode: Int) { done.countDown() }
-                    override fun onServiceResolved(i: android.net.nsd.NsdServiceInfo) {
-                        val h = i.host?.hostAddress
-                        if (h != null) out = i.serviceName to "$h:${i.port}"
-                        done.countDown()
-                    }
-                })
-            }
-            done.await(2, TimeUnit.SECONDS)
-            out
+        try {
+            nsd.discoverServices("_telnet._tcp.", android.net.nsd.NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            SsmTrace.log("mDNS: discovery failed $failure")
+            return emptyList()
         }
+        try {
+            delay(ms)
+        } finally {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+        }
+        // one resolve at a time: the manager refuses a second while one runs
+        val resolved = ArrayList<Pair<String, String>>()
+        val discovered = synchronized(found) { found.toList().distinctBy { it.serviceName } }
+        for (info in discovered) {
+            currentCoroutineContext().ensureActive()
+            var unresolved = false
+            val address = nsdResolveMutex.withLock {
+                val previous = pendingNsdResolve
+                if (previous != null && !previous.isCompleted) {
+                    withTimeoutOrNull(2000) { previous.await() }
+                    if (!previous.isCompleted) {
+                        unresolved = true
+                        return@withLock null
+                    }
+                }
+                pendingNsdResolve = null
+                val done = CompletableDeferred<Pair<String, String>?>()
+                pendingNsdResolve = done
+                fun finish(value: Pair<String, String>?) {
+                    done.complete(value)
+                }
+                @Suppress("DEPRECATION")
+                try {
+                    nsd.resolveService(info, object : android.net.nsd.NsdManager.ResolveListener {
+                        override fun onResolveFailed(i: android.net.nsd.NsdServiceInfo, errorCode: Int) = finish(null)
+                        override fun onServiceResolved(i: android.net.nsd.NsdServiceInfo) {
+                            val host = i.host?.hostAddress
+                            finish(host?.let { i.serviceName to "$it:${i.port}" })
+                        }
+                    })
+                } catch (cancelled: CancellationException) {
+                    finish(null)
+                    throw cancelled
+                } catch (_: Exception) {
+                    finish(null)
+                    return@withLock null
+                }
+                val result = withTimeoutOrNull(2000) { done.await() }
+                if (!done.isCompleted) unresolved = true
+                result
+            }
+            if (address != null) resolved += address
+            if (unresolved) break // Keep an outstanding platform resolver serialized across later searches too.
+        }
+        return resolved
     }
 
     /** The Bluetooth CAN adapter: BLE UART for a BLE-only device, SPP ([spp]) otherwise, BLE as a second try. */
     @SuppressLint("MissingPermission")
-    fun bluetooth(ctx: Context, addr: String, spp: () -> android.bluetooth.BluetoothSocket?): ByteLink? {
+    suspend fun bluetooth(ctx: Context, addr: String, spp: suspend () -> android.bluetooth.BluetoothSocket?): ByteLink? {
         val bt = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter ?: return null
         val dev = runCatching { bt.getRemoteDevice(addr) }.getOrNull() ?: return null
         val name = runCatching { dev.name }.getOrNull() ?: addr

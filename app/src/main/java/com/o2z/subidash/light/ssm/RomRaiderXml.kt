@@ -139,7 +139,7 @@ object RomRaiderXml {
         sb.append("<!-- База параметров SSM, по которой работает SubiDash Light: ${comment(o.optString("source"))}.\n")
         sb.append("     Это копия для справки, приложение её не читает. Чтобы поправить адрес или формулу, скопируйте parameter\n")
         sb.append("     или ecuparam в свой .xml в папке defs (уровнем выше): параметр с тем же id заменит базовый. -->\n")
-        sb.append("<logger version=\"CarPulse base\">\n<protocols>\n<protocol id=\"SSM\">\n<parameters>\n")
+        sb.append("<logger version=\"SubiDash Light base\">\n<protocols>\n<protocol id=\"SSM\">\n<parameters>\n")
         val ps = o.getJSONArray("params")
         for (i in 0 until ps.length()) {
             val p = ps.getJSONObject(i)
@@ -460,11 +460,13 @@ object RomRaiderXml {
     }
 
     private fun named(p: RrParam, base: RrParam?, file: String): RrParam {
-        val sameName = base != null && base.nameEn.trimEnd('*').trim().equals(p.nameEn.trimEnd('*').trim(), ignoreCase = true)
+        val matchingBase = base?.takeIf {
+            it.nameEn.trimEnd('*').trim().equals(p.nameEn.trimEnd('*').trim(), ignoreCase = true)
+        }
         // RomRaider's own descriptions start with the id ("E51-MAP is limited…") or are only the id
         val own = p.desc.removePrefix(p.id).removePrefix("-").trim()
-        val desc = if (sameName) base!!.desc else own
-        return p.copy(name = if (sameName) base!!.name else p.name, desc = listOf("из файла $file", desc).filter { it.isNotBlank() }.joinToString(". "))
+        val desc = matchingBase?.desc ?: own
+        return p.copy(name = matchingBase?.name ?: p.name, desc = listOf("из файла $file", desc).filter { it.isNotBlank() }.joinToString(". "))
     }
 
     /** The same reading: address, storage, primary and alternate conversions, capability and display format. */

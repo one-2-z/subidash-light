@@ -7,6 +7,7 @@ import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
 
@@ -82,7 +83,8 @@ object Covers {
         val second = runCatching { deezer(artist, title) }
         second.getOrNull()?.let { return it }
         // both unreachable: a failure (asked again later), not a miss kept for a month
-        if (first.isFailure && second.isFailure) throw first.exceptionOrNull()!!
+        val firstFailure = first.exceptionOrNull()
+        if (firstFailure != null && second.isFailure) throw firstFailure
         return null
     }
 
@@ -95,7 +97,7 @@ object Covers {
         val want = norm(artist)
         for (i in 0 until results.length()) {
             val r = results.getJSONObject(i)
-            val art = r.optJSONObject("album")?.optString("cover_xl")?.takeIf { it.startsWith("http") } ?: continue
+            val art = r.optJSONObject("album")?.optString("cover_xl")?.takeIf(::isSafeHttpsUrl) ?: continue
             val by = norm(r.optJSONObject("artist")?.optString("name") ?: "")
             if (want.isNotEmpty() && !(by.contains(want) || want.contains(by))) continue
             return art
@@ -112,7 +114,7 @@ object Covers {
         val want = norm(artist)
         for (i in 0 until results.length()) {
             val r = results.getJSONObject(i)
-            val art = r.optString("artworkUrl100").takeIf { it.startsWith("http") } ?: continue
+            val art = r.optString("artworkUrl100").takeIf(::isSafeHttpsUrl) ?: continue
             // with an artist known, only a track of theirs: a namesake song's cover is worse than none
             val by = norm(r.optString("artistName"))
             if (want.isNotEmpty() && !(by.contains(want) || want.contains(by))) continue
@@ -129,10 +131,37 @@ object Covers {
 
     private fun norm(s: String) = s.lowercase().replace('ё', 'е').replace(Regex("[^\\p{L}\\p{N}]"), "")
 
-    private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        setRequestProperty("User-Agent", "SubiDashLight/0.9 (github.com/one-2-z/subidash-light)")
-        connectTimeout = 4000; readTimeout = 6000
-        if (responseCode != 200) { disconnect(); error("HTTP $responseCode") }
+    /** Artwork URLs are third-party input; cleartext is reserved for the driver's explicitly chosen radio streams. */
+    internal fun isSafeHttpsUrl(value: String): Boolean = runCatching {
+        val uri = URI(value)
+        val host = uri.host?.lowercase() ?: return@runCatching false
+        uri.scheme.equals("https", true) && uri.rawUserInfo == null && uri.port in setOf(-1, 443) &&
+            host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") && !host.endsWith(".internal") &&
+            !host.matches(Regex("[0-9.]+")) && ':' !in host
+    }.getOrDefault(false)
+
+    private fun open(url: String): HttpURLConnection {
+        var current = URL(url)
+        repeat(5) {
+            require(isSafeHttpsUrl(current.toString())) { "cover URL must use HTTPS" }
+            val connection = current.openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "SubiDashLight/0.9 (github.com/one-2-z/subidash-light)")
+            connection.connectTimeout = 4000
+            connection.readTimeout = 6000
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                require(!location.isNullOrBlank()) { "cover redirect has no location" }
+                current = URL(current, location)
+                require(isSafeHttpsUrl(current.toString())) { "cover redirect must use HTTPS" }
+            } else {
+                if (code != 200) { connection.disconnect(); error("HTTP $code") }
+                return connection
+            }
+        }
+        error("too many cover redirects")
     }
 
     private fun hash(s: String): String =

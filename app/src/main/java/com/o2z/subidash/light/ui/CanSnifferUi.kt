@@ -372,7 +372,7 @@ private fun LogsPanel() {
     val rec by CanRecording.recorder.collectAsStateWithLifecycle()
     var msg by remember { mutableStateOf<String?>(null) }
     fun share(f: File, fmt: CanLogFormat) = scope.launch {
-        runCatching { shareCanLog(ctx, withContext(Dispatchers.IO) { shareCopy(ctx, f, fmt) }, fmt) }
+        com.o2z.subidash.light.service.runSuspendCatching { shareCanLog(ctx, withContext(Dispatchers.IO) { shareCopy(ctx, f, fmt) }, fmt) }
             .onFailure { msg = "Не удалось отправить: ${com.o2z.subidash.light.data.Failure.text(it)}" }
     }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -384,7 +384,8 @@ private fun LogsPanel() {
             msg = withContext(Dispatchers.IO) {
                 runCatching {
                     val tmp = File(dir, "import-tmp")
-                    ctx.contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                    (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Не удалось открыть выбранный CAN-файл"))
+                        .use { i -> tmp.outputStream().use { i.copyTo(it) } }
                     val sum = CanLogs.summary(tmp)
                     if (sum.format == null || sum.frames == 0) { tmp.delete(); "В «$name» нет кадров CAN в формате SavvyCAN (CSV) или candump" }
                     else {

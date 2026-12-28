@@ -40,9 +40,10 @@ object Derived {
      * air (under [MIN_RISE_C] above the inlet): the ratio of two small differences is noise.
      */
     fun intercoolerEfficiencyPct(preC: Float?, postC: Float?, inletC: Float?): Float? {
-        val drop = intercoolerDropC(preC, postC) ?: return null
+        val before = preC ?: return null
+        val drop = intercoolerDropC(before, postC) ?: return null
         if (inletC == null || inletC.isNaN()) return null
-        val rise = preC!! - inletC
+        val rise = before - inletC
         if (rise < MIN_RISE_C) return null
         return (drop / rise * 100f).coerceIn(0f, 120f)
     }

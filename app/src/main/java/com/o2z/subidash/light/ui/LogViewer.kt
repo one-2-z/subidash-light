@@ -300,7 +300,8 @@ private fun saveLog(ctx: Context, f: File) {
                 put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/SubiDash Light")
             }
             val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("нет доступа")
-            ctx.contentResolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+            (ctx.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("Не удалось создать файл CSV"))
+                .use { out -> f.inputStream().use { it.copyTo(out) } }
         } else {
             val perm = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
             if (ctx.checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -330,7 +331,7 @@ fun LogViewer(file: File, onClose: () -> Unit) {
     var data by remember(file) { mutableStateOf<LogData?>(null) }
     var error by remember(file) { mutableStateOf<String?>(null) }
     LaunchedEffect(file) {
-        runCatching { withContext(Dispatchers.IO) { readLog(file, com.o2z.subidash.light.ssm.RomRaider.load(ctx).associateBy { it.id }) } }
+        com.o2z.subidash.light.service.runSuspendCatching { withContext(Dispatchers.IO) { readLog(file, com.o2z.subidash.light.ssm.RomRaider.load(ctx).associateBy { it.id }) } }
             .onSuccess { data = it }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("log read: $it"); error = com.o2z.subidash.light.data.Failure.text(it, "файл испорчен") }
     }
     var picked by remember(file) { mutableStateOf(listOf<String>()) }
@@ -669,7 +670,10 @@ private fun saveWindow(ctx: Context, f: File, d: LogData, w0: Double, w1: Double
         saveLog(ctx, out)
         out.delete()
     }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("log window save: $it") }
-    if (name.isFailure) android.widget.Toast.makeText(ctx, com.o2z.subidash.light.data.tr("Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(name.exceptionOrNull()!!)}"), android.widget.Toast.LENGTH_LONG).show()
+    if (name.isFailure) {
+        val failure = name.exceptionOrNull() ?: IllegalStateException("Не удалось сохранить файл")
+        android.widget.Toast.makeText(ctx, com.o2z.subidash.light.data.tr("Не удалось сохранить: ${com.o2z.subidash.light.data.Failure.text(failure)}"), android.widget.Toast.LENGTH_LONG).show()
+    }
 }
 
 private val LANE_PAD = 10.dp

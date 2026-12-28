@@ -139,7 +139,7 @@ object AudioPlatforms {
             val old = f.value
             f.value = next
             // the tuner the old answer opened is given back
-            if (old.radio !== next.radio) audioScope.launch { runCatching { old.radio.off() } }
+            if (old.radio !== next.radio) audioScope.launch { com.o2z.subidash.light.service.runSuspendCatching { old.radio.off() } }
         }, "audio-detect")
         t.isDaemon = true
         t.start()

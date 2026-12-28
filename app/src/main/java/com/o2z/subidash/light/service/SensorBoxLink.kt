@@ -59,7 +59,10 @@ object SensorBoxLink {
     /** Counts the times the box answered anew: the relay engine sets the outputs up again on each. */
     @Volatile var session = 0
 
-    fun send(line: String) { outbox.offer(line) }
+    /** True only when the line (or complete batch) was admitted to the bounded writer queue. */
+    fun send(line: String): Boolean = outbox.offer(line)
+
+    internal fun sendBatch(lines: List<String>): Boolean = outbox.offerBatch(lines)
 
     /** A real box with outputs (firmware 3+) is on the cable. */
     fun canDrive() = SensorBox.info.value?.let { it.via.startsWith("USB") && it.fw >= 3 } == true

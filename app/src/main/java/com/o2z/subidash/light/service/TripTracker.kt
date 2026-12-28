@@ -52,7 +52,7 @@ object FuelCalc {
             maf / 14.7 * (1 + trims.coerceIn(-0.35, 0.35))
         } else {
             // enrichment / lean: the wideband AFR is air over the fuel actually injected, trims included
-            maf / measured!!.coerceIn(10.0, 18.5)
+            maf / (measured ?: 14.7).coerceIn(10.0, 18.5)
         } * k
         return fuelGs * 3600.0 / GASOLINE_G_PER_L
     }
@@ -272,8 +272,8 @@ internal object FuelAccounting {
         synchronized(lock) { flushPending = action }
     }
 
-    fun clearFlush() {
-        synchronized(lock) { flushPending = null }
+    fun clearFlush(action: () -> Unit) {
+        synchronized(lock) { if (flushPending === action) flushPending = null }
     }
 
     fun <T> serialized(block: () -> T): T = synchronized(lock, block)
@@ -321,11 +321,12 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
     private var standSum = 0f
     private var standN = 0
     private var standMarked = false
+    private val flushAction: () -> Unit = { flushFuel() }
 
     init {
         // the trip in memory is gone after a restart; its saved row stays as it is and a new trip starts
         s.currentTripId = 0
-        FuelAccounting.installFlush { flushFuel() }
+        FuelAccounting.installFlush(flushAction)
     }
     private var sensorLeftL: Double? = null
     private val levelFilter = FuelLevelFilter()
@@ -360,11 +361,11 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         lastSampleMs = now
         lastSampleRunning = engineOn
 
-        val gpsFresh = gps != null && now - gps.timeMs < 3000 && gps.accuracyM < 15
-        learnSpeed(e, gps, gpsFresh, now, dt)
+        val freshGps = gps?.takeIf { now - it.timeMs < 3000 && it.accuracyM < 15 }
+        learnSpeed(e, gps, freshGps != null, now, dt)
         val speed = when {
             e.speedKmh != null -> e.speedKmh * speedK
-            gpsFresh -> gps!!.speedKmh.toDouble()
+            freshGps != null -> freshGps.speedKmh.toDouble()
             else -> 0.0
         }
 
@@ -514,7 +515,14 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
     @Synchronized
     fun shutdown() {
         flushFuel()
-        FuelAccounting.clearFlush()
+        FuelAccounting.clearFlush(flushAction)
+        save(System.currentTimeMillis())
+        flushBucket()
+    }
+
+    /** Persist the current trip and its partial bucket before asynchronous service teardown begins. */
+    @Synchronized
+    fun checkpoint() {
         save(System.currentTimeMillis())
         flushBucket()
     }

@@ -202,7 +202,7 @@ private fun CanChannelForm(start: CanChannel, onDone: () -> Unit) {
         mux.isNotBlank() && (muxN == null || muxN < 0 || (start.muxStart < 0 && muxN > 255)) -> "Номер кадра: число 0–255 или пусто"
         bitMode && (sb == null || sb !in 0..511) -> "Стартовый бит: число 0–511"
         bitMode && (bl == null || bl !in 1..64) -> "Длина: 1–64 бит"
-        bitMode && com.o2z.subidash.light.data.CanBits.positions(sb!!, bl!!, be, maxBytes) == null -> "Сигнал выходит за $maxBytes байт кадра"
+        bitMode && (sb == null || bl == null || com.o2z.subidash.light.data.CanBits.positions(sb, bl, be, maxBytes) == null) -> "Сигнал выходит за $maxBytes байт кадра"
         !bitMode && byte !in 0..CanChannel.MAX_BYTE -> "Первый байт: число 0–63"
         !bitMode && byte + len > maxBytes -> "Значение выходит за $maxBytes байт кадра"
         vt == CanChannel.FLOAT32 && (if (bitMode) bl != 32 else len != 4) -> "float занимает 4 байта (32 бит)"

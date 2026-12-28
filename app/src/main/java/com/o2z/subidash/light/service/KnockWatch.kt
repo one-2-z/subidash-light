@@ -65,7 +65,7 @@ class KnockWatch internal constructor(
                 val last = stats.events.lastOrNull()
                 val sinceLast = last?.let { s.timeMs - (it.startMs + it.durationMs) }
                 // flicker: the pull that just ended goes on (its deepest point kept)
-                if (last != null && sinceLast!! in 0..KnockStats.MERGE_MS) {
+                if (last != null && sinceLast != null && sinceLast in 0..KnockStats.MERGE_MS) {
                     pending = null
                     publish(stats.events.dropLast(1) + (if (k < last.maxPullDeg) event(s, k, last.startMs).copy(shockG = last.shockG) else last.copy(active = true)))
                 } else {

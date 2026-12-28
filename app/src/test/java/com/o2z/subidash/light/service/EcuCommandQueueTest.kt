@@ -546,10 +546,14 @@ class EcuCommandQueueTest {
     }
 
     @Test fun reservationDeadlineAfterMarkerReturnsUnknownButRetainsLaneUntilOwnerReturns() = runBlocking {
+        val now = AtomicLong(0L)
         val deadline = CompletableDeferred<Unit>()
-        val fixture = Fixture(awaitDeadline = { deadlineNanos, _ ->
-            if (deadlineNanos == 100L) deadline.await() else CompletableDeferred<Unit>().await()
-        })
+        val fixture = Fixture(
+            awaitDeadline = { deadlineNanos, _ ->
+                if (deadlineNanos == 100L) deadline.await() else CompletableDeferred<Unit>().await()
+            },
+            nowNanos = now::get,
+        )
         val token = fixture.activate()
         val markerReached = CompletableDeferred<Unit>()
         val releaseOwner = CompletableDeferred<Unit>()
@@ -571,6 +575,7 @@ class EcuCommandQueueTest {
             })
         }
 
+        now.set(100L)
         deadline.complete(Unit)
         assertFalse(reserved.isCompleted)
         assertFalse(laterEntered.isCompleted)

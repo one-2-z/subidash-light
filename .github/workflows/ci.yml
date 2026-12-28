@@ -75,7 +75,7 @@ jobs:
       contents: read
     timeout-minutes: 60
     # Ветка получает только сборку без долговременных signing secrets и write-token.
-    if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v6
         with:
@@ -126,7 +126,7 @@ jobs:
     name: Подписанный GitHub Release
     runs-on: ubuntu-latest
     needs: tests
-    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
+    if: github.event_name == 'workflow_dispatch' || (github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected)
     # Защитить v* tags ruleset'ом с ограничением создателей; job намеренно не стартует для unprotected refs.
     # В Settings → Environments для release-signing задать required reviewers и перенести сюда signing secrets.
     environment: release-signing
@@ -188,6 +188,22 @@ jobs:
             $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$apk"
           done
 
+      # Manual dispatch is a non-publishing release-signing audit. The expected digest is
+      # the signer of the already-published v0.69 universal APK; no keystore material is printed.
+      - name: Проверить совместимость сертификата с v0.69
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SIGNER_SHA256: 90122e327ac1f8423b84ce8ea4680b3491c06a25d7bfefc57d0bd4bcef5ae455
+        run: |
+          for apk in app/build/outputs/apk/release/*.apk; do
+            signer="$($ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ { print $2 }')"
+            test "$signer" = "$EXPECTED_SIGNER_SHA256" || {
+              echo "Signer mismatch for $(basename "$apk"): $signer" >&2
+              exit 1
+            }
+            echo "$(basename "$apk"): signer matches v0.69"
+          done
+
       - name: APK в артефакты
         uses: actions/upload-artifact@v6
         with:
@@ -205,6 +221,7 @@ jobs:
 
       # Публикация только после прохождения тестов и одобрения protected Environment.
       - name: Опубликовать GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && github.ref_protected
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

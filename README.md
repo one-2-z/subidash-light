@@ -20,7 +20,7 @@ A lightweight Android dashboard for Subaru cars. It reads live data from the eng
 - **Head unit friendly:** it can be the unit's home screen, starts together with it, adapts to 1024×600 and 1280×720 screens and works on a phone in landscape.
 - **Trip and ECU logs**: view and save trip logs, or manually send a reviewed diagnostic report to the developer; VIN and adapter MAC can be hidden. GitHub release updates are verified with SHA-256.
 - **Russian and English** interface, demo mode to try it without a car.
-- **Small:** about 7.75 MB (universal 0.69 APK).
+- **Small:** about 7.8 MB (universal 0.70 APK).
 
 ### What is not in Light
 

@@ -31,6 +31,7 @@ import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.EcuParams
 import com.o2z.subidash.light.ssm.SsmExchangeResult
 import com.o2z.subidash.light.ssm.SsmTrace
+import com.o2z.subidash.light.ssm.TcuLearning
 import com.o2z.subidash.light.ssm.TcuReset
 import com.o2z.subidash.light.ssm.TcuAdjustmentSnapshot
 import com.o2z.subidash.light.ssm.TcuAdjustmentSnapshotStore
@@ -44,7 +45,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 /** The line and the car as [TcuReset.block] needs them, read afresh: the settings and the transport are no flows. */
-private fun resetLine(): TcuReset.Line {
+internal fun resetLine(): TcuReset.Line {
     val t = EcuLink.client?.transport
     val live = Repo.live.value
     val elapsedNow = android.os.SystemClock.elapsedRealtime()
@@ -108,6 +109,8 @@ fun TcuResetSection() {
     var corruptStatus by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Spacer(Modifier.height(18.dp))
+    TcuPressureSection(line, snapshotStore, hasSavedValue)
+    Spacer(Modifier.height(12.dp))
     T("Адаптации АКПП", 13.sp, C.Sub, FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
     ActionButton("Сбросить адаптации АКПП", block == null && !hasSavedValue, danger = true) { open = true }
@@ -282,6 +285,11 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
     var old by remember { mutableStateOf<IntArray?>(null) }
     var savedSnapshot by remember { mutableStateOf<TcuAdjustmentSnapshot?>(null) }
     var cycle by remember { mutableStateOf<TcuReset.Cycle?>(null) }
+    var resetEngine by remember { mutableStateOf<EcuInit?>(null) }
+    var resetBox by remember { mutableStateOf<EcuInit?>(null) }
+    var accepted by remember { mutableStateOf<TcuReset.ClearDisposition?>(null) }
+    var guide by remember { mutableStateOf<TcuLearning?>(null) }
+    var learning by remember { mutableStateOf(false) }
     var stage by remember { mutableStateOf(TcuReset.Stage.IGNITION_OFF) }
     var waitLeft by remember { mutableStateOf(0) }
     var parkedConfirmed by remember { mutableStateOf(false) }
@@ -318,6 +326,7 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
             val line = resetLine()
             TcuReset.block(line)?.let { error = it.text; step = Step.FAILED; return@launch }
             val init: EcuInit = line.tcu ?: return@launch
+            val engine = Repo.ecuInitRaw.value
             val expectedClient = EcuLink.client
             val transport = expectedClient?.transport
             val list = TcuReset.adjustments(init)
@@ -471,6 +480,9 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
             uncertain = disposition == TcuReset.ClearDisposition.UNKNOWN
             // FreeSSM gives the unit 0.8 s before it asks for the ignition
             delay(800)
+            resetEngine = engine
+            resetBox = init
+            accepted = disposition
             cycle = TcuReset.Cycle(init)
             step = Step.CYCLE
         }
@@ -495,6 +507,9 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                         step = Step.DONE
                     } else {
                         restoreParkedConfirmed = false
+                        guide = resetBox?.let { before ->
+                            TcuLearning.afterReset(accepted, stage, before, resetEngine, tcu, Repo.ecuInitRaw.value)
+                        }
                         step = if (savedSnapshot != null) Step.RESTORE else Step.DONE
                     }
                     return@LaunchedEffect
@@ -567,6 +582,10 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
         }
     }
 
+    if (step == Step.DONE && learning) {
+        guide?.let { TcuLearningDialog(it, onClose) }
+        return
+    }
     val busy = step == Step.WORKING || step == Step.RESTORING || deletingSnapshot
     CarAlertDialog(
         // a tap past the dialog closes it only where nothing is half done
@@ -604,7 +623,13 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
                             }
                         }
                     }
-                    Step.DONE -> DoneText(note, uncertain)
+                    Step.DONE -> {
+                        DoneText(note, uncertain)
+                        if (guide != null) {
+                            Spacer(Modifier.height(8.dp))
+                            ActionButton("Сверить применимость обучения 4EAT", true) { learning = true }
+                        }
+                    }
                 }
             }
         },
@@ -664,6 +689,7 @@ private fun ConfirmText(parkedConfirmed: Boolean, blockReason: String?, onParked
     }
     blockReason?.let { T(it, 12.sp, C.Orange) }
     Spacer(Modifier.height(10.dp))
+    T("Для ускоренного обучения заранее сверьте сервисную процедуру и вывесьте все четыре колеса на подъёмнике до сброса.", 13.sp, C.Orange)
     T("После сброса приложение попросит выключить зажигание, подождать и включить его снова.", 14.sp, C.Sub)
 }
 
@@ -687,9 +713,13 @@ private fun CycleText(stage: TcuReset.Stage, waitLeft: Int, uncertain: Boolean) 
 
 @Composable
 private fun RestoreText(adj: List<TcuReset.Adjustment>, old: IntArray?) {
-    T("До сброса в блоке были выставлены поправки, сброс вернул их к заводским. FreeSSM в этом месте спрашивает то же самое.", 14.sp)
+    T("Сохранённые значения, отличающиеся от заводских", 14.sp)
     Spacer(Modifier.height(8.dp))
-    if (old != null) adj.indices.filter { old[it] != adj[it].rawDefault }.forEach { T("• " + adj[it].title, 13.sp, C.Sub) }
+    if (old != null) adj.indices.filter { old[it] != adj[it].rawDefault }.forEach {
+        val a = adj[it]
+        if (a.addrLow in 0x72..0x7F) PressureDetails(a, old[it])
+        else T("• ${a.title} · ${old[it]} (raw)", 13.sp, C.Sub)
+    }
 }
 
 @Composable
@@ -705,21 +735,5 @@ private fun DoneText(note: String, uncertain: Boolean = false) {
     T("Что дальше", 15.sp, weight = FontWeight.SemiBold)
     T("Пока блок не обучится заново, переключения могут быть жёстче или с задержкой: он учится по ходу езды.", 14.sp)
     Spacer(Modifier.height(8.dp))
-    T(
-        "Ускоренное обучение по сервисной инструкции Subaru (раздел 4AT(diag), Subaru Select Monitor, обучение после " +
-            "Clear Memory 2). Делается на подъёмнике, колёса вывешены:",
-        14.sp,
-    )
-    listOf(
-        "1. Селектор P, стояночный тормоз. Проверьте, что кодов ошибок АКПП нет.",
-        "2. Прогрейте двигатель, пока ATF не станет 60–90 °C (видно на экране «АКПП»).",
-        "3. Селектор в R. Выключите фары, кондиционер, подогрев сидений, обогрев стекла и другие потребители.",
-        "4. Выключите зажигание не меньше чем на 30 с, нажмите педаль тормоза до упора и держите её до конца обучения.",
-        "5. Включите зажигание. Селектор по очереди в P, R, N, D, N, в каждом положении больше 3 с.",
-        "6. Медленно нажмите газ до упора и медленно полностью отпустите.",
-        "7. Заведите двигатель, пусть работает на холостых. Селектор в D.",
-        "8. Лампа AT OIL TEMP (в инструкции Legacy это SPORT) мигает 2 раза в секунду: обучение идёт. Частое мигание " +
-            "прекратилось: обучение закончено. Лампа не мигает или мигает 4 раза в секунду: выключите зажигание и начните снова со сброса.",
-        "9. Селектор в N, выключите зажигание, затем селектор в P.",
-    ).forEach { T(it, 13.sp) }
+    T("Процедура обучения зависит от модели и коробки. Следуйте сервисному руководству для вашего автомобиля.", 14.sp, C.Sub)
 }

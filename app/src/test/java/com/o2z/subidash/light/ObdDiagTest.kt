@@ -202,6 +202,23 @@ class ObdDiagTest {
         assertFalse(missing.isPidFresh(0x0D, 5_000, EcuSnapshot.HOT_AGE_MS.toLong()))
     }
 
+    @Test fun missingPendingCodesAreNotAConfirmedEmptyScan() {
+        val o = FakeObd(true, mapOf("03" to listOf(b(0x43, 1, 3, 1))))
+        val (stored, missing) = Obd2(o).readDtcs()!!
+        assertEquals(listOf("P0301"), stored)
+        assertNull(missing)
+        o.answers = o.answers + ("07" to listOf(b(0x47, 0)))
+        val (_, empty) = Obd2(o).readDtcs()!!
+        assertEquals(emptyList<String>(), empty)
+    }
+
+    @Test fun incompleteDtcRepliesCannotBecomeCleanScans() {
+        for (frame in listOf(b(0x43), b(0x43, 1), b(0x43, 1, 3), b(0x43, 2, 3, 1), b(0x47, 0))) {
+            assertNull(Obd2(FakeObd(true, mapOf("03" to listOf(frame)))).readDtcs())
+        }
+        assertNull(Obd2(FakeObd(false, mapOf("03" to listOf(b(0x43, 0, 0))))).readDtcs())
+    }
+
     @Test fun troubleCodes() {
         val o = FakeObd(false, mapOf(
             "03" to listOf(b(0x43, 0x01, 0x71, 0x03, 0x00, 0x00, 0x00), b(0x43, 0xC1, 0x00, 0x00, 0x00, 0x00, 0x00)),

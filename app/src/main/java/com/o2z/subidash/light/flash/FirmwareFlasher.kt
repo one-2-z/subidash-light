@@ -9,6 +9,7 @@ import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.util.SerialInputOutputManager
 import com.o2z.subidash.light.data.BoxBoard
 import com.o2z.subidash.light.service.SensorBoxLink
+import com.o2z.subidash.light.service.UsbPermissions
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -230,15 +231,7 @@ object FirmwareFlasher {
 
     /** Asks Android for the device and waits for the answer (the dialog is the user's). */
     private fun permission(usb: UsbManager, ctx: Context, d: UsbDevice, waitMs: Long) {
-        if (usb.hasPermission(d)) return
-        val flags = if (android.os.Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0
-        usb.requestPermission(d, android.app.PendingIntent.getBroadcast(ctx, 7, android.content.Intent("com.o2z.subidash.light.FLASH_USB").setPackage(ctx.packageName), flags))
-        val end = System.currentTimeMillis() + waitMs
-        while (System.currentTimeMillis() < end) {
-            if (usb.hasPermission(d)) return
-            Thread.sleep(200)
-        }
-        throw IllegalStateException("Нет доступа к USB-устройству. Нажмите «Прошить» ещё раз и в окне Android поставьте галочку «по умолчанию» и ОК")
+        UsbPermissions.await(ctx, usb, d, waitMs)
     }
 
     private fun open(usb: UsbManager, d: UsbSerialDriver, baud: Int): Pair<UsbSerialPort, UsbByteLink> {

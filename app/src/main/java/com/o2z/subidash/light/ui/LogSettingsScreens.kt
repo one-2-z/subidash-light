@@ -59,7 +59,9 @@ fun LogScreen() {
     var rows by remember { mutableStateOf(listOf<LogListRow>()) }
     // read with the listing: a file's length is a call to the disk, not for the main thread at each recomposition
     var sizes by remember { mutableStateOf(emptyMap<String, Long>()) }
-    val ctl by Repo.logCtl.collectAsStateWithLifecycle()
+    val control by Repo.recording.collectAsStateWithLifecycle()
+    val link by Repo.link.collectAsStateWithLifecycle()
+    val available = control.session != null && link == com.o2z.subidash.light.data.LinkState.CONNECTED
     val listScope = androidx.compose.runtime.rememberCoroutineScope()
     suspend fun listFiles() {
         val (list, shown) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -99,7 +101,7 @@ fun LogScreen() {
         // the current values beside it have the longer lines
         // wider than before: the files' dates were cut on a 7-8" unit (Enderold, 2026-11-17); «Текущие значения» on the
         // right have room to spare
-        Panel(Modifier.width(if (LocalCar.current.small) 340.dp else 460.dp).fillMaxHeight()) {
+        Panel(Modifier.width(if (LocalCar.current.small) 490.dp else 460.dp).fillMaxHeight()) {
             ListWithHead({
             PanelTitle(Lucide.FileText, "Запись лога")
             Spacer(Modifier.height(12.dp))
@@ -113,36 +115,36 @@ fun LogScreen() {
             T("Текущий файл: ${current ?: "—"}", 13.sp, C.Sub)
             T("Папка: Android/data/com.o2z.subidash.light/files/logs", 13.sp, C.Sub)
             T("в ней папка на каждую машину по ROM ID её блока двигателя", 13.sp, C.Sub)
-            if (enabled) {
-                Spacer(Modifier.height(8.dp))
-                val running = (e.rpm ?: 0) > 0
-                T(when {
-                    !running -> "Двигатель не работает: запись начнётся сама, когда он заведётся."
-                    ctl == com.o2z.subidash.light.data.LogCtl.PAUSED -> "Запись на паузе: строки не пишутся, файл остаётся открытым."
-                    ctl == com.o2z.subidash.light.data.LogCtl.STOPPED -> "Запись остановлена. Новый файл начнётся по кнопке «Начать запись» или в следующей поездке."
-                    else -> "Идёт запись."
-                }, 13.sp, if (running && ctl == com.o2z.subidash.light.data.LogCtl.AUTO) C.Green else C.Sub)
-                if (running) {
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (ctl == com.o2z.subidash.light.data.LogCtl.STOPPED) {
-                            Chip("Начать запись", false, { Repo.logCtl.value = com.o2z.subidash.light.data.LogCtl.AUTO }, Lucide.Play)
-                        } else {
-                            val paused = ctl == com.o2z.subidash.light.data.LogCtl.PAUSED
-                            Chip(if (paused) "Продолжить" else "Пауза", paused,
-                                { Repo.logCtl.value = if (paused) com.o2z.subidash.light.data.LogCtl.AUTO else com.o2z.subidash.light.data.LogCtl.PAUSED },
-                                if (paused) Lucide.Play else Lucide.Pause)
-                            Spacer(Modifier.width(6.dp))
-                            Chip("Стоп", false, { Repo.logCtl.value = com.o2z.subidash.light.data.LogCtl.STOPPED }, Lucide.Square)
-                        }
-                    }
+            val running = (e.rpm ?: 0) > 0
+            val paused = control.mode == com.o2z.subidash.light.data.LogCtl.PAUSED
+            val stopped = control.mode == com.o2z.subidash.light.data.LogCtl.STOPPED
+            val active = available && control.active(running, enabled) && !stopped
+            T(when {
+                !available -> "Для ручной записи подключитесь к ЭБУ."
+                paused && active -> "Запись на паузе: строки не пишутся, файл остаётся открытым."
+                active && control.manual -> "Ручная запись до отключения от ЭБУ."
+                active -> "Идёт запись."
+                stopped -> "Запись остановлена. Новый файл начнётся по кнопке «Начать запись» или в следующей поездке."
+                enabled -> "Двигатель не работает: запись начнётся сама, когда он заведётся."
+                else -> "Можно записывать при включённом зажигании."
+            }, 13.sp, if (active && !paused) C.Green else C.Sub)
+            if (available) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!control.manual) {
+                    Chip("Ручная запись", false, { Repo.recording.compareAndSet(control, control.start()) }, Lucide.Play)
+                }
+                if (active) {
+                    Chip(if (paused) "Продолжить" else "Пауза", paused,
+                        { Repo.recording.compareAndSet(control, control.pause()) }, if (paused) Lucide.Play else Lucide.Pause)
+                    Chip("Стоп", false, { Repo.recording.compareAndSet(control, control.stop()) }, Lucide.Square)
+                } else if (enabled && running && stopped) {
+                    Chip("Начать запись", false, { Repo.recording.compareAndSet(control, control.copy(mode = com.o2z.subidash.light.data.LogCtl.AUTO)) })
                 }
             }
             Spacer(Modifier.height(8.dp))
             var hours by remember { mutableStateOf(Repo.settings.logRetentionHours) }
             T("Хранить подробные логи:", 14.sp)
             Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(24, 72, 168).forEach { h ->
                     Chip(if (h == 168) "7 дн" else "${h / 24} сут", hours == h, { hours = h; Repo.settings.logRetentionHours = h })
                     Spacer(Modifier.width(6.dp))
@@ -170,7 +172,7 @@ fun LogScreen() {
                     else android.widget.Toast.makeText(ctx, com.o2z.subidash.light.data.tr("Не удалось открыть файл"), android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Что писать в лог…", false, { pick = true })
                 Spacer(Modifier.width(6.dp))
                 Chip("Открыть CSV…", false, { runCatching { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) } }, Lucide.FolderOpen)
@@ -184,7 +186,7 @@ fun LogScreen() {
                 if (files.isNotEmpty()) T("${files.size} шт · ${fileSize(sizes.values.sum())}", 12.sp, C.Sub)
             }
             Spacer(Modifier.height(6.dp))
-            T(if (files.isEmpty()) "Пока нет: файл появится, когда заведётся двигатель." else "Нажмите на файл — откроются графики. Справа: скачать в «Загрузки», поделиться, удалить.", 12.sp, C.Sub)
+            T(if (files.isEmpty()) "Запустите запись, чтобы появился первый файл." else "Нажмите на файл — откроются графики. Справа: скачать в «Загрузки», поделиться, удалить.", 12.sp, C.Sub)
             Spacer(Modifier.height(6.dp))
             }, roomyAt = 620.dp) {
                 items(rows.size) { i ->
@@ -235,7 +237,7 @@ fun LogScreen() {
                 LiveRow(Lucide.Activity, "Дроссель", e.throttlePct?.let { fmtF(it) }, "%"),
                 LiveRow(Lucide.Footprints, "Педаль газа", e.pedalPct?.let { fmtF(it, 0) }, "%"),
                 LiveRow(Lucide.Weight, "Нагрузка", e.loadGRev?.let { fmtF(it, 2) }, "г/об"),
-                LiveRow(Lucide.RotateCw, "AVCS", e.avcsDeg?.let { fmtF(it, 0) }, "°"),
+                LiveRow(Lucide.RotateCw, e.avcsTitle, e.avcsDeg?.let { fmtF(it, 0) }, "°"),
             )
             val fuel = listOf(
                 LiveRow(Lucide.AirVent, "MAF", e.mafGs?.let { fmtF(it, 2) }, "г/с"),
@@ -248,7 +250,7 @@ fun LogScreen() {
             val ignition = listOf(
                 LiveRow(Lucide.Zap, "УОЗ", e.timingDeg?.let { fmtF(it) }, "°"),
                 LiveRow(Lucide.Flame, "P23: поправка УОЗ (сумма, не откат)", e.kcaDeg?.let { fmtF(it) }, "°"),
-                LiveRow(Lucide.Scale, "IAM", g.iam?.let { fmtF(it, 2) }, ""),
+                LiveRow(Lucide.Scale, com.o2z.subidash.light.data.IamScale.label, g.iam?.let { com.o2z.subidash.light.data.IamScale.text(it) }, ""),
                 LiveRow(Lucide.SquareActivity, "FBKC (откат)", g.fbkc?.let { fmtF(it) }, "°"),
                 LiveRow(Lucide.Waves, "FLKC (обучение)", g.flkc?.let { fmtF(it) }, "°"),
             )
@@ -577,7 +579,8 @@ private fun SystemSettings(onShowSensorSettingsChanged: (Boolean) -> Unit) {
                 if (caps) EcuCapsDialog { caps = false }
             }
             InfoRow("Связь", msg)
-            InfoRow("Коррекция спидометра (GPS)", fmt(s.speedK, 3))
+            InfoRow("Источник скорости", Repo.live.collectAsStateWithLifecycle().pick { it.speedSourceLabel })
+            InfoRow("Поправка пробега по GPS", fmt(s.speedK, 3))
             InfoRow("Коэффициент расхода", fmt(s.fuelK, 3))
             Spacer(Modifier.height(14.dp))
             T(
@@ -885,7 +888,8 @@ internal fun SoundSettings() {
 @Composable
 private fun LogColumnsDialog(onClose: () -> Unit) {
     var off by remember { mutableStateOf(Repo.settings.logOff) }
-    val groups = com.o2z.subidash.light.service.LogColumns.offered().groupBy { it.group }
+    val offered = com.o2z.subidash.light.service.LogColumns.offered()
+    val groups = remember { columnGroups(offered, pickerFrame(), Repo.settings.gearbox != "mt") }
     CarAlertDialog(
         onDismissRequest = onClose, textScrolls = false,
         title = {
@@ -899,7 +903,7 @@ private fun LogColumnsDialog(onClose: () -> Unit) {
             Column(Modifier.cueScroll(C.DialogHi), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingHint("Время пишется всегда. Отмеченные параметры ЭБУ с экрана «Датчики» добавляются в конец. Новый выбор начинает новый файл.")
                 // one tap: the tuner's usual set and nothing else (a short file the tuner reads at a glance)
-                val keys = groups.values.flatten().map { it.key }
+                val keys = offered.map { it.key }
                 val turbo by Repo.carTurbo.collectAsStateWithLifecycle()
                 val tuner = com.o2z.subidash.light.service.LogColumns.tunerKeys(keys, turbo, Repo.settings.gearbox != "mt")
                 val tunerOn = keys.filter { it !in off } == tuner
@@ -949,11 +953,24 @@ private fun TcuRateSetting() {
     val s = Repo.settings
     var every by remember { mutableStateOf(s.tcuEvery) }
     var atf by remember { mutableStateOf(s.tcuAtfOnly) }
-    var fast by remember { mutableStateOf(s.fastPoll) }
+    val ecu by Repo.ecuInit.collectAsStateWithLifecycle()
+    val rom = ecu?.romId ?: s.lastRomId
+    val sti = com.o2z.subidash.light.service.FastPollPolicy.needsOptIn(rom)
+    var gentle by remember { mutableStateOf(s.gentleKLine) }
     Column {
-        SegSwitch(0, 1, "Быстрый опрос (K-Line)", "ЭБУ сам шлёт данные без запросов, как fast poll в RomRaider: в 3 раза чаще. " +
-            "Если ЭБУ так не умеет, приложение само вернётся к обычному опросу", fast) {
-            fast = it; s.fastPoll = it
+        SegSwitch(0, 1, "Щадящий опрос (K-Line)", "Короткие запросы к ЭБУ с паузами. Данные обновляются реже. Прежняя настройка быстрого опроса вернётся при следующем подключении после выключения режима.", gentle) {
+            gentle = it
+            s.gentleKLine = it
+        }
+        if (!gentle) {
+            Spacer(Modifier.height(10.dp))
+            var fast by remember(rom) { mutableStateOf(s.fastPollFor(rom)) }
+            SegSwitch(0, 1, "Быстрый опрос (K-Line)", "ЭБУ сам шлёт данные без запросов, как fast poll в RomRaider: в 3 раза чаще. " +
+                "Если ЭБУ так не умеет, приложение само вернётся к обычному опросу", fast) {
+                fast = it
+                if (sti) s.stiFastPoll = it else s.fastPoll = it
+            }
+            if (sti) SettingHint(com.o2z.subidash.light.service.FastPollPolicy.NOTICE)
         }
         Spacer(Modifier.height(10.dp))
         T("Опрос АКПП", 15.sp)

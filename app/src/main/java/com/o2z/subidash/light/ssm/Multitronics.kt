@@ -114,7 +114,7 @@ object Multitronics {
         }
 
         fun param() = RrParam(
-            id = id, kind = RrParam.Kind.EXT, target = 1, name = name, nameEn = name, desc = "Multitronics",
+            externalSource = ReadingSource.MULTITRONICS, id = id, kind = RrParam.Kind.EXT, target = 1, name = name, nameEn = name, desc = "Multitronics",
             addr = -1, len = 0, bit = -1, units = units, format = if (scale == 1 || scale == 5 || scale == 16) "0" else "0.0",
             storage = "", expr = null, deps = emptyList(), conversions = emptyMap(),
         )
@@ -178,6 +178,7 @@ object Multitronics {
         timeMs = now,
         sampleElapsedMs = SystemClock.elapsedRealtime(),
         speedKmh = v["SPD"]?.toInt(),
+        speedSource = ReadingSource.MULTITRONICS.takeIf { "SPD" in v },
         rpm = v["RPM"]?.toInt(),
         injPwMs = v["INJ"],
         fuelRateLh = v["LH"],

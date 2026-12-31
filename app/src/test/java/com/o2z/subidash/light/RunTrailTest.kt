@@ -39,6 +39,23 @@ class RunTrailTest {
         assertEquals(Stall.Blocked(4100, true), c.check(22_000, 17_900))
     }
 
+    @Test fun observerSilenceIsNotCountedAsAStuckMainThread() {
+        val c = StallClock()
+        assertNull(c.observe(0, 0, 0))
+        val gap = c.observe(8000, 8000, 0)
+        assertEquals(Stall.WatchGap(8000, 0, 8000), gap)
+        assertTrue(MainWatch.stallText(gap!!, emptyArray()).contains("possible process pause"))
+        for (t in 9000L..11000L step 1000L) assertNull(c.observe(t, t, 0))
+        assertEquals(Stall.Blocked(4000, true), c.observe(12000, 12000, 0))
+        assertEquals(Stall.Over(4500), c.observe(13000, 13000, 12500))
+        val sleep = c.observe(14000, 34000, 13000)
+        assertEquals(Stall.WatchGap(1000, 20000, 1000), sleep)
+        assertTrue(MainWatch.stallText(sleep!!, emptyArray()).contains("device sleep"))
+        val late = c.observe(21000, 41000, 20900)
+        assertTrue(MainWatch.stallText(late!!, emptyArray()).contains("main tick recent"))
+        assertNull(c.observe(22000, 42000, 21900))
+    }
+
     @Test fun shortHiccupIsNoStall() {
         val c = StallClock()
         assertNull(c.check(3900, 0))

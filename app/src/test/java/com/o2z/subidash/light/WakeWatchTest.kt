@@ -1,5 +1,6 @@
 package com.o2z.subidash.light
 
+import com.o2z.subidash.light.service.PhoneReadWindow
 import com.o2z.subidash.light.service.SleepWakes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +10,25 @@ import org.junit.Test
 class WakeWatchTest {
     private val screenOn = "android.intent.action.SCREEN_ON"
     private val unlock = "android.intent.action.USER_PRESENT"
+
+    @Test fun phoneScreenOffMeasuresSilentEdgesAndEndsAtDisconnect() {
+        val lines = mutableListOf<String>()
+        var up = 1000L
+        val monitor = PhoneReadWindow({ up }, lines::add)
+        monitor.sample(900)
+        monitor.screen(false, 1000)
+        up = 2000
+        monitor.screen(true, 11000)
+        assertEquals("phone screen-off: duration=10000ms samples=0 maxGap=10000ms sleep=9000ms end=screen-on", lines.single())
+        monitor.screen(false, 12000)
+        monitor.sample(12200)
+        monitor.sample(12500)
+        up = 3000
+        monitor.disconnect(13000)
+        monitor.screen(true, 50000)
+        assertEquals(2, lines.size)
+        assertEquals("phone screen-off: duration=1000ms samples=2 maxGap=500ms sleep=0ms end=session-end", lines.last())
+    }
 
     @Test fun theScreenOrAnUnlockIsNoNewSession() {
         val w = SleepWakes()

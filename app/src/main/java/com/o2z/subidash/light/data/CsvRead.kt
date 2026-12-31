@@ -46,10 +46,10 @@ object CsvRead {
     /** A number in a cell: "12.5", "12,5" (where the separator is not a comma), "1 234,5"; NaN for anything else. */
     fun number(cell: String, sep: Char): Float {
         if (cell.isEmpty()) return Float.NaN
-        cell.toFloatOrNull()?.let { return it }
-        var s = cell.replace(" ", "").replace(" ", "")
+        cell.toFloatOrNull()?.let { return if (it.isFinite()) it else Float.NaN }
+        var s = cell.replace(" ", "").replace("\u00a0", "")
         if (sep != ',' && s.count { it == ',' } == 1 && '.' !in s) s = s.replace(',', '.')
-        return s.toFloatOrNull() ?: Float.NaN
+        return s.toFloatOrNull()?.takeIf { it.isFinite() } ?: Float.NaN
     }
 
     /** A header cell and the unit in it: "Boost (psi)", "Boost [psi]", "Boost {psi}", "Boost · psi". */
@@ -60,15 +60,19 @@ object CsvRead {
         return h to ""
     }
 
-    private val TIME_NAMES = setOf("time", "timestamp", "время", "t", "sec", "seconds", "ms", "millis", "date", "datetime", "дата", "epoch_ms", "t_ms")
+    private val TIME_NAMES = setOf("time", "timestamp", "время", "t", "sec", "seconds", "ms", "msec", "millis",
+        "datetime", "date time", "дата и время", "epoch_ms", "t_ms", "time_ms", "elapsed time", "time (elapsed)",
+        "time, ms", "time, s", "время, мс", "время, с", "время мс", "time ms", "time s", "время с")
+    private val MS = setOf("ms", "мс", "msec", "milliseconds", "миллисекунды")
+    private val SECONDS = setOf("s", "с", "sec", "seconds", "сек", "сек.")
 
-    /** The column that holds the time: one named like it, else the first. */
+    /** An unknown or ambiguous clock leaves the log available by row, never by a sensor's values. */
     fun timeColumn(header: List<String>): Int {
-        val names = header.map { nameAndUnit(it).first.lowercase(Locale.ROOT) }
-        val exact = names.indexOfFirst { it in TIME_NAMES }
-        if (exact >= 0) return exact
-        val loose = names.indexOfFirst { it.contains("time") || it.contains("время") }
-        return if (loose >= 0) loose else 0
+        val clocks = header.indices.filter { i ->
+            val (name, unit) = nameAndUnit(header[i].lowercase(Locale.ROOT))
+            name in TIME_NAMES && (unit.isEmpty() || unit in MS || unit in SECONDS || unit.startsWith("hh:mm:ss"))
+        }
+        return clocks.singleOrNull() ?: -1
     }
 
     private val CLOCK = Regex("^(?:(\\d{1,3}):)?(\\d{1,2}):(\\d{1,2}(?:[.,]\\d+)?)$")
@@ -77,35 +81,31 @@ object CsvRead {
     /**
      * The time of each row in ms. Epoch ms (over 1e12) stay as they are, dates become epoch ms (local time unless the
      * cell says the zone), "h:mm:ss.SSS" and "mm:ss" become ms of the day, plain numbers are ms when the column says so
-     * ("ms" in the name or the unit) or steps between rows are 20 or more, else seconds. A cell nothing reads gets the
-     * previous time plus one second, so a row is never lost.
+     * ("ms" in the name or the unit) or steps between rows are 20 or more, else seconds. If any cell is invalid the table can still show the original rows without inventing times.
      */
     fun times(cells: List<String>, header: String): LongArray {
         val (name, unit) = nameAndUnit(header)
         val n = name.lowercase(Locale.ROOT); val u = unit.lowercase(Locale.ROOT)
         val raw = cells.map { it.trim().trim('"') }
-        val plain = raw.map { it.replace(',', '.').toDoubleOrNull() }
-        val numeric = plain.count { it != null } * 2 > raw.size
+        val plain = raw.map { it.replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite) }
+        val numeric = plain.all { it != null }
         val out = LongArray(raw.size)
         if (numeric) {
             val vals = plain.filterNotNull()
             val big = vals.firstOrNull()?.let { it > 1e12 } == true
             val avgStep = if (vals.size > 1) (vals.last() - vals.first()) / (vals.size - 1) else 0.0
-            val ms = big || n.endsWith("ms") || n == "millis" || u == "ms" || u == "мс" ||
-                (u != "s" && u != "с" && u != "sec" && !n.startsWith("sec") && avgStep >= 20 && vals.all { it == Math.floor(it) })
-            var last = 0L
+            val ms = n.endsWith("ms") || n.endsWith("мс") || n == "millis" || n == "msec" || u in MS ||
+                (u.isEmpty() && !n.startsWith("sec") && !n.endsWith(" s") && !n.endsWith(" с") &&
+                    (big || avgStep >= 20 && vals.all { it == Math.floor(it) }))
             for (i in raw.indices) {
-                val v = plain[i]
-                last = if (v == null) last + 1000 else if (ms) v.toLong() else Math.round(v * 1000)
-                out[i] = last
+                val v = vals[i] * if (ms) 1.0 else 1000.0
+                if (v !in -1e15..1e15) return longArrayOf()
+                out[i] = Math.round(v)
             }
             return out
         }
-        var last = 0L
         for (i in raw.indices) {
-            val t = clockMs(raw[i]) ?: dateMs(raw[i])
-            last = t ?: (last + 1000)
-            out[i] = last
+            out[i] = clockMs(raw[i]) ?: dateMs(raw[i]) ?: return longArrayOf()
         }
         return out
     }
@@ -116,6 +116,7 @@ object CsvRead {
         val h = m.groupValues[1].toLongOrNull() ?: 0L
         val min = m.groupValues[2].toLong()
         val sec = m.groupValues[3].replace(',', '.').toDouble()
+        if (min >= 60 && m.groupValues[1].isNotEmpty() || sec >= 60) return null
         return h * 3_600_000 + min * 60_000 + Math.round(sec * 1000)
     }
 
@@ -124,6 +125,7 @@ object CsvRead {
         val m = DATE.find(s) ?: return null
         val g = m.groupValues
         val f = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        f.isLenient = false
         f.timeZone = when {
             g[8].isEmpty() -> zone
             g[8] == "Z" -> TimeZone.getTimeZone("UTC")

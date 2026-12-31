@@ -30,6 +30,7 @@ internal class CanSessionRunner(
         CanMonitor.clear()
         CanChannels.clearValues()
         CanEcu.reset()
+        Repo.vin.value = ""
         CanEcu.active = true
         // Switching to the Link car (or back to the stock ECU) starts its scales and history afresh, as another ROM does.
         runCatching { selectCar("LINK") }

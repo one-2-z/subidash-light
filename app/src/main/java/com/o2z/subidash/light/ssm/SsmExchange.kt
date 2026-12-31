@@ -9,7 +9,7 @@ sealed interface SsmExchangeResult {
     /** A request was not answered; each reason states whether retry/splitting is safe. */
     data class NoResponse(val reason: NoResponseReason) : SsmExchangeResult
 
-    data class AdapterRefused(val code: Int?, val detail: String) : SsmExchangeResult
+    data class AdapterRefused(val code: Int?, val detail: String, val busInitAfterAtbi: Boolean = false) : SsmExchangeResult
     data class Malformed(val detail: String) : SsmExchangeResult
     data class EcuRefused(
         val sid: Int,

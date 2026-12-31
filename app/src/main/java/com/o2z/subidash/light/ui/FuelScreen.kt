@@ -333,13 +333,23 @@ private fun allTimeFigure(sums: Pair<Double, Double>?): Pair<String, String> = w
     else -> fmt(sums.second, 1) to "л"
 }
 
-/** The consumption now: the ring in l/100 km on the move (l/h standing) and the l/h under it. */
+/** Null when the ring shows distance consumption and the caption can show flow instead. */
+internal val com.o2z.subidash.light.data.TripState.hourlyNote: String? get() = when {
+    !instKnown -> "Нет показаний"
+    instPer100 != null -> null
+    instSpeedKmh == null -> "Скорость неизвестна"
+    instSpeedKmh == 0.0 -> "На стоянке"
+    else -> "Ниже 20 км/ч"
+}
+
+/** The consumption now: show flow when speed is missing or too low to divide by. */
 @Composable
 private fun InstCard(ts: com.o2z.subidash.light.data.TripState, modifier: Modifier) {
     val car = LocalCar.current
     Panel(modifier, padding = 12.dp) {
         FuelTitle(Lucide.Fuel, "Текущий расход", "Сейчас")
         val per100 = ts.instPer100
+        val note = ts.hourlyNote
         RingGauge(
             ((per100 ?: 0.0) / 20.0).toFloat(),
             if (per100 != null) fmt(com.o2z.subidash.light.data.DistanceUnits.consumption(per100)) else fmt(ts.lhNow),
@@ -348,10 +358,10 @@ private fun InstCard(ts: com.o2z.subidash.light.data.TripState, modifier: Modifi
             Modifier.weight(1f).fillMaxWidth(),
         )
         FirstThatFits(Modifier.align(Alignment.CenterHorizontally)) {
-            if (per100 != null) {
+            if (note == null) {
                 T("Мгновенный ${fmt(ts.lhNow)} л/ч", car.secondary, C.Sub, maxLines = 1)
                 T("${fmt(ts.lhNow)} л/ч", car.secondary, C.Sub, maxLines = 1)
-            } else T("На стоянке", car.secondary, C.Sub, maxLines = 1)
+            } else T(com.o2z.subidash.light.data.DistanceUnits.shownProse(note), car.secondary, C.Sub, maxLines = 2)
         }
         // an ECU without a usable MAF: say how the number comes about (or why there is none)
         val live by Repo.live.collectAsStateWithLifecycle()
@@ -1173,7 +1183,15 @@ private fun TripsTab() {
     val version by Repo.dataVersion.collectAsStateWithLifecycle()
     val trips = rememberQuery(version) { Repo.db.trips(300) }.value ?: emptyList()
     Panel(Modifier.fillMaxSize()) {
-        PanelTitle(Lucide.Route, "Все поездки")
+        var meters by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Все поездки", !meters, { meters = false }, Lucide.Route)
+            Chip("Счётчики A/B", meters, { meters = true }, Lucide.Timer)
+        }
+        if (meters) {
+            MeterTable()
+            return@Panel
+        }
         Spacer(Modifier.height(8.dp))
         // the start («Сегодня, 08:15») is the longest; the time and the consumption are short
         val widths = listOf(1.5f, 0.8f, 1f, 1f, 0.9f, 1.1f, 1.2f)
@@ -1191,6 +1209,42 @@ private fun TripsTab() {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MeterTable() {
+    val pair by com.o2z.subidash.light.data.TripMeters.current.collectAsStateWithLifecycle()
+    val units = com.o2z.subidash.light.data.DistanceUnits
+    var reset by remember(pair.owner) { mutableStateOf<Boolean?>(null) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            T("Счётчики суммируют поездки до отдельного сброса. Время учитывается при работающем двигателе.", 13.sp, C.Sub)
+            if (pair.owner.startsWith("session/")) T("Без VIN и ROM счётчики действуют до отключения.", 13.sp, C.Orange)
+        }
+        items(2) { index ->
+            val first = index == 0
+            val m = if (first) pair.a else pair.b
+            val seconds = m.seconds.toLong()
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                T(if (first) "A" else "B", 22.sp, C.Violet, FontWeight.Bold)
+                Column(Modifier.weight(1f)) {
+                    T("%.2f %s".format(units.distance(m.km), units.distanceUnit), 18.sp, C.Text, FontWeight.SemiBold)
+                    T("%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60), 14.sp, C.Sub)
+                }
+                Column(Modifier.weight(1f)) {
+                    T("%.2f л".format(m.litres), 18.sp)
+                    T(fmt(units.consumption(m.per100)) + " " + units.consumptionUnit, 14.sp, C.Sub)
+                }
+                Chip(if (first) "Сброс A" else "Сброс B", false, { reset = first }, enabled = pair.owner.isNotBlank())
+            }
+        }
+    }
+    reset?.let { first ->
+        ConfirmDialog(if (first) "Сбросить A?" else "Сбросить B?",
+            "Другой счётчик и история поездок сохранятся.", "Сбросить",
+            { com.o2z.subidash.light.data.TripMeters.reset(pair.owner, first) }, { reset = null })
     }
 }
 

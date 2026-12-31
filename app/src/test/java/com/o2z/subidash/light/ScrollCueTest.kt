@@ -1,6 +1,8 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ui.canvasDp
+import com.o2z.subidash.light.ui.canPinListHead
+import com.o2z.subidash.light.data.SplitHelp
 import com.o2z.subidash.light.ui.scrollThumb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -10,6 +12,45 @@ import org.junit.Test
 import java.io.File
 
 class ScrollCueTest {
+    @Test fun splitHintWaitsForAndroidAndIgnoresCancelledLaunches() {
+        val help = SplitHelp()
+        var docked = false
+        var hints = 0
+        val tasks = mutableListOf<() -> Unit>()
+        fun start() = help.schedule(help.newLaunch(), { ms, task ->
+            assertEquals(2500L, ms)
+            tasks += task
+        }, { docked }) { hints++ }
+        start()
+        assertEquals(0, hints)
+        docked = true
+        tasks.removeAt(0)()
+        docked = false
+        start()
+        help.newLaunch()
+        tasks.removeAt(0)()
+        assertEquals(0, hints)
+        start()
+        start()
+        tasks.forEach { it() }
+        assertEquals(1, hints)
+    }
+
+    @Test fun measuredHeaderLeavesThreeRowsEvenWithWrappedLabels() {
+        // Synthetic short panel and wrapped RU/EN headers, including a larger font.
+        for ((language, height) in mapOf("ru" to 385, "en" to 360)) {
+            assertEquals(language, false, canPinListHead(480, height, 620, 52))
+            assertEquals(language, true, canPinListHead(640, height, 620, 52))
+            assertEquals(language, false, canPinListHead(640, height + 95, 620, 78))
+        }
+        assertEquals(false, canPinListHead(480, 390, 460, 52))
+        assertEquals(false, canPinListHead(680, -1, 620, 52))
+        assertEquals(true, canPinListHead(680, 524, 620, 52))
+        assertEquals(false, canPinListHead(680, 525, 620, 52))
+        assertEquals(false, canPinListHead(680, 500, 620, 78))
+        assertEquals(true, canPinListHead(800, 520, 620, 78))
+    }
+
     @Test fun noBarWhenAllIsSeen() {
         assertNull(scrollThumb(100f, 100f, 0f))
         assertNull(scrollThumb(100f, 50f, 0f))

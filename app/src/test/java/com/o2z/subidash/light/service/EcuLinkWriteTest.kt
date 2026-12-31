@@ -17,6 +17,43 @@ class EcuLinkWriteTest {
         override fun close() = Unit
     }
 
+    @Test fun onlySentDiagnosticsInterruptPollingForThePublishedClient() = runBlocking {
+        val previous = EcuLink.client
+        val previousOwner = EcuLink.clientOwner
+        val client = SsmClient(TestTransport())
+        var pauses = 0
+        client.onDiagnosticStart = { pauses++ }
+        try {
+            EcuLink.mutex.withLock {
+                EcuLink.client = client
+                EcuLink.clientOwner = null
+            }
+            suspend fun command(kind: EcuCommandKind, target: SsmClient = client, send: Boolean = true) =
+                EcuLink.executeSsmCommandResult(kind, expectedClient = target) {
+                    if (send) markTransportStarted()
+                }
+            assertEquals(EcuCommandResult.NotSent, command(EcuCommandKind.READ, SsmClient(TestTransport())))
+            command(EcuCommandKind.READ, send = false)
+            command(EcuCommandKind.POLL)
+            command(EcuCommandKind.TCU_READ)
+            command(EcuCommandKind.STREAM_STOP)
+            assertEquals(0, pauses)
+            command(EcuCommandKind.READ)
+            command(EcuCommandKind.WRITE)
+            command(EcuCommandKind.LEARNING)
+            assertEquals(3, pauses)
+            client.onDiagnosticStart = null
+            command(EcuCommandKind.READ)
+            assertEquals(3, pauses)
+        } finally {
+            EcuLink.mutex.withLock {
+                EcuLink.retireQueuedClearRequest(client)
+                EcuLink.client = previous
+                EcuLink.clientOwner = previousOwner
+            }
+        }
+    }
+
     @Test fun queuedDestructiveCommandPropagatesUnexpectedFailureAfterWriteBoundary() = runBlocking {
         val previousClient = EcuLink.client
         val previousOwner = EcuLink.clientOwner

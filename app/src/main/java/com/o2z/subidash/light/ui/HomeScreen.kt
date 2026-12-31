@@ -288,11 +288,24 @@ private fun HomeTile(
         "maf" -> BarCard(st, "home.$id", icon, title, live.slot { it.mafGs }, 0f, mafTop, "г/с", "%.1f", m)
         "afr" -> {
             // a constant 14.7 from an ECU with no A/F sensor is no reading; 11.1–11.3 on boost is the stock sensor's floor
-            val noWb by com.o2z.subidash.light.service.RulesHost.noWideband.collectAsStateWithLifecycle()
-            val afr = live.slot(noWb) { if (noWb) null else it.afr }
-            val floor = live.pick { e -> e.afr?.let { it in 11.1f..11.35f } == true && (e.gaugeKpa ?: 0f) > 30f }
-            BarCard(st, "home.$id", icon, title, afr, 10f, 20f, "", "%.1f", m, empty = if (noWb) "нет ШДК" else "—",
-                extra = if (floor) "предел штатного датчика, смесь может быть богаче" else null)
+            val reading = Repo.guard.collectAsStateWithLifecycle().pick { it.afrReading }
+            val noWb = reading == com.o2z.subidash.light.service.AfrReading.NO_SENSOR
+            val scale = com.o2z.subidash.light.data.MixtureDisplay.front
+            val afr = live.slot(noWb to scale) {
+                when {
+                    noWb && !it.alternateAfr && it.lambda == 1f -> null
+                    scale == com.o2z.subidash.light.data.MixtureUnit.LAMBDA -> it.lambda.takeUnless { _ -> it.alternateAfr }
+                    else -> it.afr
+                }
+            }
+            val floor = live.pick { e -> !e.alternateAfr && e.afr?.let { it in 11.1f..11.35f } == true && (e.gaugeKpa ?: 0f) > 30f }
+            BarCard(st, "home.$id", icon, scale.symbol, afr, scale.min, scale.max, "", scale.format, m, empty = if (noWb) "нет ШДК" else "—",
+                extra = when {
+                    reading == com.o2z.subidash.light.service.AfrReading.FUEL_CUT -> "Отсечка топлива"
+                    reading == com.o2z.subidash.light.service.AfrReading.WARMING -> "Возможен прогрев датчика"
+                    floor -> "предел штатного датчика, смесь может быть богаче"
+                    else -> null
+                })
         }
         "afcorr" -> BarCard(st, "home.$id", icon, title, live.slot { it.afCorrPct }, -25f, 25f, "%", "%+.1f", m, rule = Warn.of("afcorr"))
         "aflearn" -> BarCard(st, "home.$id", icon, title, live.slot { it.afLearnPct }, -25f, 25f, "%", "%+.1f", m, rule = Warn.of("aflearn"))
@@ -302,11 +315,11 @@ private fun HomeTile(
         "wgdc" -> BarCard(st, "home.$id", icon, title, live.slot { it.wastegatePct }, 0f, 100f, "%", "%.0f", m)
         "fuel" -> BarCard(st, "home.$id", icon, "Расход", trip.slot { it.lhNow?.toFloat() }, 0f, 40f, "л/ч", "%.1f", m)
         "boost" -> BarCard(st, "home.$id", icon, title, live.slot { it.boostBar }, 0f, boostTop, "бар", "%.2f", m)
-        "gps" -> BarCard(st, "home.$id", icon, title, gps.slot { g -> g?.speedKmh?.let { com.o2z.subidash.light.data.DistanceUnits.speed(it) } }, 0f, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.SPEED, 200f), com.o2z.subidash.light.data.DistanceUnits.speedUnit, "%.0f", m,
+        "gps" -> BarCard(st, "home.$id", icon, title, gps.slot { g -> g?.measuredSpeedKmh?.let { com.o2z.subidash.light.data.DistanceUnits.speed(it) } }, 0f, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.SPEED, 200f), com.o2z.subidash.light.data.DistanceUnits.speedUnit, "%.0f", m,
             extra = gps.pick { g -> g?.let { "спутников ${it.satellites}, ±${it.accuracyM.toInt()} м" } }
                 ?: Repo.gpsStatus.collectAsStateWithLifecycle().value.ifEmpty { "нет сигнала" })
         "pedal" -> BarCard(st, "home.$id", icon, title, live.slot { it.pedalPct }, 0f, 100f, "%", "%.0f", m)
-        "avcs" -> BarCard(st, "home.$id", icon, title, live.slot { it.avcsDeg }, -10f, 50f, "°", "%.0f", m)
+        "avcs" -> BarCard(st, "home.$id", icon, live.pick { it.avcsTitle }, live.slot { it.avcsDeg }, -10f, 50f, "°", "%.0f", m)
         "map" -> BarCard(st, "home.$id", icon, title, live.slot { it.mapKpa }, 20f, 220f, "кПа", "%.0f", m)
         "atm" -> BarCard(st, "home.$id", icon, title, live.slot { it.atmKpa }, 70f, 105f, "кПа", "%.0f", m)
         "alt" -> BarCard(st, "home.$id", icon, title, live.slot { it.altDutyPct }, 0f, 100f, "%", "%.0f", m)
@@ -331,7 +344,8 @@ private fun BarCard(
     // from the reading itself, as it comes: the number goes at its own pace, the warning does not wait for it
     val warn by remember(value, rule) { androidx.compose.runtime.derivedStateOf { rule.hits(value.value) } }
     if (style.isNotEmpty()) {
-        NeedleCard(CardValue(icon, title, null, min, max, unit, format, info, rule.above, live = value, warnRule = rule), dialStyle(style), modifier.fillMaxHeight())
+        NeedleCard(CardValue(icon, title, null, min, max, unit, format, info, rule.above, live = value, warnRule = rule,
+            note = extra ?: empty.takeIf { it != "—" }), dialStyle(style), modifier.fillMaxHeight())
         return
     }
     val color: Brush = if (warn) Brush.horizontalGradient(listOf(C.Orange, C.Red)) else C.Accent
@@ -439,7 +453,10 @@ fun tripRangeState(key: String, value: State<Float?>): State<Pair<Float, Float>?
         androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
             if (!on) null else all.value[key]?.let { kept ->
                 // kept in metric, like all that is kept; the value beside it is as shown
-                val (lo, hi) = com.o2z.subidash.light.data.DistanceUnits.kindOfMetric(key)?.let { k -> com.o2z.subidash.light.data.DistanceUnits.shownRange(k, kept.first, kept.second) } ?: kept
+                val (lo, hi) = if (key == "afr") com.o2z.subidash.light.data.MixtureDisplay.front.range(kept)
+                else com.o2z.subidash.light.data.DistanceUnits.kindOfMetric(key)?.let { k ->
+                    com.o2z.subidash.light.data.DistanceUnits.shownRange(k, kept.first, kept.second)
+                } ?: kept
                 val v = value.value
                 minOf(lo, v ?: lo) to maxOf(hi, v ?: hi)
             }

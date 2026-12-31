@@ -461,7 +461,7 @@ internal fun Engine3DTab(bottom: @Composable () -> Unit = {}) {
 
 /** What the engine guard adds to a part's callout: a short state and its colour. */
 private fun guardNote(id: String, g: com.o2z.subidash.light.service.GuardState): Pair<String, Color>? = when (id) {
-    "knock" -> g.iam?.let { "IAM %.2f".format(it) to iamColor(it.toDouble()) }
+    "knock" -> g.iam?.let { with(com.o2z.subidash.light.data.IamScale) { "$label · ${text(it)}" } to iamColor(it.toDouble()) }
         ?: g.flkc?.let { "FLKC %.1f°".format(it) to (if (it <= -2.8f) C.Red else if (it < -1f) C.Orange else C.Green) }
     "oil" -> if (g.oilC == null) null else if (g.cold) "холодный" to C.Orange else "прогрет" to C.Green
     "turbo" -> when {

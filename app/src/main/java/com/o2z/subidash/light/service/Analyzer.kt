@@ -17,6 +17,9 @@ import kotlin.math.abs
 /** Timing pulled further than this many degrees (FBKC, the live knock pull) is knock: the rules and every screen go by it. */
 const val KNOCK_WARN_DEG = -2f
 
+/** Same advisory boundary as the transmission gauge, not a factory operating limit. */
+internal const val ATF_COLD_C = 40
+
 /** Overboost with a free-flowing exhaust on the map the car came with («Доработки машины»): not a fault of a part. */
 private const val WGDC_NOTE = "С даунпайпом или без катализатора на стоковой прошивке так и бывает: турбина дует больше, чем просит карта. " +
     "Нужна настройка WGDC (скважности вестгейта) под выпуск, до неё не разгоняйтесь в пол"
@@ -78,6 +81,8 @@ data class RuleInput(
     val boostNormCar: String? = null,
     /** «Доработки машины»: what the hints keep in mind (a removed catalyst, a downpipe on a stock map, another intake). */
     val mods: com.o2z.subidash.light.data.CarMods = com.o2z.subidash.light.data.CarMods(),
+    /** Only measurements from this poll, before dashboard holds. */
+    val knockFrame: EcuSnapshot? = null,
     /**
      * The engine still cold as the guard decided it (the thermostat, warm once this drive, the oil: see [WarmLatch]);
      * null = by the coolant (and the oil from [EngineGuard.OIL_WARM_C]) alone.
@@ -100,7 +105,7 @@ interface RuleStore {
     var lastRunMs: Long
     /** IAM at the end of the last drive, NaN = unknown. */
     var lastIam: Float
-    /** When an ECU reset (IAM relearning from its initial value) was noticed, 0 = none. */
+    /** Time of an acknowledged SSM engine memory clear for this car, 0 = none. */
     var iamResetMs: Long
     /** This car's usual peak boost on a full-throttle pull, kPa, 0 = not learned yet. */
     var boostBase: Float
@@ -245,6 +250,7 @@ class Analyzer(
     // idle
     private val idleRpm = ArrayDeque<Pair<Long, Int>>()
     private val idleSums = HashMap<String, Double>()
+    private val idleCoverage = HashMap<String, Double>()
     private var idleSumS = 0.0
     // cooling
     private var jamHotPeak = 0
@@ -255,6 +261,9 @@ class Analyzer(
     private var warmSince = 0L
     private var spikeThisDrive = false
     // ATF
+    private val coldAtfLoad = Hold()
+    private var coldAtfReadMs: Long? = null
+    private var coldAtfSaid = false
     private var lastAtf: Pair<Long, Int>? = null
     /** Times the ATF reading leapt by more than 20° in a second: one is a misread byte, several are a sensor. */
     private val atfJumps = ArrayDeque<Long>()
@@ -342,6 +351,7 @@ class Analyzer(
      * what is learned (gears, spool point, the knock map) is read again from the store, the demo's or this car's.
      */
     fun reset() {
+        discardIdleWindow()
         lastSampleMs = Long.MIN_VALUE; runningSince = 0L; lastIamSeen = null
         gearSense = GearSense.fromJson(store.gears); spool = SpoolTrend.fromJson(store.spool); allKnock = KnockMap.fromJson(store.knockMap)
         boostNorm = com.o2z.subidash.light.data.BoostNorm.parse(store.boostNorm)
@@ -398,6 +408,7 @@ class Analyzer(
         }
 
         if (!running) {
+            leanBoostHold.ms(false, now)
             if (runningSince != 0L) endDrive(now)
             runningSince = 0L
         } else {
@@ -429,8 +440,8 @@ class Analyzer(
         speeds.addLast(now to speed)
         while (speeds.size > 2 && now - speeds.first().first > 2500L) speeds.removeFirst()
         speeds.first().let { (t0, v0) -> val s = (now - t0) / 1000f; accel = if (s >= 1f) (speed - v0) / s else 0f }
-        val transient = now < transientUntil
-        val decel = thr != null && thr < 1f && rpm > 1300 && speed > 10
+        val decel = rpm > 1300 && speed > 10 && ((thr != null && thr < 1f) ||
+            (e.injPwMs == 0f && (gauge ?: 0f) <= 0f))
         if (e.afCorrPct != null && e.afCorrPct != 0f) { corrNonZeroMs = now; corrEverNonZero = true }
         val closedLoop = warm && thr != null && thr < 60f && (e.mafGs ?: 0f) < 50f && (e.injPwMs ?: 1f) > 0.5f && !decel &&
             corrNonZeroMs != Long.MIN_VALUE && now - corrNonZeroMs < 5000
@@ -451,8 +462,12 @@ class Analyzer(
         if (running) {
             val gearNow = gears(x, now, rpm, speed, thr)
             if (now < shiftUntil()) transientUntil = maxOf(transientUntil, now + 1000)
-            knock(x, now, warm, transient, pull, load, rpm, thr, gauge)
-            if (on("knock")) { knockMap(x, now, rpm, load, decel); knockSums(x) }
+            // gears() can mark this very frame as a shift, including on cars without a TCU.
+            val frame = x.knockFrame ?: e.thisFrame()
+            val frameThr = frame.throttlePct ?: frame.pedalPct
+            knock(x, frame, now, warm, now < transientUntil || decel, pull && (frameThr ?: 0f) >= 90f,
+                frame.loadGRev, frame.rpm ?: 0, frameThr, frame.gaugeKpa)
+            if (on("knock")) { knockMap(x, frame, now, decel); knockSums(x) }
             if (on("mixture")) {
                 mixture(e, now, dt, warm, closedLoop, hotIdle, cruise, speed, thr)
                 sensorAndReset(x, now, dt, warm, runMs, speed, thr, closedLoop, cruise, rpm)
@@ -466,12 +481,15 @@ class Analyzer(
             boxRules(x, now, rpm, gauge, warm, idleNow && idleMs >= 10_000L, runMs)
             if (on("atf")) slip(x, now, gearNow, rpm, speed, wotMs)
         }
-        if (collectOk) { if (idleNow) collectIdle(e, x, now, dtIdle) } else { idleSums.clear(); idleSumS = 0.0 }
+        if (collectOk) { if (idleNow) collectIdle(e, x, now, dtIdle) } else discardIdleWindow()
         publishIdleStatus(now, running, c, runMs, rpm, speed, thr, thrLimit, idleCollectMs, warmC)
         x.t?.let { t ->
             if (on("atf")) atf(t, now, speed, rpm, running)
             if (on("awd")) tyres(t, now, dt, speed, thr)
         }
+        val warmEngine = running && rawC != null && (x.cold?.not() ?: (rawC >= warmC))
+        val highLoad = (load?.let { it >= 1.0f } ?: ((thr ?: 0f) >= 60f)) && !decel
+        coldAtf(x.t, now, on("atf") && automatic && warmEngine && speed > 0 && highLoad)
         if (runMs > 0) lastIamSeen = x.iam ?: lastIamSeen
         // the A/F learning of a warm engine, kept for spotting the next ECU reset (it comes back exactly 0)
         e.afLearnPct?.let { if (warm && it != 0f && now - learnSavedMs > 60_000L) { learnSavedMs = now; store.lastAfLearn = it } }
@@ -480,9 +498,13 @@ class Analyzer(
 
     private fun newDrive(e: EcuSnapshot, now: Long) {
         iamStart = null; flkcLearned = false; fbkcEvents = 0; fbkcInEvent = false
+        knockEvidenceMs = Long.MIN_VALUE
         trims.clear(); idleTrimS = 0.0; idleTrimSum = 0.0; cruiseTrimS = 0.0; cruiseTrimSum = 0.0; idleLeanDone = false
         tyreS = 0.0; tyreFront = 0.0; tyreRear = 0.0; tyresDone = false
         jamHotPeak = 0; jamMoveStart = 0L; coolWin.clear(); warmSince = 0L; spikeThisDrive = false; atfJumps.clear(); lastAtf = null; g3Start = 0L; pullStart = 0L
+        coldAtfReadMs = null
+        coldAtfSaid = false
+        coldAtfLoad.ms(false, now)
         tripRefill = store.lastRefillMs()
         tripKnock = KnockMap(now); mapPull = null; shiftPulls = 0; shiftRpmMin = Int.MAX_VALUE; shiftRpmMax = 0
         ksLast = null; ksCount.fill(0); ksRead = false; iamFuelSaid = false; thrIdleMin = 100f
@@ -550,49 +572,48 @@ class Analyzer(
     private fun afterReset(iam: Float?, now: Long): Boolean {
         val since = store.iamResetMs
         if (since == 0L) return false
-        if ((iam != null && iam >= 0.95f) || now - since > 30L * 24 * 3600_000L) { store.iamResetMs = 0L; return false }
+        if ((iam != null && (iam >= 0.95f || iam < (iamStart ?: iam) - 0.04f)) || now - since !in 0L..3L * 24 * 3600_000L) { store.iamResetMs = 0L; return false }
         return true
     }
 
-    private fun knock(x: RuleInput, now: Long, warm: Boolean, transient: Boolean, pull: Boolean, load: Float?, rpm: Int, thr: Float?, gauge: Float?) {
+    private fun knock(x: RuleInput, frame: EcuSnapshot, now: Long, warm: Boolean, transient: Boolean, pull: Boolean, load: Float?, rpm: Int, thr: Float?, gauge: Float?) {
         if (!on("knock")) return
         val iam = x.iam
         // where IAM starts after a reset: the ROM's own value when it is read, else the typical one (11/16)
         val initial = x.iamInitial ?: 0.70f
-        if (iam != null) {
-            if (iamStart == null) {
-                iamStart = iam
-                // lower than at the end of the last drive: IAM never drops with the engine off, so the ECU was reset
-                val before = store.lastIam
-                iamPrevTrip = before
-                if (iam <= 0.8f && ((!before.isNaN() && before - iam >= 0.2f) || x.e.afLearnPct == 0f)) store.iamResetMs = now
-            } else {
-                val start = iamStart
-                if (start != null && start <= initial && iam - start >= 0.05f && store.iamResetMs == 0L) {
-                    store.iamResetMs = now // climbing from an initial-looking value during the drive: the ECU relearns after a reset
-                } else if (start != null && iam < start - 0.04f && store.iamResetMs != 0L) {
-                    store.iamResetMs = 0L // falling, not relearning: knock again, the low-IAM warnings apply
-                }
-            }
+        if (iam != null && iamStart == null) {
+            iamStart = iam
+            iamPrevTrip = store.lastIam
         }
+        // A change in IAM alone cannot tell us whether anyone cleared the ECU.
         val reset = afterReset(iam, now)
-        if (iam != null && reset) {
+        // knock counts only where it means something: warm, not a light-load tap, not a throttle stab or a shift
+        val c = x.e.coolantC ?: 0
+        // g/rev spikes near idle and rpm alone says nothing about load on the overrun.
+        // Keep lugging under real boost or a wide throttle in the warning window.
+        val boosted = (gauge ?: 0f) > 20f
+        val heavy = boosted || (load?.let { it >= 1.0f } ?: ((thr ?: 0f) >= 60f))
+        val loaded = boosted || (load?.let { it >= 0.75f } ?: ((thr ?: 0f) >= 40f))
+        val turning = frame.rpm != null && (rpm >= 1500 || (rpm >= 900 &&
+            (boosted || (heavy && (thr ?: 0f) >= 40f))))
+        val valid = warm && c >= 60 && turning && loaded && !transient && (boosted || frame.injPwMs != 0f)
+        if (valid && ((x.fbkc ?: 0f) < KNOCK_WARN_DEG || (x.flkc ?: 0f) <= -1.4f)) knockEvidenceMs = now
+        if ((x.flkc ?: 0f) != 0f) flkcLearned = true
+        val knocking = knockEvidenceMs != Long.MIN_VALUE && now - knockEvidenceMs in 0..10 * 60_000L
+        val relearning = reset && !knocking
+        if (iam != null && warm && relearning) {
             say("iamRelearn", "После сброса ЭБУ заново подбирает угол зажигания, IAM сейчас %.2f. Это нормально. ".format(iam) +
                 com.o2z.subidash.light.data.DistanceUnits.prose("Первые 50–100 км поездите спокойно, без полного газа на холодном моторе"), Alerts.Level.INFO, 24 * 3600_000L)
         }
-        // knock counts only where it means something: warm, not a light-load tap, not a throttle stab or a shift
-        val c = x.e.coolantC ?: 0
-        val loaded = if (load != null) !(load < 0.75f && rpm < 3000) else (thr ?: 0f) >= 40f || rpm >= 3000
-        val valid = warm && c >= 60 && loaded && !transient
-        if (valid && ((x.fbkc ?: 0f) < KNOCK_WARN_DEG || (x.flkc ?: 0f) <= -1.4f)) knockEvidenceMs = now
-        if ((x.flkc ?: 0f) != 0f) flkcLearned = true
-        if (iam != null && warm && !reset) {
+        if (iam != null && warm && !relearning) {
             val start = iamStart ?: iam
+            if (iam - start >= 0.05f && !knocking) {
+                say("iamRelearn", "IAM растёт с %.2f до %.2f. ЭБУ постепенно возвращает угол зажигания.".format(start, iam),
+                    Alerts.Level.INFO, 24 * 3600_000L)
+            }
             // the trip began at the initial value, and not after a higher one, with no FLKC learned since: the ECU is
             // relearning (or never learned), not pulling timing for knock; knock seen overrides it
             val parked = start <= initial && iamPrevTrip.let { it.isNaN() || it <= initial } && !flkcLearned
-            // low IAM is a danger only with knock behind it, seen in the last ten minutes
-            val knocking = now - knockEvidenceMs in 0..10 * 60_000L
             // lower than before the last refill (within three days of it): the new fuel is worse, or the ROM wants a
             // higher octane than the pump gave (engine-ej K15)
             val refill = tripRefill?.takeIf { now - it in 0..3 * 24 * 3600_000L }
@@ -625,9 +646,12 @@ class Analyzer(
                 say("iamBelow", "IAM %.2f, ниже максимума: ЭБУ раньше слышал детонацию и убавил угол в таблице опережения от детонации. ".format(iam) +
                     "Заметно это мало: при %.2f на клетке в 6° это около %.1f°. Чаще всего помогает хороший бензин".format(iam, 6f * (1f - iam)), Alerts.Level.INFO, 24 * 3600_000L)
             }
-        } else belowMaxHold.ms(false, now)
+        } else {
+            belowMaxHold.ms(false, now)
+            iamLowHold.ms(false, now)
+            iamDropHold.ms(false, now)
+        }
 
-        val heavy = load?.let { it >= 1.0f } ?: ((thr ?: 0f) >= 60f)
         val hot = x.e.intakeC?.takeIf { it >= if (x.turbo) 50 else 55 }
         val hotNote = hot?.let { " Воздух во впуске очень горячий ($it°), от этого мотор склонен к детонации. Дайте машине проехать спокойно, чтобы впуск остыл" } ?: ""
         val flkc = x.flkc
@@ -643,7 +667,6 @@ class Analyzer(
         }
         val fbkc = x.fbkc
         if (fbkc != null && valid) {
-            val boosted = (gauge ?: 0f) > 20f
             if (boosted && fbkc <= -4f) {
                 if (!fbkcInEvent) { fbkcInEvent = true; fbkcEvents++ }
                 val bad = fbkc <= -6f || fbkcEvents >= 3
@@ -655,12 +678,14 @@ class Analyzer(
                     "не разгоняйтесь в пол до проверки бензина и смеси.$hotNote", Alerts.Level.WARN, 10 * 60_000L)
             }
         }
-        if ((fbkc ?: 0f) > KNOCK_WARN_DEG) fbkcInEvent = false
+        if (fbkc != null && fbkc > KNOCK_WARN_DEG) fbkcInEvent = false
 
         // lean under boost: the stock sensor is poor there and reads rich at worst, so lean is worth a warning
-        val lean = x.turbo && (gauge ?: 0f) > 50f && (thr ?: 0f) >= 90f && (x.e.lambda ?: 0f) > 0.85f
-        if (leanBoostHold.ms(lean, now) >= 1000L) {
-            say("leanBoost", leanBoostText(x.e.afr ?: 0f, x.targetAfr), Alerts.Level.DANGER, 10 * 60_000L)
+        val placeholder = noWideband && !frame.alternateAfr && frame.lambda == 1f
+        val lean = !placeholder && !transient && turning && x.turbo && (gauge ?: 0f) > 50f &&
+            (thr ?: 0f) >= 90f && (frame.lambda ?: 0f) > 0.85f
+        if (leanBoostHold.ms(lean, now, gap = 1500L) >= 1000L) {
+            say("leanBoost", leanBoostText(frame.afr ?: 0f, x.targetAfr), Alerts.Level.DANGER, 10 * 60_000L)
         }
     }
 
@@ -670,18 +695,21 @@ class Analyzer(
      * Timing pulls into the map, the way KnockWatch counts them (any pull of 0.3° or more, flicker within 3 s is
      * one): placed at their deepest point, kept out on a lifted foot, at light load below 3000 rpm, on a cold engine.
      */
-    private fun knockMap(x: RuleInput, now: Long, rpm: Int, load: Float?, decel: Boolean) {
-        val k = x.e.knockDeg ?: x.fbkc ?: return
+    private fun knockMap(x: RuleInput, frame: EcuSnapshot, now: Long, decel: Boolean) {
+        val k = frame.knockDeg ?: x.fbkc ?: return
+        val rpm = frame.rpm ?: return
+        val load = frame.loadGRev
         mapPull?.let { if (!it.open && now - it.endMs > KnockStats.MERGE_MS) { commit(it); mapPull = null } }
         val p = mapPull
         if (k <= KnockStats.START_DEG) {
             if (p == null) {
-                val lowLoad = load == null || (load < 0.75f && rpm < 3000)
+                if (load == null) return
+                val lowLoad = load < 0.75f && rpm < 3000
                 val valid = (x.e.coolantC ?: 0) >= 60 && !decel && now >= closingUntil && !lowLoad
-                mapPull = MapPull(now, now, k, rpm, load ?: 0f, valid)
+                mapPull = MapPull(now, now, k, rpm, load, valid)
             } else {
                 p.open = true
-                if (k < p.deg) { p.deg = k; p.rpm = rpm; p.load = load ?: p.load }
+                if (k < p.deg && load != null) { p.deg = k; p.rpm = rpm; p.load = load }
             }
         } else if (p != null && p.open && k >= 0f) { p.open = false; p.endMs = now }
     }
@@ -812,14 +840,14 @@ class Analyzer(
 
     /** An ECU reset seen in the last 40 minutes: the A/F learning back at exactly 0, or IAM relearning. */
     private fun freshReset(now: Long) = (learnResetMs != 0L && now - learnResetMs < 40 * 60_000L) ||
-        (store.iamResetMs != 0L && now - store.iamResetMs < 40 * 60_000L)
+        (store.iamResetMs != 0L && now - store.iamResetMs in 0L until 40 * 60_000L)
 
     private fun sensorAndReset(x: RuleInput, now: Long, dt: Float, warm: Boolean, runMs: Long, speed: Int, thr: Float?, closedLoop: Boolean, cruise: Boolean, rpm: Int) {
         val e = x.e
         // λ exactly 1.0 through a varied drive (cruise, a lifted foot and full throttle all the same): the ECU has no
         // A/F sensor and answers a constant; «нет ШДК» is shown instead of a fake 14.7
         val l = e.lambda
-        if (l != null && !lambdaMoved) {
+        if (l != null && !lambdaMoved && !e.alternateAfr) {
             if (abs(l - 1f) > 0.003f) { lambdaMoved = true; if (noWideband) { noWideband = false; diagDirty = true } }
             else if (speed >= 20 && thr != null && runMs > 0) {
                 lambdaFixedS += dt; lambdaThrMin = minOf(lambdaThrMin, thr); lambdaThrMax = maxOf(lambdaThrMax, thr)
@@ -1175,17 +1203,28 @@ class Analyzer(
         }
     }
 
+    internal fun discardIdleWindow() {
+        idleSums.clear()
+        idleCoverage.clear()
+        idleSumS = 0.0
+    }
+
     private fun collectIdle(e: EcuSnapshot, x: RuleInput, now: Long, dt: Float) {
         if (dt <= 0f) return
-        fun add(k: String, v: Float?) { if (v != null && !v.isNaN()) idleSums[k] = (idleSums[k] ?: 0.0) + v * dt }
+        fun add(k: String, v: Float?) {
+            if (v == null || !v.isFinite()) return
+            idleSums[k] = (idleSums[k] ?: 0.0) + v * dt
+            idleCoverage[k] = (idleCoverage[k] ?: 0.0) + dt
+        }
         add("rpm", e.rpm?.toFloat()); add("coolant", e.coolantC?.toFloat()); add("timing", e.timingDeg); add("maf", e.mafGs)
         add("throttle", e.throttlePct); add("inj", e.injPwMs); add("afcorr", e.afCorrPct); add("aflearn", e.afLearnPct)
         add("map", e.mapKpa); add("battery", e.batteryV); add("avcs", e.avcsDeg); add("intake", e.intakeC?.toFloat())
         add("knock", x.fbkc ?: e.knockDeg)
         idleSumS += dt
         if (idleSumS >= 30.0) {
-            onIdle(IdleSample(now, idleSums.mapValues { (it.value / idleSumS).toFloat() }))
-            idleSums.clear(); idleSumS = 0.0
+            // Rotating sensors are sometimes absent. A missing frame must not count as a zero reading.
+            onIdle(IdleSample(now, idleSums.mapValues { (key, value) -> (value / idleCoverage.getValue(key)).toFloat() }))
+            discardIdleWindow()
         }
     }
 
@@ -1374,6 +1413,28 @@ class Analyzer(
     }
 
     // ---------------------------------------------------------------- ATF, lock-up, failsafe (transmission A, B, C)
+
+    /** Track load on engine frames. Confirm only on distinct fresh temperatures, never on a held gear or lamp. */
+    private fun coldAtf(t: TcuSnapshot?, now: Long, loaded: Boolean) {
+        if (coldAtfSaid) return
+        val a = t?.atfC
+        val recent = coldAtfReadMs?.let { now - it in 0L..5000L } == true
+        val valid = loaded && now >= atfImplausibleUntil &&
+            (if (t == null) recent else a != null && a in -40 until ATF_COLD_C && t.atfLamp != true)
+        val loadMs = coldAtfLoad.ms(valid, now, gap = 1500L)
+        if (!valid) {
+            coldAtfReadMs = null
+            return
+        }
+        // A normal stream stops for each TCU request after at least 3 s. Ignore isolated reads after backoff.
+        if (t == null || a == null) return
+        val previous = coldAtfReadMs
+        coldAtfReadMs = t.timeMs
+        if (previous == null || t.timeMs - previous !in 1L..5000L || loadMs < 3000L) return
+        coldAtfSaid = true
+        say("atfCold", "Мотор прогрет, но масло в АКПП ещё холодное (ATF $a°). Пока коробка прогревается, разгоняйтесь плавнее",
+            Alerts.Level.INFO, 10 * 60_000L)
+    }
 
     private fun atf(t: TcuSnapshot, now: Long, speed: Int, rpm: Int, running: Boolean) {
         val a = t.atfC

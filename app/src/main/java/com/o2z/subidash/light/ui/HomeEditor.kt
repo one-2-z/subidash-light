@@ -353,11 +353,28 @@ private fun ReplaceDialog(edit: BoardEdit, names: CardNames, cfgId: String, titl
 /** The cards that are not on the screen, in sections; [onPick] gets the id of the one tapped. */
 @Composable
 private fun CardPickList(edit: BoardEdit, names: CardNames, onPick: (String) -> Unit) {
-    val hidden = edit.list().filter { !it.on && names[it.id] != null && panelOffered(it.id) }
-    val avail = Repo.rrAvailable.collectAsStateWithLifecycle().value
-    // in sections, as in the rest of the app: a long flat list hid the sensor cards among the gauges
-    val groups = hidden.groupBy { cardGroup(it.id) }.entries.sortedBy { CARD_GROUPS.indexOf(it.key).let { i -> if (i < 0) 99 else i } }
-    if (hidden.isEmpty()) T("Все виджеты уже на экране", 14.sp, C.Sub, modifier = Modifier.padding(16.dp))
+    val avail = remember { Repo.rrAvailable.value }
+    val groups = remember {
+        val hidden = edit.list().filter { !it.on && names[it.id] != null && panelOffered(it.id) }
+        val ordered = hidden.groupBy { cardGroup(it.id) }.entries
+            .sortedBy { CARD_GROUPS.indexOf(it.key).let { i -> if (i < 0) 99 else i } }.flatMap { it.value }
+        val automatic = Repo.settings.gearbox != "mt"
+        val watched = avail.filter { it.id in Repo.settings.watchIds }
+        pickerGroups(ordered, { cardGroup(it.id) }, pickerFrame()) { tile, ctx ->
+            val id = when (tile.id) {
+                "tach" -> "rpm"
+                "speedo" -> "speed"
+                else -> tile.id
+            }
+            val slot = id.takeIf { it.startsWith("s") }?.drop(1)?.toIntOrNull()
+            val metric = if (slot == null) Metrics.of(id, avail) else {
+                val chosen = Repo.settings.slot(slot)
+                if (chosen.isEmpty()) watched.getOrNull(slot - 1)?.let(Metrics::ofParam) else Metrics.of(chosen, avail)
+            }
+            metric?.availableIn(ctx, automatic) ?: true // maps, media and unconfigured cards
+        }
+    }
+    if (groups.isEmpty()) T("Все виджеты уже на экране", 14.sp, C.Sub, modifier = Modifier.padding(16.dp))
     groups.forEach { (group, list) ->
         T(group, 12.sp, C.Sub, FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp))
         list.forEach { t ->

@@ -101,6 +101,8 @@ sealed class Stall {
     data class Blocked(val ms: Long, val first: Boolean) : Stall()
     /** The stall that was reported is over: it lasted about [ms]. */
     data class Over(val ms: Long) : Stall()
+    /** No continuous observation. A delayed watcher alone cannot prove an Android freezer event. */
+    data class WatchGap(val awakeMs: Long, val sleepMs: Long, val mainAgeMs: Long) : Stall()
 }
 
 /**
@@ -111,6 +113,27 @@ class StallClock(private val firstMs: Long = 4000L, private val againMs: Long = 
     /** The last tick before the reported stall, -1 when none is reported. */
     private var from = -1L
     private var said = 0
+
+    private var lastWatch = -1L
+    private var lastElapsed = 0L
+    private var observedFrom = 0L
+
+    /** Independent main and watcher heartbeats. Only continuously observed uptime counts as a UI stall. */
+    fun observe(nowMs: Long, elapsedMs: Long, ackMs: Long): Stall? {
+        val awake = nowMs - lastWatch
+        val sleep = (elapsedMs - lastElapsed - awake).coerceAtLeast(0L)
+        val initial = lastWatch < 0L
+        lastWatch = nowMs
+        lastElapsed = elapsedMs
+        if (initial) observedFrom = nowMs
+        else if (awake >= firstMs || sleep >= firstMs) {
+            observedFrom = nowMs
+            from = -1L
+            said = 0
+            return Stall.WatchGap(awake, sleep, (nowMs - ackMs).coerceAtLeast(0L))
+        }
+        return check(nowMs, maxOf(ackMs, observedFrom))
+    }
 
     /** [nowMs] and the time the main thread last ran a tick, [ackMs], both uptime. */
     fun check(nowMs: Long, ackMs: Long): Stall? {
@@ -127,7 +150,7 @@ class StallClock(private val firstMs: Long = 4000L, private val againMs: Long = 
 }
 
 /**
- * A watch on the main thread for release builds, cheap: a background thread posts a tick to it every second and, when
+ * The main thread posts its own tick every second, independently of the background watcher. When
  * the tick has not run for 4 s, logs where the main thread stands (an ANR follows at 5 s for a touch, so this is often the
  * last line of a run, and it goes into [RunTrail] for the next start). Uptime, so a unit asleep is no stall. Also the
  * [RunTrail]'s sign of life every half a minute.
@@ -139,25 +162,37 @@ object MainWatch {
     private const val MAX_REPORTS = 10
     const val FRAMES = 25
     @Volatile private var ackMs = 0L
-    private val pending = AtomicBoolean(false)
     private val started = AtomicBoolean(false)
 
     fun start() {
         if (!started.compareAndSet(false, true)) return
         val looper = Looper.getMainLooper()
         val main = Handler(looper)
-        val tick = Runnable { ackMs = SystemClock.uptimeMillis(); pending.set(false) }
         ackMs = SystemClock.uptimeMillis()
+        main.post(object : Runnable {
+            override fun run() {
+                ackMs = SystemClock.uptimeMillis()
+                main.postDelayed(this, TICK_MS)
+            }
+        })
         Thread({
             val clock = StallClock()
+            clock.observe(SystemClock.uptimeMillis(), SystemClock.elapsedRealtime(), ackMs)
             var reports = 0
+            var gaps = 0
             var told = false
             var beat = 0L
             while (true) {
-                if (pending.compareAndSet(false, true)) main.post(tick)
                 try { Thread.sleep(TICK_MS) } catch (_: InterruptedException) { return@Thread }
                 val now = SystemClock.uptimeMillis()
-                when (val s = clock.check(now, ackMs)) {
+                when (val s = clock.observe(now, SystemClock.elapsedRealtime(), ackMs)) {
+                    is Stall.WatchGap -> {
+                        told = false
+                        if (gaps < MAX_REPORTS) {
+                            gaps++
+                            report(stallText(s, emptyArray()))
+                        }
+                    }
                     is Stall.Blocked -> if (reports < MAX_REPORTS || !s.first) {
                         if (s.first) { reports++; told = true }
                         if (told) report(stallText(s, looper.thread.stackTrace))
@@ -178,6 +213,14 @@ object MainWatch {
 
     /** The log's lines for [s]: with the main thread's top [FRAMES] frames while it is blocked. */
     fun stallText(s: Stall, stack: Array<StackTraceElement>): String = when (s) {
+        is Stall.WatchGap -> {
+            val reason = when {
+                s.awakeMs >= 4000L && s.mainAgeMs >= 4000L -> "possible process pause or scheduling delay"
+                s.awakeMs >= 4000L -> "watcher delayed, main tick recent"
+                else -> "device sleep"
+            }
+            "watch gap: $reason, awake=${s.awakeMs} ms, sleep=${s.sleepMs} ms, mainTickAge=${s.mainAgeMs} ms"
+        }
         is Stall.Over -> "main thread free again after %.1f s".format(Locale.US, s.ms / 1000f)
         is Stall.Blocked -> {
             val head = if (s.first) "main thread blocked for %.1f s".format(Locale.US, s.ms / 1000f)

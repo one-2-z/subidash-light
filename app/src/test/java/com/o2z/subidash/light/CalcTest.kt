@@ -4,6 +4,7 @@ import com.o2z.subidash.light.data.Derived
 import com.o2z.subidash.light.service.EngineGuard
 import com.o2z.subidash.light.service.FuelCalc
 import com.o2z.subidash.light.service.Gears
+import com.o2z.subidash.light.service.GearSense
 import com.o2z.subidash.light.service.GravityTracker
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import com.o2z.subidash.light.ssm.Obd2
@@ -38,6 +39,28 @@ class CalcTest {
         }
         // 4EAT with the converter locked
         assertEquals(3, Gears.estimate((Gears.EAT4.perKmh[2] * 70).toInt(), 70, automatic = true, car = null))
+    }
+
+    @Test fun closeManualGearsPreferTheActualLineBeforeTheSlipRange() {
+        for (lines in listOf(listOf(130f, 80f, 53f, 40f, 33f), listOf(140f, 92f, 68f, 52f, 42f, 37f))) {
+            val sense = GearSense()
+            for (r in lines) repeat(50) { sense.learn(r) }
+            val duplicate = lines.last() * 0.93f
+            repeat(35) { sense.learn(duplicate) }
+            val stored = sense.toJson()
+            assertEquals(lines, sense.gears())
+            lines.forEachIndexed { i, r ->
+                assertEquals(i + 1, sense.gearOf(r))
+                assertEquals(i + 1, sense.gearOf(r * 0.965f))
+            }
+            assertNull(sense.gearOf(12f))
+            assertEquals(stored, sense.toJson())
+            val restored = GearSense.fromJson(stored)
+            assertEquals(lines, restored.gears())
+            repeat(25) { restored.learn(duplicate) }
+            assertEquals(lines.dropLast(1) + duplicate, restored.gears())
+            assertEquals(lines.size + 1, restored.clusters.size)
+        }
     }
 
     @Test fun learnedRatiosWinAndStiWaitsForThem() {

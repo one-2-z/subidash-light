@@ -23,7 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Info
+import com.o2z.subidash.light.data.Repo
 import com.composables.icons.lucide.ArrowDown
 import com.composables.icons.lucide.ArrowUp
 import com.composables.icons.lucide.Lucide
@@ -62,6 +64,9 @@ fun InfoDialog(title: String, info: InfoText, key: String = "", onClose: () -> U
         text = {
             Column(Modifier.heightIn(max = 420.dp).cueScroll(C.DialogHi)) {
                 Section("Что показывает", com.o2z.subidash.light.data.DistanceUnits.shownProse(info.what))
+                if (key == "home.speed") {
+                    Section("Источник скорости", Repo.live.collectAsStateWithLifecycle().pick { it.speedSourceLabel })
+                }
                 Section("Как считается", com.o2z.subidash.light.data.DistanceUnits.shownProse(info.how))
                 info.norm?.let { Section("Норма и подсказки", com.o2z.subidash.light.data.DistanceUnits.shownProse(it)) }
                 // the cards of the home and «Динамика» screens show the trip's min and max

@@ -393,7 +393,8 @@ private val SportLabels = mapOf(
 
 /** The short label a value is printed with, also for the editor. */
 fun sportLabel(id: String, avail: List<com.o2z.subidash.light.ssm.RrParam>): String =
-    SportLabels[id] ?: Metrics.of(id, avail)?.short?.uppercase() ?: id
+    if (id == "afr") com.o2z.subidash.light.data.MixtureDisplay.front.symbol
+    else SportLabels[id] ?: Metrics.of(id, avail)?.short?.uppercase() ?: id
 
 /** The values as States, each changing on its own, read by its [Cell] alone: a reading doesn't recompose the page. */
 @Composable

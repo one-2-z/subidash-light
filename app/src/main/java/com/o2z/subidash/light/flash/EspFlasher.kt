@@ -8,6 +8,7 @@ import com.o2z.subidash.light.data.ScreenModel
 import com.o2z.subidash.light.data.UsbScreen
 import com.o2z.subidash.light.service.ScreenLink
 import com.o2z.subidash.light.service.SensorBoxLink
+import com.o2z.subidash.light.service.UsbPermissions
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -152,12 +153,7 @@ object EspFlasher {
     }
 
     private fun permission(usb: UsbManager, ctx: Context, d: android.hardware.usb.UsbDevice) {
-        if (usb.hasPermission(d)) return
-        val flags = if (android.os.Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0
-        usb.requestPermission(d, android.app.PendingIntent.getBroadcast(ctx, 8, android.content.Intent("com.o2z.subidash.light.FLASH_USB").setPackage(ctx.packageName), flags))
-        val end = System.currentTimeMillis() + 20_000
-        while (System.currentTimeMillis() < end) { if (usb.hasPermission(d)) return; Thread.sleep(200) }
-        throw IllegalStateException("Нет доступа к USB-устройству. Нажмите «Прошить» ещё раз и в окне Android поставьте галочку «по умолчанию» и ОК")
+        UsbPermissions.await(ctx, usb, d, 20_000)
     }
 
     private fun open(usb: UsbManager, d: UsbSerialDriver): Pair<UsbSerialPort, UsbByteLink> {

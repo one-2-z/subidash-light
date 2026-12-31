@@ -403,12 +403,13 @@ object Zaycev {
         save(p)
     }
 
-    /** «Продолжать»: what plays goes on; else the saved queue. False when nothing was saved. */
-    fun resume(ctx: Context): Boolean {
+    /** Automatic resume only uses the active or saved queue. Popular tracks require a manual start. */
+    fun resume(ctx: Context, allowPopular: Boolean = true): Boolean {
         app = ctx.applicationContext
-        val p = LocalMusic.player(ctx)
-        if (isZy(p.currentMediaItem?.mediaId)) { if (!p.isPlaying) LocalMusic.toggle(ctx); return true }
+        val p = LocalMusic.playerOrNull()
+        if (p != null && isZy(p.currentMediaItem?.mediaId)) { if (!p.isPlaying) LocalMusic.toggle(ctx); return true }
         if (restore(ctx)) return true
+        if (!allowPopular) return false
 
         // No saved Zaycev queue yet: start with today's popular tracks, off the main thread.
         scope.launch {

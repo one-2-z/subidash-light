@@ -4,7 +4,11 @@ import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RomRaiderXml
 import com.o2z.subidash.light.ssm.RrExpr
 import com.o2z.subidash.light.ssm.RrParam
+import com.o2z.subidash.light.ssm.TelemetryCatalogEntry
+import com.o2z.subidash.light.ssm.TelemetryEndpoint
 import com.o2z.subidash.light.ssm.TelemetrySource
+import com.o2z.subidash.light.ui.SensorDefinition
+import com.o2z.subidash.light.ui.sensorRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -289,6 +293,16 @@ class RomRaiderXmlTest {
         assertEquals("CARBERRY-HASH", provenance[6].sourceSha256)
         assertEquals("CUSTOM-HASH", provenance[8].sourceSha256)
         assertEquals("UNKNOWN", provenance[7].evidence.level.name)
+
+        val available = baseDefinitions + customCollision
+        val catalog = available.zip(provenance) { p, origin -> TelemetryCatalogEntry(TelemetryEndpoint.ECU, p, origin) }
+        val rows = sensorRows(available, catalog)
+        assertEquals(listOf(
+            SensorDefinition.GENERAL, SensorDefinition.XML_GENERAL, SensorDefinition.XML_EXACT,
+            SensorDefinition.EXACT, SensorDefinition.XML_EXACT, SensorDefinition.BORROWED,
+            SensorDefinition.CARBERRY, SensorDefinition.UNKNOWN, SensorDefinition.CUSTOM,
+        ), rows.map { it.definition })
+        assertEquals(rows.size, rows.map { it.key }.distinct().size)
     }
 
     @Test fun duplicateIdsAndConflictingRomMappingsAreReportedWithoutChangingLastWinsOrder() {

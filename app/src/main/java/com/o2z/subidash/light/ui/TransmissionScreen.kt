@@ -75,7 +75,7 @@ fun TransmissionScreen() {
     val e by Repo.live.collectAsStateWithLifecycle()
     val status by Repo.tcuStatus.collectAsStateWithLifecycle()
 
-    val rpm = e.rpm ?: 0
+    val rpm = t?.converterRpm ?: e.rpm ?: 0
     val slip = t?.slipPct
     val lock = t?.lock ?: LockState.UNKNOWN
     val locked = lock == LockState.LOCKED || lock == LockState.SLIPPING
@@ -198,7 +198,7 @@ fun TransmissionScreen() {
 private fun AtfCard(atf: Int?, modifier: Modifier) {
     val (label, color) = when {
         atf == null -> "нет данных" to C.Sub
-        atf < 40 -> "холодная, не нагружайте" to C.Blue
+        atf < com.o2z.subidash.light.service.ATF_COLD_C -> "холодная, не нагружайте" to C.Blue
         atf <= 100 -> "норма" to C.Green
         atf <= 115 -> "горячая" to C.Orange
         else -> "перегрев!" to C.Red

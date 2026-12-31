@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.o2z.subidash.light.data.DriveBoard
 import com.o2z.subidash.light.data.KnockStats
+import com.o2z.subidash.light.data.KnockEvent
 import com.o2z.subidash.light.data.TileCfg
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.o2z.subidash.light.data.Repo
@@ -143,7 +144,7 @@ fun DriveScreen() {
                     -25f, 25f, "%.0f", zero = true,
                 )
                 "chartMaf" -> Chart("MAF, г/с", rememberChart(Repo.history, ChartLine("MAF", C.Blue) { it.mafGs }), 0f, mafTop, "%.0f")
-                "avcs" -> Small(Lucide.RefreshCw, "AVCS (впуск)", live.pick { it.avcsDeg }, -10f, 50f, "°", "%.0f")
+                "avcs" -> Small(Lucide.RefreshCw, live.pick { if (it.avcsSide == null) "AVCS (впуск)" else it.avcsTitle }, live.pick { it.avcsDeg }, -10f, 50f, "°", "%.0f")
                 "injDuty" -> Small(Lucide.Droplets, "Форсунки", live.pick { it.injDutyPct }, 0f, 100f, "%", "%.0f")
                 "maf" -> Small(Lucide.Wind, "MAF", live.pick { it.mafGs }, 0f, mafTop, "г/с", "%.1f")
                 "throttleMotor" -> Small(Lucide.Cog, "Привод др.", live.pick { it.throttleMotorPct }, -100f, 100f, "%", "%.0f")
@@ -285,39 +286,56 @@ private fun KnockCard(stats: KnockStats, knockDeg: Float?, modifier: Modifier) {
 
 @Composable
 private fun KnockDialog(stats: KnockStats, onClose: () -> Unit) {
-    val time = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    CarAlertDialog(
-        onDismissRequest = onClose,
-        containerColor = C.CardHi, textScrolls = false,
-        title = { T("Откаты зажигания за поездку", 18.sp, weight = FontWeight.SemiBold) },
-        text = {
-            Column {
+    val time = remember { SimpleDateFormat("dd.MM.yyyy\nHH:mm:ss", Locale.getDefault()) }
+    var hideLow by remember { mutableStateOf(false) }
+    val visible = remember(stats.events, hideLow) { stats.events.filterNot { hideLow && it.lowLoad } }
+    var report by remember { mutableStateOf<List<com.o2z.subidash.light.data.KnockEvent>?>(null) }
+    report?.let { events -> ReportEditor(events) { report = null }; return }
+    CarSheet(onClose, 680.dp) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            T("Откаты зажигания за поездку", 18.sp, weight = FontWeight.SemiBold)
+            Row {
+                if (stats.events.isNotEmpty()) TextButton({ report = stats.events.toList() }) { Text("Отчёт об откатах") }
+                TextButton(onClose) { Text("Закрыть") }
+            }
+        }
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            item {
                 T(
                     "Это не отдельные стуки, а случаи, когда ЭБУ по сигналу датчика детонации убирал угол зажигания. " +
-                        "Считаются откаты от ${"%.0f".format(-KnockStats.START_DEG)}° и глубже; случай длится, пока коррекция не вернётся к нулю.",
+                        "Считаются откаты от ${"%.1f".format(-KnockStats.START_DEG)}° и глубже; случай длится, пока коррекция не вернётся к нулю.",
                     13.sp, C.Sub,
                 )
                 Spacer(Modifier.height(10.dp))
+                if (stats.events.any { it.lowLoad }) {
+                    Chip("Скрыть ниже 0,45 г/об", hideLow, { hideLow = !hideLow })
+                    if (visible.isEmpty()) T("Все откаты скрыты фильтром.", 14.sp, C.Sub)
+                }
                 if (stats.events.isEmpty()) T("С начала поездки откатов не было.", 14.sp)
-                LazyColumn(Modifier.heightIn(max = 300.dp)) {
-                    items(stats.events.asReversed()) { ev ->
+            }
+            items(visible.asReversed()) { ev ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            T(time.format(Date(ev.startMs)), 13.sp, C.Sub, modifier = Modifier.width(70.dp))
-                            T("%.1f°".format(ev.maxPullDeg), 15.sp, if (ev.maxPullDeg <= -3f) C.Red else C.Orange, FontWeight.Bold, Modifier.width(60.dp))
+                            T(time.format(Date(ev.startMs)), 13.sp, C.Sub, modifier = Modifier.width(92.dp))
+                            T("%.1f°".format(ev.maxPullDeg), 15.sp, if (ev.maxPullDeg <= KnockEvent.DEEP_DEG) C.Red else C.Orange, FontWeight.Bold, Modifier.width(60.dp))
                             T(
                                 listOfNotNull(
+                                    if (ev.active) "идёт сейчас" else "%.1f с".format(ev.durationMs / 1000f),
+                                    if (ev.lowLoad) "малая нагрузка" else null,
+                                    if (ev.learnedOnly) "FLKC" else null,
+                                    ev.source,
                                     ev.rpm?.let { "$it об/мин" },
+                                    ev.boostKpa?.let { "%+.1f".format(it) + " " + com.o2z.subidash.light.data.tr("кПа") },
+                                    ev.afr?.let { "AFR %.2f".format(it) },
                                     ev.loadGRev?.let { "%.2f г/об".format(it) },
                                     ev.throttlePct?.let { "дроссель %.0f%%".format(it) },
                                     ev.speedKmh?.let { com.o2z.subidash.light.data.DistanceUnits.speedText(it) },
-                                    if (ev.active) "идёт сейчас" else "%.1f с".format(ev.durationMs / 1000f),
                                     if (ev.bump) "похоже на кочку" else null,
                                 ).joinToString(" · "),
-                                13.sp, maxLines = 2, modifier = Modifier.weight(1f),
+                                13.sp, maxLines = 4, modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                }
+            item {
                 Spacer(Modifier.height(10.dp))
                 T(
                     "Редкие откаты на 1–2° под нагрузкой — обычная работа ЭБУ (плохой бензин, жара, кочки дают ложную детонацию). " +
@@ -327,7 +345,6 @@ private fun KnockDialog(stats: KnockStats, onClose: () -> Unit) {
                     12.sp, C.Sub,
                 )
             }
-        },
-        confirmButton = { TextButton(onClose) { Text("Закрыть") } },
-    )
+        }
+    }
 }

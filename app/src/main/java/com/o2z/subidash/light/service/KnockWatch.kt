@@ -46,6 +46,8 @@ class KnockWatch internal constructor(
     private var neighbour = false
     /** The throttle at the sample before a pull: the moving foot starts before the pull does. */
     private var lastThrottle: Float? = null
+    /** A live pull needs a live recovery, even when FLKC provided the deepest sample. */
+    private var learnedThroughout = false
     private var headerChecked = false
 
     init {
@@ -55,12 +57,23 @@ class KnockWatch internal constructor(
     /** [record] false keeps demo data out of knock.csv. */
     @Synchronized
     fun process(s: EcuSnapshot, record: Boolean = true) {
-        val k = s.knockDeg ?: return
-        pending?.let { if (s.timeMs - (it.startMs + it.durationMs) > BumpRule.QUIET_MS) flush(judge = true) }
+        val frame = s.thisFrame()
+        processFrame(frame, record)
+    }
+
+    private fun processFrame(s: EcuSnapshot, record: Boolean) {
+        val k = s.knockDeg
+        // Missing P23/FBKC says nothing about recovery. Only a fresh FLKC can end a learned-only pull.
+        val observed = k != null || s.learnedPullOnly != null
+        pending?.let { if (s.timeMs - (it.startMs + it.durationMs) > BumpRule.QUIET_MS) flush(judge = observed) }
+        if (!observed) return
         val open = stats.events.lastOrNull()?.takeIf { it.active }
+        if (k != null && k < 0f) learnedThroughout = s.learnedPullOnly == true && (open == null || learnedThroughout)
         when {
             // engine stopped: the byte means nothing then
-            (s.rpm ?: 0) < 300 -> if (open != null) close(open, s.timeMs, record)
+            s.rpm != null && s.rpm < 300 -> if (open != null) close(open, s.timeMs, record)
+            k == null -> if (open != null && learnedThroughout && s.learnedPullOnly == false) close(open, s.timeMs, record)
+            s.rpm == null -> return
             open == null -> if (k <= KnockStats.START_DEG) {
                 val last = stats.events.lastOrNull()
                 val sinceLast = last?.let { s.timeMs - (it.startMs + it.durationMs) }
@@ -80,7 +93,7 @@ class KnockWatch internal constructor(
             k < open.maxPullDeg -> publish(stats.events.dropLast(1) + event(s, k, open.startMs).copy(shockG = open.shockG))
         }
         watch(s)
-        if (beeping && record) stats.events.lastOrNull()?.takeIf { it.active }?.let { beep(it, k, s.rpm ?: 0, s.timeMs) }
+        if (k != null && beeping && record) stats.events.lastOrNull()?.takeIf { it.active }?.let { beep(it, k, s.rpm ?: 0, s.timeMs) }
     }
 
     /** What the rule needs of this sample, while a pull is open; the shock also for a moment after it. */
@@ -118,8 +131,9 @@ class KnockWatch internal constructor(
     }
 
     private fun event(s: EcuSnapshot, k: Float, startMs: Long) = KnockEvent(
-        startMs = startMs, maxPullDeg = k, rpm = s.rpm, loadGRev = s.loadGRev, throttlePct = s.throttlePct,
+        startMs = startMs, maxPullDeg = k, learnedOnly = s.learnedPullOnly == true, rpm = s.rpm, loadGRev = s.loadGRev, throttlePct = s.throttlePct,
         speedKmh = s.speedKmh, coolantC = s.coolantC, timingDeg = s.timingDeg,
+        boostKpa = s.gaugeKpa?.takeIf(Float::isFinite), afr = s.afr?.takeIf(Float::isFinite), source = s.knockSource,
     )
 
     private fun close(e: KnockEvent, now: Long, record: Boolean) {
@@ -145,35 +159,57 @@ class KnockWatch internal constructor(
         Repo.knock.value = stats
     }
 
-    /** A file from before these columns: its header is corrected once, the old rows simply have them empty. */
-    private fun oldHeader() {
-        if (headerChecked) return
+    /** Migrate either previous layout, keeping each old row intact. Never append under an unknown header. */
+    private fun ensureHeader() {
+        if (headerChecked && file.length() > 0L) return
+        if (file.length() > 0L) {
+            val first = file.bufferedReader().use { it.readLine() }
+            if (first != HEADER) {
+                require(first == BASE || first == BASE + SHOCK) { "Unknown knock.csv layout" }
+                val tmp = File.createTempFile("knock-", ".tmp", file.parentFile)
+                try {
+                    tmp.bufferedWriter().use { w ->
+                        w.write(HEADER); w.newLine()
+                        file.bufferedReader().use { r -> r.readLine(); r.copyTo(w) }
+                    }
+                    // Same-directory rename replaces the old file atomically on Android.
+                    if (!tmp.renameTo(file)) {
+                        // Some desktop file systems require the destination to be absent.
+                        val backup = File(tmp.path + ".bak")
+                        check(file.renameTo(backup))
+                        if (!tmp.renameTo(file)) {
+                            check(backup.renameTo(file))
+                            error("Cannot replace knock.csv")
+                        }
+                        backup.delete()
+                    }
+                } finally { tmp.delete() }
+            }
+        }
         headerChecked = true
-        if (!file.exists()) return
-        val first = file.bufferedReader().use { it.readLine() } ?: return
-        if (first.endsWith(COLUMNS_ADDED)) return
-        file.writeText(file.readLines().let { l -> (listOf(first + COLUMNS_ADDED) + l.drop(1)).joinToString("\n") + "\n" })
     }
 
     private fun append(e: KnockEvent) {
         file.parentFile?.mkdirs()
-        oldHeader()
-        val fresh = !file.exists()
+        ensureHeader()
+        val fresh = file.length() == 0L
         FileWriter(file, true).use { w ->
-            if (fresh) w.write("time,duration_s,max_pull_deg,rpm,load_g_rev,throttle_pct,speed_kmh,coolant_c,timing_deg$COLUMNS_ADDED\n")
+            if (fresh) w.write("$HEADER\n")
             fun f(x: Float?) = x?.let { "%.2f".format(Locale.US, it) } ?: ""
             w.write(
                 listOf(
                     SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(e.startMs)),
                     "%.1f".format(Locale.US, e.durationMs / 1000.0), f(e.maxPullDeg), e.rpm?.toString() ?: "",
                     f(e.loadGRev), f(e.throttlePct), e.speedKmh?.toString() ?: "", e.coolantC?.toString() ?: "", f(e.timingDeg),
-                    if (e.bump) "1" else "0", f(e.shockG),
+                    if (e.bump) "1" else "0", f(e.shockG), f(e.boostKpa), f(e.afr), e.source.orEmpty(),
                 ).joinToString(",") + "\n"
             )
         }
     }
 
     private companion object {
-        const val COLUMNS_ADDED = ",bump,shock_g"
+        const val BASE = "time,duration_s,max_pull_deg,rpm,load_g_rev,throttle_pct,speed_kmh,coolant_c,timing_deg"
+        const val SHOCK = ",bump,shock_g"
+        const val HEADER = BASE + SHOCK + ",boost_kpa,afr,knock_source"
     }
 }

@@ -2,6 +2,9 @@ package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +39,7 @@ data class CardValue(
     val live: androidx.compose.runtime.State<Float?>? = null,
     /** All the lines the value warns by; [redFrom] is only the top one, drawn on the dial. */
     val warnRule: WarnRule = WarnRule(above = redFrom),
+    val note: String? = null,
 )
 
 /** Round scale bounds and a major step giving 5–8 numbered ticks. */
@@ -55,16 +59,32 @@ fun NeedleCard(m: CardValue, style: DialStyle, modifier: Modifier) {
     // the plain card's lines, all three: from the reading itself, as it comes
     val id = m.info.substringAfter('.')
     val warn by remember(m.warnRule, value) { androidx.compose.runtime.derivedStateOf { m.warnRule.hits(value.value) } }
-    androidx.compose.foundation.layout.Column(
-        // a round dial shows the warning as a ring round itself (Dial, warnRing)
-        modifier.padding(4.dp),
-    ) {
-        CardTitle(m.icon, m.title, m.info, warn = warn)
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.padding(2.dp).aspectRatio(1f, matchHeightConstraintsFirst = maxHeight < maxWidth)) {
-                val range = tripRangeState(id, value)
-                Dial(value, hi, step, div, m.unit, if (div > 1f) "x1000" else null, m.redFrom, Modifier.fillMaxSize(), style, min = lo,
-                    format = m.format, range = { range.value }, warn = m.warnRule)
+    @Composable
+    fun gauge(mod: Modifier) {
+        Box(mod) {
+            val range = tripRangeState(id, value)
+            Dial(value, hi, step, div, m.unit, if (div > 1f) "x1000" else null, m.redFrom, Modifier.fillMaxSize(), style, min = lo,
+                format = m.format, range = { range.value }, warn = m.warnRule)
+        }
+    }
+    BoxWithConstraints(modifier.padding(4.dp)) {
+        val car = LocalCar.current
+        // A note below a short dial can leave just a few pixels for the reading.
+        if (m.info == "home.afr" && maxHeight < car.label.lineDp() + car.secondary.lineDp() + 110.dp && maxWidth > maxHeight * 2) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                gauge(Modifier.fillMaxHeight().aspectRatio(1f))
+                Column(Modifier.weight(1f)) {
+                    CardTitle(m.icon, m.title, m.info, warn = warn)
+                    m.note?.let { FitText(it, car.secondary, Modifier.fillMaxWidth(), C.Sub, maxLines = 2) }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                CardTitle(m.icon, m.title, m.info, warn = warn)
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    gauge(Modifier.padding(2.dp).aspectRatio(1f, matchHeightConstraintsFirst = true))
+                }
+                m.note?.let { FitText(it, car.secondary, Modifier.fillMaxWidth(), C.Sub) }
             }
         }
     }

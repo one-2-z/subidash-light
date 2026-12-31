@@ -462,13 +462,13 @@ private fun PageEditor(id: String, page: ScreenPage, onRemoved: () -> Unit) {
 @Composable
 private fun ValuePicker(id: String?, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val all = remember(open) { ScreenRenderer.catalogue() }
+    val groups = if (open) rememberIndicatorGroups() else emptyMap()
     val ind = id?.takeIf { it.isNotEmpty() }?.let { ScreenRenderer.indicator(it) }
     Box {
         Chip(ind?.title ?: "пусто", ind != null, { open = true }, Lucide.ChevronDown)
         CarDropdownMenu(open, { open = false }, Modifier.heightIn(max = 420.dp)) {
             DropdownMenuItem(text = { Text("Ничего") }, onClick = { open = false; onPick("") })
-            all.groupBy { it.group }.forEach { (g, list) ->
+            groups.forEach { (g, list) ->
                 DropdownMenuItem(text = { Text(g, color = C.Violet, fontWeight = FontWeight.SemiBold) }, onClick = {}, enabled = false)
                 list.forEach { m -> DropdownMenuItem(text = { Text(m.title) }, onClick = { open = false; onPick(m.id) }) }
             }

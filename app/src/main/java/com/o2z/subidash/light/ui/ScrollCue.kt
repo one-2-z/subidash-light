@@ -12,6 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -90,6 +93,10 @@ fun Modifier.scrollCue(state: LazyListState, fade: Color? = null): Modifier = dr
     cue(state.thumb(size.height), state.canScrollBackward, state.canScrollForward, fade)
 }
 
+/** Reserve three file rows, including touch targets, below the measured header. */
+internal fun canPinListHead(panelPx: Int, headPx: Int, minPanelPx: Int, rowPx: Int): Boolean =
+    panelPx >= minPanelPx && headPx >= 0 && panelPx - headPx >= 3 * rowPx
+
 /**
  * A panel's list with what stands above it: [head] stays in place only when the panel has plenty of room ([roomyAt]); on
  * a low screen it goes up with the list. Pinned there, it took the whole panel and the list had no height left.
@@ -105,11 +112,17 @@ fun androidx.compose.foundation.layout.ColumnScope.ListWithHead(
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val roomy = maxHeight >= roomyAt
+        val density = LocalDensity.current
+        val height = remember { mutableIntStateOf(-1) }
+        val roomy = with(density) {
+            canPinListHead(constraints.maxHeight, height.intValue, roomyAt.roundToPx(),
+                (52.dp * fontScale.coerceAtLeast(1f)).roundToPx())
+        }
+        val measured = Modifier.fillMaxWidth().onSizeChanged { height.intValue = it.height }
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-            if (roomy) head()
+            if (roomy) androidx.compose.foundation.layout.Column(measured, content = head)
             androidx.compose.foundation.lazy.LazyColumn(modifier.fillMaxWidth().weight(1f).scrollCue(state, fade), state = state, verticalArrangement = verticalArrangement) {
-                if (!roomy) item(key = "head") { androidx.compose.foundation.layout.Column { head() } }
+                if (!roomy) item(key = "head") { androidx.compose.foundation.layout.Column(measured, content = head) }
                 content()
             }
         }

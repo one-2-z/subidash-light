@@ -39,6 +39,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.o2z.subidash.light.data.DtcCheck
+import com.o2z.subidash.light.data.DtcHistory
+import com.o2z.subidash.light.data.DtcKind
 import com.o2z.subidash.light.data.LinkState
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.EcuLink
@@ -103,6 +106,13 @@ internal suspend fun directObdClearWithDeadline(
         else -> DtcClearOutcome.NOT_SENT
     }
 }
+
+internal data class DtcScan(
+    val hits: List<DtcHit>,
+    val checks: List<DtcCheck>,
+    val count: Int = hits.size,
+    val partial: Boolean = false,
+)
 
 object DtcRepo {
     private val cache = HashMap<String, List<DtcDef>>()
@@ -190,26 +200,36 @@ object DtcRepo {
      * Reads every status byte the table refers to (in chunks) and returns the set bits. A set bit no definition
      * explains is shown as "???" with its address, like FreeSSM does: better a question than a silent miss.
      */
-    suspend fun read(
+    internal suspend fun read(
         defs: List<DtcDef>,
         dest: Int,
         expectedClient: SsmClient,
         expectedInit: EcuInit,
-    ): List<DtcHit>? {
+        currentOnly: Boolean = false,
+    ): DtcScan? {
         val sessionIsCurrent = { EcuLink.client === expectedClient && sameInit(activeInit(dest), expectedInit) }
-        if (defs.isEmpty()) return if (sessionIsCurrent()) emptyList() else null
-        val addrs = (defs.map { it.tmpAddr } + defs.map { it.memAddr }).distinct().sorted()
-        val values = HashMap<Int, Int>()
-        val chunks = addrs.chunked(30)
+        if (defs.isEmpty()) return if (sessionIsCurrent()) DtcScan(emptyList(), emptyList()) else null
+        val chunks = statusChunks(defs, currentOnly)
         val responses = EcuLink.readSsmBatch(expectedClient, chunks.map { it.toIntArray() }, dest, sessionIsCurrent) ?: return null
+        return decodeSsm(defs, dest, currentOnly, responses)
+    }
+
+    private fun statusChunks(defs: List<DtcDef>, currentOnly: Boolean) =
+        (defs.map { it.tmpAddr } + if (currentOnly) emptyList() else defs.map { it.memAddr }).distinct().sorted().chunked(30)
+
+    internal fun decodeSsm(defs: List<DtcDef>, dest: Int, currentOnly: Boolean, responses: List<ByteArray>): DtcScan? {
+        val chunks = statusChunks(defs, currentOnly)
+        if (chunks.isEmpty() || chunks.size != responses.size) return null
+        val values = HashMap<Int, Int>()
         for ((chunk, raw) in chunks.zip(responses)) {
+            if (raw.size != chunk.size) return null
             chunk.forEachIndexed { i, a -> values[a] = raw[i].toInt() and 0xFF }
         }
         // 0xFF = address not implemented by this unit (returns junk), ignore it
         fun bits(a: Int) = values[a]?.takeIf { it != 0xFF } ?: 0
         val known = defs.mapNotNull { def ->
             val cur = bits(def.tmpAddr) shr def.bit and 1 == 1
-            val mem = bits(def.memAddr) shr def.bit and 1 == 1
+            val mem = !currentOnly && bits(def.memAddr) shr def.bit and 1 == 1
             if (cur || mem) DtcHit(def, cur, mem) else null
         }
         val defined = defs.flatMap { listOf(it.tmpAddr to it.bit, it.memAddr to it.bit) }.toSet()
@@ -217,13 +237,36 @@ object DtcRepo {
         val unknown = pairs.filter { it.first != 0xA2 }.flatMap { (tmp, mem) -> // 0xA2/0xC2: bits FreeSSM ignores
             (0..7).mapNotNull { bit ->
                 val cur = bits(tmp) shr bit and 1 == 1 && (tmp to bit) !in defined
-                val stored = bits(mem) shr bit and 1 == 1 && (mem to bit) !in defined
+                val stored = !currentOnly && bits(mem) shr bit and 1 == 1 && (mem to bit) !in defined
                 if (!cur && !stored) null
                 else DtcHit(DtcDef("???", "Unknown code: 0x%02X/0x%02X bit %d".format(tmp, mem, bit), tmp, mem, bit,
                     "Код без описания в таблице: 0x%02X/0x%02X, бит %d".format(tmp, mem, bit)), cur, stored)
             }
         }
-        return known + unknown
+        val hits = known + unknown
+        val tcu = dest == SsmClient.TCU
+        fun bank(memory: Boolean): DtcCheck {
+            val kind = if (tcu) {
+                if (memory) DtcKind.TCU_MEMORY else DtcKind.TCU_CURRENT
+            } else if (memory) DtcKind.ECU_MEMORY else DtcKind.ECU_CURRENT
+            fun addr(d: DtcDef) = if (memory) d.memAddr else d.tmpAddr
+            fun unknownId(addr: Int, bit: Int) = "0x" + addr.toString(16).uppercase() + "." + bit
+            val codes = hits.filter { if (memory) it.memorized else it.current }.mapTo(mutableSetOf()) {
+                val d = it.def
+                if (d.code == "???") unknownId(addr(d), d.bit) else d.code
+            }
+            // A missing/unsupported byte must not resolve its codes, even if the other bytes are valid.
+            val checked = defs.groupBy { it.code }.filterValues { group -> group.all { values[addr(it)] != 0xff } }.keys.toMutableSet()
+            for ((tmp, mem) in pairs) {
+                val address = if (memory) mem else tmp
+                if (tmp == 0xA2 || values[address] == 0xff) continue
+                for (bit in 0..7) if ((address to bit) !in defined) checked += unknownId(address, bit)
+            }
+            return DtcCheck(kind, codes, checked)
+        }
+        val checks = if (currentOnly) listOf(bank(false)) else listOf(bank(false), bank(true))
+        val count = com.o2z.subidash.light.service.currentCodes(defs.map { it.tmpAddr to it.bit }, values)
+        return DtcScan(hits, checks, count, partial = values.containsValue(0xff))
     }
 
     @Volatile private var generic: com.o2z.subidash.light.ssm.GenericDtc? = null
@@ -257,11 +300,13 @@ object DtcRepo {
      * Standard OBD-II codes (when the car is read without SSM): stored ones count as current and memorized,
      * pending ones as current only.
      */
-    suspend fun readObd(ctx: Context): List<DtcHit>? {
-        val (stored, pending) = withObd { it.readDtcs() } ?: return null
+    internal suspend fun readObd(ctx: Context, expected: com.o2z.subidash.light.ssm.Obd2): DtcScan? {
+        val (stored, pending) = withObd(expected) { it.readDtcs() } ?: return null
         val make = make(ctx)
-        return stored.map { DtcHit(obdDef(ctx, it, make), current = true, memorized = true) } +
-            (pending - stored.toSet()).map { DtcHit(obdDef(ctx, it, make), current = true, memorized = false) }
+        val hits = stored.map { DtcHit(obdDef(ctx, it, make), current = true, memorized = true) } +
+            (pending.orEmpty() - stored.toSet()).map { DtcHit(obdDef(ctx, it, make), current = true, memorized = false) }
+        val checks = listOfNotNull(DtcCheck(DtcKind.OBD_STORED, stored.toSet()), pending?.let { DtcCheck(DtcKind.OBD_PENDING, it.toSet()) })
+        return DtcScan(hits, checks, partial = pending == null)
     }
 
     /** What else OBD-II tells about the codes: readiness, the freeze frame of the first stored code, the unit's ids. */
@@ -416,23 +461,12 @@ object DtcRepo {
     /**
      * Only the "current" bytes of [defs], for the check-engine icon: half of what a read by hand asks. Null with no answer.
      */
-    suspend fun readCurrent(
+    internal suspend fun readCurrent(
         defs: List<DtcDef>,
         dest: Int,
         expectedClient: SsmClient,
         expectedInit: EcuInit,
-    ): Int? {
-        val sessionIsCurrent = { EcuLink.client === expectedClient && sameInit(activeInit(dest), expectedInit) }
-        if (defs.isEmpty()) return if (sessionIsCurrent()) 0 else null
-        val addrs = defs.map { it.tmpAddr }.distinct().sorted()
-        val values = HashMap<Int, Int>()
-        val chunks = addrs.chunked(30)
-        val responses = EcuLink.readSsmBatch(expectedClient, chunks.map { it.toIntArray() }, dest, sessionIsCurrent) ?: return null
-        for ((chunk, raw) in chunks.zip(responses)) {
-            chunk.forEachIndexed { i, a -> values[a] = raw[i].toInt() and 0xFF }
-        }
-        return com.o2z.subidash.light.service.currentCodes(defs.map { it.tmpAddr to it.bit }, values)
-    }
+    ): DtcScan? = read(defs, dest, expectedClient, expectedInit, currentOnly = true)
 
     /**
      * SSM2 "clear memory" (FreeSSM's level 1): write 0x40 to 0x000060; the unit echoes the byte it took. It clears the
@@ -476,7 +510,9 @@ fun DtcScreen() {
     val tcuState by Repo.tcu.collectAsStateWithLifecycle()
     val obdMode by Repo.obdMode.collectAsStateWithLifecycle()
     val vin by Repo.vin.collectAsStateWithLifecycle()
+    val demo by Repo.demoOn.collectAsStateWithLifecycle()
     var unitTcu by remember { mutableStateOf(false) }
+    var history by remember(vin, link, obdMode, demo) { mutableStateOf(false) }
     var includeVinInReport by remember { mutableStateOf(false) }
     var reportStatus by remember { mutableStateOf("") }
     // another make: no Subaru transmission unit to ask, no SSM ids to show
@@ -513,7 +549,7 @@ fun DtcScreen() {
     var testsStatus by remember { mutableStateOf("") }
 
     // A reconnect, ROM change or OBD/SSM mode switch invalidates any cached DTC/Mode 06 snapshot.
-    androidx.compose.runtime.LaunchedEffect(link, ecuInit?.romId, ecuInit?.ssmId, tcuInit?.romId, tcuInit?.ssmId, obdMode) {
+    androidx.compose.runtime.LaunchedEffect(link, ecuInit?.romId, ecuInit?.ssmId, tcuInit?.romId, tcuInit?.ssmId, obdMode, vin) {
         if (contextReady) {
             readGeneration++
             busy = false; testsBusy = false; hits = null; diag = null; tests = null; testsStatus = ""
@@ -524,12 +560,15 @@ fun DtcScreen() {
 
     fun readNow() {
         if (busy) return
+        history = false
         val generation = ++readGeneration
         val readingUnitTcu = unitTcu
         val readingObdMode = obdMode
         val readingInit = init
         val readingDest = dest
         val readingClient = EcuLink.client
+        val readingObd = EcuLink.obd
+        val readingVin = vin
         reportStatus = ""
         includeVinInReport = false
         diag = null
@@ -557,23 +596,37 @@ fun DtcScreen() {
             try {
                 // Capture the selected unit before I/O; never label a late result with a different unit's ROM.
                 val readDefs = withContext(Dispatchers.IO) { readingInit?.let { DtcRepo.defs(ctx, it) } ?: emptyList() }
-                val r = withContext(Dispatchers.IO) {
-                    if (readingObdMode) DtcRepo.readObd(ctx)
+                val started = System.currentTimeMillis()
+                val scan = withContext(Dispatchers.IO) {
+                    if (readingObdMode) readingObd?.let { DtcRepo.readObd(ctx, it) }
                     else if (readingInit != null) readingClient?.let { DtcRepo.read(readDefs, readingDest, it, readingInit) }
                     else null
                 }
                 if (generation != readGeneration) return@launch
+                val session = if (readingObdMode) readingObd else readingClient
+                fun current() = readingVin == Repo.vin.value && if (readingObdMode) EcuLink.obd === readingObd
+                    else EcuLink.client === readingClient && (if (readingUnitTcu) Repo.tcuInit.value else Repo.ecuInit.value) === readingInit
+                if (!current()) return@launch
+                val r = scan?.hits
                 hits = r
+                if (scan != null && session != null) {
+                    withContext(Dispatchers.IO) {
+                        if (current()) runCatching { DtcHistory.record(ctx, readingVin, session, scan.checks, started) }
+                            .onFailure { SsmTrace.log("DTC history unavailable") }
+                    }
+                    if (generation != readGeneration || !current()) return@launch
+                }
                 // Readiness/freeze-frame are part of the same snapshot, but a refresh invalidates this generation.
                 if (readingObdMode && r != null) {
                     val d = withContext(Dispatchers.IO) { DtcRepo.readObdDiag() }
-                    if (generation != readGeneration) return@launch
+                    if (generation != readGeneration || !current()) return@launch
                     diag = d
                 }
                 status = when {
                     r == null -> "Не удалось прочитать (нет связи с ЭБУ)"
                     !readingObdMode && readingInit == null -> if (readingUnitTcu) "Блок АКПП не ответил" else "Нет связи с ЭБУ"
                     !readingObdMode && readDefs.isEmpty() -> "Блок не сообщает, где хранит коды ошибок"
+                    scan.partial -> "Чтение неполное. Найдено: ${r.size}"
                     r.isEmpty() -> "Ошибок нет"
                     else -> "Найдено: ${r.size}"
                 }
@@ -735,6 +788,21 @@ fun DtcScreen() {
         }
         Spacer(Modifier.width(12.dp))
         Panel(Modifier.weight(1f).fillMaxHeight()) {
+            if (!demo && !com.o2z.subidash.light.data.CanEcu.active) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Диагностика", !history, { history = false })
+                    Chip("История", history, { history = true })
+                }
+                Spacer(Modifier.height(10.dp))
+                if (history) {
+                    val session = if (obdMode) EcuLink.obd else EcuLink.client
+                    // Reset loaded rows and scroll position before showing another unit's history.
+                    androidx.compose.runtime.key(vin, session, unitTcu) {
+                        DtcHistoryView(vin, session, unitTcu)
+                    }
+                    return@Panel
+                }
+            }
             // no codes (not read yet, or none found): a plain message in the middle instead of a table header over
             // an empty panel
             val none = hits.isNullOrEmpty()
@@ -880,7 +948,13 @@ fun DtcScreen() {
                     confirmClear = false; busy = true; status = "Сброс…"
                     scope.launch {
                         try {
+                            val engine = Repo.ecuInit.value
+                            val ssmEngine = !Repo.obdMode.value && dest == SsmClient.ECU
                             val ok = reset.resetEcuAndCodes(dest, physicalParkConfirmed = confirmTcuParked)
+                            if (ssmEngine && ok == DtcClearOutcome.ACCEPTED && engine != null &&
+                                engine === Repo.ecuInit.value && !Repo.obdMode.value) {
+                                com.o2z.subidash.light.service.RulesHost.recordEngineClear(ctx, engine.romId)
+                            }
                             hits = null
                             status = when (ok) {
                                 DtcClearOutcome.ACCEPTED -> "Блок подтвердил сброс. Теперь выключите зажигание минимум на 5–10 секунд, включите снова, " +

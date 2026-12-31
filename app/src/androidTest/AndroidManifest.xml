@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation
+        android:name="com.o2z.subidash.light.DtcHistorySmoke"
+        android:targetPackage="com.o2z.subidash.light.debug" />
+</manifest>

@@ -2,6 +2,7 @@ package com.o2z.subidash.light.data
 
 import com.hoho.android.usbserial.driver.SerialTimeoutException
 import com.o2z.subidash.light.ssm.ElmTimeout
+import com.o2z.subidash.light.ssm.OpenPortTimeout
 import java.io.FileNotFoundException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -54,14 +55,31 @@ object Failure {
     fun looksFailed(status: String): Boolean =
         listOf("Нет интернета", "Сервер ", "Мало места", "Нет разрешения", "Не получилось", "Голос не запустился", "ошибка").any { status.startsWith(it) }
 
+    internal const val ELM_KLINE_BYPASS = "ELM327 запускает BUS INIT после ATBI. Для SSM по K-Line используйте KKL или OpenPort 2.0"
+    internal const val ECU_INCOMPLETE = "ЭБУ не завершил ответ. Проверьте зажигание и подключение адаптера"
+
+    /** A driver may include Russian text and the raw command in an exception. Prefer its typed outcome. */
+    internal fun adapterMessage(t: Throwable): String? {
+        for (cause in chain(t)) when (cause) {
+            is SerialTimeoutException -> return "Истекло время записи по USB. Переподключите кабель или попробуйте другой USB-порт"
+            is OpenPortTimeout -> return "Истекло время ожидания ответа OpenPort. Проверьте подключение адаптера"
+            is ElmTimeout -> return when (cause.reason) {
+                ElmTimeout.Reason.PROMPT -> "Истекло время ожидания ответа ELM327. Проверьте питание адаптера"
+                ElmTimeout.Reason.BUS_INIT_AFTER_ATBI -> ELM_KLINE_BYPASS
+                ElmTimeout.Reason.PENDING -> ECU_INCOMPLETE
+                ElmTimeout.Reason.INCOMPLETE -> "Обмен с ELM327 не завершён. Проверьте подключение адаптера"
+            }
+            is SocketTimeoutException -> return "Истекло время ожидания адаптера. Проверьте его питание и подключение"
+        }
+        return null
+    }
+
     /** A wire to a device: no talk of internet or servers, only what the app itself says about it. */
     fun link(t: Throwable, other: String): String {
+        adapterMessage(t)?.let { return it }
         own(t)?.let { return it }
-        val all = chain(t).toList()
         return when {
-            all.any { it is SerialTimeoutException } -> "USB-адаптер не отвечает на запись"
-            all.any { it is ElmTimeout } -> "ELM327 не дождался ответа; переподключаюсь"
-            all.any { cause ->
+            chain(t).any { cause ->
                 val message = cause.message.orEmpty().lowercase()
                 message.contains("read failed") && message.contains("socket") &&
                     (message.contains("closed") || message.contains("timeout"))

@@ -1,6 +1,64 @@
 package com.o2z.subidash.light.service
 
 /**
+ * One summary per screen-off interval on a phone, bounded by one adapter session.
+ * Count published samples, including the silent edges in the longest interval. A missing
+ * sample alone cannot distinguish a sleeping device, a slow ECU and a disconnected cable.
+ */
+internal class PhoneReadWindow(
+    private val uptime: () -> Long,
+    private val out: (String) -> Unit,
+) {
+    private var off = false
+    private var active = false
+    private var start = -1L
+    private var startUp = 0L
+    private var last = 0L
+    private var longest = 0L
+    private var samples = 0L
+
+    @Synchronized
+    fun screen(on: Boolean, now: Long) {
+        if (off == !on) return
+        off = !on
+        if (on) end(now, "screen-on")
+        else if (active) begin(now)
+    }
+
+    @Synchronized
+    fun sample(now: Long) {
+        active = true
+        if (!off) return
+        if (start < 0) begin(now)
+        longest = maxOf(longest, now - last)
+        last = now
+        samples++
+    }
+
+    @Synchronized
+    fun disconnect(now: Long) {
+        active = false
+        end(now, "session-end")
+    }
+
+    private fun begin(now: Long) {
+        start = now
+        startUp = uptime()
+        last = now
+        longest = 0L
+        samples = 0L
+    }
+
+    private fun end(now: Long, why: String) {
+        if (start < 0) return
+        val duration = (now - start).coerceAtLeast(0L)
+        val sleep = (duration - (uptime() - startUp)).coerceIn(0L, duration)
+        start = -1L
+        out("phone screen-off: duration=${duration}ms samples=$samples maxGap=${maxOf(longest, now - last)}ms sleep=${sleep}ms end=$why")
+    }
+}
+
+/**
  * How evenly something comes (GPS fixes, ECU samples, frames of the map), for the log the owner of a car can send: a
  * line for a gap of [slowMs] or more, a few a window at most, and every [everyMs] a line with how the gaps were.
  * Nothing is allocated between those lines.

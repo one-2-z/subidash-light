@@ -305,6 +305,17 @@ class LearnedValuesTest {
         assertEquals(-1.0546875, r.flkc!![1][1], 1e-9)
     }
 
+    @Test fun learningUsesTheE1ConversionUnitsOnceAndRejectsInvalidCounts() {
+        val (mem, params, axes) = table16()
+        val e1 = params.getValue("E1")
+        fun read(raw: Int, p: RrParam) = LearnedValues.read(
+            SsmClient(FakeEcu(mem + (e1.addr to raw))), init, params + ("E1" to p), axes,
+        ).iam
+        assertEquals(0.0625, read(1, e1.copy(units = "raw ecu value"))!!, 1e-9)
+        assertEquals(0.5, read(8, e1.copy(units = "multiplier", expr = RrExpr.parse("x/16")))!!, 1e-9)
+        assertNull(read(255, e1))
+    }
+
     @Test fun silentIamKeepsTheRest() {
         val (mem, params, axes) = table16()
         val iamAddr = params.getValue("E1").addr

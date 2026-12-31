@@ -40,6 +40,8 @@ data class RrParam(
      * convertor reads them.
      */
     val more: List<Int> = emptyList(),
+    /** Set by non-SSM publishers, whose channels can have arbitrary IDs. */
+    val externalSource: ReadingSource? = null,
 ) {
     enum class Kind { STD, SWITCH, EXT }
 
@@ -70,6 +72,18 @@ data class RrParam(
         }
     }
 
+    /** EJ20X logger_camshafts.xml. A replacement XML can reuse a Z id for a different signal. */
+    internal val actualCamRole: String? get() {
+        if (kind != Kind.EXT || target == 2 || id !in CAM_IDS || storage != "float" || size != 4 || unitsRu != "°") return null
+        return when (nameEn.trimEnd('*').trim()) {
+            "Camshaft In L (actual)" -> "camInL"
+            "Camshaft In R (actual)" -> "camInR"
+            "Camshaft Ex L (actual)" -> "camExL"
+            "Camshaft Ex R (actual)" -> "camExR"
+            else -> null
+        }
+    }
+
     /** [units] the Russian way for the screen (the CSV keeps RomRaider's). */
     val unitsRu: String get() = UNITS_RU[units.lowercase()] ?: units
 
@@ -95,6 +109,10 @@ class RrExpr private constructor(private val root: Node) {
     fun eval(x: Double, ref: (String, String?) -> Double?): Double? = runCatching { root.v(x, ref) }.getOrNull()
 
     val refs: List<String> get() = mutableListOf<String>().also { root.collect(it) }
+
+    /** Match the literal x / n formula without guessing from a sample of a user's expression. */
+    internal fun isDivisionBy(n: Double) =
+        root is Bin && root.op == '/' && root.a === X && (root.b as? Num)?.n == n
 
     private sealed class Node {
         abstract fun v(x: Double, r: (String, String?) -> Double?): Double
@@ -172,6 +190,8 @@ class RrExpr private constructor(private val root: Node) {
         }.getOrNull()
     }
 }
+
+private val CAM_IDS = setOf("Z1", "Z2", "Z3", "Z4")
 
 private val UNITS_RU = mapOf(
     "degrees" to "°", "c" to "°C", "km/h" to "км/ч", "rpm" to "об/мин", "v" to "В", "volts" to "В", "a" to "А",
@@ -304,6 +324,7 @@ object RomRaider {
             carberryDefinitions = carberryRows,
             merged = merged,
             romId = rom,
+            ssmId = init.ssmId,
             userFiles = userFiles,
             baseVersion = Regex("v(\\d+)", RegexOption.IGNORE_CASE).find(source)?.groupValues?.get(1).orEmpty(),
             baseSha256 = baseSha256,
@@ -324,6 +345,7 @@ object RomRaider {
         baseSha256: String,
         carberrySha256: String,
         customSha256: String,
+        ssmId: String = "",
     ): List<TelemetryProvenance> {
         val rom = romId.uppercase()
         val customStart = baseDefinitions.size.takeIf { count -> definitions.size >= count && definitions.take(count) == baseDefinitions }
@@ -369,8 +391,26 @@ object RomRaider {
                     sourceArtifact = "assets/carberry42_logger.json",
                     sourceSha256 = carberrySha256,
                 )
+                p === Iam.jecs && rom == Iam.JECS_ROM -> TelemetryProvenance(
+                    source = TelemetrySource.SUBIDASH_STANDARD_SSM,
+                    sourceVersion = "CarPulse v1.0-beta42",
+                    sourceArtifact = "surtaeff/subaru-ssm-dashboard@1ba7d59/app/src/main/java/kg/forester/sg/ssm/RomFacts.kt",
+                    evidence = RomParameterEvidence.jecsIam,
+                )
+                p.expr === sfMaf && rom == EcuParams.SF_MAF_ROM -> TelemetryProvenance(
+                    source = TelemetrySource.SUBIDASH_STANDARD_SSM,
+                    sourceVersion = "CarPulse v1.0-beta40",
+                    sourceArtifact = "surtaeff/subaru-ssm-dashboard@71a22c0/app/src/main/java/kg/forester/sg/ssm/RomFacts.kt",
+                    evidence = if (merged.globalSources[p.id] == "база" && scoped.none { it.id == p.id })
+                        RomParameterEvidence.foresterMaf else TelemetryEvidence(),
+                )
                 scopedRow != null -> artifact(merged.scopedSourcesByRom[rom]?.get(p.id).orEmpty(), scopedOverride = true)
-                globalRow != null -> artifact(merged.globalSources[p.id].orEmpty())
+                globalRow != null -> {
+                    val origin = artifact(merged.globalSources[p.id].orEmpty())
+                    val replay = if (origin.source == TelemetrySource.ROMRAIDER_V370 && baseVersion == "370")
+                        RomParameterEvidence.replay(rom, ssmId, globalRow) else null
+                    if (replay == null) origin else origin.copy(evidence = replay)
+                }
                 extendedRow != null -> artifact(merged.extendedSourcesByRom[rom]?.get(p.id).orEmpty())
                 customStart != null && index >= customStart -> TelemetryProvenance(
                     source = TelemetrySource.CUSTOM_ECU_RAM,
@@ -487,7 +527,21 @@ object RomRaider {
         }
         val stock = if (tcu) emptyList() else extendedForRom(rom, byRom, baseRoms)
         val ext = if (useCarberry(profile, rom, tcu)) withCarberry(stock, carberryDefinitions) else stock
-        return std + calculated + ext
+        val standard = if (!tcu && rom == EcuParams.SF_MAF_ROM) std.map(::withSfMaf) else std
+        val available = standard + calculated + ext
+        return if (!tcu && rom == Iam.JECS_ROM && available.none { it.id in Iam.ids }) available + Iam.jecs
+        else available
+    }
+
+    private val sfMaf = checkNotNull(RrExpr.parse("x/${EcuParams.SF_MAF_COUNTS_PER_GS}"))
+
+    /** Keep P12, explicit g/s references and P200 consistent. Leave custom layouts and formulas alone. */
+    private fun withSfMaf(p: RrParam): RrParam {
+        if (p.id != "P12" || p.kind != RrParam.Kind.STD || p.addr != EcuParams.MAF_H || p.len != 2 ||
+            p.bit != -1 || p.more.isNotEmpty() || p.storage.isNotEmpty() || !p.units.equals("g/s", true) ||
+            p.expr?.isDivisionBy(100.0) != true || p.conversions.size != 1 ||
+            p.conversions["g/s"]?.isDivisionBy(100.0) != true) return p
+        return p.copy(expr = sfMaf, conversions = mapOf("g/s" to sfMaf))
     }
 
     /** Global legacy definitions plus this ROM's explicit overrides; scoped IDs replace global IDs. */
@@ -503,6 +557,31 @@ object RomRaider {
         val known = byRom[rom].orEmpty().filter { it.expr != null }
         if (rom in baseRoms) return known
         return known + sibling(rom, byRom, baseRoms).filter { p -> known.none { it.id == p.id } }
+    }
+
+    /**
+     * The dashboard reads one byte, not the first available cam. Match its conversion and capability
+     * against the effective engine definitions. A sibling's RAM layout cannot identify this engine.
+     */
+    internal fun avcsSide(
+        init: EcuInit,
+        available: List<RrParam>,
+        bundled: Pair<List<RrParam>, Map<String, List<RrParam>>>? = base,
+        scoped: List<RrParam> = scopedByRom[init.romId.uppercase()].orEmpty(),
+    ): AvcsSide? {
+        if (bundled == null) return null
+        val standard = bundled.first.singleOrNull { it.id == "P48" } ?: return null
+        if (!capOk(standard, init)) return null
+        val p = available.singleOrNull {
+            it.kind == RrParam.Kind.STD && it.target != 2 && it.addr == EcuParams.AVCS
+        } ?: return null
+        if (init.romId.uppercase() !in bundled.second && scoped.none { it === p }) return null
+        if (p.desc.startsWith(SIBLING_NOTE) || !RomRaiderXml.same(standard, p)) return null
+        return when (p.nameEn.trimEnd('*').trim().lowercase()) {
+            "intake vvt advance angle right" -> AvcsSide.RIGHT
+            "intake vvt advance angle left" -> AvcsSide.LEFT
+            else -> null
+        }
     }
 
     /** Current-ROM base definitions plus only the driver's custom definitions that apply to this ROM. */
@@ -544,7 +623,8 @@ object RomRaider {
         if (rom.length != 10) return emptyList()
         val sib = baseRoms.filter { it.length == 10 && it != rom && it.take(7) == rom.take(7) && it.takeLast(2) == rom.takeLast(2) }
             .minByOrNull { kotlin.math.abs((it[7].digitToIntOrNull(16) ?: 99) - (rom[7].digitToIntOrNull(16) ?: 0)) } ?: return emptyList()
-        return byRom[sib].orEmpty().filter { it.expr != null }
+        // A related ROM is insufficient evidence for an IAM address or a learning table based on it.
+        return byRom[sib].orEmpty().filter { it.expr != null && it.id !in Iam.ids }
             .map { it.copy(desc = "$SIBLING_NOTE $sib: значения стоит проверить. " + it.desc) }
     }
 
@@ -574,6 +654,7 @@ object RomRaider {
             if (depth > 4) return null
             val expr = units?.let { p.conversions[it.lowercase()] } ?: p.expr ?: return null
             val x = if (p.addr >= 0) rawValue(p) ?: return null else 0.0
+            if (p === Iam.jecs && x !in 0.0..16.0) return null
             // per revolution while cranking or stopping (a few rpm): P200 load came out as 842 g/rev
             if (p.addr < 0 && "P8" in p.deps && (defs["P8"]?.let { value(it, null, depth + 1) } ?: 0.0) < 300) return null
             return expr.eval(x) { id, u -> defs[id]?.let { value(it, u, depth + 1) } }

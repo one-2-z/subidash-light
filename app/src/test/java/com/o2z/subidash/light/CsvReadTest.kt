@@ -48,7 +48,9 @@ class CsvReadTest {
     fun timeColumnByName() {
         assertEquals(2, CsvRead.timeColumn(listOf("RPM", "Boost", "Time (s)")))
         assertEquals(1, CsvRead.timeColumn(listOf("n", "Время")))
-        assertEquals(0, CsvRead.timeColumn(listOf("a", "b")))
+        assertEquals(-1, CsvRead.timeColumn(listOf("Injection Time (ms)", "b")))
+        assertEquals(-1, CsvRead.timeColumn(listOf("Time (s)", "Timestamp")))
+        assertEquals(-1, CsvRead.timeColumn(listOf("Time (ticks)", "RPM")))
     }
 
     @Test

@@ -814,9 +814,15 @@ class KklTransport(val port: UsbSerialPort, val openPort13: Boolean = false) : K
 }
 
 class SsmClient(val transport: SsmTransport) {
+    /** Attached only while this exact client's engine polling session is active. */
+    @Volatile internal var onDiagnosticStart: (() -> Unit)? = null
 
-    fun init(dest: Int = ECU): EcuInit? {
-        val data = initDetailed(dest).bytesOrThrow() ?: return null
+
+    fun init(dest: Int = ECU): EcuInit? = decodeInit(initDetailed(dest))
+
+    /** Decode the already validated init without sending another request. Keep transport errors in the command queue. */
+    internal fun decodeInit(result: SsmExchangeResult): EcuInit? {
+        val data = result.bytesOrThrow() ?: return null
         return EcuInit(
             ssmId = data.copyOfRange(1, 4).toHex(),
             romId = data.copyOfRange(4, 9).toHex(),
@@ -968,6 +974,12 @@ class SsmClient(val transport: SsmTransport) {
         if (!first.allowsReadRepeat(kline = !transport.isCan)) return first
         if (dest != ECU || addresses.size > provenChunk || transport.passive || transport.maxReadAddrs <= MIN_SPLIT) return first
         return readOnceDetailed(addresses, dest, checkCancelled)
+    }
+
+    /** The gentle poller queues and spaces each exchange itself. Never retry or learn a size limit here. */
+    internal fun readPollOnce(addresses: IntArray): ByteArray? {
+        require(!transport.isCan && addresses.size in 1..minOf(MIN_SPLIT, step(ECU)))
+        return readOnceDetailed(addresses, ECU) {}.bytesOrThrow()
     }
 
     private fun readOnceDetailed(addresses: IntArray, dest: Int, checkCancelled: () -> Unit): SsmExchangeResult {

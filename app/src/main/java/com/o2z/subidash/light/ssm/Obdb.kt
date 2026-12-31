@@ -140,7 +140,7 @@ object Obdb {
         val dec = if (step >= 1 && s.add == Math.floor(s.add)) 0 else kotlin.math.ceil(-kotlin.math.log10(step.coerceAtLeast(1e-6))).toInt().coerceIn(0, 3)
         val sw = s.unit in SWITCHES && s.len == 1
         return RrParam(
-            id = PREFIX + s.id, kind = if (sw) RrParam.Kind.SWITCH else RrParam.Kind.EXT, target = 1, name = s.name, nameEn = s.name,
+            externalSource = ReadingSource.OBDB, id = PREFIX + s.id, kind = if (sw) RrParam.Kind.SWITCH else RrParam.Kind.EXT, target = 1, name = s.name, nameEn = s.name,
             desc = "OBDb" + if (s.path.isNotEmpty()) ", ${s.path}" else "", addr = -1, len = 0, bit = -1,
             units = if (s.enumerated || sw) "" else UNITS[s.unit] ?: "", format = if (dec == 0) "0" else "0." + "0".repeat(dec),
             storage = "", expr = null, deps = emptyList(), conversions = emptyMap(),

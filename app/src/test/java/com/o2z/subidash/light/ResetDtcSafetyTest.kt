@@ -27,6 +27,7 @@ import kotlinx.coroutines.yield
 import kotlinx.coroutines.sync.Mutex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -47,14 +48,13 @@ class ResetDtcSafetyTest {
 
     private fun testObd(delayMs: Long = 0L): Obd2 = Obd2(ClearTestLink(delayMs))
 
-    private class SpeedTestLink(private val speed: Int?) : ObdLink {
+    private class SpeedTestLink(speed: Int?) : ObdLink {
+        var replies: List<ByteArray>? = speed?.let { listOf(byteArrayOf(0x41, 0x0D, it.toByte())) }
         override val name = "speed-test"
         override val isCan = true
         override fun request(req: ByteArray): List<ByteArray>? = when {
             req.contentEquals(byteArrayOf(0x01, 0x00)) -> listOf(byteArrayOf(0x41, 0x00, 0x80.toByte(), 0x08, 0, 0))
-            req.contentEquals(byteArrayOf(0x01, 0x0D)) -> speed?.let {
-                listOf(byteArrayOf(0x41, 0x0D, it.toByte()))
-            }
+            req.contentEquals(byteArrayOf(0x01, 0x0D)) -> replies
             else -> null
         }
         override fun close() = Unit
@@ -77,6 +77,42 @@ class ResetDtcSafetyTest {
         assertEquals(true, obd.init())
         assertEquals(null, obd.readSpeedKmh())
         assertEquals(false, obd.isPidFresh(0x0D, 50_000L, DtcResetSafety.MAX_SAMPLE_AGE_MS))
+    }
+
+    @Test fun finalSpeedReadRejectsOtherPidsTruncationAndDisagreementEvenWithACachedZero() = runBlocking {
+        val stopped = byteArrayOf(0x41, 0x0D, 0)
+        val moving = byteArrayOf(0x41, 0x0D, 12)
+        val rpm = byteArrayOf(0x41, 0x0C, 0x0B, 0xB8.toByte())
+        val link = SpeedTestLink(0)
+        var elapsed = now
+        val obd = Obd2(link) { elapsed }
+        assertTrue(obd.init())
+        assertEquals(0, obd.readSpeedKmh())
+        elapsed += 100L
+        for (reply in listOf(
+            null, emptyList(), listOf(rpm), listOf(byteArrayOf(0x41, 0x0D)),
+            listOf(byteArrayOf(0x42, 0x0D, 0)), listOf(stopped + moving),
+            listOf(stopped, rpm), listOf(moving, stopped), listOf(stopped, moving),
+        )) {
+            link.replies = reply
+            val result = directObdClearWithDeadline(
+                mutex = Mutex(), expected = obd, current = { obd },
+                beforeWrite = {
+                    val speed = it.readSpeedKmh()
+                    assertNull(speed)
+                    val sample = EcuSnapshot(timeMs = now, sampleElapsedMs = elapsed, speedKmh = speed)
+                    DtcResetSafety.blockReason(safe(DtcResetKind.OBD_MODE_04, sample), now, elapsed)
+                        ?.let { reason -> throw DtcResetBlockedException(reason) }
+                },
+                clear = { throw AssertionError("Mode 04 must not be sent") },
+                onClearStarted = { throw AssertionError("Unexpected write boundary") },
+            )
+            assertEquals(DtcClearOutcome.NOT_SENT, result)
+            assertEquals(false, obd.isPidFresh(0x0D, elapsed, 0))
+        }
+        link.replies = listOf(stopped, stopped.copyOf())
+        assertEquals(0, obd.readSpeedKmh())
+        assertTrue(obd.isPidFresh(0x0D, elapsed, 0))
     }
 
     @Test fun directMode04DeadlineWhileWaitingForMutexReturnsNotSent() = runBlocking {

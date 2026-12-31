@@ -95,6 +95,7 @@ internal fun LearningTab() {
                 val job = currentCoroutineContext()[Job]
                 var recoveredOverKline = false
                 var readingInit: com.o2z.subidash.light.ssm.EcuInit? = null
+                var readingOwner: String? = null
                 // 0.61: a session being reopened leaves the old client closed for a moment: wait and ask once more with the new one
                 val r = withContext(Dispatchers.IO) {
                     var res: Result<LearnedValues.Result> = Result.failure(IllegalStateException("Связь с ЭБУ потеряна"))
@@ -112,6 +113,7 @@ internal fun LearningTab() {
                                 val activeInit = Repo.ecuInit.value
                                     ?: return@executeSsmCommandResult Result.failure(IllegalStateException("ЭБУ ещё не завершил SSM init"))
                                 readingInit = activeInit
+                                readingOwner = LearningReport.owner(Repo.vin.value, c)
                                 markTransportStarted()
                                 try {
                                     Result.success(LearnedValues.read(ctx, c, activeInit, checkCancelled = { job?.ensureActive() }))
@@ -151,7 +153,7 @@ internal fun LearningTab() {
                     result = it
                     // the unit's JSON may give nothing (Android's JSONObject.toString() returns null on its own error): the reading
                     // is on the screen, the last saved one stays
-                    val saved = it.toJson().toString() as String?
+                    val saved = LearningReport.encode(it, readingOwner)
                     if (saved == null) com.o2z.subidash.light.ssm.SsmTrace.log("learning: the reading is not saved: the unit gave no text for it", keep = true)
                     else Repo.settings.learnedLast = saved
                     status = LearningReport.statusFor(it) + if (recoveredOverKline) " · повторено по K-line" else ""
@@ -204,11 +206,11 @@ internal fun LearningTab() {
             } else {
                 Row(verticalAlignment = Alignment.Bottom) {
                     val iam = r.iam
-                    T(iam?.let { "%.3f".format(it) } ?: "—", 40.sp,
+                    T(iam?.let { com.o2z.subidash.light.data.IamScale.text(it, 3) } ?: "—", 40.sp,
                         if (iam == null) C.Sub else if (iam >= 0.95) C.Green else if (iam >= 0.75) C.Orange else C.Red, FontWeight.Bold)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.padding(bottom = 7.dp)) {
-                        T("IAM", 13.sp, C.Sub)
+                        T(com.o2z.subidash.light.data.IamScale.label, 13.sp, C.Sub)
                         T(fmt.format(Date(r.timeMs)), 12.sp, C.Sub)
                     }
                 }
@@ -232,7 +234,7 @@ internal fun LearningTab() {
                 Spacer(Modifier.height(12.dp))
                 NoteBox("Коррекция в пределах ±5% это норма. Больше плюса: подсос воздуха или слабый бензонасос и форсунки, " +
                     "больше минуса: переобогащение (форсунки льют, датчик кислорода, MAF). " +
-                    "IAM 1,0 значит мозги дают полный угол; ниже, если ловили детонацию.")
+                    "Максимум IAM (1,0 или 16) означает полный угол зажигания. После детонации IAM может снижаться.")
             }
             if (status.isNotEmpty()) { Spacer(Modifier.height(8.dp)); T(status, 13.sp, C.Orange) }
             if (r != null) {

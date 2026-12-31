@@ -19,7 +19,7 @@ package com.o2z.subidash.light.service
  * again (and re-enumeration brings the USB-attached intent, which can bring the activity up).
  */
 class UsbOpenFailures {
-    enum class Step { RETRY, BUS_RESET }
+    enum class Step { RETRY, BUS_RESET, RESCAN }
 
     /** Failed opens in a row. */
     var streak = 0
@@ -29,28 +29,65 @@ class UsbOpenFailures {
     /** Bus resets since the last open that worked: a reset that re-enumerates the chip looks like a new device ([gone], a new path), so the streak alone never ends them. */
     private var resets = 0
 
-    /** A failed open of [device] (its deviceName) at [nowMs] (elapsedRealtime); without them the same device, not new. */
-    fun failed(device: String? = null, nowMs: Long? = null): Step {
+    /**
+     * A failed port open of [device] (its deviceName) at [nowMs] (elapsedRealtime).
+     * [stillPresent] is checked after closing the port. A missing cable needs a new scan.
+     * Null means the USB list could not be read, so keep the backoff but do not reset the bus.
+     */
+    fun failed(device: String? = null, nowMs: Long? = null, stillPresent: Boolean? = true): Step {
+        if (stillPresent == false) {
+            gone()
+            return Step.RESCAN
+        }
         if (device != null && device != this.device) {
             this.device = device; streak = 0; seenAtMs = nowMs ?: 0L
         }
         streak++
         val fresh = nowMs != null && nowMs - seenAtMs < FRESH_MS
         val due = streak >= BUS_RESET_FROM && (streak - BUS_RESET_FROM) % BUS_RESET_EVERY == 0
-        if (!due || fresh || resets >= MAX_RESETS) return Step.RETRY
+        if (!due || fresh || resets >= MAX_RESETS || stillPresent != true) return Step.RETRY
         resets++
         return Step.BUS_RESET
     }
 
-    fun opened() { streak = 0; resets = 0 }
+    /** A working open ends the failure series, including its timestamp if Android reuses the path. */
+    fun opened() { gone(); resets = 0 }
 
     /** Nothing on USB: whatever comes next is a new device. */
     fun gone() { streak = 0; device = null }
 
     /** The pause before the next attempt; after a bus reset at least the time a device takes to come back. */
     fun pauseMs(step: Step): Long {
+        if (step == Step.RESCAN) return 0L
         val grown = minOf(MAX_PAUSE_MS, 1000L shl (streak - 1).coerceIn(0, 15))
         return if (step == Step.BUS_RESET) maxOf(grown, BUS_RESET_PAUSE_MS) else grown
+    }
+
+    /** Check the attempted path immediately: cranking or a bus reset can finish before this pause starts. */
+    internal suspend fun waitUsbChange(
+        path: String,
+        ms: Long,
+        devices: () -> Set<String>?,
+        nowMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+        pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    ) {
+        if (ms <= 0L) return
+        val until = nowMs() + ms
+        var before: Set<String>? = null
+        while (true) {
+            val current = devices()
+            if (current != null) {
+                if (path !in current) {
+                    gone()
+                    return
+                }
+                if (before != null && current != before) return
+                before = current
+            }
+            val remaining = until - nowMs()
+            if (remaining <= 0) return
+            pause(minOf(500L, remaining))
+        }
     }
 
     companion object {

@@ -11,5 +11,12 @@ class EarlyUsbLossTest {
 
     @Test fun threeSecondsAfterInitIsEarly() = assertTrue(EcuService.earlyUsbLoss(100_000L, 103_000L))
 
+    @Test fun onlyTheCurrentInitWindowCounts() {
+        val init = 100_000L
+        assertFalse(EcuService.earlyUsbLoss(init, init - 1))
+        assertTrue(EcuService.earlyUsbLoss(init, init + 15_000L))
+        assertFalse(EcuService.earlyUsbLoss(init, init + 15_001L))
+    }
+
     @Test fun aCablePulledLaterIsNotEarly() = assertFalse(EcuService.earlyUsbLoss(100_000L, 100_000L + 10 * 60_000L))
 }

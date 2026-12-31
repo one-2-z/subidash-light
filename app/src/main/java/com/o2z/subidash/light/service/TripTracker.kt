@@ -5,6 +5,9 @@ import com.o2z.subidash.light.data.GpsFix
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.Trip
 import com.o2z.subidash.light.data.TripState
+import com.o2z.subidash.light.data.instantPer100
+import com.o2z.subidash.light.data.TripMeter
+import com.o2z.subidash.light.data.TripMeters
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import kotlin.math.abs
 
@@ -27,8 +30,12 @@ object FuelCalc {
      * by the injectors, without those too by the manifold pressure ([speedDensityGs]).
      * [k] is learned from real refills, whichever way the number came.
      */
-    fun litersPerHour(s: EcuSnapshot, k: Double, cylinders: Int = this.cylinders): Double {
-        val rpm = s.rpm ?: return 0.0
+    fun litersPerHour(s: EcuSnapshot, k: Double, cylinders: Int = this.cylinders): Double =
+        measuredLh(s, k, cylinders) ?: 0.0
+
+    /** Missing inputs are distinct from a measured zero or a confirmed fuel cut. */
+    internal fun measuredLh(s: EcuSnapshot, k: Double, cylinders: Int = this.cylinders): Double? {
+        val rpm = s.rpm ?: return null
         if (rpm < 300) return 0.0
         s.fuelRateLh?.takeIf { it in 0f..200f }?.let { source = "obd"; return it * k }
         val pw = s.injPwMs
@@ -37,7 +44,7 @@ object FuelCalc {
         s.mafGs?.let { source = "maf"; return byAir(it, s, k) }
         if (pw != null && pw in 0.3f..40f) return byInjectors(pw, rpm, k, s.batteryV, cylinders)
         // neither a MAF nor an injection time: the air by the manifold pressure, metered as the MAF's
-        val air = speedDensityGs(s, rpm, litres()) ?: run { source = ""; return 0.0 }
+        val air = speedDensityGs(s, rpm, litres()) ?: run { source = ""; return null }
         source = "map"
         return byAir(air, s, k)
     }
@@ -296,6 +303,29 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
     private val db get() = Repo.db
 
     private var trip: Trip? = null
+    private var identity: Pair<String, String>? = null
+
+    private fun selectCar(now: Long, engineOn: Boolean) {
+        val rom = Repo.ecuInit.value?.romId?.takeIf { it.isNotBlank() }
+            ?: "session/${Repo.rrSession.value}"
+        val vin = Repo.vin.value
+        if (identity?.first == rom && identity?.second == vin) return
+        val owner = com.o2z.subidash.light.data.DtcHistory.carKey(vin) ?: if (rom.startsWith("session/")) rom else "rom/$rom"
+        if (identity != null && owner != TripMeters.current.value.owner) {
+            // Do not bridge a telemetry gap between two cars, or carry the former trip's knock events over.
+            save(now)
+            flushBucket()
+            trip = null
+            s.currentTripId = 0
+            lastSampleMs = 0L
+            lastSampleRunning = false
+            speedWindow.clear()
+            // A running frame already calls onNewTrip below as it creates the new Trip.
+            if (!engineOn) onNewTrip(now)
+        }
+        identity = rom to vin
+        TripMeters.select(owner)
+    }
     private var lastSampleMs = 0L
     private var lastEngineOnMs = 0L
     private var lastSpeed = 0.0
@@ -353,23 +383,26 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         val now = e.timeMs
         // a garbled answer (bad line, an address this ECU maps elsewhere) must not end up in the trip and fuel totals
         if ((e.rpm ?: 0) > 10_000 || (e.speedKmh ?: 0) > 300 || (e.mafGs ?: 0f) > com.o2z.subidash.light.ssm.MAF_CEIL) return
+        val engineOn = (e.rpm ?: 0) > 300
+        selectCar(now, engineOn)
         FuelCalc.clockBackMs(lastSampleMs, now)?.let { shiftClock(it) }
         tick(now) // closes the trip after 2 min with the engine off, even while the ECU keeps answering
-        val engineOn = (e.rpm ?: 0) > 300
         val bridge = FuelCalc.bridgeDt(lastSampleMs, now, lastSampleRunning, engineOn)
         val dt = FuelCalc.sampleDt(lastSampleMs, now)
         lastSampleMs = now
         lastSampleRunning = engineOn
 
-        val freshGps = gps?.takeIf { now - it.timeMs < 3000 && it.accuracyM < 15 }
-        learnSpeed(e, gps, freshGps != null, now, dt)
-        val speed = when {
-            e.speedKmh != null -> e.speedKmh * speedK
-            freshGps != null -> freshGps.speedKmh.toDouble()
-            else -> 0.0
-        }
+        val gpsSpeed = gps?.takeIf { now - it.timeMs in 0L until 3000L && it.accuracyM < 15 }?.measuredSpeedKmh
+        learnSpeed(e, gpsSpeed, now, dt)
+        val measuredSpeed = e.speedKmh?.let { it * speedK } ?: gpsSpeed?.toDouble()
+        val speed = measuredSpeed ?: 0.0
 
-        val lh = if (engineOn) FuelCalc.litersPerHour(e, s.fuelK) else 0.0
+        val measuredLh = when {
+            engineOn -> FuelCalc.measuredLh(e, s.fuelK)
+            e.rpm != null -> 0.0
+            else -> null
+        }
+        val lh = measuredLh ?: 0.0
         // a bridged gap: the mean of both ends over the whole silence, not 2 s at the new sample's rate
         val dFuel = if (bridge != null) (lastLh + lh) / 2 * bridge / 3600.0 else lh * dt / 3600.0
         val dKm = if (bridge != null) (lastSpeed + speed) / 2 * bridge / 3600.0 else speed * dt / 3600.0
@@ -419,6 +452,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
                 maxRpm = maxOf(t.maxRpm, e.rpm ?: 0),
             )
             trip = t
+            TripMeters.add(TripMeter(dKm, dFuel, if (engineOn) bridge ?: dt else 0.0))
         }
         lastSpeed = speed
         lastLh = lh
@@ -461,7 +495,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         // the number on screen is smoothed over ~1.5 s; the trip totals above use the raw flow. By time, not per
         // sample: the fast poll's 12 samples a second would make it three times as jumpy
         lhShown += (lh - lhShown) * (dt / 0.8).coerceAtMost(1.0)
-        publish(lhShown, speed)
+        publish(lhShown, measuredSpeed, measuredLh != null)
     }
 
     /**
@@ -486,6 +520,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
     fun tick(now: Long) {
         val t = trip ?: return
         if (now - lastEngineOnMs > 120_000) {
+            TripMeters.save()
             if (t.distanceKm > 0.05 || t.fuelL > 0.02) {
                 val id = db.upsertTrip(t)
                 trip = null
@@ -497,7 +532,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
                 trip = null
             }
             flushBucket()
-            publish(0.0, 0.0)
+            publish(0.0, null, false)
         }
     }
 
@@ -509,7 +544,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         s.currentTripId = 0
         onNewTrip(System.currentTimeMillis())
         Repo.touch()
-        publish(0.0, 0.0)
+        publish(0.0, null, false)
     }
 
     @Synchronized
@@ -529,6 +564,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
 
     private fun save(now: Long) {
         lastSaveMs = now
+        TripMeters.save()
         flushFuel()
         pastTrips = null
         val t = trip ?: return
@@ -541,12 +577,11 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         Repo.touch()
     }
 
-    private fun learnSpeed(e: EcuSnapshot, gps: GpsFix?, gpsFresh: Boolean, now: Long, dt: Double) {
+    private fun learnSpeed(e: EcuSnapshot, gpsSpeed: Float?, now: Long, dt: Double) {
         val ecu = e.speedKmh ?: return
-        if (!gpsFresh || gps == null) return
-        if (ecu < 40 || gps.speedKmh < 40) return
+        if (gpsSpeed == null || ecu < 40 || gpsSpeed < 40) return
         if (abs(ecu * speedK - lastSpeed) > 3) return // only steady driving
-        val ratio = (gps.speedKmh / ecu).toDouble()
+        val ratio = (gpsSpeed / ecu).toDouble()
         if (ratio !in 0.85..1.15) return
         // 0.5 % per quarter second, by time: the fast poll's 12 samples a second must not learn three times as fast
         val a = (dt / 0.25 * 0.005).coerceAtMost(0.02)
@@ -571,7 +606,7 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         bucketStart = 0L; bucketFuel = 0.0; bucketKm = 0.0
     }
 
-    private fun publish(lh: Double, speed: Double) {
+    private fun publish(lh: Double, speed: Double?, known: Boolean) {
         // the learned fuel sender wins when the ECU has one; otherwise count from the refills (SG)
         val left = sensorLeftL ?: knownFuelLeft()
         val t = trip
@@ -579,9 +614,8 @@ class TripTracker(ctx: android.content.Context, private val onNewTrip: (Long) ->
         val avg = FuelCalc.rangePer100(t, past)
         Repo.trip.value = TripState(
             trip = t,
-            instLh = lh, instKnown = true,
-            // below 20 km/h litres per 100 km shoot past 100 when pulling away: show litres per hour there
-            instPer100 = if (speed >= 20) lh / speed * 100 else null,
+            instLh = lh, instKnown = known, instSpeedKmh = speed,
+            instPer100 = instantPer100(lh.takeIf { known }, speed),
             fuelLeftL = left,
             fuelFromSensor = sensorLeftL != null,
             rangeKm = left?.let { it / avg * 100 },

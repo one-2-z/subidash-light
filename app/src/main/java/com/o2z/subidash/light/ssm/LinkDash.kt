@@ -270,6 +270,7 @@ object LinkDash {
             lambda = m["LAM1"]?.takeIf { it in 0.5f..1.6f },
             // a speed only once the Link has shown it gets one: zeros from an unwired input are no standstill
             speedKmh = if (speedSeen) vss?.toInt() else null,
+            speedSource = ReadingSource.LINK_CAN.takeIf { speedSeen && vss != null },
             sampleElapsedMs = oldestFreshFrameElapsed(elapsedAt) ?: elapsedAt,
         )
     }

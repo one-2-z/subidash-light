@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.service
 
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ssm.ReadingSource
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import kotlin.math.cos
 import kotlin.math.max
@@ -68,6 +69,7 @@ object Demo {
             coolantC = 88 + (wobble * 2).toInt() + hotC,
             rpm = if (idling) (715 + jitter * 25 + leak * 40 + wobble * 12).toInt() else rpm.toInt(),
             speedKmh = v.toInt(),
+            speedSource = ReadingSource.DEMO,
             timingDeg = if (idling) (13 + wobble * 0.5).toFloat() else (12 + 18 * (1 - load) + wobble).toFloat(),
             intakeC = 32,
             mafGs = if (idling) (2.9 - leak * 0.5 + jitter * 0.1 + wobble * 0.1).toFloat() else maf.toFloat(),

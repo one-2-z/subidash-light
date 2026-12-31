@@ -39,8 +39,8 @@ $1[ид платы скрыт]
 кпа
 мпа
 // Written into files for people reading logs and folders, not screens: log headers (ssm/SsmTrace.kt), the note in the definitions folder (data/EcuDefs.kt), the reference XML (ssm/RomRaiderXml.kt).
-\n--- интервалы GPS, опроса и кадров карты ---\n
-\n--- последние запросы опроса ---\n
+\n--- интервалы GPS, опроса и кадров карты ---
+\n--- последние запросы опроса ---
 <!-- База параметров SSM, по которой работает SubiDash Light: {}.\n
      Это копия для справки, приложение её не читает. Чтобы поправить адрес или формулу, скопируйте parameter\n
      или ecuparam в свой .xml в папке defs (уровнем выше): параметр с тем же id заменит базовый. -->\n
@@ -48,4 +48,4 @@ $1[ид платы скрыт]
 неизвестный исполнитель
 // Matched against the video sites' texts (video/TsKg.kt, video/OcKg.kt), never shown.
 // Column names a log CSV may have for its time (data/CsvRead.kt): compared, never shown.
-дата
+дата и время

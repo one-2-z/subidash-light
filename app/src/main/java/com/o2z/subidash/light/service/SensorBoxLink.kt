@@ -210,7 +210,7 @@ object SensorBoxLink {
 
     /** Every few seconds: ask a device nobody holds whether it is the box, read it while it is. */
     suspend fun loop(scope: CoroutineScope, usb: UsbManager, list: () -> List<UsbSerialDriver>, isAdapter: (UsbSerialDriver) -> Boolean,
-                     askPermission: (android.hardware.usb.UsbDevice) -> Unit) {
+                     askPermission: (android.hardware.usb.UsbDevice) -> UsbAccess) {
         var demoT = 0f
         while (scope.isActive) {
             if (Repo.demoOn.value) {
@@ -244,9 +244,9 @@ object SensorBoxLink {
                 continue
             }
             val n = candidate.device.deviceName
-            if (!usb.hasPermission(candidate.device)) {
-                askPermission(candidate.device)
-                SensorBox.status.value = "Разрешите доступ к USB-устройству в окне Android"
+            val access = askPermission(candidate.device)
+            if (access != UsbAccess.GRANTED) {
+                SensorBox.status.value = UsbPermissions.message(access, "Разрешите доступ к USB-устройству в окне Android")
                 synchronized(lock) { busy -= n; asked -= n }
                 delay(4000)
                 continue
@@ -395,7 +395,7 @@ object SensorBoxLink {
 
     /** Starts the box loop next to the ECU one. */
     fun start(scope: CoroutineScope, usb: UsbManager, list: () -> List<UsbSerialDriver>, isAdapter: (UsbSerialDriver) -> Boolean,
-              askPermission: (android.hardware.usb.UsbDevice) -> Unit) {
+              askPermission: (android.hardware.usb.UsbDevice) -> UsbAccess) {
         notBox = isAdapter
         // before the ECU loop's first look: it waits for this loop to ask the serial devices first
         synchronized(lock) { first.holdAll(SystemClock.elapsedRealtime()) }

@@ -24,7 +24,20 @@ data class InstalledApp(val label: String, val pkg: String, val icon: Drawable?,
     val key: String get() = if (activity == null) pkg else "$pkg/$activity"
 }
 
+/** A second launch or an explicit exit invalidates the previous delayed hint. */
+internal class SplitHelp {
+    private val generation = java.util.concurrent.atomic.AtomicLong()
+    fun newLaunch(): Long = generation.incrementAndGet()
+
+    fun schedule(id: Long, post: (Long, () -> Unit) -> Unit, docked: () -> Boolean, show: () -> Unit) {
+        post(2500L) {
+            if (id == generation.get() && !docked()) show()
+        }
+    }
+}
+
 object Shortcuts {
+    private val splitHelp = SplitHelp()
     /** The «pkg» of a button that opens the head unit's own launcher (same as «Штатный лаунчер» in the apps list). */
     const val STOCK_LAUNCHER = "stock:launcher"
 
@@ -115,6 +128,8 @@ object Shortcuts {
      * half, the other app to the second); with the service off it opens full screen and says how to enable it.
      */
     fun launch(ctx: Context, s: Shortcut, then: Intent? = null) {
+        val launchId = splitHelp.newLaunch()
+        var checkSplit = false
         // the head unit's own launcher, as the button in the apps list opens it (even when we are the home screen)
         if (s.pkg == STOCK_LAUNCHER) { com.o2z.subidash.light.ui.openStockLauncher(ctx); return }
         val pm = ctx.packageManager
@@ -151,14 +166,25 @@ object Shortcuts {
                     startWhenDocked(ctx, intent, then)
                     return
                 }
+                checkSplit = true
+            }
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launched = runCatching { ctx.startActivity(intent) }.isSuccess
+        if (checkSplit && launched) {
+            val activity = ctx as? android.app.Activity
+            splitHelp.schedule(launchId, post = { ms, task ->
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ task() }, ms)
+            }, docked = {
+                com.o2z.subidash.light.ui.SplitScreen.on.value || activity?.isInMultiWindowMode == true
+            }) {
+                if (activity?.isFinishing == true || activity?.isDestroyed == true) return@schedule
                 com.o2z.subidash.light.service.Alerts.raise(
                     "splitHelp", "Чтобы открывать «рядом» без root, включите службу «SubiDash Light: разделение экрана» " +
                         "в Настройки → Внешний вид → Кнопки запуска", com.o2z.subidash.light.service.Alerts.Level.INFO, 24 * 3600_000L, speak = false,
                 )
             }
         }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { ctx.startActivity(intent) }
         startThen(ctx, then?.also { if (s.split) it.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT) })
     }
 
@@ -218,6 +244,7 @@ object Shortcuts {
 
     /** Leaves split screen: closes the left window (the app keeps running in background) so ours goes full screen. */
     fun exitSplit(ctx: Context) {
+        splitHelp.newLaunch()
         val script = "id=${'$'}(am stack list | awk '/^Stack id=/{id=${'$'}2; sub(\"id=\",\"\",id)} /mWindowingMode=split-screen-primary/{print id; exit}'); [ -n \"${'$'}id\" ] && am stack remove ${'$'}id"
         val ok = runCatching { Runtime.getRuntime().exec(arrayOf("su", "-c", script)).waitFor() == 0 }.getOrDefault(false)
         // without root the same accessibility action turns split screen off again

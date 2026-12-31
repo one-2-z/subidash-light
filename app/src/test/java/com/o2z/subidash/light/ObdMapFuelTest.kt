@@ -113,7 +113,9 @@ class ObdMapFuelTest {
     @Test fun batteryByAtrvEveryFiveSecondsWithoutPid42() {
         val link = Link(setOf(0x0C, 0x0D, 0x0B))
         val o = Obd2(link).also { assertTrue(it.init()) }
-        assertEquals(12.6f, o.poll(1_000)!!.batteryV!!, 1e-6f)
+        val first = o.poll(1_000)!!
+        assertEquals(com.o2z.subidash.light.ssm.ReadingSource.OBD, first.speedSource)
+        assertEquals(12.6f, first.batteryV!!, 1e-6f)
         assertEquals(12.6f, o.poll(3_000)!!.batteryV!!, 1e-6f)
         assertEquals(1, link.voltsAsked)
         o.poll(6_100)

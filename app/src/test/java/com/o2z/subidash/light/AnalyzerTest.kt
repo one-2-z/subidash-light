@@ -43,6 +43,76 @@ class AnalyzerTest {
 
     private fun warmUp(r: Run, turbo: Boolean = false) = r.feed(6 * 60) { RuleInput(cruise(it), turbo = turbo, iam = 1f) }
 
+    private fun loadedAuto(now: Long, readAt: Long, atf: Int? = 25): RuleInput {
+        val t = TcuSnapshot(timeMs = readAt, atfC = atf, gear = 3, range = "D")
+        return RuleInput(cruise(now).copy(mafGs = 60f, throttlePct = 75f), EngineGuard.freshTcu(t, now), automatic = true)
+    }
+
+    @Test fun coldAtfUnderLoadNeedsRepeatedReadingsButSurvivesNormalPollGaps() {
+        val r = Run()
+        val start = r.now + 500
+        val gap = com.o2z.subidash.light.service.EcuService.fastTcuGapMs(4) + 500L
+        r.feed(3) { loadedAuto(it, start) }
+        assertTrue(r.texts("atfCold").isEmpty())
+        assertEquals(null, loadedAuto(start + 3000, start).t)
+        r.feed(30) { loadedAuto(it, it - (it - start) % gap) }
+        assertEquals(1, r.texts("atfCold").size)
+        assertTrue(r.texts("atfCold").single().contains("25°"))
+        assertEquals(Alerts.Level.INFO, r.level("atfCold"))
+    }
+
+    @Test fun aBackedOffTcuOrInterruptedLoadCannotConfirmColdAtf() {
+        val r = Run()
+        val start = r.now + 500
+        val gap = com.o2z.subidash.light.service.EcuService.fastTcuGapMs(4, 1)
+        r.feed(48) { loadedAuto(it, it - (it - start) % gap) }
+        assertTrue(r.texts("atfCold").isEmpty())
+        r.feed(2) { loadedAuto(it, it) }
+        assertTrue(r.texts("atfCold").isEmpty())
+        r.feed(1) { loadedAuto(it, it).copy(e = cruise(it)) }
+        r.feed(2) { loadedAuto(it, it) }
+        r.now += 10_000
+        r.feed(2) { loadedAuto(it, it) }
+        assertTrue(r.texts("atfCold").isEmpty())
+    }
+
+    @Test fun coldAtfRestartsAfterDataLossAndRespectsFeatureAndLamp() {
+        val r = Run()
+        r.feed(2) { loadedAuto(it, it) }
+        r.feed(10) { loadedAuto(it, it - 15_000) }
+        r.feed(2) { loadedAuto(it, it) }
+        assertTrue(r.texts("atfCold").isEmpty())
+        r.feed(3) { loadedAuto(it, it) }
+        assertEquals(1, r.texts("atfCold").size)
+        val alerts = mutableListOf<String>()
+        var enabled = false
+        val a = Analyzer(MemoryRuleStore(), { id, _, _, _ -> alerts += id }, features = { it == "atf" && enabled })
+        repeat(20) { r.now += 500; a.process(loadedAuto(r.now, r.now)) }
+        enabled = true
+        repeat(20) {
+            r.now += 500
+            val x = loadedAuto(r.now, r.now)
+            a.process(x.copy(t = x.t!!.copy(atfLamp = true)))
+        }
+        assertFalse("atfCold" in alerts)
+        assertTrue("atfLamp" in alerts)
+    }
+
+    @Test fun coldAtfRequiresAutomaticWarmEngineAndPlausibleColdFluid() {
+        val r = Run()
+        r.feed(8) { loadedAuto(it, it).copy(automatic = false) }
+        r.feed(8) { loadedAuto(it, it).copy(cold = true) }
+        r.feed(8) { loadedAuto(it, it).copy(e = cruise(it, 55).copy(mafGs = 60f, throttlePct = 80f)) }
+        r.feed(8) { loadedAuto(it, it).copy(e = cruise(it)) }
+        r.feed(8) { loadedAuto(it, it, 40) }
+        r.feed(8) { loadedAuto(it, it, null) }
+        r.feed(8) { loadedAuto(it, it + 10) }
+        r.feed(8) { loadedAuto(it, it, -50) }
+        r.feed(8) { loadedAuto(it, it) }
+        assertTrue(r.texts("atfCold").isEmpty())
+        assertTrue("atfSensor" in r.ids())
+    }
+
     private val na25 = EngineProfiles.of(EngineInfo("EJ25", false, "EJ253", "ЭБУ"))
     private val turbo20 = EngineProfiles.of(EngineInfo("EJ20", true, "EJ205", "ЭБУ"))
 
@@ -280,8 +350,49 @@ class AnalyzerTest {
         assertFalse(highway.ids().contains("cold"))
     }
 
-    @Test fun lowIamAfterEcuResetIsNotADanger() {
+    @Test fun lowIamAloneDoesNotProveAClear() {
         val r = Run(MemoryRuleStore().apply { lastIam = 1f })
+        r.feed(10 * 60) { RuleInput(cruise(it), turbo = true, iam = 0.5f) }
+        assertFalse("iamRelearn" in r.ids())
+        assertEquals(Alerts.Level.WARN, r.level("iam"))
+        assertEquals(0L, r.store.iamResetMs)
+    }
+
+    @Test fun lowIamWithKnockIsNotMutedEvenAfterConfirmedClear() {
+        val r = Run(MemoryRuleStore().apply { lastIam = 1f; iamResetMs = 1_000_000_000L })
+        r.feed(6 * 60) { RuleInput(loaded(it), turbo = true, iam = 0.5f, fbkc = -3f) }
+        assertEquals(Alerts.Level.DANGER, r.level("iam"))
+    }
+
+    @Test fun futureOrExpiredClearCannotSuppressAnIamWarning() {
+        for (stamp in listOf(1_010_000_000L, 1L)) {
+            val r = Run(MemoryRuleStore().apply { lastIam = 1f; iamResetMs = stamp })
+            r.feed(6 * 60) { RuleInput(cruise(it), iam = 0.50f) }
+            assertEquals(0L, r.store.iamResetMs)
+            assertEquals(Alerts.Level.WARN, r.level("iam"))
+        }
+    }
+
+    @Test fun risingIamDoesNotCreateAClearRecord() {
+        val r = Run()
+        r.feed(6 * 60) { RuleInput(cruise(it), iam = 0.50f) }
+        r.feed(15) { RuleInput(cruise(it), iam = 0.60f) }
+        assertEquals(0L, r.store.iamResetMs)
+        assertTrue(r.texts("iamRelearn").any { it.contains("растёт") })
+        assertFalse(r.texts("iamRelearn").any { it.contains("сброс") })
+    }
+
+    @Test fun learnedPullWithoutLiveCorrectionIsCountedOnce() {
+        assertEquals(-3f, EngineGuard.livePull(0f, null, true, -3f))
+        assertEquals(-3f, EngineGuard.livePull(null, null, false, -3f))
+        assertEquals(-3f, EngineGuard.livePull(1f, 0f, false, -3f))
+        assertEquals(-2.8f, EngineGuard.livePull(-2.8f, null, true, -1.4f))
+        assertEquals(null, EngineGuard.livePull(null, null, true, 0f))
+        assertEquals(1f, EngineGuard.livePull(1f, null, true, 0.5f))
+    }
+
+    @Test fun lowIamAfterEcuResetIsNotADanger() {
+        val r = Run(MemoryRuleStore().apply { lastIam = 1f; iamResetMs = 1_000_000_000L })
         r.feed(10 * 60) { RuleInput(cruise(it), turbo = true, iam = 0.5f) }
         assertTrue(r.ids().contains("iamRelearn"))
         assertFalse(r.ids().contains("iam"))
@@ -396,6 +507,37 @@ class AnalyzerTest {
         assertFalse(r.ids().contains("fbkc"))
         r.feed(5) { RuleInput(cruise(it).copy(rpm = 4000, mafGs = 90f, mapKpa = 160f, throttlePct = 90f), turbo = true, fbkc = -4.5f) }
         assertTrue(r.ids().contains("fbkc"))
+    }
+
+    @Test fun warmIdleMissingFramesAreNotZeroes() {
+        val r = Run()
+        warmUp(r)
+        r.feed(80) { RuleInput(warmIdle(it).copy(batteryV = if (it % 1000 == 0L) 14f else null)) }
+        assertEquals(14f, r.idle!!.values.getValue("battery"), 0.001f)
+    }
+
+    @Test fun idleOverrunAndCurrentShiftAreNotKnockEvidence() {
+        val r = Run()
+        warmUp(r, turbo = true)
+        r.feed(8) { RuleInput(warmIdle(it).copy(mafGs = 18f), flkc = -4f) }
+        r.feed(8) { RuleInput(cruise(it).copy(rpm = 3400, throttlePct = 0f, injPwMs = 0f, mafGs = 60f), flkc = -4f) }
+        r.feed(8) { RuleInput(loaded(it), ecuGear = 2) }
+        r.feed(1) { RuleInput(loaded(it), ecuGear = 3, flkc = -4f) }
+        assertFalse("flkc" in r.ids())
+        r.feed(6) { RuleInput(loaded(it), ecuGear = 3, flkc = -4f) }
+        assertEquals(Alerts.Level.DANGER, r.level("flkc"))
+    }
+
+    @Test fun leanNeedsSteadyBoostButLuggingStillWarns() {
+        val r = Run()
+        warmUp(r, turbo = true)
+        fun pull(t: Long) = RuleInput(cruise(t).copy(rpm = 1200, throttlePct = 98f, mapKpa = 160f,
+            speedKmh = 16, lambda = 1.4f, mafGs = 26f), turbo = true, fbkc = -5f)
+        r.feed(2) { pull(it) }
+        assertFalse("leanBoost" in r.ids())
+        r.feed(5) { pull(it) }
+        assertEquals(Alerts.Level.DANGER, r.level("leanBoost"))
+        assertTrue("fbkc" in r.ids())
     }
 
     @Test fun leanTrimsInClosedLoop() {

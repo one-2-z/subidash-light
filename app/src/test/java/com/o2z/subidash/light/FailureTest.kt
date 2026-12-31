@@ -61,7 +61,7 @@ class FailureTest {
     @Test fun deviceLinkFailuresHaveUsefulMessages() {
         assertEquals("Bluetooth-соединение прервано; переподключаюсь",
             Failure.link(IOException("read failed, socket might closed or timeout"), "Ошибка связи"))
-        assertEquals("ELM327 не дождался ответа; переподключаюсь",
+        assertEquals("Истекло время ожидания ответа ELM327. Проверьте питание адаптера",
             Failure.link(IOException("wrapped", ElmTimeout("ELM response timeout")), "Ошибка связи"))
         assertEquals("Ошибка связи", Failure.link(IOException("read failed"), "Ошибка связи"))
         assertEquals("Ошибка связи", Failure.link(IOException("socket closed"), "Ошибка связи"))

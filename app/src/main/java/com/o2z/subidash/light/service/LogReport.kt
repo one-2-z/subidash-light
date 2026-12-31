@@ -77,7 +77,7 @@ object LogReport {
         val watched = Repo.settings.watchIds
         val internal = Repo.internalWatch.value
         val rr = Repo.rrPolled.value.map { it.id }
-        return "Опрос: link=${Repo.link.value}; fast=${Repo.settings.fastPoll}; readLimit=${EcuLink.client?.ecuReadLimit ?: 0}; " +
+        return "Опрос: link=${Repo.link.value}; fast=${Repo.settings.fastPollFor(Repo.ecuInit.value?.romId ?: Repo.settings.lastRomId)}; readLimit=${EcuLink.client?.ecuReadLimit ?: 0}; " +
             "addresses=${Repo.pollAddresses.value}/${EcuParams.pollAddresses.size}; watch=${ids(watched)}; " +
             "internal=${ids(internal)}; RR-polled=${ids(rr)}; RR-available=${Repo.rrAvailable.value.size}"
     }

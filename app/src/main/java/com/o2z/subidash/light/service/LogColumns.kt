@@ -4,12 +4,13 @@ import com.o2z.subidash.light.data.Derived
 import com.o2z.subidash.light.data.GpsFix
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ssm.Iam
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import java.util.Locale
 
 /** What one CSV line is made of. */
-class LogRow(val s: EcuSnapshot, val g: GpsFix?, val lh: Double, val t: TcuSnapshot?, val guard: GuardState)
+class LogRow(val s: EcuSnapshot, val g: GpsFix?, val lh: Double?, val t: TcuSnapshot?, val guard: GuardState)
 
 /** One column of the CSV log; [key] is the header (kept as before, so old scripts still read the files). */
 class LogColumn(val key: String, val title: String, val group: String, val get: (LogRow) -> String)
@@ -39,7 +40,7 @@ object LogColumns {
         LogColumn("af_corr_pct", "Коррекция A/F", "Топливо") { f(it.s.afCorrPct) },
         LogColumn("af_learn_pct", "Обучение A/F", "Топливо") { f(it.s.afLearnPct) },
         LogColumn("afr", "AFR", "Топливо") { f(it.s.afr) },
-        LogColumn("fuel_lh", "Расход, л/ч", "Топливо") { "%.3f".format(Locale.US, it.lh) },
+        LogColumn("fuel_lh", "Расход, л/ч", "Топливо") { it.lh?.let { rate -> "%.3f".format(Locale.US, rate) }.orEmpty() },
         LogColumn("timing_deg", "УОЗ", "Зажигание и детонация") { f(it.s.timingDeg) },
         LogColumn("knock_deg", "Откат по детонации", "Зажигание и детонация") { f(it.s.knockDeg) },
         LogColumn("iam", "IAM", "Зажигание и детонация") { f(it.guard.iam, 3) },
@@ -119,7 +120,7 @@ object LogColumns {
 
     /** The engine guard's usual ids for its roles (EngineGuard.pick), for logs written before the twins were left out. */
     private val roleIdsKnown = mapOf(
-        "iam" to listOf("P90", "E31", "E96", "E111", "E1"), "fbkc_deg" to listOf("E39", "E94", "E102", "E10"),
+        "iam" to Iam.ids, "fbkc_deg" to listOf("E39", "E94", "E102", "E10"),
         "flkc_deg" to listOf("P91", "E41", "E95", "E101", "E12"), "target_boost_kpa" to listOf("E36", "E90", "E120", "E6"),
         "map_kpa" to listOf("E51", "E129", "E20", "E88", "E98", "E113", "E72", "E21", "E89"),
     )
@@ -149,10 +150,7 @@ object LogColumns {
     /** The columns there can be. */
     fun offered(): List<LogColumn> = all
 
-    fun enabled(): List<LogColumn> {
-        val off = Repo.settings.logOff
-        return offered().filter { it.key !in off }
-    }
+    fun enabled(off: Set<String> = Repo.settings.logOff): List<LogColumn> = offered().filter { it.key !in off }
 
     /**
      * The first column (since 0.9-beta22): ms from the start of the file, as RomRaider writes its «Time». EcuEdit

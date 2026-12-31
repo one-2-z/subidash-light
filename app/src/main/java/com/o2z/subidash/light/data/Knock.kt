@@ -19,7 +19,19 @@ data class KnockEvent(
     val bump: Boolean = false,
     /** The strongest vertical shock around the pull, g; null with no accelerometer. Logged so the limit can be checked. */
     val shockG: Float? = null,
-)
+    /** The deepest point came from learned timing alone. */
+    val learnedOnly: Boolean = false,
+    val boostKpa: Float? = null,
+    val afr: Float? = null,
+    val source: String? = null,
+) {
+    val lowLoad get() = isLowLoad(loadGRev)
+
+    companion object {
+        fun isLowLoad(load: Float?) = load != null && load >= 0f && load < 0.45f
+        const val DEEP_DEG = -3f
+    }
+}
 
 /**
  * What a pull looked like from start to end, beside the values at its deepest point. Null anywhere = not known,
@@ -63,6 +75,7 @@ object BumpRule {
     const val STEADY_THROTTLE = 5f
 
     fun isBump(e: KnockEvent, seen: KnockSeen, neighbour: Boolean): Boolean {
+        if (e.learnedOnly) return false
         val boost = seen.maxBoostKpa ?: return false
         val load = seen.maxLoad ?: return false
         val low = seen.minThrottle ?: return false
@@ -103,12 +116,32 @@ data class KnockCell(val count: Int = 0, val shift: Int = 0, val worstDeg: Float
  * engine-ej K07, K08, K13); those within ~0.5 s of an automatic gearbox shift are counted apart in [KnockCell.shift]:
  * mostly the valve body's click or the TCU's own torque cut, not knock (engine-ej K16).
  */
-data class KnockMap(val sinceMs: Long = 0, val cells: Map<Int, KnockCell> = emptyMap()) {
-    val total get() = cells.values.sumOf { it.count }
-    val shiftTotal get() = cells.values.sumOf { it.shift }
-    val worstDeg get() = cells.values.minOfOrNull { it.worstDeg }
+data class KnockMap(
+    val sinceMs: Long = 0,
+    val cells: Map<Int, KnockCell> = emptyMap(),
+    /** Unsplittable pre-v2 cells (2.4 g/rev and above), by RPM column. Never part of the new 2.4 row. */
+    val legacy: Map<Int, KnockCell> = emptyMap(),
+) {
+    val total get() = cells.values.sumOf { it.count } + legacy.values.sumOf { it.count }
+    val shiftTotal get() = cells.values.sumOf { it.shift } + legacy.values.sumOf { it.shift }
+    val worstDeg get() = (cells.values.asSequence() + legacy.values.asSequence())
+        .filter { it.count > 0 }.minOfOrNull { it.worstDeg }
+
+    fun visibleRows(turbo: Boolean): Int {
+        if (!turbo) return LOAD.indexOfFirst { it == 1.4f } + 1
+        val top = cells.filterValues { it.count > 0 || it.shift > 0 }.keys.maxOrNull()
+        return maxOf(OLD_TOP, (top ?: 0) / COLS) + 1
+    }
 
     fun cell(row: Int, col: Int) = cells[row * COLS + col]
+
+    /** The top visible load band includes every higher load on the compact naturally aspirated grid. */
+    fun displayedCell(row: Int, col: Int, rows: Int): KnockCell? {
+        if (row != rows - 1 || rows == ROWS) return cell(row, col)
+        return (row until ROWS).mapNotNull { cell(it, col) }.reduceOrNull { a, b ->
+            KnockCell(a.count + b.count, a.shift + b.shift, minOf(a.worstDeg, b.worstDeg))
+        }
+    }
 
     fun add(rpm: Int, load: Float, deg: Float, atShift: Boolean): KnockMap {
         val i = indexOf(rpm, load) ?: return this
@@ -118,33 +151,44 @@ data class KnockMap(val sinceMs: Long = 0, val cells: Map<Int, KnockCell> = empt
     }
 
     fun toJson(): String {
-        val a = org.json.JSONArray()
-        cells.forEach { (i, c) -> a.put(org.json.JSONArray().put(i).put(c.count).put(c.shift).put(c.worstDeg.toDouble())) }
-        return org.json.JSONObject().put("since", sinceMs).put("cells", a).toString()
+        fun encode(values: Map<Int, KnockCell>) = org.json.JSONArray().apply {
+            values.forEach { (i, c) -> put(org.json.JSONArray().put(i).put(c.count).put(c.shift).put(c.worstDeg.toDouble())) }
+        }
+        return org.json.JSONObject().put("version", VERSION).put("since", sinceMs)
+            .put("cells", encode(cells)).put("legacy", encode(legacy)).toString()
     }
 
     companion object {
         /** Lower edges of the columns, rpm; the last one is open. */
         val RPM = IntArray(12) { 1000 + it * 500 }
         /** Lower edges of the rows, g/rev, bottom to top; the last one is open. */
-        val LOAD = floatArrayOf(0f, 0.6f, 0.8f, 1.0f, 1.2f, 1.4f, 1.7f, 2.0f, 2.4f)
+        val LOAD = floatArrayOf(0f, 0.6f, 0.8f, 1.0f, 1.2f, 1.4f, 1.7f, 2.0f, 2.4f, 2.8f, 3.2f, 3.6f, 4.0f)
+        private val OLD_TOP = LOAD.indexOfFirst { it == 2.4f }
+        internal const val VERSION = 2
         val COLS = RPM.size
         val ROWS = LOAD.size
 
         fun indexOf(rpm: Int, load: Float): Int? {
-            if (rpm < RPM[0] || load.isNaN()) return null
+            if (rpm < RPM[0] || !load.isFinite() || load < 0f) return null
             val col = RPM.indexOfLast { rpm >= it }
             val row = LOAD.indexOfLast { load >= it }.coerceAtLeast(0)
             return row * COLS + col
         }
 
-        fun fromJson(s: String): KnockMap = runCatching {
-            val o = org.json.JSONObject(s)
-            val a = o.getJSONArray("cells")
-            KnockMap(o.optLong("since"), (0 until a.length()).associate { k ->
+        internal fun decode(o: org.json.JSONObject): KnockMap {
+            fun read(a: org.json.JSONArray) = (0 until a.length()).associate { k ->
                 val c = a.getJSONArray(k)
                 c.getInt(0) to KnockCell(c.getInt(1), c.getInt(2), c.getDouble(3).toFloat())
-            })
-        }.getOrDefault(KnockMap())
+            }
+            val cells = read(o.getJSONArray("cells"))
+            val since = o.optLong("since")
+            if (o.optInt("version", 1) >= VERSION) {
+                return KnockMap(since, cells, o.optJSONArray("legacy")?.let(::read).orEmpty())
+            }
+            val top = cells.filterKeys { it / COLS == OLD_TOP }
+            return KnockMap(since, cells - top.keys, top.mapKeys { it.key % COLS })
+        }
+
+        fun fromJson(s: String): KnockMap = runCatching { decode(org.json.JSONObject(s)) }.getOrDefault(KnockMap())
     }
 }

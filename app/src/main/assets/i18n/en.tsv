@@ -17,7 +17,11 @@
 Скважность соленоида управления наддувом: насколько ЭБУ прикрывает перепуск выхлопа мимо турбины.	Boost control solenoid duty: how much the ECU closes the exhaust bypass around the turbine.
 ЭБУ по SSM, байт × 100 / 255, %. Шкала 0…100 %.	ECU over SSM, byte × 100 / 255, %. Scale 0…100 %.
 На холостом и без нагрузки около 0, под наддувом — десятки процентов (ориентировочно). У атмосферного мотора (EJ25 на SH) параметр смысла не имеет.	About 0 at idle and without load, tens of percent under boost (approximate). Means nothing on an NA engine (EJ25 on the SH).
-Угол поворота впускного распредвала системой изменения фаз AVCS.	Intake camshaft angle set by the AVCS variable timing system.
+Угол поворота впускного распредвала. П — правый вал, Л — левый. Если сторона не подтверждена для этого ЭБУ, буквы нет.	Intake camshaft angle. R means right, L means left. The letter is omitted if the side is unconfirmed for this ECU.
+AVCS П	AVCS R
+AVCS Л	AVCS L
+Впускной вал {} (сторона неизвестна)	Intake cam {} (side unknown)
+Выпускной вал {} (сторона неизвестна)	Exhaust cam {} (side unknown)
 ЭБУ по SSM, байт − 50, градусы. Шкала −10…50°.	ECU over SSM, byte − 50, degrees. Scale −10…50°.
 На холостом около 0, на средних оборотах под нагрузкой — десятки градусов (ориентировочно). У атмосферного EJ25 на SH системы AVCS нет — будет «—» или бессмысленное число.	About 0 at idle, tens of degrees at mid rpm under load (approximate). The NA EJ25 on the SH has no AVCS: shows “—” or a meaningless number.
 Сколько километров можно проехать на оставшемся топливе.	How many kilometres you can drive on the remaining fuel.
@@ -42,7 +46,7 @@
 ЭБУ двигателя по SSM, шаг измерения 0,08 В. Шкала 10…15 В, оранжевым — ниже 12,0 В. Подробный разбор аккумулятора и генератора — на экране «АКБ».	Engine ECU over SSM, 0.08 V steps. Scale 10…15 V, orange below 12.0 V. A detailed look at the battery and alternator is on the “Battery” screen.
 Мотор работает: 13,5–14,7 В. Заглушен, зажигание включено: 12,4–12,7 В у заряженного аккумулятора (ориентировочно). Ниже 13,2 В на работающем моторе — недозаряд, выше 14,8 В — перезаряд.	Engine running: 13.5–14.7 V. Engine off, ignition on: 12.4–12.7 V with a charged battery (approximate). Below 13.2 V with the engine running: undercharge; above 14.8 V: overcharge.
 Соотношение воздуха и топлива в смеси по широкополосному датчику кислорода (A/F).	Air/fuel ratio of the mixture from the wideband oxygen sensor (A/F).
-ЭБУ по SSM отдаёт лямбду (байт / 128), приложение умножает её на 14,7. Шкала 10…20. Если ЭБУ не сообщил о наличии A/F-датчика, показывается «—». Если ЭБУ всю поездку отдаёт ровно 14,7 и на сбросе газа, и в пол, датчика у него нет: показывается «нет ШДК» (широкополосный на SensorBox тогда встаёт вместо него).	The ECU reports lambda over SSM (byte / 128), the app multiplies it by 14.7. Scale 10…20. If the ECU reports no A/F sensor, “—” shows. If the ECU gives exactly 14.7 the whole trip, on overrun and at full throttle alike, it has no sensor: “no wideband” shows (a wideband on the SensorBox then takes its place).
+Штатный A/F по SSM передаёт лямбду. Для AFR она умножается на 14,7. Если штатного сигнала нет, его может заменить настроенный ШДК на SensorBox. P15 в стандартной базе показывает напряжение заднего зонда в вольтах. Без проверенной схемы и калибровки внешнего ШДК это напряжение в AFR не переводится.	The stock A/F sensor reports lambda over SSM. Multiplying by 14.7 gives AFR. A configured SensorBox wideband can replace a missing stock signal. The standard P15 channel shows rear O₂ sensor voltage in volts. It is not converted to AFR without verified wiring and calibration for the external wideband.
 Холостой и ровное движение — около 14,7, небольшие колебания нормальны. Полный газ: турбо примерно 10,5–12, атмосферный 12,5–13. При сбросе газа уходит в «бедно» — это отсечка топлива (ориентировочно). Штатный датчик богаче примерно 11,1–11,3 не показывает: на наддуве цифра в этом месте значит «не беднее», настоящая смесь может быть богаче. Для настройки нужен ШДК.	Idle and steady driving: about 14.7, small swings are normal. Full throttle: turbo about 10.5–12, NA 12.5–13. On lift-off it goes “lean”: fuel cut (approximate). The stock sensor doesn't read richer than about 11.1–11.3: under boost the figure there means “not leaner”, the real mixture may be richer. Tuning needs a wideband.
 Кратковременная топливная коррекция: насколько ЭБУ прямо сейчас добавляет (+) или убирает (−) топливо по сигналу датчика кислорода.	Short-term fuel trim: how much fuel the ECU is adding (+) or removing (−) right now by the oxygen sensor signal.
 ЭБУ по SSM, (байт − 128) × 100 / 128, %. Шкала −25…+25 %. Оранжевым — если по модулю больше 15 %.	ECU over SSM, (byte − 128) × 100 / 128, %. Scale −25…+25 %. Orange beyond 15 % either way.
@@ -81,7 +85,7 @@ GPS магнитолы или телефона, раз в секунду, м/с 
 Блок АКПП по SSM: на новых блоках байт − 50, на старых — по таблице пересчёта. Шкала 0…130 °C, оранжевым — выше 110 °C.	Transmission unit over SSM: byte − 50 on new units, a conversion table on old ones. Scale 0…130 °C, orange above 110 °C.
 В обычной езде 60–90 °C (ориентировочно). Ниже 40 °C — коробка холодная, не нагружайте; 101–115 °C — горячая; выше 115 °C — перегрев. Подъёмы, прицеп и пробки поднимают температуру.	Normal driving: 60–90 °C (approximate). Below 40 °C the transmission is cold, don't load it; 101–115 °C hot; above 115 °C overheated. Climbs, a trailer and jams raise the temperature.
 Мгновенный расход топлива на 100 км.	Instant fuel consumption per 100 km.
-Считает приложение: мгновенный расход в л/ч / скорость × 100. Скорость — по ЭБУ с поправкой по GPS. Ниже 20 км/ч показывается «—»: на трогании числа бессмысленно большие. Шкала 0…30 в л/100 км.	Calculated by the app: instant consumption in l/h / speed × 100. Speed: ECU with GPS correction. Below 20 km/h shows “—”: pulling away the numbers are meaninglessly large. Scale 0…30 in l/100 km.
+От 20 км/ч расход в л/ч делится на скорость и умножается на 100. При меньшей или неизвестной скорости здесь «—». Расход в л/ч виден на экране «Топливо».	At 20 km/h and above, divide fuel flow in l/h by speed and multiply by 100. Below that speed or when speed is unknown, this tile shows “—”. See Fuel for the rate in l/h.
 {} Мгновенное значение сильно скачет — для оценки смотрите средний за поездку.	{} The instant value jumps a lot: for an estimate look at the trip average.
 Наддув в барах, а при разрежении во впуске — строка «разрежение N кПа».	Boost in bar, and with vacuum in the intake the line “vacuum N kPa”.
 MAP минус атмосферное давление, оба из ЭБУ по SSM. Плюс / 100 — наддув, бар (шкала 0…1,2). Минус — разрежение, кПа; подпись видна, когда оно больше 1 кПа.	MAP minus atmospheric pressure, both from the ECU over SSM. Plus / 100: boost, bar (scale 0…1.2). Minus: vacuum, kPa; the caption shows above 1 kPa.
@@ -161,8 +165,8 @@ MP-T: в ровном круизе скважность небольшая, ра
 Всё топливо всех поездок / весь пробег × 100. Пока пробег меньше 1 км, показан сожжённый объём в литрах. Топливо прогревов и стоянок без пробега тоже входит в сумму и повышает среднее.	All fuel of all trips / all distance × 100. Under 1 km, the volume burned in litres shows. Fuel of warm-ups and idling without distance is in the sum too and raises the average.
 Ориентировочно в смешанном цикле: турбо EJ20 — 11–14 л/100 км, атмосферный EJ25 — 10–12 л/100 км.	Approximate mixed cycle: EJ20 turbo 11–14 l/100 km, NA EJ25 10–12 l/100 km.
 Текущий расход	Current consumption
-Мгновенный расход: на ходу — л/100 км, на стоянке и ниже 20 км/ч — л/ч. Строка ниже — всегда л/ч.	Instant consumption: on the move l/100 km, standing and below 20 km/h l/h. The line below is always l/h.
-Считает приложение по воздуху (MAF), коррекциям A/F и AFR из ЭБУ, с коэффициентом по заправкам. л/100 = л/ч / скорость × 100, скорость — по ЭБУ с поправкой GPS. Полное кольцо = 20 л/100 км. Сглажено ~1,5 с.	Calculated by the app from air (MAF), A/F corrections and AFR from the ECU, with the refill coefficient. l/100 = l/h / speed × 100, speed by the ECU with GPS correction. Full ring = 20 l/100 km. Smoothed ~1.5 s.
+На стоянке топливо расходуется, а расстояние не растёт. При нулевой скорости расход на 100 км не определён.	When parked with the engine running, the car uses fuel but covers no distance. Consumption per 100 km is undefined at zero speed.
+До 20 км/ч или без данных о скорости кольцо показывает л/ч. От 20 км/ч расход в л/ч делится на скорость и умножается на 100. Под кольцом остаётся расход в л/ч. Для расчёта используется скорость автомобиля с поправкой по GPS или, если её нет, свежая скорость GPS.	Below 20 km/h or without a speed reading, the ring shows l/h. From 20 km/h, divide l/h by speed and multiply by 100. The rate in l/h remains below the ring. This calculation uses vehicle speed adjusted using GPS, or recent GPS speed if vehicle speed is missing.
 {} Прогретый холостой — #–# л/ч. При сбросе газа на передаче — # (отсечка).	{} Warm idle: #–# l/h. On lift-off in gear: # (fuel cut).
 Запас хода	Range
 Осталось топлива	Fuel left
@@ -345,8 +349,8 @@ IAM в начале каждой поездки с датой и последн�
 Расчётное наполнение цилиндров (VE): какую часть своего объёма двигатель заполняет воздухом, %.	Calculated cylinder filling (VE): what part of its volume the engine fills with air, %.
 Расход воздуха MAF, обороты, температура впуска и абсолютное давление, объём мотора по прошивке. Показывается от 800 об/мин и при давлении от 20 кПа.	MAF air flow, rpm, intake temperature and absolute pressure, engine size by firmware. Shows from 800 rpm and pressure from 20 kPa.
 На турбо температура впуска измеряется до интеркулера, поэтому значение относительное: сравнивайте свои заезды между собой, а не с цифрами из чужих таблиц.	On a turbo the intake temperature is measured before the intercooler, so the value is relative: compare your runs with each other, not with figures from others' tables.
-Скорость по датчику ЭБУ, км/ч.	Speed from the ECU sensor, km/h.
-ЭБУ по SSM, км/ч без поправки. Поправку спидометра по GPS приложение учитывает в пробеге и расходе.	ECU over SSM, km/h without correction. The app takes the GPS speedometer correction into account for distance and consumption.
+Скорость автомобиля без поправки. Скорость GPS показана отдельно.	Unadjusted vehicle speed. GPS speed is shown separately.
+Скорость передаёт ЭБУ или бортовой компьютер. Если диагностика не даёт скорости, её может передать шина CAN. Ноль означает остановку, прочерк — нет показания. Выбор единиц на экране не меняет скорость в правилах и CSV. Поправка по GPS используется для пробега и расхода.	The ECU or trip computer reports vehicle speed. CAN can supply speed when diagnostics lack it. Zero means stationary and a dash means no reading. Display units do not change speed in rules or CSV logs. GPS correction is used for distance and fuel consumption.
 Средний расход текущей поездки, л/100 км.	Average consumption of the current trip, l/100 km.
 Топливо за поездку / пройденные километры × 100. Показывается после первого километра.	Trip fuel / kilometres driven × 100. Shows after the first kilometre.
 Сколько топлива ушло за текущую поездку, литры.	How much fuel the current trip has used, litres.
@@ -973,7 +977,8 @@ FLKC (обучение)	FLKC (learning)
 Автомобиль	Car
 Блок двигателя (OBD)	Engine unit (OBD)
 ЭБУ скрывает датчики? (старые JECS)	ECU hides sensors? (old JECS)
-Коррекция спидометра (GPS)	Speedometer correction (GPS)
+Источник скорости	Speed source
+Поправка пробега по GPS	GPS distance correction
 Коэффициент расхода	Consumption coefficient
 Расход считается по MAF с учётом топливных коррекций. Коэффициент уточняется автоматически при заправках до полного бака. Если ЭБУ не передаёт уровень топлива, остаток считается от последней заправки.	Consumption is calculated by MAF with fuel trims. The coefficient refines automatically at full-tank refills. If the ECU doesn't report fuel level, fuel left is counted from the last refill.
 Обновление приложения	App update
@@ -1056,7 +1061,10 @@ FLKC (обучение)	FLKC (learning)
 АКПП	Transmission
 убрать все	clear all
 все	all
+Щадящий опрос (K-Line)	Gentle polling (K-Line)
+Короткие запросы к ЭБУ с паузами. Данные обновляются реже. Прежняя настройка быстрого опроса вернётся при следующем подключении после выключения режима.	Short ECU requests with pauses between them. Readings update less often. When you turn this off, your previous fast polling setting takes effect on the next connection.
 Быстрый опрос (K-Line)	Fast polling (K-Line)
+Для этой прошивки быстрый опрос выключен по умолчанию. При его использовании на Impreza STI загорались лампы ABS и DCCD.	Fast polling is off by default for this ROM. ABS and DCCD lights were reported on an Impreza STI with fast polling enabled.
 ЭБУ сам шлёт данные без запросов, как fast poll в RomRaider: в 3 раза чаще. Если ЭБУ так не умеет, приложение само вернётся к обычному опросу	The ECU sends data by itself without requests, like fast poll in RomRaider: 3 times more often. If the ECU can't, the app returns to normal polling by itself
 Опрос АКПП	Transmission polling
 Каждый N-й опрос двигателя (при быстром опросе: раз в N × 0,25 с). Реже — быстрее обновляются данные ЭБУ (K-Line медленная).	Each N-th engine poll (with fast polling: once in N × 0.25 s). Rarer: ECU data updates faster (K-Line is slow).
@@ -1268,6 +1276,19 @@ FLKC (обучение)	FLKC (learning)
 нажмите на точку	tap a point
 Параметры	Parameters
 на графике {} из #	on chart {} of #
+Другой лог	Change log
+Выберите второй лог	Choose a second log
+Столбцы	Columns
+Выберите столбцы таблицы.	Choose table columns.
+На участке нет записей.	No records in this interval.
+На участке нет данных для сравнения.	No comparable data in this interval.
+Нет столбцов с совместимыми единицами.	No columns have compatible units.
+Время, с	Time, s
+Весь лог	Whole log
+По времени	By time
+По оборотам	By RPM
+Среднее	Mean
+При достижении лимита новый график заменит первый.	At the limit, the next chart replaces the first.
 Нажмите, чтобы показать или убрать. Сразу видно до четырёх графиков; пятый заменит первый.	Tap to show or hide. Up to four charts show at once; a fifth replaces the first.
 Выберите параметры слева.	Choose parameters on the left.
 Все #	All #
@@ -1412,6 +1433,16 @@ AFR под наддувом	AFR under boost
 Сброс ошибок АКПП стирает коды и поправки (Adjustments), адаптации переключений, как и в FreeSSM, сбрасываются отдельно. После сброса выключите зажигание на 5–10 с.	Clearing the transmission codes erases the codes and the adjustments; shift adaptations are reset separately, as in FreeSSM. After clearing, switch the ignition off for 5–10 s.
 Код	Code
 Описание	Description
+Чтение неполное. Найдено: {}	Partial scan. Found: {}
+История ошибок двигателя	Engine code history
+История ошибок АКПП	Transmission code history
+Без VIN история доступна только во время подключения.	Without a VIN, history is available only during this connection.
+Время относится к проверкам. Пропуск чтения не означает, что ошибка исчезла.	Times refer to scans. A missed scan does not mean the code disappeared.
+В истории пока нет кодов.	No codes in the history yet.
+Ожидающая	Pending
+Впервые обнаружен	First detected
+Последнее наблюдение	Last seen
+Не обнаружен при проверке	Absent on scan
 Текущая	Current
 В памяти	Stored
 Что проверить: {}	What to check: {}
@@ -2112,6 +2143,7 @@ SCK ({}) и MOSI ({}) у шины SPI свои, RES к пину RST платы	S
  за эту поездку	 this trip
 {} откат(ов){}	{} retard(s){}
 , самый глубокий #°	, deepest #°
+, самый глубокий -#°	, deepest -#°
  · ещё {} при переключении АКПП	 · {} more on automatic shifts
 от {} об/мин	from {} rpm
 {}–{} об/мин	{}–{} rpm
@@ -2119,6 +2151,7 @@ SCK ({}) и MOSI ({}) у шины SPI свои, RES к пину RST платы	S
 #–# г/об	#–# g/rev
 откатов не было	no retards
 , до #°	, to #°
+, до -#°	, down to -#°
 , при переключении АКПП {}	, on automatic shifts {}
 мало	few
 часто	often
@@ -2427,6 +2460,22 @@ ECUFlash {}, ECU ID {}: оси обучения {}	ECUFlash {}, ECU ID {}: learn
 Расширенные	Extended
 Свои	Yours
 Свой адрес	Own address
+Для этого ROM	For this ROM
+XML для этого ROM	XML for this ROM
+Из соседнего ROM	Borrowed from a related ROM
+Скорость неизвестна	Speed unknown
+Ниже 20 км/ч	Below 20 km/h
+ЭБУ по SSM	ECU via SSM
+АКПП по SSM	TCU via SSM
+Расчёт по данным ЭБУ	Calculated from ECU data
+Расчёт по данным АКПП	Calculated from TCU data
+Вне опроса	Not being polled
+ID совпадает у нескольких каналов	Multiple channels share this ID
+Расхождение со штатным датчиком. Показание исключено из расчётов	Disagrees with the standard sensor. Excluded from calculations
+Некорректное показание	Invalid reading
+Общее определение	General definition
+Общий XML	Global XML
+Источник неизвестен	Unknown source
 Машина отвечает только по стандартному OBD-II: параметров Subaru нет, а стандартных у неё {}. Отметьте, что смотреть (каждый отмеченный замедляет опрос, особенно на K-Line).	The car answers only standard OBD-II: no Subaru parameters, it has {} standard ones. Tick what to watch (each one ticked slows polling, especially on K-Line).
 Спортивный ЭБУ по CAN: {} значений из его потока и своих значений из CAN (Настройки, Машина и адаптер). Отметьте, что смотреть.	Sports ECU over CAN: {} values from its stream and your CAN values (Settings, Car and adapter). Tick what to watch.
 Список зависит от ЭБУ и его прошивки: подключитесь к машине (в демо-режиме его нет).	The list depends on the ECU and its firmware: connect to the car (not available in demo).
@@ -2434,10 +2483,14 @@ ROM {}: доступно {} (база RomRaider). Отметьте, что см�
 Поиск	Search
 свой адрес	own address
 Сбросить мин/макс	Reset min/max
+Отменить сброс	Undo reset
+Обычно	Normal
+Чаще	Faster
+Не удалось выбрать Wi-Fi адаптера. Проверьте IP и оставьте подключённой одну подходящую сеть.	Could not select the adapter Wi-Fi. Check the IP address and keep just one matching network connected.
 Мин	Min
 Ед.	Unit
 Отметьте параметры слева. Они опрашиваются отдельным запросом и попадают в CSV-лог. На K-Line каждый параметр добавляет к циклу опроса примерно 15 мс, так что выбирайте нужное.	Tick parameters on the left. They are polled by a separate request and go into the CSV log. On K-Line each parameter adds about 15 ms to the poll cycle, so choose what you need.
-ЭБУ не отдаёт этот параметр	The ECU doesn't give this parameter
+Устарело	Stale
 Определения параметров: RomRaider (romraider.com), версия 370.	Parameter definitions: RomRaider (romraider.com), version 370.
 Неон	Neon
 Ретро	Retro
@@ -2650,6 +2703,7 @@ CANable на шине	CANable on the bus
 Следующий	Next
 Предыдущий	Previous
 Пауза	Pause
+Продолжить	Resume
 Сначала	From the start
 Назад	Back
 По порядку	In order
@@ -2735,6 +2789,7 @@ dd.MM в HH:mm	dd.MM HH:mm
 {}Этот бензин хуже прошлого, или прошивка настроена под бензин с большим октановым числом. Не давите в пол до заправки на проверенной АЗС	{}This fuel is worse than the last, or the firmware is tuned for higher octane. Don't floor it until you fill at a trusted station
 IAM упал до #, и мотор недавно детонировал: ЭБУ убирает угол зажигания. 	IAM fell to #, and the engine knocked recently: the ECU is pulling timing. 
 {}Не давите газ в пол и не грузите мотор, пока не заправитесь хорошим бензином	{}Don't floor it or load the engine until you fill with good fuel
+IAM растёт с # до #. ЭБУ постепенно возвращает угол зажигания.	IAM is rising from # to #. The ECU is gradually restoring ignition advance.
 IAM держится на #, это ниже нормы: ЭБУ когда-то слышал детонацию и убавил угол. 	IAM holds at #, below normal: the ECU once heard knock and cut timing. 
 Откатов сейчас нет. 	No retards now. 
 {}Заправьтесь хорошим бензином и понаблюдайте	{}Fill with good fuel and watch
@@ -2838,6 +2893,7 @@ IAM #, ниже максимума: ЭБУ раньше слышал детон�
 {}Проверьте уровень и вязкость масла	{}Check the oil level and viscosity
 Давление масла на # оборотах горячим # бар, чуть ниже привычных владельцам # бар. Следите, не падает ли оно от раза к разу	Oil pressure at # rpm hot is # bar, a little below the # bar owners are used to. Watch whether it falls from time to time
 Датчик температуры масла в коробке показывает неправдоподобные значения ({}°). Из-за этого коробка может переключаться жёстко, проверьте ошибки и разъём датчика	The transmission oil temperature sensor shows implausible values ({}°). This may make shifts harsh, check the codes and sensor connector
+Мотор прогрет, но масло в АКПП ещё холодное (ATF {}°). Пока коробка прогревается, разгоняйтесь плавнее	The engine is warm, but the transmission fluid is still cold (ATF {}°). Accelerate gently while the transmission warms up
 Коробка опасно перегрета: ATF {}°. Остановитесь в безопасном месте, поставьте P и дайте мотору поработать на холостых несколько минут	The transmission is dangerously overheated: ATF {}°. Stop in a safe place, select P and let the engine idle a few minutes
 // service/Analyzer.kt service/LogColumns.kt service/EcuService.kt service/Routing.kt service/Maintenance.kt service/RelayEngine.kt service/Speech.kt service/InnovateLink.kt service/AudioFx.kt service/BatteryMonitor.kt service/EngineGuard.kt service/LogUpload.kt service/RadioLogos.kt service/LocalMusic.kt service/Perf.kt service/LogScrub.kt service/DgisDashboard.kt service/DynoStore.kt service/SensorBoxLink.kt service/PerfCalc.kt service/Tpms.kt service/Spool.kt service/DisplayEngine.kt service/Motion.kt service/ScreenLink.kt service/BtAudio.kt
 Коробка перегрета: ATF {}°. Сбавьте нагрузку, дайте ей остыть на ходу без рывков, проверьте радиатор и уровень масла	Transmission overheated: ATF {}°. Reduce load, let it cool on the move without jerks, check the cooler and oil level
@@ -2865,46 +2921,48 @@ IAM #, ниже максимума: ЭБУ раньше слышал детон�
 P23: поправка УОЗ по детонации (сумма)	P23: knock timing correction (sum)
 Адаптер свободен для другой программы (BTSSM и т. п.). Подключиться снова: нажмите значок связи вверху	The adapter is free for another program (BTSSM etc.). To connect again: tap the link icon at the top
 Демо Link: CANable не нужен	Link demo: no CANable needed
-Адаптер не найден: подключите USB-кабель или Wi-Fi/Bluetooth-адаптер (Bluetooth сначала сопрягите в настройках Android)	Adapter not found: connect a USB cable or a Wi-Fi/Bluetooth adapter (pair Bluetooth first in Android settings)
-Найден KKL-кабель, а в настройках выбран OpenPort 2.0	A KKL cable is found, and OpenPort 2.0 is chosen in the settings
-Найден OpenPort 2.0: выберите его в Настройках → Адаптер (или «Авто»)	OpenPort 2.0 found: choose it in Settings → Adapter (or “Auto”)
-OpenPort 2.0 не найден	OpenPort 2.0 not found
+Адаптер не найден. Подключите адаптер по USB, Wi-Fi или Bluetooth	Adapter not found. Connect a USB cable, Wi-Fi adapter or Bluetooth adapter.
+Выбранный адаптер не найден. Проверьте тип адаптера в настройках или выберите «Авто»	Selected adapter not found. Check the adapter type in settings or select “Auto”.
+USB-адаптер не найден. Подключите кабель	USB adapter not found. Connect the cable.
+OpenPort не найден. Подключите его к USB	OpenPort not found. Connect it to a USB port.
 CANable с прошивкой candleLight: приложение работает с прошивкой slcan (как RealDash). Перепрошейте адаптер на slcan	CANable with candleLight firmware: the app works with slcan firmware (as RealDash). Reflash the adapter to slcan
-USB-адаптер ELM327 не найден	USB ELM327 adapter not found
-Нет разрешения на USB: нажмите «OK» в окне Android (лучше с галочкой «по умолчанию»). Окна нет — отключите и снова подключите кабель	No USB permission: press “OK” in the Android window (better with the “by default” tick). No window: disconnect and reconnect the cable
+USB-адаптер ELM327 не найден. Подключите его к USB	USB ELM327 adapter not found. Connect it to a USB port.
+Разрешите доступ к USB в окне Android. Если окно не появилось, переподключите кабель	Allow USB access in the Android dialog. If the dialog does not appear, reconnect the cable.
 USB {} → ELM327 ({} бод)	USB {} → ELM327 ({} baud)
-На USB не ELM327 (не отвечает на AT-команды). Это KKL-кабель? Выберите «Авто» или «KKL»	Not an ELM327 on USB (doesn't answer AT commands). Is it a KKL cable? Choose “Auto” or “KKL”
-Ошибка связи	Link error
+Не удалось распознать ELM327. Проверьте питание адаптера и его тип в настройках	Could not identify an ELM327. Check the adapter power supply and the adapter type in settings.
+Ошибка связи. Проверьте подключение адаптера	Link error. Check the adapter connection.
 нет устройств	no devices
 Демо-данные (без машины)	Demo data (no car)
 АКПП: демо	Transmission: demo
-{} не отвечает как Multitronics	{} doesn't answer as a Multitronics
+Не удалось распознать Multitronics ({}). Проверьте питание и выбор адаптера	Could not identify a Multitronics device ({}). Check the power supply and selected adapter.
+Bluetooth недоступен. Выберите другой способ подключения	Bluetooth is unavailable. Choose another connection method.
+Bluetooth выключен. Включите его в настройках Android	Bluetooth is off. Turn it on in Android settings.
 Выберите Bluetooth-адаптер: Настройки → «Машина и адаптер»	Choose a Bluetooth adapter: Settings → “Car and adapter”
 Нет разрешения на Bluetooth (Настройки → «Машина и адаптер»)	No Bluetooth permission (Settings → “Car and adapter”)
 Подключение к {}…	Connecting to {}…
-Адаптер {} не отвечает (включено зажигание?)	Adapter {} doesn't answer (ignition on?)
+Не удалось подключиться к {}. Проверьте питание адаптера и сопряжение Bluetooth	Could not connect to {}. Check the adapter power supply and Bluetooth pairing.
 Подключение к {} (Multitronics)…	Connecting to {} (Multitronics)…
 АКПП: нет (данные Multitronics)	Transmission: none (Multitronics data)
  · протокол {}	 · protocol {}
-Multitronics не отвечает	Multitronics doesn't answer
-Связь с Multitronics потеряна	Multitronics link lost
+Нет данных от Multitronics. Проверьте питание и подключение Bluetooth	No data from Multitronics. Check the power supply and Bluetooth connection.
+Ошибка связи с Multitronics. Проверьте подключение Bluetooth	Multitronics link error. Check the Bluetooth connection.
 Нет Wi-Fi: подключитесь к сети адаптера (обычно WiFi_OBDII, V-LINK…)	No Wi-Fi: connect to the adapter's network (usually WiFi_OBDII, V-LINK…)
 Подключение к Wi-Fi адаптеру {}:{}…	Connecting to Wi-Fi adapter {}:{}…
-Wi-Fi адаптер {}:{} не отвечает	Wi-Fi adapter {}:{} doesn't answer
-Адаптер не отвечает как ELM327	The adapter doesn't answer as an ELM327
-ЭБУ не отвечает ({}). Зажигание включено? Приложение работает только с Subaru (протокол SSM)	The ECU doesn't answer ({}). Ignition on? The app works only with a Subaru (SSM protocol)
-ЭБУ молчит, сбрасываю K-линию…	ECU silent, resetting K-line…
-ЭБУ молчит, переподключаю кабель…	ECU silent, reconnecting the cable…
-SSM молчит, пробую стандартный OBD-II…	SSM silent, trying standard OBD-II…
-ЭБУ {} ответил на init, но не отдаёт параметры	ECU {} answered init but gives no parameters
+Не удалось подключиться к {}. Проверьте сеть Wi-Fi и адрес адаптера	Could not connect to {}. Check the Wi-Fi network and adapter address.
+Связь с ЭБУ потеряна. Проверьте зажигание и подключение адаптера	ECU link lost. Check the ignition and adapter connection.
+Нет ответа ЭБУ по SSM ({}). Проверьте зажигание и выбор шины	No SSM response from the ECU ({}). Check the ignition and the selected bus.
+Сбрасываю K-линию и повторяю подключение…	Resetting the K-line and reconnecting…
+Переподключаю кабель…	Reconnecting the cable…
+Пробую стандартный OBD-II…	Trying standard OBD-II…
+ЭБУ {} ответил, но параметры не получены. Проверьте выбор параметров	ECU {} responded, but no parameters were received. Check the selected parameters.
 Слушаю CAN без диагностики: видно кадров {}	Listening to CAN without diagnostics: frames seen {}
 Тихий режим: на K-линии второй диагност (ноутбук). Не мешаю ему, читаю то, что он спрашивает	Quiet mode: a second diagnostic tool on K-line (laptop). Not disturbing it, reading what it asks
 Связи с ЭБУ нет уже {} мин, а магнитола работает. Если зажигание выключено, она разряжает аккумулятор: за ночь он может сесть так, что машина не заведётся. Проверьте, что провод ACC отключается вместе с ключом	No ECU link for {} min, and the head unit is running. If the ignition is off, it drains the battery: overnight it may go so flat the car won't start. Check that the ACC wire switches off with the key
 АКПП: нет (спортивный ЭБУ по CAN)	Transmission: none (sports ECU over CAN)
  Адаптер отвечает ошибкой ({})	 The adapter answers with an error ({})
 АКПП: недоступна в режиме OBD-II	Transmission: unavailable in OBD-II mode
-OBD-II · {}: основные параметры (SSM не ответил)	OBD-II · {}: main parameters (SSM didn't answer)
-SSM молчит, пробую OBD-II по K-line (KWP2000, ISO 9141-2)…	SSM silent, trying OBD-II on K-line (KWP2000, ISO 9141-2)…
+OBD-II · {}: основные параметры	OBD-II · {}: main parameters
+Пробую OBD-II по K-line (KWP2000, ISO 9141-2)…	Trying OBD-II over K-line (KWP2000, ISO 9141-2)…
 год ?	year ?
 Подбираю параметры ЭБУ {}…	Picking parameters for ECU {}…
 ЭБУ видит замкнутые разъёмы тест-режима (зелёные, под рулём): «чек» мигает и ЭБУ может записать ложные ошибки. Разъедините их, если не проводите диагностику. Тот же признак может дать кабель, вставленный в разъём до включения зажигания: попробуйте вынуть его и включить зажигание ещё раз	The ECU sees the test-mode connectors joined (green, under the steering wheel): the check engine lamp flashes and the ECU may record false codes. Separate them unless you are running diagnostics. A cable plugged in before ignition on can give the same sign: try removing it and turning the ignition on again
@@ -3177,6 +3235,7 @@ EVAP: продувка	EVAP: purge
 Сажевый фильтр, банк 2	Particulate filter, bank 2
 Сажевый фильтр: давление, банк 1	Particulate filter: pressure, bank 1
 Сажевый фильтр: давление, банк 2	Particulate filter: pressure, bank 2
+Монитор	Monitor
 Монитор #	Monitor #
 , тест #	, test #
 , тест # (заводской)	, test # (factory)
@@ -3504,6 +3563,7 @@ ATmega328P (Nano или Uno)	ATmega328P (Nano or Uno)
 На USB несколько похожих устройств, и непонятно, какое из них плата. Откройте «Датчики и экраны», чтобы приложение узнало плату, или на время прошивки отключите кабель ЭБУ	Several similar devices on USB, and it isn't clear which is the board. Open “Sensors and screens” so the app recognises the board, or disconnect the ECU cable while flashing
 Нет доступа к USB-устройству. Нажмите «Прошить» ещё раз и в окне Android поставьте галочку «по умолчанию» и ОК	No access to the USB device. Press “Flash” again and in the Android window tick “by default” and OK
 Не удалось открыть USB-устройство	Couldn't open the USB device
+Доступ к USB отклонён. Чтобы запросить его снова, отключите и подключите устройство	USB access denied. Unplug and reconnect the device to request access again.
 Это не та плата: на ней {}. Выберите правильную плату вверху и прошейте ещё раз	This isn't the right board: it has {}. Choose the right board above and flash again
 // flash/FirmwareFlasher.kt flash/EspFlasher.kt flash/Protocols.kt flash/FirmwareCheck.kt data/CustomParams.kt data/UsbScreen.kt MainActivity.kt ssm/EngineId.kt ssm/RomRaiderXml.kt data/EcuDefs.kt devices/innovate/InnovateDecoder.kt ssm/LearnedValues.kt ssm/KLineObd.kt ssm/TcuParams.kt ssm/SsmTrace.kt ssm/GenericDtc.kt ssm/Obd2.kt data/CanChannels.kt data/CarKind.kt data/Shortcuts.kt data/Wideband.kt ssm/Elm327.kt ssm/OpenPort2.kt flash/EspRom.kt data/Backup.kt data/CanEcu.kt data/CustomGauges.kt data/Derived.kt data/Repo.kt data/DeviceTier.kt data/Updater.kt
 чип с подписью {}	chip with signature {}
@@ -4212,16 +4272,73 @@ K-линия занята другим прибором: только слуша
 До сброса в блоке были выставлены поправки, сброс вернул их к заводским. FreeSSM в этом месте спрашивает то же самое.	The unit had adjustments set before the reset, and the reset put them back to factory values. FreeSSM asks the same at this point.
 Что дальше	What next
 Пока блок не обучится заново, переключения могут быть жёстче или с задержкой: он учится по ходу езды.	Until the unit has learned again, shifts may be harsher or delayed: it learns as you drive.
-Ускоренное обучение по сервисной инструкции Subaru (раздел 4AT(diag), Subaru Select Monitor, обучение после Clear Memory 2). Делается на подъёмнике, колёса вывешены:	Quick learning per the Subaru service manual (section 4AT(diag), Subaru Select Monitor, learning after Clear Memory 2). Done on a lift, wheels off the ground:
-1. Селектор P, стояночный тормоз. Проверьте, что кодов ошибок АКПП нет.	1. Selector in P, parking brake on. Check that the transmission has no trouble codes.
-2. Прогрейте двигатель, пока ATF не станет 60–90 °C (видно на экране «АКПП»).	2. Warm the engine up until the ATF is at 60–90 °C (shown on the «Transmission» screen).
-3. Селектор в R. Выключите фары, кондиционер, подогрев сидений, обогрев стекла и другие потребители.	3. Selector in R. Switch off the headlights, air conditioning, seat heaters, rear defogger and other loads.
-4. Выключите зажигание не меньше чем на 30 с, нажмите педаль тормоза до упора и держите её до конца обучения.	4. Switch the ignition off for at least 30 s, press the brake pedal fully and hold it until the learning is complete.
-5. Включите зажигание. Селектор по очереди в P, R, N, D, N, в каждом положении больше 3 с.	5. Switch the ignition on. Move the selector through P, R, N, D, N, more than 3 s in each position.
-6. Медленно нажмите газ до упора и медленно полностью отпустите.	6. Slowly press the accelerator to full throttle and slowly release it completely.
-7. Заведите двигатель, пусть работает на холостых. Селектор в D.	7. Start the engine and let it idle. Selector in D.
-8. Лампа AT OIL TEMP (в инструкции Legacy это SPORT) мигает 2 раза в секунду: обучение идёт. Частое мигание прекратилось: обучение закончено. Лампа не мигает или мигает 4 раза в секунду: выключите зажигание и начните снова со сброса.	8. The AT OIL TEMP lamp (SPORT in the Legacy manual) blinks twice a second: learning is in progress. The fast blinking has stopped: learning is complete. The lamp does not blink, or blinks 4 times a second: switch the ignition off and start again from the reset.
-9. Селектор в N, выключите зажигание, затем селектор в P.	9. Selector in N, switch the ignition off, then selector in P.
+Ускоренное обучение 4EAT	4EAT accelerated learning
+Только для сервиса. Сверьте табличку и установленную коробку с руководством Subaru G2390GE, раздел 4AT. Мастер только читает данные.	Workshop use only. Check the plate and fitted transmission against section 4AT of Subaru manual G2390GE. This guide is read-only.
+До сброса нужно было поставить селектор в P, затянуть стояночный тормоз и вывесить все четыре колеса на подъёмнике. Если это не сделано, выйдите.	Before the reset, you must have selected P, applied the parking brake and lifted all four wheels clear of the ground. Exit if any step was missed.
+Код модели с таблички	Applied model code on plate
+Код коробки с таблички	Transmission code on plate
+Доступно только для Legacy и Outback 2006 GEN с подходящей 4AT MP-T и SPORT.	Only for 2006 GEN Legacy and Outback with matching MP-T 4AT and SPORT.
+Сверил применимость, штатную коробку и SPORT. Автомобиль на подъёмнике, P и стояночный тормоз проверены.	I verified the procedure, original transmission and SPORT. The car is on a lift, in P with the parking brake applied.
+Читаю коды АКПП…	Reading transmission codes…
+Не подтверждено отсутствие кодов АКПП.	Unable to confirm that the transmission is free of codes.
+Держите тормоз нажатым до упора.	Keep the brake pedal fully depressed.
+Осталось {} с	{} s remaining
+SSM объединяет P и N. Проверьте положение вручную до начала отсчёта.	SSM combines P and N. Check the position manually before starting the timer.
+Если SPORT не мигает или мигает 4 раза в секунду, прекратите процедуру и следуйте руководству Subaru.	If SPORT does not flash or flashes four times a second, stop and follow the Subaru manual.
+ATF {} °C · {} · {} об/мин · педаль {} %	ATF {} °C · {} · {} rpm · pedal {} %
+Проверить коды и начать	Check codes and start
+В P прогрейте двигатель до ATF 60–90 °C. Проверьте холостой ход.	Warm up in P until ATF reaches 60–90 °C. Verify idle.
+Удерживая тормоз, выберите R и выключите все потребители.	Hold the brake, select R and turn off all electrical loads.
+В R выключите зажигание. При потере связи нажмите тормоз до упора и удерживайте.	Switch the ignition off in R. When communication stops, fully depress the brake and hold it.
+Зажигание выключено минимум 30 с. Дождитесь конца отсчёта и подтвердите выдержку.	Keep the ignition off for at least 30 s. Wait for the countdown to end and confirm the interval.
+Включите зажигание без пуска двигателя. Дождитесь восстановления связи в R.	Turn the ignition on without starting the engine. Wait for communication to resume in R.
+Выберите {} и удерживайте больше # с. Дождитесь следующего шага.	Select {} and hold for more than # s. Wait for the next step.
+В N с заглушённым двигателем медленно нажмите газ до упора.	In N with the engine off, slowly press the accelerator all the way down.
+Медленно полностью отпустите газ. Оставайтесь в N.	Slowly release the accelerator fully. Stay in N.
+В N запустите двигатель без газа. Проверьте холостой ход.	Start the engine in N without pressing the accelerator. Verify idle.
+На холостом ходу выберите D. Проверьте, что SPORT мигает дважды в секунду.	At idle select D. Check that SPORT flashes twice a second.
+Оставайтесь в D. Дождитесь, пока SPORT погаснет после мигания дважды в секунду.	Stay in D. Wait for SPORT to go out after flashing twice a second.
+Выберите N. Проверьте положение вручную.	Select N. Verify the position manually.
+В N выключите зажигание и подтвердите это вручную.	Switch the ignition off in N and confirm manually.
+При выключенном зажигании выберите P и проверьте положение вручную.	With the ignition off, select P and verify the position manually.
+Инструкция пройдена по вашим отметкам. Блок не подтвердил результат обучения.	Guide completed based on your observations. The controller has not confirmed the learning result.
+Зажигание выключено, тормоз нажат	Ignition off, brake held
+Выдержка соблюдена	Interval confirmed
+Зажигание включено	Ignition on
+Подтверждаю P	Confirm P
+Подтверждаю N	Confirm N
+N и холостой ход	N and idle confirmed
+SPORT мигает 2 Гц	SPORT flashing at 2 Hz
+SPORT погас	SPORT went out
+Зажигание выключено	Ignition off
+Подтверждаю	Confirm
+Отсчёт прерван. Проверьте часы устройства.	Timing interrupted. Check the device clock.
+Сменился блок или набор каналов. Мастер остановлен.	The controller or channel set changed. Guide stopped.
+Режим связи изменился. Мастер остановлен.	Connection mode changed. Guide stopped.
+Обнаружены ошибки АКПП. Прекратите процедуру и выполните диагностику.	Transmission codes detected. Stop and diagnose the fault.
+Зажигание снова включено. Проверьте положение селектора.	Ignition back on. Check selector position.
+Селектор перемещён до выключения зажигания. Мастер остановлен.	Selector moved before ignition off. Guide stopped.
+Связь вернулась до подтверждения выдержки с выключенным зажиганием.	Connection resumed before the ignition-off interval was confirmed.
+Жду связи с исходными блоками.	Waiting for the original controllers.
+Жду повторного ответа блока АКПП.	Waiting for a new transmission controller response.
+Нет данных ATF или однозначного сигнала селектора.	Missing ATF or unambiguous selector signal.
+Нет данных об оборотах или положении педали газа.	Missing engine speed or accelerator position.
+Показания устарели. Жду свежих данных АКПП и двигателя.	Stale readings. Waiting for fresh transmission and engine data.
+Жду ATF в пределах 60–90 °C.	Waiting for ATF within 60–90 °C.
+Полностью отпустите педаль газа.	Fully release the accelerator.
+Двигатель должен быть заглушен. Не нажимайте газ.	The engine must be off. Do not press the accelerator.
+Потеряно положение N. Не нажимайте газ и не запускайте двигатель.	N position lost. Do not press the accelerator or start the engine.
+Жду холостого хода. Проверьте обороты двигателя.	Waiting for idle. Check engine speed.
+Проверьте положение P.	Check P position.
+Жду сигнала R.	Waiting for R.
+Положение не совпадает. Отсчёт сброшен.	Position mismatch. Timer reset.
+Жду сигнала D.	Waiting for D.
+Селектор вышел из D до окончания индикации SPORT.	Selector left D before the SPORT indication ended.
+Жду сигнала P/N.	Waiting for P/N.
+Сверить применимость обучения 4EAT	Check 4EAT learning eligibility
+Для ускоренного обучения заранее сверьте сервисную процедуру и вывесьте все четыре колеса на подъёмнике до сброса.	For accelerated learning, verify the service procedure first and raise all four wheels on a lift before the reset.
+Процедура обучения зависит от модели и коробки. Следуйте сервисному руководству для вашего автомобиля.	The learning procedure depends on the vehicle and transmission. Follow your vehicle's service manual.
+Шаг {} из {}	Step {} of {}
 В демо-режиме блока АКПП нет	There is no transmission unit in demo mode
 В режиме OBD-II блок АКПП недоступен	The transmission unit is not available in OBD-II mode
 Через ELM327 сброс не делается: нужен KKL-кабель или OpenPort	Not done through an ELM327: a KKL cable or an OpenPort is needed
@@ -4333,14 +4450,13 @@ CAN: скорость шины	CAN: bus speed
 CAN-адаптер	CAN adapter
 Экспериментально. CAN-адаптер на шине для дашбордов спортивного ЭБУ или своих датчиков: CANable (slcan), платы с протоколом RealDash CAN или GVRET (ESP32RET) по USB, Bluetooth или Wi-Fi. Link G4+/G4X с потоком Dash2Pro или Generic Dash распознаётся сам, остальное добавляется своими значениями. Ничего не запрашивает, только слушает; передача выключена и возможна лишь вручную через шлюз с ограничениями. Вместо CANable подойдёт SensorBox на ESP32-S3 с трансивером CAN («Датчики и экраны», шаг «CAN-шина»). Коды ошибок Subaru, IAM и проверки по заводским таблицам при этом недоступны.	Experimental. A CAN adapter on a sports ECU's dash bus or your own sensors' bus: CANable (slcan), boards with the RealDash CAN or GVRET (ESP32RET) protocol over USB, Bluetooth or Wi-Fi. A Link G4+/G4X with a Dash2Pro or Generic Dash stream is recognised by itself, anything else is added as your own values. Asks nothing, only listens; transmitting is off and possible only by hand through a gate with limits. Instead of a CANable, a SensorBox on an ESP32-S3 with a CAN transceiver will do («Sensors and screens», the «CAN bus» step). Subaru trouble codes, IAM and checks against the factory tables are not available then.
 // service/EcuService.kt
-CAN-адаптер не найден: подключите его к USB магнитолы (CANable, RealDash CAN, GVRET; не ответивший ни по одному протоколу спрошу снова через 20 с, или выберите протокол вручную)	CAN adapter not found: connect it to the head unit's USB (CANable, RealDash CAN, GVRET; one that answered no protocol is asked again in 20 s, or pick the protocol by hand)
+CAN-адаптер не найден. Проверьте USB-подключение и выбранный протокол CAN	CAN adapter not found. Check the USB connection and the selected CAN protocol.
 USB {}: узнаю протокол CAN-адаптера…	USB {}: finding out the CAN adapter's protocol…
-USB {} не ответил как CAN-адаптер (RealDash CAN, GVRET, slcan). RealDash-адаптер молчит, пока на шине нет кадров: включите зажигание или выберите протокол вручную	USB {} did not answer as a CAN adapter (RealDash CAN, GVRET, slcan). A RealDash adapter is silent while there are no frames on the bus: switch the ignition on or pick the protocol by hand
+Не удалось определить CAN-протокол ({}). Проверьте зажигание или выберите протокол вручную	Could not identify the CAN protocol ({}). Check the ignition or select the protocol manually.
 Выберите Bluetooth CAN-адаптер: Настройки → «Машина и адаптер»	Pick the Bluetooth CAN adapter: Settings → «Car and adapter»
-Подключение к CAN-адаптеру {}:{}…	Connecting to the CAN adapter {}:{}…
-Bluetooth CAN-адаптер не отвечает (включено питание? не занят другим приложением?)	The Bluetooth CAN adapter does not answer (is it powered? not taken by another app?)
-Wi-Fi CAN-адаптер не отвечает: магнитола в его сети? Адрес в настройках верный?	The Wi-Fi CAN adapter does not answer: is the head unit on its network? Is the address in the settings right?
-{}: не похоже на CAN-адаптер (RealDash CAN, GVRET, slcan). RealDash-адаптер молчит, пока на шине нет кадров: включите зажигание или выберите протокол вручную	{}: does not look like a CAN adapter (RealDash CAN, GVRET, slcan). A RealDash adapter is silent while there are no frames on the bus: switch the ignition on or pick the protocol by hand
+Подключение к CAN-адаптеру {}…	Connecting to the CAN adapter {}…
+Не удалось подключиться к CAN-адаптеру. Проверьте питание и сопряжение Bluetooth	Could not connect to the CAN adapter. Check its power supply and Bluetooth pairing.
+Не удалось подключиться к CAN-адаптеру. Проверьте сеть Wi-Fi и адрес адаптера	Could not connect to the CAN adapter. Check the Wi-Fi network and adapter address.
 {}: шина {} кбит открыта, жду кадры	{}: bus open at {} kbit, waiting for frames
 {} на связи, но шина молчит. Зажигание включено? Скорость {} кбит та же, что в настройках CAN у ЭБУ?{}	{} connected, but the bus is silent. Is the ignition on? Is the speed {} kbit the same as in the ECU's CAN settings?{}
 Link ({}, ID #) · {} # кбит	Link ({}, ID #) · {} # kbit
@@ -4839,10 +4955,10 @@ ATF, ОЖ, масло, муфта полного привода и блокир�
 Не удалось: нет связи с ЭБУ или он не ответил за 30 секунд	Failed: no link with the ECU, or it did not answer in 30 seconds
 Сбросить блок АКПП?	Reset the transmission unit?
 Сбросить ЭБУ?	Reset the ECU?
-Кабель KKL не найден (если он подключён — сохраните журнал в Загрузки: в нём коды всех USB-устройств)	KKL cable not found (if it is plugged in, save the log to Downloads: it holds the codes of all USB devices)
-{}. Был подключён и пропал: магнитола могла перезагрузиться с зажиганием. Перевоткните кабель или попробуйте другой USB-порт	{}. It was connected and is gone: the head unit may have restarted with the ignition. Replug the cable or try another USB port
-Кабель не отвечает по USB. Сбрасываю USB-порт; не поможет — перевоткните кабель или попробуйте другой порт USB	The cable does not answer over USB. Resetting the USB port; if that does not help, replug the cable or try another USB port
-Магнитола не отправляет запросы в кабель. Возможно, магнитола перезагрузилась с зажиганием. Попробуйте другой порт USB или перевоткните кабель	The head unit does not send requests to the cable. The head unit may have restarted with the ignition. Try another USB port or replug the cable
+Кабель KKL не найден. Подключите его к USB	KKL cable not found. Connect it to a USB port.
+Адаптер не найден. Переподключите кабель или попробуйте другой USB-порт	Adapter not found. Reconnect the cable or try another USB port.
+Не удалось открыть USB-порт. Сбрасываю порт. Если ошибка повторится, переподключите кабель	Could not open the USB port. Resetting the port. If this happens again, reconnect the cable.
+USB-порт пока недоступен. Дождитесь повторной попытки	USB port unavailable. Wait for the next connection attempt.
 Стираю коды ошибок (OBD-II)…	Erasing the trouble codes (OBD-II)…
 Включить радио	Turn the radio on
 Нужен обнулённый акселерометр: включите «G-метр» в Настройки → «Функции» и обнулите там датчик. Во многих магнитолах FYT датчика нет	A zeroed accelerometer is needed: turn on “G-meter” in Settings → “Features” and zero the sensor there. Many FYT head units have no sensor
@@ -5006,15 +5122,31 @@ ecuparam {}: конфликт адресов ROM {}: 0x#/# и 0x#/#; внутр�
 Избранных станций пока нет	No favourite stations yet
 Вы ещё не слушали станции	You haven't listened to any stations yet
 Станции не найдены	No stations found
-USB-адаптер не отвечает на запись	USB adapter did not respond to the write
-ELM327 не дождался ответа; переподключаюсь	ELM327 timed out waiting for a response; reconnecting
+Истекло время записи по USB. Переподключите кабель или попробуйте другой USB-порт	USB write timed out. Reconnect the cable or try another USB port.
+Истекло время ожидания ответа ELM327. Проверьте питание адаптера	Timed out waiting for ELM327. Check the adapter power supply.
+Не удалось запросить доступ к USB. Переподключите устройство	Could not request USB access. Reconnect the device.
+USB-устройство недоступно. Проверьте подключение кабеля	USB device unavailable. Check the cable connection.
+USB-порт занят. Закройте программу, которая использует адаптер	USB port busy. Close the app using the adapter.
+Не удалось открыть USB-порт. Переподключите кабель или попробуйте другой порт	Could not open the USB port. Reconnect the cable or try another port.
+Не удалось открыть USB-устройство. Переподключите кабель или попробуйте другой порт	Could not open the USB device. Reconnect the cable or try another port.
+Истекло время ожидания ответа OpenPort. Проверьте подключение адаптера	Timed out waiting for OpenPort. Check the adapter connection.
+ELM327 запускает BUS INIT после ATBI. Для SSM по K-Line используйте KKL или OpenPort 2.0	ELM327 starts BUS INIT after ATBI. Use KKL or OpenPort 2.0 for SSM over K-Line.
+Обмен с ELM327 не завершён. Проверьте подключение адаптера	ELM327 communication incomplete. Check the adapter connection.
+Истекло время ожидания адаптера. Проверьте его питание и подключение	Adapter timed out. Check its power supply and connection.
+Адаптер не подтвердил отправку запроса. Проверьте подключение адаптера	The adapter did not confirm transmission. Check the adapter connection.
+Адаптер отклонил запрос. Проверьте тип адаптера и выбор шины	The adapter rejected the request. Check the adapter type and selected bus.
+ЭБУ отклонил запрос SSM. Проверьте выбор шины	The ECU rejected the SSM request. Check the selected bus.
+ЭБУ не завершил ответ. Проверьте зажигание и подключение адаптера	Incomplete ECU response. Check the ignition and adapter connection.
+K-Line в режиме прослушивания. Проверьте настройку «На линии другой прибор»	K-line is in listen-only mode. Check the “Another device on the line” setting.
+Не удалось остановить поток K-Line. Дождитесь повторной попытки	Could not stop the K-line stream. Wait for the next attempt.
+Не удалось разобрать ответ SSM. Проверьте подключение адаптера и выбор шины	Could not decode the SSM response. Check the adapter connection and selected bus.
 Bluetooth-соединение прервано; переподключаюсь	Bluetooth connection lost; reconnecting
 Если связь с ЭБУ пропала при работающем двигателе, журнал уйдёт сам: не чаще 3 раз в час и 15 раз в сутки. VIN и MAC адаптера из него убираются; IP, USB serial и адреса BLE-датчиков скрываются всегда. Название машины, место, голос и названия треков также убираются.	If the ECU connection is lost while the engine is running, the log is sent automatically: no more than 3 times per hour and 15 times per day. VIN and adapter MAC are removed from it; IP, USB serial and BLE sensor addresses are always hidden. Car name, location, voice and track names are also removed.
-Включать VIN и Bluetooth MAC в ручной отчёт	Include VIN and Bluetooth MAC in a manual report
+Включать ID устройства, VIN и MAC адаптера в текст отчёта	Include the device ID, VIN and adapter MAC in the report text
 Включено по умолчанию. Выключите, если хотите скрыть VIN и MAC адаптера; MAC BLE-датчиков, IP и USB serial скрыты всегда. Автоматическая отправка всегда обезличена.	On by default. Turn it off to hide the VIN and adapter MAC; BLE sensor MACs, IP and USB serial are always hidden. Automatic uploads are always anonymized.
-VIN и MAC адаптера включены по вашему выбору.	VIN and adapter MAC are included as requested.
-VIN и MAC адаптера скрыты.	VIN and adapter MAC are hidden.
-Включено по умолчанию. Выключите, если хотите скрыть VIN и MAC адаптера. MAC BLE-датчиков, IP и USB serial скрываются всегда.	On by default. Turn it off to hide the VIN and adapter MAC. BLE sensor MACs, IP and USB serial are always hidden.
+В тексте разрешены ID устройства, VIN и MAC адаптера.	The report text may include the device ID, VIN and adapter MAC.
+ID устройства, VIN и MAC адаптера скрыты в тексте.	The device ID, VIN and adapter MAC are hidden in the text.
+При отправке ID устройства передаётся отдельно. MAC BLE-датчиков, IP и USB serial всегда скрыты.	When sending, the device ID is transmitted separately. BLE sensor MACs, IP addresses and USB serial numbers are always hidden.
 IP, USB serial и MAC BLE-датчиков скрыты всегда. Ниже показан точный текст отчёта. Отправка выполняется только после нажатия кнопки.	IP, USB serial and BLE sensor MACs are always hidden. The exact report text is shown below. It is sent only after you tap Send.
 Отправка сейчас недоступна: адрес приёма не настроен.	Sending is currently unavailable: the receiving address is not configured.
 Не вышло: не удалось отправить журнал. Ручной отчёт не поставлен в очередь: нажмите «Отправить» ещё раз позже.	Failed: could not send the log. The manual report was not queued; tap Send again later.
@@ -5146,3 +5278,144 @@ K-линия отмечена как общая с другим прибором
 Зажигание включено, двигатель заглушен, машина стоит, селектор в P, стояночный тормоз затянут. Данные SSM объединяют P и N, поэтому положение P нужно проверить самому.	Ignition on, engine off, vehicle stationary, selector in P, parking brake applied. SSM combines P and N, so you must verify the physical P position yourself.
 Блок не подтвердил приём команды. Она могла быть выполнена, а ответ потерян. Не отправляйте её повторно.	The unit did not confirm receipt. The command may have run and its response may have been lost. Do not send it again.
 Не выполняйте повторный сброс, пока не проверите ошибки и поведение АКПП. При необходимости повторной диагностики сначала убедитесь, что блок отвечает стабильно.	Do not reset again until you have checked the trouble codes and transmission behavior. If further diagnosis is needed, first make sure the unit responds reliably.
+Нет однозначного времени. Показаны строки.	No reliable time column. Showing rows.
+Строка №	Row No.
+Выбрать B	Choose B
+Выберите показатель B для сравнения.	Choose the signal for B.
+В этом файле нет однозначного времени.	This file has no reliable time column.
+Пик в журнале поездки до фильтрации по режиму	Trip log peak before driving condition filters
+Источник	Source
+FBKC* — сигнал из определения родственной прошивки.	FBKC* uses the definition from a related ROM.
+Личная норма по пяти и более предыдущим остановкам. Нажмите на диапазон, чтобы задать свой. Цвет оценки зависит только от заводской нормы.	Personal range from at least five previous stops. Tap a range to set your own. Only factory limits affect the rating color.
+Личная норма	Personal range
+Задать	Set range
+По истории	Use history
+Введите числа от меньшего к большему	Enter numbers from low to high
+От	From
+До	To
+Шкала IAM	IAM scale
+1,00 = 16. Предупреждения и CSV остаются в шкале 0–1.	1.00 = 16. Alerts and CSV files always use 0–1.
+Коррекция в пределах ±5% это норма. Больше плюса: подсос воздуха или слабый бензонасос и форсунки, больше минуса: переобогащение (форсунки льют, датчик кислорода, MAF). Максимум IAM (1,0 или 16) означает полный угол зажигания. После детонации IAM может снижаться.	Trims within ±5% are normal. Higher positive values may indicate an air leak, a weak fuel pump or injectors. More negative values suggest rich running. Check the injectors, oxygen sensor and MAF. Maximum IAM (1.0 or 16) means full timing advance. Knock can reduce IAM.
+Возможен прогрев датчика	Sensor may be warming up
+Счётчики A/B	Trip A/B
+Счётчики суммируют поездки до отдельного сброса. Время учитывается при работающем двигателе.	Each counter adds up trips until you reset it. Time counts while the engine is running.
+Сброс A	Reset A
+Сброс B	Reset B
+Сбросить A?	Reset A?
+Сбросить B?	Reset B?
+Другой счётчик и история поездок сохранятся.	The other counter and trip history will be kept.
+Ручная запись	Manual recording
+Для ручной записи подключитесь к ЭБУ.	Connect to the ECU for manual recording.
+Ручная запись до отключения от ЭБУ.	Manual recording until the ECU disconnects.
+Можно записывать при включённом зажигании.	You can record with the ignition on.
+Подготовить отчёт	Prepare report
+Отчёт об откатах	Knock report
+Отчёт по ячейке	Report for this cell
+Предпросмотр	Preview
+Комментарий	Comment
+События поездки	Trip events
+Снять выбор	Clear selection
+Поездка изменилась. Откройте отчёт заново.	The trip changed. Reopen the report.
+Текущая поездка и подключение	Current trip and connection
+Нет записей за это подключение	No entries for this connection
+Откаты	Knock events
+История DTC	DTC history
+Снимок показаний	Readings snapshot
+Участок CSV	CSV segment
+Выбрать участок CSV	Select CSV segment
+Нет записи этой поездки	No recording for this trip
+Увеличьте график для выбора участка.	Zoom in to select a segment.
+В отчёт	Add to report
+Неполное чтение	Partial read
+Нет доступного снимка	No snapshot available
+Отчёт по ошибкам	Trouble code report
+Не удалось прочитать историю ошибок.	Could not read the trouble code history.
+На ходу	On the road
+Запустите запись, чтобы появился первый файл.	Start recording to create the first file.
+Без VIN и ROM счётчики действуют до отключения.	Without VIN and ROM, counters are available for this connection only.
+Разбор	Review
+Разбор участка	Selected interval
+Длительность	Duration
+Без пауз	Excluding gaps
+Путь	Distance
+Охват	Coverage
+Расход рассчитан по общим интервалам скорости и подачи топлива. Паузы длиннее 5 с исключены.	Fuel economy uses intervals with both speed and fuel rate. Gaps longer than 5 s are excluded.
+Для проверки нужны 30 отсчётов оборотов и 60 секунд записи без учёта пауз.	Checks need 30 RPM readings and 60 seconds of data excluding gaps.
+На участке нет оборотов двигателя.	No engine RPM in this interval.
+Проверяю участок…	Checking interval…
+Устойчивое отклонение	Sustained deviation
+Краткое отклонение	Brief deviation
+Недостаточно данных или не было нужного режима	Insufficient data or operating conditions
+Без отклонений в доступных данных	No deviations in available data
+Коррекции топлива	Fuel trims
+Коррекции при малом расходе воздуха	Low airflow trims
+Смесь под наддувом	Mixture under boost
+Откаты и IAM	Knock retard and IAM
+Счётчики пропусков	Misfire counters
+ОЖ и прогрев	Coolant and warm-up
+Зарядка	Charging
+Сумма коррекций от ±15% на прогретом моторе, порог 60 с	Combined trims at or beyond ±15% when warm, threshold 60 s
+При MAF < 10 г/с средняя коррекция ≥ 10% и выше на 4 п. п. или более, чем при MAF ≥ 25 г/с. Обе группы от 30 с.	Mean trim at MAF < 10 g/s is at least 10% and at least 4 percentage points above MAF ≥ 25 g/s. Both groups cover at least 30 s.
+λ > 0,85 при наддуве > 50 кПа и дросселе ≥ 90%, порог 1 с	Lambda > 0.85 with boost > 50 kPa and throttle ≥ 90%, threshold 1 s
+Откат ≤ −2° под нагрузкой, порог 0,5 с	Retard ≤ −2° under load, threshold 0.5 s
+FLKC ≤ −1,4° под нагрузкой, порог 0,5 с	FLKC ≤ −1.4° under load, threshold 0.5 s
+Снижение IAM на 0,1 или больше, порог 1 с	IAM drop of at least 0.1, threshold 1 s
+Рост счётчика цилиндра, повтор в течение 60 с отмечен отдельно	Cylinder counter increase, repeated rises within 60 s are flagged
+Загрузка ≥ 85%, порог 1 с	Duty ≥ 85%, threshold 1 s
+ОЖ ≥ 102 °C, порог 30 с	Coolant ≥ 102 °C, threshold 30 s
+После холодного пуска ОЖ ниже 58 °C за 20 минут движения. Проверьте прогрев и термостат.	Coolant stayed below 58 °C for 20 minutes of driving after a cold start. Check warm-up and thermostat.
+ATF ≥ 110 °C, порог 60 с	ATF ≥ 110 °C, threshold 60 s
+Выше 15 В от 1500 об/мин, порог 30 с	Above 15 V at 1500 rpm or higher, threshold 30 s
+Ниже 13 В от 1500 об/мин, порог 30 с	Below 13 V at 1500 rpm or higher, threshold 30 s
+Повторный рост	Repeated rise
+Один рост	Single rise
+Цилиндр	Cylinder
+Нажмите на замечание, чтобы открыть графики в точке события.	Tap a finding to see the charts at that sample.
+Неоднозначные каналы исключены	Ambiguous channels excluded
+Показания без подходящих единиц исключены	Readings without matching units excluded
+Отчёт получит исходные строки выбранного участка.	The report will include the original rows of the selected interval.
+Сейчас без данных	No data right now
+Плитки	Tiles
+Свернуть панель	Exit full screen
+Два пальца меняют размер. Повторный выбор вида возвращает авторазмер.	Pinch to resize. Tap the selected view again for automatic sizing.
+Измеренная смесь	Measured mixture
+Целевая смесь	Target mixture
+Старая карта от 2,4 г/об · учтено в итоге без разбивки по нагрузке	Previous map from 2.4 g/rev · included in totals without a load breakdown
+{} · {} откат(ов){}{}	{} · {} retards{}{}
+Скрыть ниже 0,45 г/об	Hide below 0.45 g/rev
+Все откаты скрыты фильтром.	The filter hides all retards.
+малая нагрузка	low load
+Дата и время	Date and time
+Для поправок нужен KKL или OpenPort.	Adjustments require KKL or OpenPort.
+Блок не заявляет поддерживаемых поправок давления.	The unit reports no supported pressure adjustments.
+Некорректные поправки.	Invalid adjustments.
+Блок, связь, условия или исходные значения изменились.	The unit, connection, conditions or original values changed.
+Не удалось сохранить исходный снимок.	Could not save the original values.
+Не подтверждены остановка, нулевые обороты или сигнал P/N.	Standstill, zero RPM or the P/N signal could not be verified.
+Условия записи изменились.	Write conditions changed.
+Связь с блоком прервалась.	Lost connection to the unit.
+Сохранённые значения, отличающиеся от заводских	Saved values that differ from factory defaults
+Линейное давление	Line pressure
+Давление тормоза 2–4 (1)	2–4 brake pressure (1)
+Линейное давление · {}	Line pressure · {}
+Давление тормоза #–# (#) · {}	#–# brake pressure (#) · {}
+Заводское {} · пределы {} … {}	Factory {} · range {} … {}
+Поправки давления АКПП	Transmission pressure adjustments
+Нет достоверного ответа от этого блока или значения вне пределов.	No valid response from this unit or values out of range.
+Связь или блок изменились. Откройте редактор заново.	Connection or unit changed. Reopen the editor.
+Сначала решите, что делать со снимком после сброса адаптаций.	Resolve the pending reset snapshot first.
+Блок не заявляет сигнал P/N. Доступно только чтение.	The unit does not report a P/N signal. Read only.
+Операция прервана. Перед дальнейшими действиями заново прочитайте блок.	Operation interrupted. Read the unit again before proceeding.
+Результат записи	Write results
+Чтение поправок…	Reading adjustments…
+Запись и контрольное чтение…	Writing and verifying…
+Последний исходный снимок · {}	Latest pre-write snapshot · {}
+В снимке {}	Saved {}
+Подтверждено чтением	Verified by readback
+Результат неизвестен	Outcome unknown
+Блок отклонил запись	Unit refused the write
+Контрольное чтение не совпало	Readback mismatch
+Не отправлено	Not sent
+Неверная поправка может повредить АКПП. Исходные значения сохранятся перед записью.	An incorrect adjustment can damage the transmission. Original values will be saved before writing.
+Записать поправки	Write adjustments
+Порядок после включения зажигания — P → R → N → D → N.	Sequence after ignition on — P → R → N → D → N.

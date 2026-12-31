@@ -26,6 +26,10 @@ data class TcuSnapshot(
     val lock: LockState = LockState.UNKNOWN,
     /** Monotonic sample time for expiry; [timeMs] remains wall-clock for logs and display. */
     val sampleElapsedMs: Long = 0,
+    /** Engine speed used for slip, aligned to the transmission sample when bracketed. */
+    val converterRpm: Int? = null,
+    /** Explicit switch only. A zero byte can look like P/N on the dashboard, never in a service procedure. */
+    val serviceRange: String? = null,
 )
 
 /**
@@ -118,6 +122,15 @@ object TcuParams {
             atfLamp = v[LAMPS]?.let { it shr 1 and 1 == 1 },
             diagLamp = v[LAMPS]?.let { it shr 3 and 1 == 1 },
             range = selector(v[RANGE], manual, gear),
+            serviceRange = when {
+                manual == true || (manualSwitch(init) && manual == null) -> null
+                else -> when (v[RANGE]?.and(0x3F)) {
+                    1 -> "P/N"
+                    2 -> "R"
+                    4 -> "D"
+                    else -> null
+                }
+            },
         )
     }
 

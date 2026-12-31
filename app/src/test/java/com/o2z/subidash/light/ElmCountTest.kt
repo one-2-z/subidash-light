@@ -1,5 +1,6 @@
 package com.o2z.subidash.light
 
+import com.o2z.subidash.light.service.LinkMessages
 import com.o2z.subidash.light.ssm.Elm327
 import com.o2z.subidash.light.ssm.ElmCanTransport
 import com.o2z.subidash.light.ssm.ElmKLineTransport
@@ -18,7 +19,7 @@ import java.io.OutputStream
 
 class ElmCountTest {
     /** An ELM327 on the other end of the streams: [answer] gives the reply to each command line. */
-    private class FakeElm(val answer: (String) -> String?) {
+    private class FakeElm(val omitPromptFor: String? = null, val answer: (String) -> String?) {
         val sent = ArrayList<String>()
         private val out = ArrayDeque<Int>()
         private val line = StringBuilder()
@@ -30,7 +31,7 @@ class ElmCountTest {
             override fun write(b: Int) {
                 if (b == '\r'.code) {
                     val cmd = line.toString(); line.clear(); sent += cmd
-                    answer(cmd)?.let { a -> (if ('>' in a) a else "$a\r>").forEach { out.addLast(it.code) } }
+                    answer(cmd)?.let { a -> (if ('>' in a || cmd == omitPromptFor) a else "$a\r>").forEach { out.addLast(it.code) } }
                 } else line.append(b.toChar())
             }
         }
@@ -132,7 +133,8 @@ class ElmCountTest {
     @Test fun malformedPendingFollowUpAlsoRetiresTransport() {
         val f = FakeElm { if (it.startsWith("A8")) "7FA878\r>7FA8\r>" else "OK" }
         val t = f.transport()
-        assertTrue(runCatching { t.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
+        val error = runCatching { t.exchange(0x10, read08) }.exceptionOrNull()
+        assertEquals(ElmTimeout.Reason.INCOMPLETE, (error as ElmTimeout).reason)
         assertTrue(runCatching { t.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
         assertEquals(listOf("A800000008 1"), reads(f))
     }
@@ -154,6 +156,8 @@ class ElmCountTest {
         val transport = f.transport(pendingTimeoutMs = 0)
         val result = transport.exchangeDetailed(0x10, read08)
         assertTrue(result is SsmExchangeResult.TransportFailure)
+        val error = (result as SsmExchangeResult.TransportFailure).error as ElmTimeout
+        assertEquals(ElmTimeout.Reason.PENDING, error.reason)
         assertTrue(transport.retired)
         assertTrue(runCatching { transport.exchange(0x10, read08) }.exceptionOrNull() is ElmTimeout)
         assertEquals(listOf("A800000008 1"), reads(f))
@@ -163,6 +167,62 @@ class ElmCountTest {
         val f = FakeElm { if (it.startsWith("A8")) "?" else "OK" }
         val result = f.transport().exchangeDetailed(0x10, read08)
         assertTrue(result is SsmExchangeResult.AdapterRefused)
+    }
+
+    private fun firstKlineReply(reply: String?, partial: Boolean = false): SsmExchangeResult {
+        val f = FakeElm(if (partial) "01BF" else null) { if (it.startsWith("AT")) "OK" else reply }
+        val transport = ElmKLineTransport(f.elm, commandTimeoutMs = 50L)
+        transport.open()
+        val result = SsmClient(transport).initDetailed()
+        assertEquals(listOf("ATBI", "ATSH8010F0", "01BF"), f.sent.takeLast(3))
+        assertEquals(partial, transport.retired)
+        return result
+    }
+
+    @Test fun busInitAfterAtbiExplainsKlineLimitationWithPrompt() {
+        val result = firstKlineReply("01BF\rBUS INIT: ...ERROR")
+        assertTrue((result as SsmExchangeResult.AdapterRefused).busInitAfterAtbi)
+        assertTrue(LinkMessages.initFailed(result, "ELM327, K-Line").contains("KKL"))
+    }
+
+    @Test fun busInitAfterAtbiExplainsKlineLimitationWithoutPrompt() {
+        val result = firstKlineReply("bus init...", partial = true)
+        val error = (result as SsmExchangeResult.TransportFailure).error as ElmTimeout
+        assertEquals(ElmTimeout.Reason.BUS_INIT_AFTER_ATBI, error.reason)
+        assertTrue(LinkMessages.initFailed(result, "ELM327, K-Line").contains("KKL"))
+    }
+
+    @Test fun klineBypassEvidenceIsNotInferredFromSilenceOrOtherErrors() {
+        for (text in listOf(null, "BUS IN", "SEARCHING...")) {
+            val error = (firstKlineReply(text, partial = true) as SsmExchangeResult.TransportFailure).error
+            assertEquals(ElmTimeout.Reason.PROMPT, (error as ElmTimeout).reason)
+        }
+        val refused = firstKlineReply("UNABLE TO CONNECT") as SsmExchangeResult.AdapterRefused
+        assertEquals(false, refused.busInitAfterAtbi)
+        for (text in listOf("", "NO DATA")) {
+            val f = FakeElm { if (it.startsWith("AT")) "OK" else text }
+            val t = ElmKLineTransport(f.elm).also { it.open() }
+            assertEquals(SsmExchangeResult.NoResponse(SsmExchangeResult.NoResponseReason.ECU_SILENT), SsmClient(t).initDetailed())
+            assertEquals(2, f.sent.count { it == "01BF" })
+        }
+    }
+
+    @Test fun busInitIsScopedToOneKlineRequestAndNeverInferredFromAdapterTextAlone() {
+        val f = FakeElm { if (it.startsWith("AT")) "OK" else "BUS INIT: ERROR" }
+        val t = ElmKLineTransport(f.elm)
+        fun probe() = (t.exchangeDetailed(SsmClient.ECU, read08) as SsmExchangeResult.AdapterRefused).busInitAfterAtbi
+        assertEquals(false, probe())
+        t.open()
+        assertTrue(probe())
+        assertEquals(false, probe())
+        val can = f.transport().exchangeDetailed(SsmClient.ECU, read08) as SsmExchangeResult.AdapterRefused
+        assertEquals(false, can.busInitAfterAtbi)
+    }
+
+    @Test fun firstKlineInitAfterAtbiKeepsTheEcuRefusal() {
+        val negative = klineFrame(SsmClient.ECU, byteArrayOf(0x7F, 0xBF.toByte(), 0x12))
+        val result = firstKlineReply(Elm327.hex(negative))
+        assertTrue(result is SsmExchangeResult.EcuRefused)
     }
 
     @Test fun elmKLinePreservesRawNegativeResponseForLegacyExchange() {
@@ -177,7 +237,7 @@ class ElmCountTest {
         val pending = Elm327.hex(klineFrame(dest, byteArrayOf(0x7F, 0xA8.toByte(), 0x78)))
         val final = Elm327.hex(klineFrame(dest, e880))
         val f = FakeElm { if (it.startsWith("05A8")) "$pending\r>$final\r>" else "OK" }
-        val result = ElmKLineTransport(f.elm).exchangeDetailed(dest, read08)
+        val result = ElmKLineTransport(f.elm).also { it.open() }.exchangeDetailed(dest, read08)
         assertTrue(result is SsmExchangeResult.Reply)
         assertArrayEquals(e880, (result as SsmExchangeResult.Reply).bytes)
         assertEquals(1, f.sent.count { it.startsWith("05A8") })
@@ -205,6 +265,8 @@ class ElmCountTest {
         assertArrayEquals(e880, transport.exchange(SsmClient.ECU, read08))
         val result = transport.exchangeDetailed(SsmClient.ECU, read08)
         assertTrue(result is SsmExchangeResult.TransportFailure)
+        val error = (result as SsmExchangeResult.TransportFailure).error as ElmTimeout
+        assertEquals(ElmTimeout.Reason.PROMPT, error.reason)
         assertTrue(transport.retired)
         assertTrue(transport.exchangeDetailed(SsmClient.ECU, read08) is SsmExchangeResult.TransportFailure)
         assertEquals(listOf("A800000008 1", "A800000008 1"), reads(f))
@@ -215,6 +277,8 @@ class ElmCountTest {
         val transport = f.transport(commandTimeoutMs = 10L)
         val result = transport.exchangeDetailed(SsmClient.ECU, read08)
         assertTrue(result is SsmExchangeResult.TransportFailure)
+        val error = (result as SsmExchangeResult.TransportFailure).error as ElmTimeout
+        assertEquals(ElmTimeout.Reason.PROMPT, error.reason)
         assertTrue(transport.retired)
         assertTrue(transport.exchangeDetailed(SsmClient.ECU, read08) is SsmExchangeResult.TransportFailure)
         assertEquals(listOf("A800000008 1", "A800000008"), reads(f))
@@ -225,6 +289,8 @@ class ElmCountTest {
         val transport = ElmKLineTransport(f.elm, commandTimeoutMs = 10L)
         val result = transport.exchangeDetailed(SsmClient.ECU, read08)
         assertTrue(result is SsmExchangeResult.TransportFailure)
+        val error = (result as SsmExchangeResult.TransportFailure).error as ElmTimeout
+        assertEquals(ElmTimeout.Reason.PROMPT, error.reason)
         assertTrue(transport.retired)
         assertTrue(f.sent.none { it.startsWith("05A8") })
     }

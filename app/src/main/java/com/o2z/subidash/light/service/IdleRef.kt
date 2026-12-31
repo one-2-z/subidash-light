@@ -12,6 +12,26 @@ object IdleRef {
 
     data class Table(val source: String, val rows: List<Row>)
 
+    data class Band(val low: Float, val high: Float) {
+        fun text(decimals: Int) = "%.${decimals}f…%.${decimals}f".format(low, high)
+    }
+
+    /** Five independent stops per sensor. Trim the outer fifth to keep one bad stop out of the reference.
+     * Never use the measurement being evaluated, or any later stop, to judge that measurement. */
+    fun personal(history: List<IdleSample>, key: String, before: Long): Band? {
+        val values = history.filter { it.timeMs < before }.mapNotNull { it.values[key]?.takeIf(Float::isFinite) }.sorted()
+        if (values.size < 5) return null
+        val trim = values.size / 5
+        return Band(values[trim], values[values.lastIndex - trim])
+    }
+
+    fun custom(low: String, high: String): Band? {
+        fun number(v: String) = v.trim().replace(',', '.').replace('−', '-').toFloatOrNull()?.takeIf(Float::isFinite)
+        val lo = number(low) ?: return null
+        val hi = number(high) ?: return null
+        return if (lo <= hi) Band(lo, hi) else null
+    }
+
     /** OK: inside the factory range; NEAR: just outside it, where healthy cars are often seen too; LOW/HIGH: out. */
     enum class Verdict { OK, NEAR, LOW, HIGH, NONE }
 
@@ -32,6 +52,9 @@ object IdleRef {
 
     private val NA_BATT = Row("battery", "Напряжение", "В", "13,5–14,6 В (с умной зарядкой 12,5–13 В тоже норма)", 12.4f, 14.8f, 1)
     private val T_BATT = Row("battery", "Напряжение", "В", "12–15 В, обычно 13,5–14,6", 12.4f, 15.0f, 1)
+
+    /** Labels and precision only for engines with no factory table. Never pass these rows to judge(). */
+    internal fun measuredRows() = Table("", forEngine(EngineInfo("EJ", true, "EJ", "ROM"))!!.rows)
 
     /** The table for [e]'s engine, null when there is none (FA/FB/EZ, diesel) or the ECU hasn't said which. */
     fun forEngine(e: EngineInfo): Table? = when {

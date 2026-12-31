@@ -51,7 +51,10 @@ import com.composables.icons.lucide.*
 import com.composables.icons.lucide.Thermometer
 import com.composables.icons.lucide.Wrench
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.data.IamScale
 import com.o2z.subidash.light.service.Alerts
+import com.o2z.subidash.light.service.IdleRef
+import com.o2z.subidash.light.service.RulesHost
 import com.o2z.subidash.light.service.Maintenance
 import com.o2z.subidash.light.service.ServiceItem
 import org.json.JSONArray
@@ -127,6 +130,13 @@ private fun IdleStatusBox() {
     }
 }
 
+// ScaledDensity can turn an 800 px head unit into a 1180 dp canvas.
+@Composable
+private fun compactMonitor(): Boolean {
+    val window = androidx.compose.ui.platform.LocalConfiguration.current
+    return canvasScreen().screenWidthDp <= 840 || window.screenWidthDp * (window.densityDpi / 160f) <= 840f
+}
+
 /**
  * «Проверка»: half a minute of warm idle against the factory Select Monitor table for this engine, and what the
  * analyzer watches while driving.
@@ -138,22 +148,31 @@ private fun CheckTab() {
     val demo by Repo.demoOn.collectAsStateWithLifecycle()
     val turbo = Repo.guard.collectAsStateWithLifecycle().value.turboCar
     val engine = remember(init, demo, turbo) { com.o2z.subidash.light.ssm.EngineId.detect(ctx) }
-    val table = remember(engine) { com.o2z.subidash.light.service.IdleRef.forEngine(engine) }
+    val factory = remember(engine) { IdleRef.forEngine(engine) }
+    val profile by RulesHost.idleProfile.collectAsStateWithLifecycle()
+    val table = remember(factory) { factory ?: IdleRef.measuredRows() }
     val latest by com.o2z.subidash.light.service.RulesHost.idle.collectAsStateWithLifecycle()
     val history by com.o2z.subidash.light.service.RulesHost.idleHistory.collectAsStateWithLifecycle()
     // a sample picked in the history below, else the latest one
-    var picked by remember { mutableStateOf<com.o2z.subidash.light.service.IdleSample?>(null) }
+    var picked by remember(profile) { mutableStateOf<com.o2z.subidash.light.service.IdleSample?>(null) }
     val sample = picked ?: latest
     // a second sample to compare with: its values in a column of their own, with the difference
-    var compare by remember { mutableStateOf<com.o2z.subidash.light.service.IdleSample?>(null) }
+    var compare by remember(profile) { mutableStateOf<com.o2z.subidash.light.service.IdleSample?>(null) }
     val cmp = compare?.takeIf { it.timeMs != sample?.timeMs }
     val fmt = remember { SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
+    val compact = compactMonitor()
+    var checks by remember { mutableStateOf(false) }
+    if (compact && checks) CarSheet({ checks = false }, 680.dp, head = {
+        Chip("Закрыть", false, { checks = false })
+    }) { WatchedList() }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Panel(Modifier.weight(1.5f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            PanelTitle(Lucide.Stethoscope, "Холостой ход против заводских значений")
+            PanelTitle(Lucide.Stethoscope, "Холостой ход против заводских значений") {
+                if (compact) Chip("На ходу", false, { checks = true }, Lucide.ListChecks)
+            }
             Spacer(Modifier.height(6.dp))
             T("${engine.title} · ${engineSource(engine)}", 12.sp, C.Sub)
-            T(table?.source ?: when (engine.source) {
+            T(factory?.source ?: when (engine.source) {
                 "нет" -> "Таблица выберется по мотору, который определит ЭБУ"
                 "Link" -> "С Link заводские нормы не применяются: у настроенного мотора свои холостые. Замеры копятся для сравнения между собой"
                 else -> "Заводской таблицы для этого мотора нет"
@@ -164,18 +183,22 @@ private fun CheckTab() {
                 ?: "Прогрейте мотор до 80°, выключите кондиционер и обогревы и оставьте машину на холостых в N или P на минуту. Приложение само снимет средние значения и сравнит с заводскими.")
             // a measurement that doesn't start: which condition is in the way, with the car's numbers
             if (picked == null) IdleStatusBox()
-            if (table != null) {
-                val lines = com.o2z.subidash.light.service.IdleRef.judge(table, sample?.values.orEmpty())
+            if (factory != null || sample != null) {
+                fun measured(s: com.o2z.subidash.light.service.IdleSample?) = if (factory != null)
+                    IdleRef.judge(factory, s?.values.orEmpty())
+                else table.rows.map { IdleRef.Line(it, s?.values?.get(it.key), IdleRef.Verdict.NONE) }
+                val lines = measured(sample)
+                if (profile.isNotBlank()) T("Личная норма по пяти и более предыдущим остановкам. Нажмите на диапазон, чтобы задать свой. Цвет оценки зависит только от заводской нормы.", 12.sp, C.Violet)
                 // what the colours mean, above the table so it's seen without scrolling
                 Spacer(Modifier.height(8.dp))
-                ColorLegend(listOf(
+                if (factory != null) ColorLegend(listOf(
                     C.Green to "норма",
                     C.Yellow to "чуть за границей (у исправных бывает)",
                     C.Red to "вне нормы",
                     C.Sub to "нет данных",
                 ))
                 Spacer(Modifier.height(4.dp))
-                val cmpLines = cmp?.let { c -> com.o2z.subidash.light.service.IdleRef.judge(table, c.values).associateBy { it.row.key } }
+                val cmpLines = cmp?.let { c -> measured(c).associateBy { it.row.key } }
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     T("Параметр", 12.sp, C.Sub, modifier = Modifier.weight(1.3f))
                     T(if (cmp != null && sample != null) fmt.format(Date(sample.timeMs)) else "У вас", 12.sp, C.Sub, modifier = Modifier.weight(0.8f), maxLines = 1)
@@ -183,7 +206,10 @@ private fun CheckTab() {
                         T(fmt.format(Date(cmp.timeMs)), 12.sp, C.Violet, modifier = Modifier.weight(1f), maxLines = 1)
                         IconTap(Lucide.X, "Убрать сравнение", { compare = null }, iconSize = 18.dp)
                     }
-                    T("Завод", 12.sp, C.Sub, modifier = Modifier.weight(if (cmp != null) 1.0f else 1.4f))
+                    Column(Modifier.weight(if (cmp != null) 1.0f else 1.4f)) {
+                        if (factory != null) T("Завод", 12.sp, C.Sub)
+                        if (profile.isNotEmpty()) T("Личная норма", 12.sp, C.Violet)
+                    }
                 }
                 lines.forEachIndexed { i, l ->
                     if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(C.Border.copy(alpha = 0.6f)))
@@ -197,7 +223,7 @@ private fun CheckTab() {
                         Row(Modifier.weight(1.3f), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(col))
                             Spacer(Modifier.width(8.dp))
-                            T(l.row.title, 14.sp, maxLines = 1)
+                            T(l.row.title, 14.sp, maxLines = 3)
                         }
                         T(l.value?.let { "%.${l.row.decimals}f".format(it) + (if (l.row.unit.startsWith("°")) "" else " ") + l.row.unit } ?: "—", 15.sp, if (l.verdict == com.o2z.subidash.light.service.IdleRef.Verdict.NONE) C.Sub else col,
                             FontWeight.SemiBold, Modifier.weight(0.8f), maxLines = 1)
@@ -219,7 +245,15 @@ private fun CheckTab() {
                                 }
                             }
                         }
-                        T(l.row.norm, 12.sp, C.Sub, modifier = Modifier.weight(if (cmpLines != null) 1.0f else 1.4f), maxLines = 2)
+                        Column(Modifier.weight(if (cmpLines != null) 1.0f else 1.4f)) {
+                            if (factory != null) T(l.row.norm, 12.sp, C.Sub)
+                            if (profile.isNotBlank()) {
+                                val auto = remember(history, sample?.timeMs, l.row.key) {
+                                    IdleRef.personal(history, l.row.key, sample?.timeMs ?: Long.MAX_VALUE)
+                                }
+                                PersonalIdleRange(profile, l.row, auto)
+                            }
+                        }
                     }
                 }
                 val hints = lines.mapNotNull { com.o2z.subidash.light.service.IdleRef.hint(it) }.distinct()
@@ -272,10 +306,50 @@ private fun CheckTab() {
                 }
             }
         }
-        Panel(Modifier.weight(1f).fillMaxHeight()) {
+        if (!compact) Panel(Modifier.weight(1f).fillMaxHeight()) {
             PanelTitle(Lucide.ListChecks, "Что проверяется на ходу")
             Spacer(Modifier.height(8.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { WatchedList() }
+        }
+    }
+}
+
+@Composable
+private fun PersonalIdleRange(profile: String, row: IdleRef.Row, auto: IdleRef.Band?) {
+    val ctx = LocalContext.current
+    val prefs = remember(ctx) { ctx.getSharedPreferences("idle_history", 0) }
+    val key = "range/$profile/${row.key}"
+    var custom by remember(key) { mutableStateOf(prefs.getString(key, null)?.split('|')?.takeIf { it.size == 2 }
+        ?.let { IdleRef.custom(it[0], it[1]) }) }
+    var open by remember(key) { mutableStateOf(false) }
+    val band = custom ?: auto
+    T(band?.text(row.decimals) ?: "Задать", 13.sp, C.Violet,
+        modifier = Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 8.dp))
+    if (open) {
+        var low by remember { mutableStateOf(band?.low?.toString().orEmpty()) }
+        var high by remember { mutableStateOf(band?.high?.toString().orEmpty()) }
+        val checked = IdleRef.custom(low, high)
+        fun save(value: IdleRef.Band?) {
+            custom = value
+            if (profile != "demo") prefs.edit().putString(key, value?.let { "${it.low}|${it.high}" }).apply()
+            open = false
+        }
+        CarSheet({ open = false }, 430.dp, scroll = true) {
+            T("Личная норма", 18.sp, C.Text)
+            T(row.title, 15.sp)
+            T(row.unit, 13.sp, C.Sub)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(low, { low = it }, Modifier.weight(1f),
+                    singleLine = true, label = { T("От", 13.sp) }, isError = checked == null)
+                androidx.compose.material3.OutlinedTextField(high, { high = it }, Modifier.weight(1f),
+                    singleLine = true, label = { T("До", 13.sp) }, isError = checked == null)
+            }
+            if (checked == null) T("Введите числа от меньшего к большему", 13.sp, C.Red)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Сохранить", true, { checked?.let { save(it) } }, enabled = checked != null)
+                Chip("По истории", custom == null, { save(null) })
+                Chip("Отмена", false, { open = false })
+            }
         }
     }
 }
@@ -292,12 +366,15 @@ private fun KnockBoostTab() {
     var all by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Int?>(null) }
     val map = if (all) d.allKnock else d.tripKnock
+    val compact = compactMonitor()
+    var more by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel(Modifier.weight(1.4f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+        if (!compact || !more) Panel(Modifier.weight(1.4f).fillMaxHeight().verticalScroll(rememberScrollState())) {
             PanelTitle(Lucide.Grid3x3, "Карта откатов") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip("Поездка", !all, { all = false; picked = null })
                     Chip("Всё время", all, { all = true; picked = null })
+                    if (compact) Chip(if (g.turboCar) "Наддув" else "Передачи и впуск", false, { more = true })
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -309,17 +386,48 @@ private fun KnockBoostTab() {
             Spacer(Modifier.height(6.dp))
             KnockGrid(map, g.turboCar, picked) { picked = if (picked == it) null else it }
             Spacer(Modifier.height(6.dp))
-            val cell = picked?.let { map.cells[it] }
+            val km = com.o2z.subidash.light.data.KnockMap
+            val visibleRows = map.visibleRows(g.turboCar)
+            if (map.legacy.isNotEmpty()) {
+                T("Старая карта от 2,4 г/об · учтено в итоге без разбивки по нагрузке", 12.sp, C.Sub)
+                map.legacy.toSortedMap().forEach { (col, old) ->
+                    val end = km.RPM.getOrNull(col + 1)
+                    val rpm = if (end == null) "от ${km.RPM[col]} об/мин" else "${km.RPM[col]}–$end об/мин"
+                    T("$rpm · ${old.count} откат(ов)" +
+                        (if (old.count > 0) ", до %.1f°".format(old.worstDeg) else "") +
+                        (if (old.shift > 0) ", при переключении АКПП ${old.shift}" else ""), 12.sp, C.Sub)
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            val cell = picked?.let { map.displayedCell(it / km.COLS, it % km.COLS, visibleRows) }
             picked?.let { i ->
                 val col = i % com.o2z.subidash.light.data.KnockMap.COLS
                 val row = i / com.o2z.subidash.light.data.KnockMap.COLS
                 val r = com.o2z.subidash.light.data.KnockMap.RPM
                 val l = com.o2z.subidash.light.data.KnockMap.LOAD
                 val rpm = if (col == r.lastIndex) "от ${r[col]} об/мин" else "${r[col]}–${r[col + 1]} об/мин"
-                val load = if (row == l.lastIndex) "от %.1f г/об".format(l[row]) else "%.1f–%.1f г/об".format(l[row], l[row + 1])
+                val load = if (row == visibleRows - 1) "от %.1f г/об".format(l[row]) else "%.1f–%.1f г/об".format(l[row], l[row + 1])
                 NoteBox("$rpm, $load: " + if (cell == null) "откатов не было" else
                     "${cell.count} откат(ов)" + (if (cell.count > 0) ", до %.1f°".format(cell.worstDeg) else "") +
                         if (cell.shift > 0) ", при переключении АКПП ${cell.shift}" else "")
+                if (!all) {
+                    val events = Repo.knock.collectAsStateWithLifecycle().value.events
+                    val matching = remember(events, i, visibleRows) {
+                        events.filter { event ->
+                            val index = km.indexOf(event.rpm ?: return@filter false, event.loadGRev ?: return@filter false)
+                                ?: return@filter false
+                            index % km.COLS == col && minOf(index / km.COLS, visibleRows - 1) == row && !event.bump
+                        }
+                    }
+                    matching.minByOrNull { it.maxPullDeg }?.let {
+                        T("Пик в журнале поездки до фильтрации по режиму", 12.sp, C.Sub)
+                        T(listOfNotNull("%.1f°".format(it.maxPullDeg), it.source, it.boostKpa?.let { v -> "%+.1f".format(v) + " " + com.o2z.subidash.light.data.tr("кПа") },
+                            it.afr?.let { v -> "AFR %.2f".format(v) }).joinToString(" · "), 14.sp)
+                        var report by remember(i) { mutableStateOf<List<com.o2z.subidash.light.data.KnockEvent>?>(null) }
+                        Chip("Отчёт по ячейке", false, { report = matching })
+                        report?.let { rows -> ReportEditor(rows) { report = null } }
+                    }
+                }
             } ?: run {
                 ColorLegend(listOf(C.Orange to "мало", C.Red to "часто", C.Violet to "при переключении АКПП (вероятно ложные)"))
                 Spacer(Modifier.height(4.dp))
@@ -339,7 +447,8 @@ private fun KnockBoostTab() {
             Spacer(Modifier.height(12.dp))
             KnockOptions(all, ctx)
         }
-        Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+        if (!compact || more) Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+            if (compact) Chip("Карта откатов", false, { more = false }, Lucide.Grid3x3)
             if (g.turboCar) {
                 PanelTitle(Lucide.Fan, "Наддув")
                 Spacer(Modifier.height(10.dp))
@@ -368,24 +477,25 @@ private fun KnockBoostTab() {
 private fun KnockGrid(map: com.o2z.subidash.light.data.KnockMap, turbo: Boolean, picked: Int?, onPick: (Int) -> Unit) {
     val km = com.o2z.subidash.light.data.KnockMap
     // an atmospheric engine never gets near 1.7 g/rev: its grid stops at the «1,4 and up» row
-    val rows = if (turbo) km.ROWS else km.LOAD.indexOfFirst { it >= 1.4f } + 1
+    val rows = map.visibleRows(turbo)
     val most = map.cells.values.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+    val cellHeight = if (compactMonitor()) 34.dp else 22.dp
     for (row in rows - 1 downTo 0) {
         Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(if (!turbo && row == rows - 1) "1,4+" else "%.1f".format(km.LOAD[row]), 10.sp, C.Sub, modifier = Modifier.width(roomFor(30.dp, 10f)), maxLines = 1)
+            T("%.1f".format(km.LOAD[row]) + if (row == rows - 1) "+" else "", 10.sp, C.Sub, modifier = Modifier.width(roomFor(30.dp, 10f)), maxLines = 1)
             for (col in 0 until km.COLS) {
                 // the top row of an atmospheric engine gathers every row above it
-                val cells = if (!turbo && row == rows - 1) (row until km.ROWS).mapNotNull { map.cell(it, col) } else listOfNotNull(map.cell(row, col))
-                val n = cells.sumOf { it.count }
-                val shift = cells.sumOf { it.shift }
+                val cell = map.displayedCell(row, col, rows)
+                val n = cell?.count ?: 0
+                val shift = cell?.shift ?: 0
                 val i = row * km.COLS + col
                 val bg = when {
-                    n > 0 -> androidx.compose.ui.graphics.lerp(C.Orange, C.Red, (n.toFloat() / most).coerceIn(0f, 1f)).copy(alpha = 0.35f + 0.55f * (n.toFloat() / most))
+                    n > 0 -> androidx.compose.ui.graphics.lerp(C.Orange, C.Red, (n.toFloat() / most).coerceIn(0f, 1f)).copy(alpha = 0.35f + 0.55f * (n.toFloat() / most).coerceAtMost(1f))
                     shift > 0 -> C.Violet.copy(alpha = 0.35f)
                     else -> C.Border.copy(alpha = 0.35f)
                 }
                 Box(
-                    Modifier.weight(1f).height(22.dp).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(bg)
+                    Modifier.weight(1f).height(cellHeight).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(bg)
                         .then(if (picked == i) Modifier.border(1.5.dp, C.Text, RoundedCornerShape(4.dp)) else Modifier)
                         .clickable { onPick(i) },
                     contentAlignment = Alignment.Center,
@@ -570,20 +680,29 @@ internal fun iamColor(v: Double) = if (v >= 0.95) C.Green else if (v >= 0.75) C.
 internal fun KnockDetails() {
     val g by Repo.guard.collectAsStateWithLifecycle()
     val fmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
-    val log = remember(g.iam) {
+    val init by Repo.ecuInit.collectAsStateWithLifecycle()
+    val log = remember(g.iam, init) {
         runCatching { JSONArray(Repo.settings.iamLog) }.getOrNull()?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty().reversed()
     }
     val refills = rememberQuery(Unit) { runCatching { Repo.db.refills() }.getOrDefault(emptyList()) }.value ?: emptyList()
     val iam = g.iam
     Row(verticalAlignment = Alignment.Bottom) {
-        T(iam?.let { "%.2f".format(it) } ?: "—", 34.sp, iam?.let { iamColor(it.toDouble()) } ?: C.Sub, FontWeight.Bold)
+        T(iam?.let { IamScale.text(it) } ?: "—", 34.sp, iam?.let { iamColor(it.toDouble()) } ?: C.Sub, FontWeight.Bold)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.padding(bottom = 6.dp)) {
-            T("IAM", 13.sp, C.Sub)
+            T(IamScale.label, 13.sp, C.Sub)
             T(when { iam == null -> "нет данных"; iam >= 0.95f -> "норма"; iam >= 0.75f -> "снижен"; else -> "низкий" }, 14.sp,
                 iam?.let { iamColor(it.toDouble()) } ?: C.Sub, FontWeight.Medium)
         }
     }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        T("Шкала IAM", 13.sp, C.Sub, modifier = Modifier.align(Alignment.CenterVertically))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("0–1", !IamScale.sixteen, { Repo.settings.iamSixteen = false })
+            Chip("0–16", IamScale.sixteen, { Repo.settings.iamSixteen = true })
+        }
+    }
+    T("1,00 = 16. Предупреждения и CSV остаются в шкале 0–1.", 12.sp, C.Sub)
     Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.Border)) {
         if (iam != null) Box(Modifier.fillMaxHeight().fillMaxWidth(iam.coerceIn(0.02f, 1f)).clip(RoundedCornerShape(3.dp)).background(iamColor(iam.toDouble())))
     }
@@ -602,6 +721,7 @@ internal fun KnockDetails() {
     }
     Spacer(Modifier.height(12.dp))
     SectionLine(Lucide.History, "IAM по поездкам")
+    T(IamScale.label, 12.sp, C.Violet)
     T("На старте каждой поездки. Падение после заправки — признак плохого бензина на этой АЗС.", 12.sp, C.Sub)
     Spacer(Modifier.height(4.dp))
     if (log.isEmpty()) T("Пока нет данных.", 13.sp, C.Sub)
@@ -614,7 +734,7 @@ internal fun KnockDetails() {
             Box(Modifier.size(8.dp).clip(CircleShape).background(iamColor(v)))
             Spacer(Modifier.width(8.dp))
             T(fmt.format(Date(t)), 13.sp, C.Sub, modifier = Modifier.width(roomFor(72.dp, 13f)), maxLines = 1)
-            T("%.2f".format(v), 15.sp, iamColor(v), FontWeight.SemiBold, Modifier.width(roomFor(52.dp, 15f)), maxLines = 1)
+            T(IamScale.text(v), 15.sp, iamColor(v), FontWeight.SemiBold, Modifier.width(roomFor(62.dp, 15f)), maxLines = 1)
             T(refill?.let { "после заправки ${fmt.format(Date(it.timeMs))}" } ?: "", 12.sp, C.Sub, maxLines = 1)
         }
     }

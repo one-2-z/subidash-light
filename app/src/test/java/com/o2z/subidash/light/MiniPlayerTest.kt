@@ -4,6 +4,7 @@ import com.o2z.subidash.light.data.DriveBoard
 import com.o2z.subidash.light.data.HomeLayout
 import com.o2z.subidash.light.data.MyBoard
 import com.o2z.subidash.light.data.playerCardOn
+import com.o2z.subidash.light.service.LocalMusic
 import com.o2z.subidash.light.service.MiniHold
 import com.o2z.subidash.light.service.MiniSlot
 import com.o2z.subidash.light.service.NowPlaying
@@ -21,6 +22,14 @@ class MiniPlayerTest {
     private fun now(source: String, title: String = "Песня", playing: Boolean = true) = NowPlaying(source, title, "Группа", null, playing)
 
     // ---- which source
+
+    @Test fun onlyTheSavedLocalTrackGetsItsSavedPosition() {
+        val tracks = listOf(File("first.mp3"), File("last.mp3"))
+        assertEquals(1 to 7200L, LocalMusic.restoreTrack(tracks, "last.mp3", 7200L))
+        assertEquals(0 to 7200L, LocalMusic.restoreTrack(tracks, "first.mp3", 7200L))
+        assertEquals(0 to 0L, LocalMusic.restoreTrack(tracks, "deleted.mp3", 7200L))
+        assertEquals(0 to 0L, LocalMusic.restoreTrack(tracks, null, 7200L))
+    }
 
     @Test fun nothingKnownNothingShown() {
         assertNull(pickNow("files", null, null, null, null))

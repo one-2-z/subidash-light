@@ -94,7 +94,46 @@ private class Sized(private val limit: Int = 64, private val silentFrom: Int = I
 }
 
 class LinkDropTest {
+    @Test fun stiStartsWithPlainReadsEvenWithGlobalFastPollOn() {
+        val policy = com.o2z.subidash.light.service.FastPollPolicy
+        val line = Line()
+        val client = SsmClient(line)
+        val addresses = intArrayOf(0x08, 0x09)
+        for (rom in listOf("4D42594006", "4d42594006")) {
+            assertFalse(policy.enabled(rom, global = true, stiOptIn = false))
+            assertArrayEquals(byteArrayOf(8, 9), client.read(addresses))
+        }
+        assertTrue(line.writes.isNotEmpty())
+        assertTrue(line.writes.all { (_, body) -> body[0] == 0xA8.toByte() && body[1] == 0.toByte() })
+        assertTrue(policy.enabled("4D42594006", global = false, stiOptIn = true))
+        for (rom in listOf("6202154007", "52421A4007", "4D42594007", "4D425940060", "")) {
+            assertTrue(policy.enabled(rom, global = true, stiOptIn = false))
+            assertFalse(policy.enabled(rom, global = false, stiOptIn = true))
+        }
+    }
+
     private val rom = "2F04207006"
+
+    @Test fun aConfirmedStartDoesNotOverrideStiConsentGentlePollingOrTheRetrySwitch() {
+        val sti = "4D42594006"
+        var retries = 0
+        val restarts = StreamRestarts(retries = { retries })
+        val policy = com.o2z.subidash.light.service.FastPollPolicy
+        fun session() = com.o2z.subidash.light.service.FastPollPlan(intArrayOf(8), restarts.starts, sti, "A00001", "KKL")
+        val plan = session()
+        val watch = intArrayOf(14)
+        plan.select(watch, true, 64)
+        assertTrue(plan.retryBase(0, true, false, false))
+        plan.select(watch, true, 64)
+        (1..3).forEach(plan::frame)
+        assertArrayEquals(intArrayOf(8), session().select(watch, true, 64))
+        assertFalse(policy.enabled(sti, global = true, stiOptIn = false))
+        assertFalse(policy.enabled(sti, global = true, stiOptIn = true, gentle = true))
+        assertTrue(policy.enabled(sti, global = false, stiOptIn = true))
+        retries++
+        assertFalse(restarts.off(sti))
+        assertArrayEquals(intArrayOf(8, 14), session().select(watch, true, 64))
+    }
 
     @Test fun aSilentRestartMakesTheTransmissionRareTwiceTurnsTheStreamOff() {
         val r = StreamRestarts()

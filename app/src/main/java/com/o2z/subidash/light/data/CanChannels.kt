@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.data
 
 import com.o2z.subidash.light.ssm.RrExpr
+import com.o2z.subidash.light.ssm.ReadingSource
 import com.o2z.subidash.light.ssm.RrParam
 import android.os.SystemClock
 import org.json.JSONArray
@@ -97,7 +98,7 @@ data class CanChannel(
     fun matches(id: Int, isExt: Boolean) = id == canId && isExt == ext
 
     fun toParam(): RrParam = RrParam(
-        id = id, kind = RrParam.Kind.EXT, target = 1, name = name, nameEn = name, desc = "CAN ${idText()}",
+        externalSource = ReadingSource.CAN, id = id, kind = RrParam.Kind.EXT, target = 1, name = name, nameEn = name, desc = "CAN ${idText()}",
         addr = -1, len = 0, bit = -1, units = units, format = if (decimals > 0) "0." + "0".repeat(decimals) else "0",
         storage = "", expr = null, deps = emptyList(), conversions = emptyMap(),
     )
@@ -194,8 +195,9 @@ object CanChannels {
         now: Long = System.currentTimeMillis(),
         maxAgeMs: Long = 3000,
         elapsedAt: Long = SystemClock.elapsedRealtime(),
+        afterElapsedMs: Long = Long.MIN_VALUE,
     ): Map<String, Double> = values.filter {
-        isFresh(it.value.elapsedMs, elapsedAt, maxAgeMs)
+        it.value.elapsedMs > afterElapsedMs && isFresh(it.value.elapsedMs, elapsedAt, maxAgeMs)
     }.mapValues { it.value.value }
 
     internal fun isFresh(sampleElapsedMs: Long, elapsedAt: Long, maxAgeMs: Long): Boolean =

@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.service
 
 import android.content.Context
+import androidx.core.content.edit
 import com.o2z.subidash.light.data.Repo
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
@@ -17,6 +18,13 @@ object RulesHost {
     val diag = MutableStateFlow(DiagState())
     /** The ECU's A/F reading is a constant 14.7 (no sensor): the AFR card says «нет ШДК» instead. */
     val noWideband = MutableStateFlow(false)
+
+    val idleProfile = MutableStateFlow("")
+    internal fun idleKey(engine: com.o2z.subidash.light.ssm.EngineInfo, vin: String): String {
+        if (engine.source == "демо") return "demo"
+        val car = com.o2z.subidash.light.data.DtcHistory.carKey(vin) ?: engine.romId?.takeIf { it.isNotBlank() } ?: return ""
+        return "$car/${engine.romId.orEmpty()}/${engine.family}/${engine.code}/${engine.turbo}"
+    }
 
     private var litresFor: Pair<String?, Float?>? = null
     private var profileFor: Pair<String, com.o2z.subidash.light.ssm.EngineProfile>? = null
@@ -44,10 +52,16 @@ object RulesHost {
      */
     fun profile(ctx: Context): com.o2z.subidash.light.ssm.EngineProfile {
         val other = com.o2z.subidash.light.data.CarKind.other.value
-        val state = "${Repo.ecuInit.value?.romId} ${Repo.guard.value.turboCar} $other ${com.o2z.subidash.light.data.CanEcu.active} ${Repo.settings.demo}"
+        val state = "${Repo.ecuInit.value?.romId} ${Repo.vin.value} ${Repo.guard.value.turboCar} $other ${com.o2z.subidash.light.data.CanEcu.active} ${Repo.settings.demo} ${Repo.linkDemo.value} ${Repo.obdMode.value} ${Repo.link.value}"
         profileFor?.let { (s, p) -> if (s == state) return p }
-        val p = if (other) com.o2z.subidash.light.ssm.EngineProfiles.GENERIC
-            else runCatching { com.o2z.subidash.light.ssm.EngineProfiles.of(com.o2z.subidash.light.ssm.EngineId.detect(ctx)) }.getOrDefault(com.o2z.subidash.light.ssm.EngineProfiles.GENERIC)
+        val engine = runCatching { com.o2z.subidash.light.ssm.EngineId.detect(ctx) }.getOrNull()
+        val key = engine?.let { historyKey(ctx, it, other) }.orEmpty()
+        if (key != idleProfile.value) {
+            analyzer?.discardIdleWindow()
+            loadIdle(ctx, key)
+        }
+        val p = if (other || engine == null) com.o2z.subidash.light.ssm.EngineProfiles.GENERIC
+            else com.o2z.subidash.light.ssm.EngineProfiles.of(engine)
         profileFor = state to p
         Repo.engineProfile.value = p
         return p
@@ -78,6 +92,7 @@ object RulesHost {
 
     private class Store(ctx: Context) : RuleStore {
         private val p = ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE)
+        private val journal = java.io.File(ctx.getExternalFilesDir(null), "logs/knock.csv")
         override var lastRunMs: Long
             get() = p.getLong("lastRun", 0L)
             set(v) = p.edit().putLong("lastRun", v).apply()
@@ -85,8 +100,12 @@ object RulesHost {
             get() = p.getFloat("lastIam", Float.NaN)
             set(v) = p.edit().putFloat("lastIam", v).apply()
         override var iamResetMs: Long
-            get() = p.getLong("iamReset", 0L)
-            set(v) = p.edit().putLong("iamReset", v).apply()
+            // Never trust the old "iamReset" key: older builds inferred it from IAM alone.
+            get() {
+                val rom = Repo.ecuInit.value?.romId ?: return 0L
+                return if (rom == p.getString("clearedEcuRom", null)) p.getLong("clearedEcuAt", 0L) else 0L
+            }
+            set(v) = p.edit().putLong("clearedEcuAt", v).apply()
         override var boostBase: Float
             get() = p.getFloat("boostBase", 0f)
             set(v) = p.edit().putFloat("boostBase", v).apply()
@@ -110,7 +129,12 @@ object RulesHost {
             set(v) = p.edit().putString("spool", v).apply()
         // the all-time knock map: a few KB, saved at most every half minute (see Analyzer.commit)
         override var knockMap: String
-            get() = p.getString("knockMap", "").orEmpty()
+            get() {
+                val raw = p.getString("knockMap", "").orEmpty()
+                val updated = KnockMigration.upgrade(raw, journal) ?: return raw
+                p.edit().putString("knockMap", updated).apply()
+                return updated
+            }
             set(v) = p.edit().putString("knockMap", v).apply()
         override var spikeDrives: Int
             get() = p.getInt("spikeDrives", 0)
@@ -127,20 +151,59 @@ object RulesHost {
 
     /** This car's own idle samples from storage, dropping whatever the demo showed. */
     fun restore(ctx: Context) {
+        profileFor = null
+        val engine = runCatching { com.o2z.subidash.light.ssm.EngineId.detect(ctx) }.getOrNull()
+        val key = engine?.let { historyKey(ctx, it, com.o2z.subidash.light.data.CarKind.other.value) }.orEmpty()
+        loadIdle(ctx, key)
+    }
+
+    private fun historyKey(ctx: Context, engine: com.o2z.subidash.light.ssm.EngineInfo, other: Boolean): String {
+        if (Repo.settings.demo) return "demo"
+        if (other || Repo.linkDemo.value || Repo.obdMode.value ||
+            (engine.source == "прошлое" && Repo.link.value == com.o2z.subidash.light.data.LinkState.CONNECTED)) return ""
+        val base = idleKey(engine, "")
         val h = histPrefs(ctx)
-        idle.value = runCatching { fromJson(JSONObject(h.getString("idle", null) ?: return@runCatching null)) }.getOrNull()
-        idleHistory.value = runCatching {
-            val a = org.json.JSONArray(h.getString("idleHist", "[]"))
+        if (engine.source == "прошлое") return h.getString("last/$base", null) ?: base
+        val key = idleKey(engine, Repo.vin.value)
+        if (base.isNotBlank()) h.edit().putString("last/$base", key).apply()
+        return key
+    }
+
+    private fun loadIdle(ctx: Context, key: String) {
+        val h = histPrefs(ctx)
+        val stored = key.isNotEmpty() && key != "demo"
+        // Pre-0.71 stored just the last ROM. Migrate once, only into that ROM's profile.
+        if (stored && h.contains("idleHist") && Repo.settings.lastRomId.isNotBlank() &&
+            key.startsWith("${Repo.settings.lastRomId}/") && !h.contains("history/$key")) {
+            h.edit().putString("history/$key", h.getString("idleHist", null)).remove("idleHist").remove("idle").apply()
+        }
+        val list = if (!stored) emptyList() else runCatching {
+            val a = org.json.JSONArray(h.getString("history/$key", "[]"))
             List(a.length()) { fromJson(a.getJSONObject(it)) }
         }.getOrDefault(emptyList())
+        idle.value = list.lastOrNull()
+        idleHistory.value = list
+        idleProfile.value = key
+    }
+
+    /** Called only after the engine ECU positively acknowledged the existing SSM clear. */
+    fun recordEngineClear(ctx: Context, rom: String) {
+        if (rom.isBlank() || Repo.ecuInit.value?.romId != rom || Repo.settings.demo) return
+        ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit {
+            putString("clearedEcuRom", rom)
+            putLong("clearedEcuAt", System.currentTimeMillis())
+        }
     }
 
     /** Another car on the cable: its own IAM, usual boost and idle history, nothing from the last one. */
     fun forgetCar(ctx: Context) {
         ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit()
-            .remove("lastIam").remove("iamReset").remove("boostBase").remove("lastRun").remove("lastAfLearn")
+            .remove("lastIam").remove("iamReset").remove("clearedEcuAt").remove("clearedEcuRom")
+            .remove("boostBase").remove("lastRun").remove("lastAfLearn")
             .remove("gears").remove("spool").remove("knockMap").remove("spikeDrives").remove("spikeLastMs").apply()
-        histPrefs(ctx).edit().clear().apply()
+        // The legacy unscoped entries belong to the previous ROM only.
+        histPrefs(ctx).edit().remove("idle").remove("idleHist").apply()
+        idleProfile.value = ""
         idle.value = null
         idleStatus.value = null
         idleHistory.value = emptyList()
@@ -202,7 +265,8 @@ object RulesHost {
             else {
                 idleHistory.value = addToHistory(idleHistory.value, sample)
                 val arr = org.json.JSONArray(); idleHistory.value.forEach { arr.put(toJson(it)) }
-                histPrefs(ctx).edit().putString("idle", toJson(sample).toString()).putString("idleHist", arr.toString()).apply()
+                val key = idleProfile.value
+                if (key.isNotEmpty() && key != "demo") histPrefs(ctx).edit().putString("history/$key", arr.toString()).apply()
             }
         }
         a.onStatus = { idleStatus.value = it }

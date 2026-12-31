@@ -606,6 +606,11 @@ object LocalMusic {
             ?.apply()
     }
 
+    internal fun restoreTrack(tracks: List<File>, savedPath: String?, positionMs: Long): Pair<Int, Long> {
+        val index = tracks.indexOfFirst { it.path == savedPath }
+        return if (index >= 0) index to positionMs.coerceAtLeast(0L) else 0 to 0L
+    }
+
     private fun restore(ctx: Context, p: ExoPlayer) {
         if (com.o2z.subidash.light.data.Repo.settings.mediaSource == "internet" && InternetRadio.restore(ctx, p)) return
         val sp = ctx.getSharedPreferences("music", Context.MODE_PRIVATE)
@@ -615,10 +620,9 @@ object LocalMusic {
         // the stick may be out: then it waits for the next play from the library
         val tracks = runCatching { list(folder).tracks }.getOrDefault(emptyList())
         if (tracks.isEmpty()) return
-        val i = tracks.indexOfFirst { it.path == sp.getString("track", "") }.coerceAtLeast(0)
+        val (index, positionMs) = restoreTrack(tracks, sp.getString("track", null), sp.getLong("pos", 0))
         state.value = state.value.copy(folder = folder.path)
-        p.setMediaItems(tracks.map { MediaItem.Builder().setUri(Uri.fromFile(it)).setMediaId(it.path).build() }, i,
-            if (i >= 0) sp.getLong("pos", 0) else 0)
+        p.setMediaItems(tracks.map { MediaItem.Builder().setUri(Uri.fromFile(it)).setMediaId(it.path).build() }, index, positionMs)
         p.prepare()
     }
 

@@ -76,8 +76,11 @@ object CanBroadcast {
         now: Long = System.currentTimeMillis(),
         maxAgeMs: Long = 2000,
         elapsedAt: Long = SystemClock.elapsedRealtime(),
+        afterElapsedMs: Long = Long.MIN_VALUE,
     ): Values {
-        fun f(id: Int) = frames[id]?.takeIf { elapsedAt >= it.elapsedMs && elapsedAt - it.elapsedMs <= maxAgeMs }?.data
+        fun f(id: Int) = frames[id]?.takeIf {
+            it.elapsedMs > afterElapsedMs && elapsedAt >= it.elapsedMs && elapsedAt - it.elapsedMs <= maxAgeMs
+        }?.data
         fun ok(v: Long) = v >= 0
         val throttle = f(0x140)
         val temp = f(0x360)
@@ -106,9 +109,10 @@ object CanBroadcast {
         e: EcuSnapshot,
         now: Long = System.currentTimeMillis(),
         elapsedAt: Long = SystemClock.elapsedRealtime(),
+        afterElapsedMs: Long = Long.MIN_VALUE,
     ): EcuSnapshot {
         if (!fresh(now, elapsedAt = elapsedAt)) return e
-        val v = values(now, elapsedAt = elapsedAt)
+        val v = values(now, elapsedAt = elapsedAt, afterElapsedMs = afterElapsedMs)
         val busTimes = buildList {
             if (e.rpm == null && v.rpm != null || e.pedalPct == null && v.pedalPct != null) frameElapsed(0x140, elapsedAt)?.let(::add)
             if (e.speedKmh == null && v.speedKmh != null) frameElapsed(0xD1, elapsedAt)?.let(::add)
@@ -119,6 +123,7 @@ object CanBroadcast {
         return e.copy(
             rpm = e.rpm ?: v.rpm,
             speedKmh = e.speedKmh ?: v.speedKmh?.toInt(),
+            speedSource = if (e.speedKmh != null) e.speedSource else ReadingSource.CAN.takeIf { v.speedKmh != null },
             coolantC = e.coolantC ?: v.coolantC,
             pedalPct = e.pedalPct ?: v.pedalPct,
             sampleElapsedMs = sampleElapsed,

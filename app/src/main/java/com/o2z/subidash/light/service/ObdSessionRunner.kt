@@ -51,12 +51,15 @@ internal class ObdSessionRunner(
             clearWatches()
             // A new connection takes up what the last one learned before anything watches obdMode.
             Repo.settings.updateOtherTurbo { it.connected() }
+            // Mode 09 is optional. Never identify a new session or its CSV with the previous car's VIN.
+            Repo.vin.value = ""
+            Repo.obdEcu.value = ""
             Repo.obdMode.value = true
             Repo.ecuInit.value = null
             Repo.ecuInitRaw.value = null
             Repo.tcuStatus.value = "АКПП: недоступна в режиме OBD-II"
             Repo.link.value = LinkState.CONNECTED
-            Repo.linkMessage.value = "OBD-II · ${link.name}: основные параметры (SSM не ответил)"
+            Repo.linkMessage.value = "OBD-II · ${link.name}: основные параметры"
             // The VIN once: the make for trouble codes and OBDb, the car for the header.
             val vinResult = EcuLink.executeObdCommandResult(EcuCommandKind.READ, expectedObd = obd) {
                 markTransportStarted()
@@ -94,7 +97,7 @@ internal class ObdSessionRunner(
                 // A set downloaded or switched on while connected.
                 if (obdbSeen != Obdb.changed.value) {
                     obdbSeen = Obdb.changed.value
-                    obdb = obdbPoller(vin ?: Repo.vin.value)
+                    obdb = obdbPoller(vin)
                 }
                 val ticked = Repo.settings.watchIds
                 // Also what the guard reads by itself (oil temperature PID 5C), ticked or not.
@@ -148,7 +151,7 @@ internal class ObdSessionRunner(
                 delay((200 - (System.currentTimeMillis() - now)).coerceAtLeast(0))
             }
             Repo.link.value = LinkState.NO_ECU
-            Repo.linkMessage.value = "Связь с ЭБУ потеряна"
+            Repo.linkMessage.value = LinkMessages.LOST
             return true
         } finally {
             withContext(NonCancellable) {

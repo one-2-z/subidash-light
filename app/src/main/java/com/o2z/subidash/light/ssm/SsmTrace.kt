@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.o2z.subidash.light.data.Repo
 import java.io.File
 import java.io.BufferedWriter
 import java.io.FileOutputStream
@@ -33,14 +34,24 @@ object SsmTrace {
     private const val KEEP_POLL = 400
     private const val KEEP_GAPS = 300
     private const val KEEP_LAST = 12
+    // A timestamp printed in the log has no date and the wall clock can move backwards.
+    // Keep the trip and connection of the original line, including copies made by keepPollTail.
+    private data class Entry(
+        val text: String,
+        val sinceMs: Long = Repo.knock.value.sinceMs,
+        val session: Long = Repo.rrSession.value,
+    ) {
+        fun belongsTo(start: Long, connection: Long) = sinceMs == start && session == connection
+    }
+
     /** Connecting, errors, everything but the steady polling: what shows why a car does not connect. */
-    private val ring = ArrayDeque<String>(KEEP)
+    private val ring = ArrayDeque<Entry>(KEEP)
     /** The steady polling once connected: many lines a second, so only the latest are kept, apart. */
-    private val pollRing = ArrayDeque<String>(KEEP_POLL)
+    private val pollRing = ArrayDeque<Entry>(KEEP_POLL)
     /** How evenly fixes, samples and frames come. */
-    private val gapRing = ArrayDeque<String>(KEEP_GAPS)
+    private val gapRing = ArrayDeque<Entry>(KEEP_GAPS)
     /** The latest lines whatever ring they went to: what the adapter said just before a read gave up (see [tail]). */
-    private val last = ArrayDeque<String>(KEEP_LAST)
+    private val last = ArrayDeque<Entry>(KEEP_LAST)
     /** Set by the service while it polls a connected ECU. */
     @Volatile var polling = false
     /** A clear is serialized without holding the trace monitor while the disk writer drains. */
@@ -79,12 +90,12 @@ object SsmTrace {
     fun log(msg: String, keep: Boolean = false) {
         if (muteDepth.get() > 0) return
         val line = synchronized(this) {
-            "${fmt.format(Date())} ${boundedLine(msg)}".also { addToMemory(it, keep) }
+            "${fmt.format(Date())} ${boundedLine(msg)}".also { addToMemory(Entry(it), keep) }
         }
         write(line, flush = keep)
     }
 
-    private fun addToMemory(line: String, keep: Boolean) {
+    private fun addToMemory(line: Entry, keep: Boolean) {
         val poll = polling && !keep
         val r = if (poll) pollRing else ring
         if (r.size >= (if (poll) KEEP_POLL else KEEP)) r.removeFirst()
@@ -106,7 +117,7 @@ object SsmTrace {
         val line = synchronized(this) {
             "${fmt.format(Date())} ${boundedLine(msg)}".also {
                 if (gapRing.size >= KEEP_GAPS) gapRing.removeFirst()
-                gapRing.addLast(it)
+                gapRing.addLast(Entry(it))
             }
         }
         write(line)
@@ -127,20 +138,26 @@ object SsmTrace {
 
     /** The last [n] polling lines copied into the main log: what the ECU was asked just before it fell silent. */
     fun keepPollTail(n: Int) {
-        val tail = synchronized(this) { pollRing.takeLast(n) }
+        val tail = synchronized(this) { currentTail(pollRing, n) }
         if (tail.isEmpty()) return
         log("--- the last ${tail.size} polling lines ---", keep = true)
         // the lines carry their own stamp already: not stamped a second time
         tail.forEach { original ->
-            val line = "  $original"
-            synchronized(this) { addToMemory(line, keep = true) }
-            write(line, flush = true)
+            val copy = original.copy(text = "  ${original.text}")
+            synchronized(this) { addToMemory(copy, keep = true) }
+            write(copy.text, flush = true)
         }
+    }
+
+    private fun currentTail(entries: ArrayDeque<Entry>, n: Int): List<Entry> {
+        val start = Repo.knock.value.sinceMs
+        val session = Repo.rrSession.value
+        return entries.takeLast(n).filter { it.belongsTo(start, session) }
     }
 
     /** The latest [n] lines as they came, the oldest first, without their time stamps. */
     @Synchronized
-    fun tail(n: Int = KEEP_LAST): List<String> = last.takeLast(n).map { it.substringAfter(' ') }
+    fun tail(n: Int = KEEP_LAST): List<String> = currentTail(last, n).map { it.text.substringAfter(' ') }
 
     fun clear(timeoutMs: Long = 5_000L): Boolean {
         require(timeoutMs > 0L)
@@ -188,19 +205,37 @@ object SsmTrace {
         return "SubiDash Light $ver, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}"
     }
 
-    /** The recent exchange as it goes into the report. */
-    @Synchronized
-    fun lines(): String = buildString {
-        ring.forEach { append(it).append('\n') }
-        if (gapRing.isNotEmpty()) {
-            append("\n--- интервалы GPS, опроса и кадров карты ---\n")
-            gapRing.forEach { append(it).append('\n') }
-        }
-        if (pollRing.isNotEmpty()) {
-            append("\n--- последние запросы опроса ---\n")
-            pollRing.forEach { append(it).append('\n') }
+    /** Copy only references under the lock. Format and scrub the chosen attachment off the UI thread. */
+    internal class Snapshot(
+        private val main: List<String>,
+        private val gaps: List<String>,
+        private val polls: List<String>,
+    ) {
+        val size = main.size + gaps.size + polls.size
+
+        fun lines(): String = buildString {
+            main.forEach { appendLine(it) }
+            if (gaps.isNotEmpty()) {
+                appendLine("\n--- интервалы GPS, опроса и кадров карты ---")
+                gaps.forEach { appendLine(it) }
+            }
+            if (polls.isNotEmpty()) {
+                appendLine("\n--- последние запросы опроса ---")
+                polls.forEach { appendLine(it) }
+            }
         }
     }
+
+    @Synchronized
+    private fun snapshot(include: (Entry) -> Boolean): Snapshot {
+        fun copy(entries: ArrayDeque<Entry>) = entries.mapNotNull { if (include(it)) it.text else null }
+        return Snapshot(copy(ring), copy(gapRing), copy(pollRing))
+    }
+
+    internal fun tripSnapshot(sinceMs: Long, session: Long) = snapshot { it.belongsTo(sinceMs, session) }
+
+    /** Standalone log export and automatic reports keep the full bounded history. */
+    fun lines(): String = snapshot { true }.lines()
 
     /** Copy into Download/Subidash; returns where, or null. */
     @Suppress("DEPRECATION")

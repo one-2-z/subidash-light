@@ -8,6 +8,94 @@ import org.junit.Test
 
 /** Roman's FT232R: «Reset failed» on every open after a hub event, the same attempt every 6 s for 9 minutes. */
 class UsbOpenFailuresTest {
+    private val cable = "/dev/bus/usb/001/004"
+    private val replacement = "/dev/bus/usb/001/005"
+
+    /** Exercise the service's pause without Android or real time. */
+    private fun UsbOpenFailures.waited(ms: Long, devicesAt: (Long) -> Set<String>?): Long {
+        var elapsed = 0L
+        kotlinx.coroutines.runBlocking {
+            waitUsbChange(cable, ms, { devicesAt(elapsed) }, { elapsed }) { elapsed += it }
+        }
+        return elapsed
+    }
+
+    @Test fun cableReenumeratedBeforeWaitSkipsOldBackoff() {
+        val f = UsbOpenFailures()
+        repeat(6) { f.failed(cable, 6000L * it) }
+        assertEquals(UsbOpenFailures.MAX_PAUSE_MS, f.pauseMs(Step.RETRY))
+        assertEquals(0L, f.waited(UsbOpenFailures.MAX_PAUSE_MS) { setOf(replacement) })
+        assertEquals(0, f.streak)
+        assertEquals(Step.RETRY, f.failed(replacement, 31_000L))
+        assertEquals(1000L, f.pauseMs(Step.RETRY))
+    }
+
+    @Test fun unplugDuringWaitForgetsStreakEvenIfAndroidReusesThePath() {
+        val f = UsbOpenFailures()
+        f.failed(cable, 0L)
+        val step = f.failed(cable, 6000L)
+        assertEquals(Step.BUS_RESET, step)
+        assertEquals(500L, f.waited(f.pauseMs(step)) { if (it == 0L) setOf(cable) else emptySet() })
+        assertEquals(0, f.streak)
+        assertEquals(Step.RETRY, f.failed(cable, 7000L))
+        assertEquals(Step.RETRY, f.failed(cable, 8000L))
+        assertEquals(2, f.streak)
+    }
+
+    @Test fun androidOpenWaitCanEndEvenIfFirstListReadFailed() {
+        val f = UsbOpenFailures()
+        assertEquals(500L, f.waited(2000L) { if (it == 0L) null else setOf(replacement) })
+    }
+
+    @Test fun missingDuringPortOpenDoesNotCostAResetOrCarryOverFailures() {
+        val f = UsbOpenFailures()
+        var now = 0L
+        repeat(UsbOpenFailures.MAX_RESETS + 1) {
+            f.failed(cable, now)
+            // A second failure this late would normally reset the bus.
+            val step = f.failed(cable, now + 6000L, stillPresent = false)
+            assertEquals(Step.RESCAN, step)
+            assertEquals(0L, f.pauseMs(step))
+            assertEquals(0, f.streak)
+            now += 7000L
+        }
+        assertEquals(Step.RETRY, f.failed(cable, now))
+        assertEquals(Step.BUS_RESET, f.failed(cable, now + 6000L, stillPresent = true))
+    }
+
+    @Test fun unreadableDeviceListDoesNotAuthorizeResetOrCancelBackoff() {
+        val f = UsbOpenFailures()
+        f.failed(cable, 0L)
+        val step = f.failed(cable, 6000L, stillPresent = null)
+        assertEquals(Step.RETRY, step)
+        assertEquals(2000L, f.pauseMs(step))
+        assertEquals(2, f.streak)
+    }
+
+    @Test fun otherDeviceChangeWakesScanWithoutForgettingCable() {
+        val f = UsbOpenFailures()
+        f.failed(cable, 0L)
+        assertEquals(500L, f.waited(2000L) { if (it == 0L) setOf(cable) else setOf(cable, replacement) })
+        assertEquals(1, f.streak)
+    }
+
+    @Test fun unchangedOrUnreadableListKeepsBackoffAndStreak() {
+        val f = UsbOpenFailures()
+        f.failed(cable, 0L)
+        assertEquals(2000L, f.waited(2000L) { if (it == 500L) null else setOf(cable) })
+        assertEquals(2000L, f.waited(2000L) { null })
+        assertEquals(1, f.streak)
+    }
+
+    @Test fun workingOpenThenCrankOnSamePathGetsFreshGracePeriod() {
+        val f = UsbOpenFailures()
+        f.failed(cable, 0L)
+        f.opened()
+        // A short USB dropout can happen entirely between two scans.
+        assertEquals(Step.RETRY, f.failed(cable, 60_000L))
+        assertEquals(Step.RETRY, f.failed(cable, 61_000L))
+    }
+
     @Test fun firstFailureIsRetriedAsBefore() {
         val f = UsbOpenFailures()
         assertEquals(Step.RETRY, f.failed())

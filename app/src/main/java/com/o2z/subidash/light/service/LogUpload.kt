@@ -83,16 +83,21 @@ object LogUpload {
 
     private fun gz(t: String) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(t.toByteArray(Charsets.UTF_8)) } }.toByteArray()
 
-    fun prepare(
+    internal fun prepare(
         sys: String,
         header: String,
-        lines: String,
+        lines: String? = null,
         known: Set<String>,
         allowedMacs: Set<String> = emptySet(),
         redactVin: Boolean = true,
+        manual: ManualReport? = null,
     ): Prepared {
-        val head = LogScrub.scrub("$sys\n$header\n\n", known, allowedMacs, redactVin)
-        var body = LogScrub.scrub(lines, known, allowedMacs, redactVin)
+        fun scrub(text: String) = LogScrub.scrub(text, known, allowedMacs, redactVin)
+        val extra = manual?.section(::scrub).orEmpty()
+        val head = scrub("$sys\n$header") + (if (extra.isEmpty()) "" else "\n$extra") + "\n\n"
+        // An unchecked attachment means no log. Never fall back to the global rings for a manual report.
+        val exchange = if (manual == null) lines ?: SsmTrace.lines() else manual.trace?.lines().orEmpty()
+        var body = scrub(exchange)
         val identifiersIncluded = !redactVin || allowedMacs.isNotEmpty()
         var p = Prepared(head + body, gz(head + body), identifiersIncluded)
         // too long (as the text the receiver gets, base64): the oldest lines go, the end of the log shows the failure
@@ -280,14 +285,19 @@ object LogUpload {
     }
 
     /** The same text is previewed and sent. VIN and configured adapter MACs are included by default. */
-    fun prepareNow(ctx: Context, includeIdentifiers: Boolean = true): Prepared {
+    fun prepareNow(ctx: Context, includeIdentifiers: Boolean = true): Prepared =
+        prepareNow(ctx, includeIdentifiers, null)
+
+    internal fun prepareNow(ctx: Context, includeIdentifiers: Boolean, manual: ManualReport?): Prepared {
         val redactIdentifiers = !includeIdentifiers
         val macAllowlist = LogReport.allowedMacs(includeIdentifiers)
+        val privateValues = known(includeIdentifiers) + DeviceId.key(ctx)
         return prepare(
-            SsmTrace.sysLine(ctx), headerNow(ctx, includeIdentifiers), SsmTrace.lines(),
-            known(includeIdentifiers) + DeviceId.key(ctx),
+            SsmTrace.sysLine(ctx), headerNow(ctx, includeIdentifiers),
+            known = if (manual != null && redactIdentifiers) privateValues + DeviceId.get(ctx) else privateValues,
             allowedMacs = macAllowlist,
             redactVin = redactIdentifiers,
+            manual = manual,
         )
     }
 

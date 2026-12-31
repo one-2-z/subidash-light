@@ -42,6 +42,7 @@ internal class MultitronicsSessionRunner(
             Repo.adapterFound.value = "Bluetooth $name → Multitronics ${identified.model}"
             clearWatches()
             Repo.obdMode.value = false
+            Repo.vin.value = ""
             Repo.ecuInit.value = null
             Repo.ecuInitRaw.value = null
             Repo.tcuStatus.value = "АКПП: нет (данные Multitronics)"
@@ -71,15 +72,17 @@ internal class MultitronicsSessionRunner(
                 onSnapshot(mt.snapshot(values, now, Repo.settings.tankL), now)
                 delay((200 - (System.currentTimeMillis() - now)).coerceAtLeast(0))
             }
-            Repo.link.value = LinkState.NO_ECU
-            Repo.linkMessage.value = "Multitronics не отвечает"
+            if (failures >= 5) {
+                Repo.link.value = LinkState.NO_ECU
+                Repo.linkMessage.value = "Нет данных от Multitronics. Проверьте питание и подключение Bluetooth"
+            }
             return true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             SsmTrace.log("Multitronics: $failure")
             Repo.link.value = LinkState.ERROR
-            Repo.linkMessage.value = "Связь с Multitronics потеряна"
+            Repo.linkMessage.value = "Ошибка связи с Multitronics. Проверьте подключение Bluetooth"
             return true
         } finally {
             mt.reset()

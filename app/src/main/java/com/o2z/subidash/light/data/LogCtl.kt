@@ -6,3 +6,14 @@ package com.o2z.subidash.light.data
  * the engine stops, so the next drive is recorded as usual.
  */
 enum class LogCtl { AUTO, PAUSED, STOPPED }
+
+/** Session is deliberately not persisted. A button from an old screen cannot start the next connection. */
+data class Recording(val session: Any? = null, val manual: Boolean = false, val mode: LogCtl = LogCtl.AUTO) {
+    fun forFrame(engine: Boolean, enabled: Boolean): Recording =
+        if (!manual && (!engine || !enabled) && mode != LogCtl.AUTO) copy(mode = LogCtl.AUTO) else this
+
+    fun active(engine: Boolean, enabled: Boolean) = session != null && (manual || (engine && enabled))
+    fun start() = if (session == null) this else copy(manual = true, mode = LogCtl.AUTO)
+    fun stop() = copy(manual = false, mode = LogCtl.STOPPED)
+    fun pause() = copy(mode = if (mode == LogCtl.PAUSED) LogCtl.AUTO else LogCtl.PAUSED)
+}

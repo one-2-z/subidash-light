@@ -11,7 +11,7 @@ class ObdValue(
     val f: (ByteArray) -> Double?,
 ) {
     fun param() = RrParam(
-        id = id, kind = RrParam.Kind.EXT, target = 1, name = name, nameEn = nameEn, desc = "OBD-II, PID %02X".format(pid),
+        externalSource = ReadingSource.OBD, id = id, kind = RrParam.Kind.EXT, target = 1, name = name, nameEn = nameEn, desc = "OBD-II, PID %02X".format(pid),
         addr = -1, len = 0, bit = -1, units = units, format = format, storage = "", expr = null,
         deps = emptyList(), conversions = emptyMap(),
     )

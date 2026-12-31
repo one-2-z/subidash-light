@@ -1,6 +1,10 @@
 package com.o2z.subidash.light
 
+import com.o2z.subidash.light.data.KnockStats
+import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.FaultWatch
+import com.o2z.subidash.light.service.LogReport
+import com.o2z.subidash.light.service.ManualReport
 import com.o2z.subidash.light.service.LogScrub
 import com.o2z.subidash.light.service.LogUpload
 import com.o2z.subidash.light.ssm.SsmTrace
@@ -422,6 +426,52 @@ class LogUploadTest {
         assertTrue("VIN and adapter MAC are included by default", defaultManual.text.contains(vin) && defaultManual.text.contains(mac))
     }
 
+    @Test fun generalReportUsesOnlyTheSelectedTripSnapshot() {
+        val trip = Repo.knock.value
+        val session = Repo.rrSession.value
+        val polling = SsmTrace.polling
+        val vin = "JF1SG5LS59H012345"
+        val mac = "02:00:00:00:00:01"
+        val id = "ABCD2345"
+        val known = LogReport.knownFrom("", "", "", "", btAddress = mac, vin = vin, includeIdentifiers = false) + id
+        fun preview(report: ManualReport) = LogUpload.prepare(
+            "sys", "ID устройства: $id", known = known, manual = report,
+        )
+        try {
+            SsmTrace.clear()
+            SsmTrace.polling = true
+            Repo.knock.value = KnockStats(1000)
+            SsmTrace.log("old-trip", keep = true)
+            SsmTrace.log("old-poll")
+            SsmTrace.gap("old-gap")
+            Repo.knock.value = KnockStats(2000)
+            SsmTrace.log("old-connection", keep = true)
+            Repo.rrSession.value++
+            SsmTrace.keepPollTail(5)
+            SsmTrace.log("current-link $vin", keep = true)
+            SsmTrace.gap("current-gap")
+            SsmTrace.log("current-poll $mac")
+            val trace = SsmTrace.tripSnapshot(2000, Repo.rrSession.value)
+            SsmTrace.log("after-open", keep = true)
+            val report = ManualReport(emptyList(), "Проверка\n$id $vin $mac", trace = trace)
+            val prepared = preview(report)
+            val text = prepared.text
+            assertEquals(3, trace.size)
+            assertTrue(text.contains("Comment: Проверка"))
+            for (line in listOf("current-link", "current-gap", "current-poll")) assertTrue(text.contains(line))
+            for (hidden in listOf("old-", "after-open", id, vin, mac)) assertFalse(text.contains(hidden))
+            assertEquals(text, java.util.zip.GZIPInputStream(prepared.gz.inputStream()).bufferedReader().use { it.readText() })
+            assertTrue(SsmTrace.lines().contains("old-trip"))
+            val unchecked = preview(report.copy(trace = null)).text
+            assertEquals("sys\nID устройства: [скрыто]\nComment: Проверка [скрыто] [скрыто] [скрыто]\n\n\n", unchecked)
+        } finally {
+            Repo.knock.value = trip
+            Repo.rrSession.value = session
+            SsmTrace.polling = polling
+            SsmTrace.clear()
+        }
+    }
+
     @Test fun realFormatsThroughThePollRing() {
         SsmTrace.clear()
         SsmTrace.polling = true
@@ -478,9 +528,10 @@ class LogUploadTest {
         assertTrue(lu.contains("DeviceId.get(ctx)"))
         assertTrue(lu.contains("if (includeIdentifiers) LogReport.vinPart()"))
         val uiUpload = text("ui/LogUploadUi.kt")
-        assertTrue(uiUpload.contains("LogUpload.prepareNow(ctx, includeIdentifiers)"))
+        assertTrue(uiUpload.contains("LogUpload.prepareNow(ctx, includeIdentifiers, manual)"))
         assertTrue(uiUpload.contains("LogUpload.sendNow(ctx, prepared)"))
-        assertTrue(uiUpload.contains("Вот что уйдёт"))
+        assertTrue(uiUpload.contains("I18n.raw(lines[index])"))
+        assertTrue(uiUpload.contains("SsmTrace.saveToDownloads(ctx, text,"))
         assertTrue("manual upload is wired into exchange-log settings", text("ui/CarSetup.kt").contains("LogUploadBlock()"))
         assertFalse("automatic upload is not silently enabled", uiUpload.contains("LogUpload.auto("))
     }

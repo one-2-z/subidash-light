@@ -157,7 +157,8 @@ fun IamCard(info: String, m: Modifier) {
                     (kc?.let { " · коррекция сейчас %.1f°".format(it) } ?: ""), LocalCar.current.secondary, Modifier.fillMaxWidth(), C.Sub, maxLines = 3)
             } else {
                 val lvl = when { iam == null -> 0; iam >= 0.95f -> 0; iam >= 0.75f -> 1; else -> 2 }
-                FitValue(iam?.let { "%.2f".format(it) } ?: "—", "IAM", LocalCar.current.value.value, Modifier.fillMaxWidth().weight(1f), sevColor(lvl), widest = "8.88")
+                FitValue(iam?.let { com.o2z.subidash.light.data.IamScale.text(it) } ?: "—", com.o2z.subidash.light.data.IamScale.label,
+                    LocalCar.current.value.value, Modifier.fillMaxWidth().weight(1f), sevColor(lvl), widest = "88.88")
                 FitText(listOfNotNull(
                     g.fbkc?.let { "FBKC %.1f°".format(it) }, g.flkc?.let { "FLKC %.1f°".format(it) },
                 ).joinToString(" · ").ifEmpty {
@@ -287,32 +288,57 @@ fun ServiceCard(info: String, m: Modifier) {
 }
 
 @Composable
+private fun SensorCaption(row: SensorRow, reading: SensorReading) {
+    FitText(reading.caption(row.source), 12.sp, Modifier.fillMaxWidth(),
+        if (reading.issue == null) C.Sub else C.Orange, maxLines = 2,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+}
+
+@Composable
 fun SensorSlotCard(k: Int, info: String, m: Modifier) {
     val avail by Repo.rrAvailable.collectAsStateWithLifecycle()
-    val values by Repo.rrValues.collectAsStateWithLifecycle()
-    val sample by Repo.live.collectAsStateWithLifecycle()
-    val trustConflicts by Repo.rrTrustConflicts.collectAsStateWithLifecycle()
-    val rrAgeTick by Repo.rrAgeTick.collectAsStateWithLifecycle()
-    val currentValues = com.o2z.subidash.light.data.RrValueAge.fresh(values, rrAgeTick)
-        .filterKeys { it !in trustConflicts }
+    val catalog by Repo.rrCatalog.collectAsStateWithLifecycle()
+    val rows = androidx.compose.runtime.remember(avail, catalog) { sensorRows(avail, catalog) }
     Repo.watchVersion.collectAsStateWithLifecycle().value
     Repo.slotVersion.collectAsStateWithLifecycle().value
     val chosen = Repo.settings.slot(k)
+    val row = when {
+        chosen.isEmpty() -> rows.asSequence().filter { it.param.id in Repo.settings.watchIds }.elementAtOrNull(k - 1)
+        chosen.startsWith("rr:") -> rows.firstOrNull { it.param.id == chosen.removePrefix("rr:") }
+        else -> null
+    }
+    val reading = row?.let {
+        val id = it.param.id
+        val polled by Repo.rrPolled.collectAsStateWithLifecycle()
+        val values by Repo.rrValues.collectAsStateWithLifecycle()
+        val conflicts by Repo.rrTrustConflicts.collectAsStateWithLifecycle()
+        Repo.rrAgeTick.collectAsStateWithLifecycle().value
+        Repo.live.collectAsStateWithLifecycle().value.timeMs
+        it.reading(polled.filter { p -> p.id == id }, values[id], id in conflicts)
+    }
     if (chosen.isNotEmpty()) {
         val ind = Metrics.of(chosen, avail)
-        val v by metricSlot(rememberMetricCtx(), chosen to avail) { ind?.read(it) }
+        val v by metricSlot(rememberMetricCtx(), chosen to ind) { ind?.read(it) }
         Card(m, ind?.icon ?: Lucide.ListChecks, ind?.title ?: chosen.removePrefix("rr:"), info) {
             if (ind == null) FitText("Параметр появится, когда приложение подключится к машине", LocalCar.current.secondary, Modifier.fillMaxWidth(), C.Sub, maxLines = 3)
-            else FitValue(ind.text(v), ind.unit, LocalCar.current.value.value, Modifier.fillMaxSize(), if (ind.warn(v)) C.Orange else C.Ink, widest = "888.8")
+            else {
+                val shown = v.takeIf { row == null || reading?.value != null }
+                Column(Modifier.fillMaxSize()) {
+                    FitValue(ind.text(shown), ind.unit, LocalCar.current.value.value, Modifier.fillMaxWidth().weight(1f), if (ind.warn(shown)) C.Orange else C.Ink, widest = "888.8")
+                    if (row != null && reading != null) SensorCaption(row, reading)
+                }
+            }
         }
         return
     }
-    val ticked = avail.filter { it.id in Repo.settings.watchIds }
-    val p = ticked.getOrNull(k - 1)
+    val p = row?.param
     Card(m, Lucide.ListChecks, p?.name ?: "Датчик $k", info) {
-        if (p == null) FitText("Выберите показатель кнопкой со списком в режиме редактирования (долгое нажатие) " +
+        if (row == null || p == null || reading == null) FitText("Выберите показатель кнопкой со списком в режиме редактирования (долгое нажатие) " +
             "или отметьте параметр на экране «Датчики» — $k-й по списку появится здесь", LocalCar.current.secondary, Modifier.fillMaxSize(), C.Sub, maxLines = 4)
-        else FitValue(p.text(currentValues[p.id]), p.unitsRu, LocalCar.current.value.value, Modifier.fillMaxSize(), widest = "888.8")
+        else Column(Modifier.fillMaxSize()) {
+            FitValue(row.displayText(reading.value), row.displayUnit, LocalCar.current.value.value, Modifier.fillMaxWidth().weight(1f), widest = "888.8")
+            SensorCaption(row, reading)
+        }
     }
 }
 
@@ -320,7 +346,7 @@ fun SensorSlotCard(k: Int, info: String, m: Modifier) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SlotPicker(k: Int, onClose: () -> Unit) {
-    val avail by Repo.rrAvailable.collectAsStateWithLifecycle()
+    val groups = rememberIndicatorGroups()
     Repo.slotVersion.collectAsStateWithLifecycle().value
     val chosen = Repo.settings.slot(k)
     CarDialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -336,7 +362,7 @@ fun SlotPicker(k: Int, onClose: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Column(Modifier.cueScroll()) {
-                Metrics.all(avail, Repo.settings.watchIds).groupBy { it.group }.forEach { (group, list) ->
+                groups.forEach { (group, list) ->
                     T(group, 12.sp, C.Sub, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
                     androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),

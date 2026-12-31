@@ -440,7 +440,7 @@ private fun NavGauge(
     cfg: NavCfg, id: String, left: Boolean, ctx: State<MetricCtx>, avail: List<com.o2z.subidash.light.ssm.RrParam>, accent: Color, m: Modifier,
 ) {
     val ind = Metrics.of(id, avail)
-    val value = metricSlot(ctx, id to avail) { ind?.read(it) }
+    val value = metricSlot(ctx, ind) { ind?.read(it) }
     val extra by metricSlot(ctx, cfg.extras to left) { c ->
         if (!cfg.extras) null else if (left) fuelShare(c) else c.e.coolantC?.let { ((it - 40f) / 80f).coerceIn(0f, 1f) }
     }

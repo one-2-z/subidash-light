@@ -17,6 +17,17 @@ class LogDirsTest {
         assertEquals(LogDirs.NO_ECU, LogDirs.folderFor("  /: "))
     }
 
+    @Test fun sameSecondRotationPreservesEveryFileAndItsDatePrefix() {
+        val dir = kotlin.io.path.createTempDirectory("rotation").toFile()
+        try {
+            val stamp = "2026-12-03_19-37-12"
+            val files = (1..3).map { n -> LogDirs.createCsv(dir, stamp).apply { writeText("row $n") } }
+            assertEquals(listOf("$stamp.csv", "${stamp}_2.csv", "${stamp}_3.csv"), files.map { it.name })
+            assertEquals(listOf("row 1", "row 2", "row 3"), files.map { it.readText() })
+            assertEquals("03.12.2026 19:37 · 2", com.o2z.subidash.light.ui.logLabel(files[1].name))
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun theFirstLinesNameTheCar() {
         assertEquals(listOf("# ROM ID: 6202154007"), LogDirs.preface("6202154007", null, null))
         assertEquals(listOf("# ROM ID: 6202154007", "# VIN: JF1BL5KX08G000001", "# Car: JDM Legacy 2.5i AT"),
@@ -84,9 +95,10 @@ class LogDirsTest {
         // the engine's ROM ID and the VIN reach the logger; stop closes the file, pause only holds it
         assertTrue(svc.contains("Repo.ecuInit.value?.romId"))
         // the gearbox of the settings reaches the preface
-        assertTrue(svc.contains("EcuIds.car(this, it) }, Repo.settings.gearbox, extraProvenance, endpointIdentities)"))
+        assertTrue(svc.contains("EcuIds.car(this, it) }, layout.gearbox, sources, endpoints, columns)"))
         assertTrue(logger.contains("LogDirs.preface(romId, vin, car, gearbox)"))
-        assertTrue(svc.contains("LogCtl.STOPPED -> if (logger != null)"))
+        assertTrue(svc.contains("LogCtl.STOPPED -> closeFile()"))
+        assertTrue(svc.contains("Repo.logFile.value = null"))
         assertTrue(svc.contains("LogCtl.PAUSED -> logger?.flush()"))
         // logs stay local: saving/sharing is available, developer upload is not
         val view = File(dir, "ui/LogViewer.kt").readText()

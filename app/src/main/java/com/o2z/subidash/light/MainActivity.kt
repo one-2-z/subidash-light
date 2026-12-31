@@ -538,6 +538,8 @@ fun App() {
         owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { mini.run(ctx) }
     }
     val miniWhere by Repo.miniPlayer.collectAsState()
+    var sensorFull by remember(screen) { mutableStateOf(false) }
+    val expandSensors: (Boolean) -> Unit = { sensorFull = it }
     androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier.fillMaxSize().themeBackdrop(C.palette, C.flat, C.glass).windowInsetsPadding(WindowInsets.displayCutout) // the background under the cutout, the content beside it
     ) {
@@ -554,12 +556,12 @@ fun App() {
             val narrowSlot = com.o2z.subidash.light.service.miniSlot(miniWhere, onMedia = !phone && screen == Screen.Media, editingFree = false, shown = mini.known,
                 playerCard = narrowCard)
             Column(Modifier.fillMaxSize()) {
-                if (narrowSlot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { screen = Screen.Media }
+                if (!sensorFull && narrowSlot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { screen = Screen.Media }
                 Box(Modifier.weight(1f)) {
-                    if (screen != Screen.Home) NarrowScreen(screen) { menu = true }
+                    if (screen != Screen.Home) NarrowScreen(screen, sensorFull, expandSensors) { menu = true }
                     else com.o2z.subidash.light.ui.CompactScreen(com.o2z.subidash.light.ui.compactChrome(phone)) { menu = true }
                 }
-                if (narrowSlot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { screen = Screen.Media }
+                if (!sensorFull && narrowSlot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerStrip(mini) { screen = Screen.Media }
             }
             if (menu) PhoneMenu(onClose = { menu = false }) { s ->
                 menu = false
@@ -585,8 +587,8 @@ fun App() {
             }
         }
         val content: @Composable (Modifier) -> Unit = { m ->
-            Box(m.carouselSwipe(screen) { screen = it }) {
-                ScreenBody(shownScreen)
+            Box(if (sensorFull) m else m.carouselSwipe(screen) { screen = it }) {
+                ScreenBody(shownScreen, sensorFull, expandSensors)
             }
         }
         // editing a free layout: the bottom bar's room goes to the area, so the grid keeps its scale under the edit bar
@@ -597,36 +599,34 @@ fun App() {
         val openMedia = { screen = Screen.Media }
         when (navPos) {
             "top", "bottom" -> Column(Modifier.fillMaxSize().padding(10.dp)) {
-                TopBar(screen, logo = true)
-                Spacer(Modifier.height(8.dp))
-                if (navPos == "top" && !autoNav) { NavBar(screen) { screen = it }; Spacer(Modifier.height(8.dp)) }
-                if (slot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 8.dp, above = false, openMedia)
+                if (!sensorFull) { TopBar(screen, logo = true); Spacer(Modifier.height(8.dp)) }
+                if (navPos == "top" && !autoNav && !sensorFull) { NavBar(screen) { screen = it }; Spacer(Modifier.height(8.dp)) }
+                if (!sensorFull && slot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 8.dp, above = false, openMedia)
                 content(Modifier.weight(1f))
-                if (slot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 8.dp, above = true, openMedia)
-                if (!freeEditing) { Spacer(Modifier.height(8.dp)); BottomBar() }
-                if (navPos == "bottom" && !autoNav) { Spacer(Modifier.height(8.dp)); NavBar(screen) { screen = it } }
+                if (!sensorFull && slot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 8.dp, above = true, openMedia)
+                if (!sensorFull && !freeEditing) { Spacer(Modifier.height(8.dp)); BottomBar() }
+                if (navPos == "bottom" && !autoNav && !sensorFull) { Spacer(Modifier.height(8.dp)); NavBar(screen) { screen = it } }
             }
             else -> Row(Modifier.fillMaxSize().padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)) {
-                if (navPos != "right" && !autoNav) { NavRail(screen) { screen = it }; Spacer(Modifier.width(10.dp)) }
+                if (navPos != "right" && !autoNav && !sensorFull) { NavRail(screen) { screen = it }; Spacer(Modifier.width(10.dp)) }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    TopBar(screen, logo = navPos == "right" || autoNav)
-                    Spacer(Modifier.height(10.dp))
-                    if (slot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 10.dp, above = false, openMedia)
+                    if (!sensorFull) { TopBar(screen, logo = navPos == "right" || autoNav); Spacer(Modifier.height(10.dp)) }
+                    if (!sensorFull && slot == com.o2z.subidash.light.service.MiniSlot.TOP) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 10.dp, above = false, openMedia)
                     content(Modifier.weight(1f))
-                    if (slot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 10.dp, above = true, openMedia)
-                    if (!freeEditing) { Spacer(Modifier.height(10.dp)); BottomBar() }
+                    if (!sensorFull && slot == com.o2z.subidash.light.service.MiniSlot.BOTTOM) com.o2z.subidash.light.ui.MiniPlayerSlot(mini, 10.dp, above = true, openMedia)
+                    if (!sensorFull && !freeEditing) { Spacer(Modifier.height(10.dp)); BottomBar() }
                 }
-                if (navPos == "right" && !autoNav) { Spacer(Modifier.width(10.dp)); NavRail(screen) { screen = it } }
+                if (navPos == "right" && !autoNav && !sensorFull) { Spacer(Modifier.width(10.dp)); NavRail(screen) { screen = it } }
             }
         }
-        if (autoNav) AutoNav(navPos, screen) { screen = it }
+        if (!sensorFull && autoNav) AutoNav(navPos, screen) { screen = it }
         com.o2z.subidash.light.ui.AppToast(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         DriverOverlays(floating = false)
     }
 }
 
 @Composable
-private fun ScreenBody(screen: Screen) {
+private fun ScreenBody(screen: Screen, sensorFull: Boolean, expandSensors: (Boolean) -> Unit) {
     when (screen) {
         Screen.Home -> Box {
             HomeScreen()
@@ -643,7 +643,7 @@ private fun ScreenBody(screen: Screen) {
         Screen.Gearbox -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.TransmissionScreen() }
         Screen.Battery -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.BatteryScreen() }
         Screen.Dtc -> com.o2z.subidash.light.ui.Parked { DtcScreen() }
-        Screen.Sensors -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.SensorsScreen() }
+        Screen.Sensors -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.SensorsScreen(sensorFull, expandSensors) }
         Screen.Health -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.HealthScreen() }
         Screen.Log -> com.o2z.subidash.light.ui.Parked { LogScreen() }
         Screen.Apps -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.AppsScreen() }
@@ -653,10 +653,10 @@ private fun ScreenBody(screen: Screen) {
 
 /** A screen picked from the menu in a window too narrow for the wide layout (next to the navigator, or held upright). */
 @Composable
-private fun NarrowScreen(screen: Screen, onMenu: () -> Unit) {
+private fun NarrowScreen(screen: Screen, sensorFull: Boolean, expandSensors: (Boolean) -> Unit, onMenu: () -> Unit) {
     val car = com.o2z.subidash.light.ui.LocalCar.current
     Column(Modifier.fillMaxSize().padding(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!sensorFull) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(car.tap).clip(RoundedCornerShape(10.dp)).background(C.CardHi).tapClickable(onClick = onMenu),
                 contentAlignment = Alignment.Center,
@@ -664,13 +664,13 @@ private fun NarrowScreen(screen: Screen, onMenu: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             T(screen.title, car.label, weight = FontWeight.Bold, maxLines = 1)
         }
-        Spacer(Modifier.height(8.dp))
+        if (!sensorFull) Spacer(Modifier.height(8.dp))
         // the screens are laid out for the wide canvas: smaller here, but whole, until the window is wide again
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val base = androidx.compose.ui.platform.LocalDensity.current
             val narrow = androidx.compose.ui.unit.Density(base.density * maxWidth.value / 980f, base.fontScale)
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides narrow) {
-                ScreenBody(screen)
+                ScreenBody(screen, sensorFull, expandSensors)
             }
         }
     }

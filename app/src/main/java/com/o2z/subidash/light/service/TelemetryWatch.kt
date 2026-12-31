@@ -3,6 +3,7 @@ package com.o2z.subidash.light.service
 import android.content.Context
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.RrValueAge
+import com.o2z.subidash.light.ssm.AvcsSide
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrParam
@@ -11,7 +12,15 @@ import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.TelemetryCatalogEntry
 import com.o2z.subidash.light.ssm.TelemetryEndpoint
 import com.o2z.subidash.light.ssm.TelemetryEndpointCatalog
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
+
+/** Untimed values are valid for other sources. Evict ours before removing their timestamps. */
+internal fun evictTelemetryValues(removed: List<RrParam>) {
+    if (removed.isEmpty()) return
+    Repo.rrValues.update { RomRaider.evictWatchValues(it, removed) }
+    RrValueAge.clear(removed.map { it.id })
+}
 
 /** Owns one ROM-specific ECU or TCU watch: definitions, selected addresses, provenance and decode state. */
 internal class TelemetryWatch(
@@ -23,17 +32,47 @@ internal class TelemetryWatch(
 ) {
     var params: List<RrParam> = emptyList()
         private set
+    var avcsSide: AvcsSide? = null
+        private set
     private var avail: List<RrParam> = emptyList()
+        set(value) {
+            field = value
+            avcsSide = if (tcu || value.isEmpty()) null else init?.let { RomRaider.avcsSide(it, value) }
+        }
     /** Definitions available for this live ROM only; formula dependencies must not resolve against another ROM. */
     private var all: List<RrParam> = emptyList()
     /** Endpoint-local catalog over the exact resolver output; UNKNOWN provenance is safer than guessed origins. */
     private var catalog: TelemetryEndpointCatalog? = null
+    // Preserve the other unit's row offsets even if the catalog for this unit failed to load.
+    val availableEntries: List<TelemetryCatalogEntry?> get() = catalog?.entries ?: List(avail.size) { null }
     private var addrs = IntArray(0)
     private var version = -1
     private var fails = 0
     private var customRomId: String? = null
     private var customDefinitions: Map<String, com.o2z.subidash.light.data.CustomParam> = emptyMap()
-    private var activeRomId: String? = null
+    private var dependencies: Map<RrParam, Set<Int>> = emptyMap()
+    private var priorityVersion = -1
+    private var priorityIds: Set<String> = emptySet()
+    val groups: Collection<Set<Int>> get() = dependencies.values
+    var preferred: Set<Int> = emptySet()
+        private set
+
+    private fun updatePreferred() {
+        preferred = dependencies.filterKeys { it.id in priorityIds }.values.flatten().toSet()
+    }
+
+    // A separate watch read can seed the display cache but is not part of the next stream frame.
+    private var decodedFrame: Map<String, Double> = emptyMap()
+
+    fun consumeFrame(): Map<String, Double> = decodedFrame.also { decodedFrame = emptyMap() }
+
+    private fun select(watched: List<RrParam>, addresses: IntArray) {
+        decodedFrame = emptyMap()
+        params = watched
+        addrs = addresses
+        dependencies = watched.associateWith { RomRaider.readList(listOf(it), all).toSet() }
+        updatePreferred()
+    }
 
     private fun sessionCurrent(client: SsmClient): Boolean {
         val expected = init ?: return false
@@ -70,38 +109,32 @@ internal class TelemetryWatch(
     }
 
     fun setup(init: EcuInit) {
-        val nextRomId = init.romId.uppercase()
-        val oldIds = avail.map { it.id }.toSet()
+        // Reconnecting to the same ROM is still a new sample history, even without a VIN.
+        evictTelemetryValues(avail)
+        if (!tcu) Repo.rrSession.value++
         this.init = init
         profile = Repo.settings.loggerProfile
         val nextAvail = RomRaider.available(context, init, tcu, profile)
-        if (!tcu && activeRomId != null && !activeRomId.equals(nextRomId, ignoreCase = true)) {
-            val invalid = oldIds + nextAvail.map { it.id }
-            Repo.rrValues.value = Repo.rrValues.value - invalid
-            RrValueAge.clear(invalid)
-        }
         if (!tcu) invalidateChangedCustomValues(init.romId, com.o2z.subidash.light.data.CustomParams.listForRom(init.romId))
         avail = nextAvail
         all = avail
         catalog = endpointCatalog(init, avail)
-        if (!tcu) activeRomId = nextRomId
         custom = Repo.customVersion.value
         defsSeen = Repo.defsVersion.value
         onAvailabilityChanged(avail)
         tickVe()
         SsmTrace.log("RomRaider: ${avail.size} parameters for ${if (tcu) "TCU" else "ECU"} ROM ${init.romId}")
         version = -1
-        params = emptyList()
+        select(emptyList(), IntArray(0))
+        answers = false
         publish()
     }
 
     fun clear() {
         // A new transport/unit must not display the previous unit's cached SSM values.
-        Repo.rrValues.value = RomRaider.evictWatchValues(Repo.rrValues.value, avail)
-        RrValueAge.clear(avail.map { it.id })
+        evictTelemetryValues(avail)
         avail = emptyList()
-        params = emptyList()
-        addrs = IntArray(0)
+        select(emptyList(), IntArray(0))
         all = emptyList()
         catalog = null
         init = null
@@ -109,7 +142,9 @@ internal class TelemetryWatch(
         answers = false
         fails = 0
         version = -1
-        activeRomId = null
+        priorityVersion = -1
+        priorityIds = emptySet()
+        if (!tcu) Repo.rrSession.value++
         onAvailabilityChanged(emptyList())
         publish()
     }
@@ -120,7 +155,8 @@ internal class TelemetryWatch(
     /** [Repo.defsVersion] the list was made with: the driver's own RomRaider files and their roles. */
     private var defsSeen = 0
     /** The SSM logger profile the list was made with (CarBerry 4.2 adds its channels for one ROM). */
-    private var profile = "stock"
+    var profile = "stock"
+        private set
 
     /** What to read for the ticked parameters. */
     val addresses: IntArray get() = addrs
@@ -157,13 +193,18 @@ internal class TelemetryWatch(
             tickVe()
             version = -1
         }
+        if (!tcu && priorityVersion != Repo.priorityVersion.value) {
+            priorityVersion = Repo.priorityVersion.value
+            priorityIds = Repo.settings.priorityIds
+            updatePreferred()
+        }
         if (version == Repo.watchVersion.value && internal == Repo.internalWatch.value) return false
         version = Repo.watchVersion.value
         internal = Repo.internalWatch.value
         val ids = Repo.settings.watchIds + internal
         val selection = catalog?.watchSelection(ids) ?: RomRaider.watchSelection(avail, ids)
-        params = selection.first
-        addrs = selection.second
+        evictTelemetryValues(params.filter { it.id !in ids })
+        select(selection.first, selection.second)
         fails = 0
         answers = false
         publish()
@@ -200,12 +241,14 @@ internal class TelemetryWatch(
         haveRaw: ByteArray,
         freshAddresses: Set<Int> = have.toSet(),
         expectedAgeMs: Long = RrValueAge.DEFAULT_VALUE_OLD_MS,
+        gentle: GentleKLinePoll? = null,
     ) {
         refresh()
         if (addrs.isEmpty()) return
+        decodedFrame = emptyMap()
         val missing = addrs.filter { it !in have }.toIntArray()
-        if (missing.size == addrs.size) return poll(client, expectedAgeMs)
-        val result = if (missing.isEmpty()) EcuCommandResult.Completed(ByteArray(0)) else readQueued(client, missing)
+        if (missing.size == addrs.size) return poll(client, expectedAgeMs, gentle)
+        val result = if (missing.isEmpty()) EcuCommandResult.Completed(ByteArray(0)) else readQueued(client, missing, gentle)
         val raw = when (result) {
             is EcuCommandResult.Completed -> result.value
             EcuCommandResult.NotSent -> return
@@ -230,16 +273,17 @@ internal class TelemetryWatch(
             }
         }
         if (!accepted) return
-        if (raw == null && pruneNeeded) prune(client)
+        if (raw == null && pruneNeeded) prune(client, gentle)
     }
 
     suspend fun poll(
         client: SsmClient,
         expectedAgeMs: Long = RrValueAge.DEFAULT_VALUE_OLD_MS,
+        gentle: GentleKLinePoll? = null,
     ) {
         refresh()
         if (addrs.isEmpty()) return
-        val result = readQueued(client, addrs)
+        val result = readQueued(client, addrs, gentle)
         val raw = when (result) {
             is EcuCommandResult.Completed -> result.value
             EcuCommandResult.NotSent -> return
@@ -264,47 +308,59 @@ internal class TelemetryWatch(
             }
         }
         if (!accepted) return
-        if (raw == null && pruneNeeded) prune(client)
+        if (raw == null && pruneNeeded) prune(client, gentle)
     }
 
-    private suspend fun readQueued(client: SsmClient, addresses: IntArray): EcuCommandResult<ByteArray?> =
-        EcuLink.executeSsmCommandResult(
-            kind = EcuCommandKind.READ,
+    private suspend fun readQueued(
+        client: SsmClient,
+        addresses: IntArray,
+        gentle: GentleKLinePoll?,
+    ): EcuCommandResult<ByteArray?> {
+        if (gentle != null && dest == SsmClient.ECU) {
+            return gentle.read(addresses, groups) { sessionCurrent(client) }
+        }
+        return EcuLink.executeSsmCommandResult(
+            kind = EcuCommandKind.POLL,
             expectedClient = client,
         ) {
             if (!sessionCurrent(client)) throw kotlinx.coroutines.CancellationException("Telemetry watch belongs to a stale SSM init")
             markTransportStarted()
             client.read(addresses, dest)
         }
+    }
 
     fun addressesOf(list: List<RrParam>): IntArray = RomRaider.readList(list.filter { it in params }, all)
 
     fun take(
         read: IntArray,
         raw: ByteArray,
-        freshAddresses: Set<Int> = read.toSet(),
+        freshAddresses: Set<Int> = read.take(raw.size).toSet(),
         expectedAgeMs: Long = RrValueAge.DEFAULT_VALUE_OLD_MS,
+        receivedMs: Long = android.os.SystemClock.elapsedRealtime(),
     ) {
+        decodedFrame = emptyMap()
         if (params.isEmpty()) return
         val freshParams = params.filter { parameter ->
-            val dependencies = RomRaider.readList(listOf(parameter), all)
-            dependencies.isNotEmpty() && dependencies.all { it in freshAddresses }
+            val required = dependencies.getValue(parameter)
+            required.isNotEmpty() && freshAddresses.containsAll(required)
         }
         if (freshParams.isEmpty()) return
-        val decoded = RomRaider.decode(freshParams, read, raw, all)
-        Repo.rrValues.value = Repo.rrValues.value + decoded
-        RrValueAge.note(freshParams.filter { it.id in decoded.keys }, expectedAgeMs = expectedAgeMs)
+        val decoded = RomRaider.decode(freshParams, read, raw, all).filterValues { it.isFinite() }
+        if (decoded.isEmpty()) return
+        decodedFrame = decoded
+        RrValueAge.note(freshParams.filter { it.id in decoded }, receivedMs, expectedAgeMs)
+        Repo.rrValues.update { it + decoded }
     }
 
     /** The unit keeps refusing the request: keep only the parameters that answer on their own. */
-    private suspend fun prune(client: SsmClient) {
+    private suspend fun prune(client: SsmClient, gentle: GentleKLinePoll?) {
         val original = params
         val definitions = all
         val ok = ArrayList<RrParam>(original.size)
         for (parameter in original) {
             val addresses = RomRaider.readList(listOf(parameter), definitions)
             if (addresses.isEmpty()) continue
-            when (val result = readQueued(client, addresses)) {
+            when (val result = readQueued(client, addresses, gentle)) {
                 is EcuCommandResult.Completed -> if (result.value != null) ok += parameter
                 EcuCommandResult.NotSent -> return
                 is EcuCommandResult.OutcomeUnknown -> {
@@ -319,9 +375,8 @@ internal class TelemetryWatch(
             else {
                 val dropped = original - ok.toSet()
                 SsmTrace.log("RomRaider: dropped ${dropped.joinToString(" ") { it.id }}")
-                RrValueAge.clear(dropped.map { it.id })
-                params = ok
-                addrs = RomRaider.readList(params, definitions)
+                evictTelemetryValues(dropped)
+                select(ok, RomRaider.readList(ok, definitions))
                 fails = 0
                 publish()
                 true

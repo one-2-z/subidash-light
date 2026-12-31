@@ -47,6 +47,10 @@ object EcuLink {
      */
     private val clearRequests = Mode04RequestSlot()
 
+    /** These requests need the session owner back in its loop before they can enter the FIFO. */
+    internal fun diagnosticPending(expectedClient: SsmClient) =
+        clearRequests.queuedFor(expectedClient) || learningRecovery?.result?.isActive == true
+
     internal suspend fun queueClearRequest(
         request: CompletableDeferred<DtcClearOutcome>,
         beforeWrite: (Obd2) -> Unit,
@@ -151,7 +155,16 @@ object EcuLink {
                     throw CancellationException("SSM session changed before queued ECU command")
                 }
                 ensureActiveBeforeTransport()
-                operation(session.first)
+                // Observe the existing send marker. A queued or declined operation has not paused polling.
+                val pause = when (kind) {
+                    EcuCommandKind.READ, EcuCommandKind.LEARNING, EcuCommandKind.WRITE -> expectedClient.onDiagnosticStart
+                    else -> null
+                }
+                if (pause == null) operation(session.first)
+                else operation(EcuCommandContext(
+                    ensureActive = { ensureActiveBeforeTransport() },
+                    markStarted = { markTransportStarted(); pause() },
+                ), session.first)
             }
         })
     }

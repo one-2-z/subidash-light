@@ -1,5 +1,13 @@
 package com.o2z.subidash.light.service
 
+/** CarPulse beta28 reported ABS/DCCD lamps with continuous reads on this exact Impreza STI ROM. */
+internal object FastPollPolicy {
+    fun needsOptIn(rom: String) = rom.equals("4D42594006", ignoreCase = true)
+    fun enabled(rom: String, global: Boolean, stiOptIn: Boolean, gentle: Boolean = false) =
+        !gentle && (if (needsOptIn(rom)) stiOptIn else global)
+    const val NOTICE = "Для этой прошивки быстрый опрос выключен по умолчанию. При его использовании на Impreza STI загорались лампы ABS и DCCD."
+}
+
 /**
  * Stream restarts each ECU (by ROM) let pass in silence, the line live. A Legacy BP had 104 of 117 stream drops right
  * after a restart (the transmission read in between), one restart in seven, the ECU mute each time until the line was
@@ -24,6 +32,7 @@ internal class StreamRestarts(
     /** Grows when the owner asks to try the stream once more (the Fast Poll switch on again): the counts go. */
     private val retries: () -> Int = { 0 },
 ) {
+    val starts = FastPollStarts()
     private var retriesSeen = retries()
 
     /** [n] silent restarts this drive, the ECU last seen at [atMs] (a connection or a counted restart). */
@@ -50,7 +59,7 @@ internal class StreamRestarts(
      * the drive moves its end on, so an ECU that keeps going mute stays on plain requests to the end of it.
      */
     fun off(rom: String): Boolean {
-        retries().let { if (it != retriesSeen) { retriesSeen = it; counts.clear(); mute.clear() } }
+        retries().let { if (it != retriesSeen) { retriesSeen = it; counts.clear(); mute.clear(); starts.clear() } }
         val now = clock()
         val c = count(rom, now) ?: return false
         counts[rom] = Count(c.n, now)

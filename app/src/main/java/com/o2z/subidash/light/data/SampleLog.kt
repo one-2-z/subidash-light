@@ -30,6 +30,14 @@ class SampleLog<T : Any>(private val capacity: Int, private val clock: () -> Lon
         version.value++
     }
 
+    /** Refine a derived value without dating it as a new reading or reviving a cleared log. */
+    @Synchronized fun replaceLast(expected: T, updated: T) {
+        val at = (head + capacity - 1) % capacity
+        if (size == 0 || items[at] !== expected) return
+        items[at] = updated
+        version.value++
+    }
+
     @Synchronized fun clear() {
         items.fill(null)
         head = 0

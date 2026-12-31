@@ -31,6 +31,17 @@ object LogDirs {
         gearbox?.trim()?.lowercase()?.takeIf { it == "at" || it == "mt" }?.let { add("# Gearbox: $it") }
     }
 
+    /** A column/vehicle change can rotate logs within the same wall-clock second. */
+    internal fun createCsv(dir: File, stamp: String): File {
+        var index = 1
+        while (true) {
+            val name = if (index == 1) stamp else "${stamp}_$index"
+            val file = File(dir, "$name.csv")
+            if (file.createNewFile()) return file
+            index++
+        }
+    }
+
     /** A line of the preface. «#,Time» of another program's header is not one: the space after the sign is. */
     fun isComment(line: String): Boolean = line.startsWith("# ")
 

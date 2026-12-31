@@ -36,6 +36,7 @@ internal class PassiveSsmObserver(
         addresses: IntArray,
         skip: Set<Int>,
         afSensor: Boolean = true,
+        romId: String? = null,
     ) {
         val shared = (transport as? KLineTransport)?.listenOnly == true
         if (!wasPassive || shared != wasShared) {
@@ -55,7 +56,7 @@ internal class PassiveSsmObserver(
         val received = transport.sniffed(addresses, 1500)
         val now = System.currentTimeMillis()
         if (received != null) {
-            var snapshot = EcuParams.decode(received.first, received.second, now, skip)
+            var snapshot = EcuParams.decode(received.first, received.second, now, skip, romId = romId)
             if (!afSensor) snapshot = snapshot.copy(lambda = null)
             onSnapshot(snapshot, now)
         } else {

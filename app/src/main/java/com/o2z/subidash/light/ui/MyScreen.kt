@@ -65,7 +65,7 @@ fun MyScreen() {
                 return@BoardScreen
             }
             // this card's own value: a reading recomposes the cards whose number changed
-            val v = metricSlot(ctx, t.id to avail) { ind.read(it) }
+            val v = metricSlot(ctx, ind) { ind.read(it) }
             ValueCard(CardValue(ind.icon, ind.title, null, ind.min, ind.max, ind.unit, ind.format, info, ind.warnAbove, live = v, warnRule = ind.warnRule), t.style, m) {
                 MiniGauge(ind.icon, ind.title, v.value, ind.min, ind.max, ind.unit, ind.format, m, info = info, warnRule = ind.warnRule)
             }

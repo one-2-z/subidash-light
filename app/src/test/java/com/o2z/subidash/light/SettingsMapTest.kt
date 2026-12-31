@@ -41,6 +41,12 @@ class SettingsMapTest {
         assertEquals("settings no longer reachable", emptySet<String>(), missing)
     }
 
+    @Test fun gentleKLineIsReachableAlongsideFastPolling() {
+        assertTrue(reachable.contains("s.gentleKLine = "))
+        assertTrue(reachable.contains("s.fastPoll = "))
+        assertTrue(reachable.contains("s.stiFastPoll = "))
+    }
+
     @Test fun everyFeatureSwitchStays() {
         val f = Regex("\\bF\\(\"(\\w+)\"").findAll(reachable).map { it.groupValues[1] }.toSet()
         assertEquals(emptySet<String>(), BEFORE_FEATURES - f)

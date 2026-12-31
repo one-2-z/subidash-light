@@ -20,6 +20,19 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     /** More addresses for every round: the ROM's own values the alerts take as they happen (EngineGuard.pedalRoles). */
     var alsoEvery: Set<Int> = emptySet()
         set(v) { if (v != field) { field = v; key = emptyList() } }
+    private var groups: Collection<Set<Int>> = emptyList()
+    private var preferred: Set<Int> = emptySet()
+    private var preferredUnits: List<IntArray> = emptyList()
+    private var bonus = 0
+
+    /** Formula dependencies may be non-contiguous. Keep each complete set in one rotation unit. */
+    fun watch(groups: Collection<Set<Int>>, preferred: Set<Int>) {
+        if (this.groups === groups && this.preferred == preferred) return
+        this.groups = groups
+        this.preferred = preferred
+        key = emptyList()
+    }
+
     private val last = HashMap<Int, Byte>()
     /** Monotonic time of the last successful read of each address. Cached bytes never refresh this timestamp. */
     private val readAt = HashMap<Int, Long>()
@@ -33,12 +46,15 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     private var shortRoundMs = 0.0
     private data class PlanState(
         val next: Int,
+        val bonus: Int,
         val askedLast: IntArray,
         val lastAsked: Int,
         val plannedAtMs: Long,
     )
     /** A planned slice is provisional until a successful transport read fills it. */
     private var pendingPlanState: PlanState? = null
+    var receivedLast: Set<Int> = emptySet()
+        private set
     var askedLast: IntArray = IntArray(0)
         private set
 
@@ -47,7 +63,7 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     /** The addresses of [read] to ask this round, in [read]'s order. */
     fun plan(read: IntArray): IntArray {
         use(read)
-        pendingPlanState = PlanState(next, askedLast.copyOf(), lastAsked, plannedAtMs)
+        pendingPlanState = PlanState(next, bonus, askedLast.copyOf(), lastAsked, plannedAtMs)
         plannedAtMs = monotonicMs()
         if (units.sumOf { it.size } <= slice || read.any { it !in last }) {
             askedLast = read.copyOf()
@@ -62,6 +78,17 @@ internal class SlowPoll(private val slice: Int = SLICE) {
             take += u.toList(); n += u.size; i++
         }
         next = (next + i) % units.size
+        // The normal rotation always advances by the full slice. Give one more complete unit
+        // to the driver's priorities, in turn, without adding them all to the permanent hot set.
+        for (offset in preferredUnits.indices) {
+            val index = (bonus + offset) % preferredUnits.size
+            val unit = preferredUnits[index]
+            if (unit.first() !in take) {
+                take += unit.toList()
+                bonus = (index + 1) % preferredUnits.size
+                break
+            }
+        }
         return read.filter { everyRound(it) || it in take }.toIntArray().also {
             askedLast = it
             lastAsked = it.size
@@ -72,6 +99,7 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     fun rollbackPlan() {
         val previous = pendingPlanState ?: return
         next = previous.next
+        bonus = previous.bonus
         askedLast = previous.askedLast
         lastAsked = previous.lastAsked
         plannedAtMs = previous.plannedAtMs
@@ -85,6 +113,7 @@ internal class SlowPoll(private val slice: Int = SLICE) {
         if (asked.size < read.size && elapsed in 1L..30_000L) {
             shortRoundMs = if (shortRoundMs == 0.0) elapsed.toDouble() else shortRoundMs * 0.8 + elapsed * 0.2
         }
+        receivedLast = asked.take(got.size).toSet()
         asked.forEachIndexed { i, a ->
             if (i < got.size) {
                 last[a] = got[i]
@@ -97,14 +126,17 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     /** Age of each byte in [read], in the same order. Missing timestamps are treated as not read yet. */
     fun ages(read: IntArray, nowMs: Long = monotonicMs()): com.o2z.subidash.light.ssm.ReadAges =
         com.o2z.subidash.light.ssm.ReadAges(read, IntArray(read.size) { i ->
-            (nowMs - (readAt[read[i]] ?: nowMs)).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-        }, expectedAgeMs(read).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+            val at = readAt[read[i]]
+            if (at == null && last.isNotEmpty()) Int.MAX_VALUE
+            else (nowMs - (at ?: nowMs)).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        }, expectedAgeMs(read).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), receivedLast)
 
     /** A round was lost: no value from before it is shown as new, the next round reads everything. */
     fun forget() {
         pendingPlanState = null
         last.clear()
         readAt.clear()
+        receivedLast = emptySet()
         askedLast = IntArray(0)
         lastAsked = 0
     }
@@ -137,6 +169,8 @@ internal class SlowPoll(private val slice: Int = SLICE) {
         if (list == key) return
         key = list
         units = units(read)
+        preferredUnits = units.filter { addresses -> addresses.any { it in preferred } }
+        bonus = if (preferredUnits.isEmpty()) 0 else bonus % preferredUnits.size
         next = if (units.isEmpty()) 0 else next % units.size
     }
 
@@ -155,6 +189,15 @@ internal class SlowPoll(private val slice: Int = SLICE) {
             while (x in set) { run += x; x++ }
             done += run
             out += run.toIntArray()
+        }
+        // Merge overlapping formulas transitively, even if some bytes are already hot.
+        for (group in groups) {
+            if (group.size < 2) continue
+            val first = out.indexOfFirst { unit -> unit.any { it in group } }
+            if (first < 0) continue
+            for (index in out.lastIndex downTo first + 1) {
+                if (out[index].any { it in group }) out[first] = out[first] + out.removeAt(index)
+            }
         }
         return out
     }

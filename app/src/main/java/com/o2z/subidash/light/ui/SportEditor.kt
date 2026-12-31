@@ -172,7 +172,7 @@ fun Swatch(color: Color, name: String, selected: Boolean, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ValuePicker(title: String, current: String, onPick: (String) -> Unit, onClose: () -> Unit) {
-    val avail by Repo.rrAvailable.collectAsStateWithLifecycle()
+    val groups = rememberIndicatorGroups()
     CarDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         val screen = canvasScreen()
         Column(
@@ -185,7 +185,7 @@ fun ValuePicker(title: String, current: String, onPick: (String) -> Unit, onClos
             }
             Spacer(Modifier.height(8.dp))
             Column(Modifier.cueScroll()) {
-                Metrics.all(avail, Repo.settings.watchIds).groupBy { it.group }.forEach { (group, list) ->
+                groups.forEach { (group, list) ->
                     T(group, 12.sp, C.Sub, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         list.forEach { ind -> Chip(ind.title, ind.id == current, { onPick(ind.id) }, ind.icon) }

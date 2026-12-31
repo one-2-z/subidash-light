@@ -41,7 +41,7 @@ object ScreenLink {
     }
 
     /** Every screen on USB gets its own session: two or three can be on at once. */
-    fun start(scope: CoroutineScope, ctx: Context, usb: UsbManager, askPermission: (android.hardware.usb.UsbDevice) -> Unit) {
+    fun start(scope: CoroutineScope, ctx: Context, usb: UsbManager, askPermission: (android.hardware.usb.UsbDevice) -> UsbAccess) {
         scope.launch(Dispatchers.IO) {
             while (isActive) {
                 val all = runCatching { SensorBoxLink.drivers(usb).filter { isScreen(it.device.vendorId) } }.getOrDefault(emptyList())
@@ -53,9 +53,9 @@ object ScreenLink {
                 for (d in found) {
                     val n = d.device.deviceName
                     if (n in active || n in flashing || !UsbDeviceRegistry.available(d.device, UsbDeviceRegistry.SCREEN)) continue
-                    if (!usb.hasPermission(d.device)) {
-                        UsbScreen.status.value = "Разрешите доступ к экрану в окне Android"
-                        askPermission(d.device)
+                    val access = askPermission(d.device)
+                    if (access != UsbAccess.GRANTED) {
+                        UsbScreen.status.value = UsbPermissions.message(access, "Разрешите доступ к экрану в окне Android")
                         continue
                     }
                     val lease = UsbDeviceRegistry.claim(d.device, UsbDeviceRegistry.SCREEN) ?: continue

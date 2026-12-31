@@ -5,6 +5,7 @@ import com.o2z.subidash.light.ssm.ElmCanTransport
 import com.o2z.subidash.light.ssm.EcuParams
 import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.SsmClient
+import com.o2z.subidash.light.ssm.TcuParams
 import com.o2z.subidash.light.ssm.UnifiedTelemetryCatalog
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -160,6 +161,38 @@ class ElmCapturedTranscriptTest {
         assertEquals(definitions.map { it.id }, catalog.ecu.entries.map { it.id })
         assertEquals(legacy.first.map { it.id }, migrated.first.map { it.id })
         assertArrayEquals(legacy.second, migrated.second)
+    }
+
+    @Test fun legacy6202154007Reads4eatOnTheSeparateCanEndpoint() {
+        val replies = capture().toMutableMap()
+        val engine = capturedAa("/elm/6202154007-aa-2026-12-21.tsv")
+        replies["AA"] = engine
+        val adapter = CapturedAdapter(replies)
+        adapter.elm.open()
+        val client = SsmClient(ElmCanTransport(adapter.elm).apply { open() })
+        assertEquals("6202154007", client.init()!!.romId)
+
+        // Only the engine Init is captured. The separate TCU and all of its readings are simulated.
+        replies += mapOf(
+            "ATSH7E1" to "OK", "ATCRA7E9" to "OK",
+            "AA" to ("EAB000011122334455" + "00".repeat(8) + "2902"),
+            "A80000004A 1" to "E802", "A80000004C 1" to "E8A0", "A80000004F 1" to "E83C",
+            "A800000056 1" to "E882", "A80000006B 1" to "E804",
+        )
+        val tcu = client.init(SsmClient.TCU)!!
+        val addresses = TcuParams.supported(tcu)
+        val raw = client.read(addresses, SsmClient.TCU)!!
+        val sample = TcuParams.decode(addresses, raw, 1000L, tcu, elapsedNow = 1000L)
+        assertEquals(3, sample.gear)
+        assertEquals(80f, sample.lockUpPct)
+        assertEquals(1920, sample.turbineRpm)
+        assertEquals(80, sample.atfC)
+        replies["AA"] = engine
+        assertEquals("6202154007", client.init()!!.romId)
+        assertEquals(
+            listOf("ATSH7E0", "ATCRA7E8", "ATSH7E1", "ATCRA7E9", "ATSH7E0", "ATCRA7E8"),
+            adapter.commands.filter { it.startsWith("ATSH") || it.startsWith("ATCRA") },
+        )
     }
 
     @Test fun captured6202154007EcuInitProducesStableBundledAvailabilityAndCatalogOrder() {

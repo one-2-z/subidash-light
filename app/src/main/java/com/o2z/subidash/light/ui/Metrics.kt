@@ -19,10 +19,32 @@ import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.lhNow
 import com.o2z.subidash.light.data.TripState
 import com.o2z.subidash.light.service.GuardState
+import com.o2z.subidash.light.ssm.AvcsSide
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ssm.ReadingSource
+import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+internal val EcuSnapshot.speedSourceLabel: String
+    get() = if (speedKmh == null) "Нет показаний" else (speedSource ?: ReadingSource.UNKNOWN).label
+
+internal val EcuSnapshot.avcsTitle: String get() = when (avcsSide) {
+    AvcsSide.RIGHT -> "AVCS П"
+    AvcsSide.LEFT -> "AVCS Л"
+    null -> "AVCS"
+}
+
+/** Keep the donor's original name in the definition and CSV, never present its side as this car's. */
+internal val RrParam.sensorTitle: String get() {
+    if (!desc.startsWith(RomRaider.SIBLING_NOTE)) return name
+    return when (actualCamRole) {
+        "camInL", "camInR" -> "Впускной вал $id (сторона неизвестна)"
+        "camExL", "camExR" -> "Выпускной вал $id (сторона неизвестна)"
+        else -> name
+    }
+}
 
 /** Everything a value is computed from, one frame's worth. */
 class MetricCtx(
@@ -60,13 +82,14 @@ class Indicator(
     private val markNow: (() -> String)? = null,
     /** Warning level that can change at run time (this engine's redline), instead of the fixed one; null = the fixed one. */
     private val warnNow: (() -> Float?)? = null,
+    private val belowNow: (() -> Float)? = null,
     /** Speed, distance or consumption: [source] gives it in metric, everything here says it in the driver's unit. */
     val kind: DistanceUnits.Kind? = null,
     private val source: (MetricCtx) -> Float?,
 ) {
     val read: (MetricCtx) -> Float? = if (kind == null) source else { c -> source(c)?.let { DistanceUnits.shown(kind, it) } }
     val unit: String get() = kind?.let(DistanceUnits::unit) ?: fixedUnit
-    val warnBelow: Float? get() = fixedBelow?.let { b -> kind?.let { DistanceUnits.shown(it, b) } ?: b }
+    val warnBelow: Float? get() = belowNow?.invoke() ?: fixedBelow?.let { b -> kind?.let { DistanceUnits.shown(it, b) } ?: b }
     private val fixedUnit = unit
     private val fixedBelow = warnBelow
     private val fixedTitle = title
@@ -101,7 +124,8 @@ object Metrics {
         Indicator("throttle", "Дроссель", "Дроссель", Lucide.Disc, "%", "%.0f", 0f, 100f, "Двигатель") { it.e.throttlePct },
         Indicator("pedal", "Педаль газа", "Педаль", Lucide.ChevronsUp, "%", "%.0f", 0f, 100f, "Двигатель") { it.e.pedalPct },
         Indicator("load", "Нагрузка", "Нагрузка", Lucide.Weight, "г/об", "%.2f", 0f, 2.5f, "Двигатель", maxNow = { Scales.load.top.value }) { it.e.loadGRev },
-        Indicator("avcs", "AVCS", "AVCS", Lucide.Timer, "°", "%.0f", -10f, 50f, "Двигатель") { it.e.avcsDeg },
+        Indicator("avcs", "AVCS", "AVCS", Lucide.Timer, "°", "%.0f", -10f, 50f, "Двигатель",
+            markNow = { Repo.live.value.avcsTitle.removePrefix("AVCS") }) { it.e.avcsDeg },
         Indicator("alt", "Генератор", "Генератор", Lucide.Activity, "%", "%.0f", 0f, 100f, "Двигатель") { it.e.altDutyPct },
         // fuel
         Indicator("maf", "MAF", "MAF", Lucide.Wind, "г/с", "%.1f", 0f, 150f, "Топливо", maxNow = { Scales.maf.top.value }) { it.e.mafGs },
@@ -126,7 +150,12 @@ object Metrics {
         // ignition and knock
         Indicator("timing", "УОЗ", "УОЗ", Lucide.Zap, "°", "%.1f", -10f, 50f, "Зажигание") { it.e.timingDeg },
         Indicator("knock", "Откат по детонации", "Детонация", Lucide.AudioWaveform, "°", "%.1f", -10f, 2f, "Зажигание", warnBelow = Warn.of("knock").below) { it.e.knockDeg },
-        Indicator("iamV", "IAM", "IAM", Lucide.Scale, "", "%.2f", 0f, 1f, "Зажигание", warnBelow = 0.75f) { it.guard.iam },
+        Indicator("iamV", "IAM", "IAM", Lucide.Scale, "", "%.2f", 0f, 1f, "Зажигание",
+            maxNow = { com.o2z.subidash.light.data.IamScale.top },
+            markNow = { " " + com.o2z.subidash.light.data.IamScale.range },
+            belowNow = { 0.75f * com.o2z.subidash.light.data.IamScale.top }) { ctx ->
+            ctx.guard.iam?.times(com.o2z.subidash.light.data.IamScale.top)
+        },
         Indicator("fbkc", "FBKC (откат)", "FBKC", Lucide.SquareActivity, "°", "%.1f", -8f, 0f, "Зажигание", warnBelow = Warn.of("fbkc").below) { it.guard.fbkc },
         Indicator("flkc", "FLKC (обучение)", "FLKC", Lucide.Waves, "°", "%.1f", -8f, 0f, "Зажигание", warnBelow = Warn.of("flkc").below) { it.guard.flkc },
         // boost
@@ -147,7 +176,7 @@ object Metrics {
         Indicator("slip", "Проскальзывание ГДТ", "Проскальз.", Lucide.Percent, "%", "%.0f", 0f, 100f, "АКПП") { it.t?.slipPct },
         Indicator("transfer", "Муфта полного привода", "AWD", Lucide.Waypoints, "%", "%.0f", 0f, 100f, "АКПП") { it.t?.transferPct },
         // GPS
-        Indicator("gps", "Скорость GPS", "GPS", Lucide.Satellite, "км/ч", "%.0f", 0f, 200f, "GPS", kind = DistanceUnits.Kind.SPEED) { it.gps?.speedKmh },
+        Indicator("gps", "Скорость GPS", "GPS", Lucide.Satellite, "км/ч", "%.0f", 0f, 200f, "GPS", kind = DistanceUnits.Kind.SPEED) { it.gps?.measuredSpeedKmh },
         Indicator("altitude", "Высота", "Высота", Lucide.Mountain, "м", "%.0f", 0f, 3000f, "GPS") { c ->
             c.gps?.altitudeM?.toFloat() ?: c.e.atmKpa?.let { (44330.0 * (1 - Math.pow(it / 101.325, 0.1903))).toFloat() }
         },
@@ -177,6 +206,10 @@ object Metrics {
             Derived.exhaustOverBoostBar(SensorBox.roleBar("emap"), c.e.gaugeKpa)
         } to listOf("emap"),
     )
+
+    private val frontLambda = Indicator("afr", "λ", "λ", Lucide.Flame, "", "%.2f",
+        com.o2z.subidash.light.data.MixtureUnit.LAMBDA.min, com.o2z.subidash.light.data.MixtureUnit.LAMBDA.max,
+        "Топливо") { if (it.e.alternateAfr) null else it.e.lambda }
 
     private val byId = (builtIn + derived.map { it.first }).associateBy { it.id }
 
@@ -208,12 +241,19 @@ object Metrics {
 
     /** A ticked «Датчики» parameter (or the user's own address) as a metric; its scale comes from what it has shown. */
     fun ofParam(p: RrParam): Indicator {
+        cardMixture(p)?.let { channel ->
+            val unit = com.o2z.subidash.light.data.MixtureDisplay.selected
+            return Indicator("rr:${p.id}", p.sensorTitle, channel.role, iconOf(p), unit.symbol,
+                unit.format, unit.min, unit.max, "Датчики") { c ->
+                c.rr[p.id]?.let { unit.from(it, channel.original).toFloat() }
+            }
+        }
         if (p.id in com.o2z.subidash.light.ssm.RomRaider.ECU_EGT) return Indicator(
             "rr:${p.id}", "Температура выхлопа", "Выхлоп", Lucide.ThermometerSun, "°C", "%.0f", 0f, 1000f, "Двигатель", warnAbove = EGT_WARN_C,
         ) { it.rr[p.id]?.toFloat() }
         val dec = p.format.substringAfter('.', "").length.coerceAtMost(3)
         return Indicator(
-            "rr:${p.id}", p.name, p.name, iconOf(p), p.unitsRu,
+            "rr:${p.id}", p.sensorTitle, p.sensorTitle, iconOf(p), p.unitsRu,
             "%.${dec}f", 0f, 100f, if (p.target == 2) "АКПП (датчики)" else "Датчики", kind = DistanceUnits.kindOf(p.unitsRu),
         ) { it.rr[p.id]?.toFloat() }
     }
@@ -253,7 +293,8 @@ object Metrics {
 
     /** [id] as a metric: built in, "rr:<id>" for a parameter of this car's units (null while not connected), "box_<input>" ("box:" in beta18 tests), "can_<channel>". */
     fun of(id: String, avail: List<RrParam>): Indicator? =
-        byId[id] ?: if (id.startsWith("rr:")) avail.firstOrNull { it.id == id.removePrefix("rr:") }?.let(::ofParam)
+        if (id == "afr" && com.o2z.subidash.light.data.MixtureDisplay.front == com.o2z.subidash.light.data.MixtureUnit.LAMBDA) frontLambda
+        else byId[id] ?: if (id.startsWith("rr:")) avail.firstOrNull { it.id == id.removePrefix("rr:") }?.let(::ofParam)
         else if (id.startsWith("box_") || id.startsWith("box:")) com.o2z.subidash.light.data.SensorBox.slot(id.drop(4))?.let(::ofBox)
         else if (id.startsWith("can_")) com.o2z.subidash.light.data.CanChannels.list().firstOrNull { it.id == id.drop(4) }?.let(::ofCan) else null
 
@@ -264,7 +305,7 @@ object Metrics {
     fun all(avail: List<RrParam>, watch: Set<String>): List<Indicator> {
         val can = com.o2z.subidash.light.data.CanChannels.list()
         val canIds = can.map { it.id }.toSet()
-        return builtIn + derivedNow() +
+        return builtIn.map { if (it.id == "afr") of(it.id, avail)!! else it } + derivedNow() +
             avail.filter { (it.id in watch || it.id in com.o2z.subidash.light.ssm.RomRaider.ECU_EGT || it.id.startsWith(com.o2z.subidash.light.data.CanEcu.PREFIX)) && it.id !in canIds }.map(::ofParam) +
             com.o2z.subidash.light.data.SensorBox.slots.value.map(::ofBox) + can.map(::ofCan)
     }

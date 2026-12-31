@@ -80,6 +80,9 @@ object MusicOnStart {
         when (what) {
             "files" -> resumeFiles(ctx)
             "yandex" -> onPlayer { com.o2z.subidash.light.service.yandex.YaMusic.resume(ctx) }
+            "zaycev" -> onPlayer {
+                if (Repo.settings.mediaSource == what && !playingNow(ctx)) Zaycev.resume(ctx, allowPopular = false)
+            }
             "internet" -> onPlayer { InternetRadio.resume(ctx) }
             "bt" -> { audio.bt.enter(byUser = true); audio.bt.send(Transport.PLAY) }
             "radio" -> if (com.o2z.subidash.light.service.audio.RadioCap.TUNE in audio.radio.caps || audio.radio.tryable) audio.radio.on()

@@ -96,7 +96,10 @@ object TcuReset {
      * (4AT(diag): «ignition switch to ON (engine OFF)», «select lever to P range, and apply the parking brake»). Missing
      * speed or RPM is not evidence that the car is stationary or the engine is off, so it blocks a destructive write.
      */
-    fun block(l: Line): Block? = when {
+    fun block(l: Line): Block? = serviceBlock(l, requireClear = true)
+
+    /** Pressure adjustments have their own capability bits, independent of Clear Memory 2. */
+    internal fun linkBlock(l: Line): Block? = when {
         l.demo -> Block.DEMO
         l.obd -> Block.OBD
         l.elm -> Block.ELM
@@ -104,7 +107,11 @@ object TcuReset {
         l.otherTester -> Block.OTHER_TESTER
         !l.connected -> Block.NO_LINK
         l.tcu == null -> Block.NO_TCU
-        !supported(l.tcu) -> Block.NO_CM2
+        else -> null
+    }
+
+    internal fun serviceBlock(l: Line, requireClear: Boolean): Block? = linkBlock(l) ?: when {
+        requireClear && !supported(l.tcu) -> Block.NO_CM2
         !l.sampleFresh -> Block.NO_DATA
         l.speedKmh == null || l.rpm == null -> Block.NO_DATA
         l.speedKmh > 0 -> Block.MOVING

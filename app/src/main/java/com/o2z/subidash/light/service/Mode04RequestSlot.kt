@@ -28,6 +28,10 @@ internal class Mode04RequestSlot {
         true
     }
 
+    fun queuedFor(owner: Any): Boolean = state.let {
+        it.owner === owner && it.phase == Phase.QUEUED && it.request?.isActive == true
+    }
+
     suspend fun claim(owner: Any): CompletableDeferred<DtcClearOutcome>? = mutex.withLock {
         val current = state.request?.takeUnless { it.isCompleted } ?: return@withLock null
         if (state.phase != Phase.QUEUED || state.owner !== owner) return@withLock null

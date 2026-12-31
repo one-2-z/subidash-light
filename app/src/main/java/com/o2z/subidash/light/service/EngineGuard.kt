@@ -3,6 +3,8 @@ package com.o2z.subidash.light.service
 import com.o2z.subidash.light.data.CustomParam
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ssm.Iam
+import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import org.json.JSONArray
@@ -14,6 +16,7 @@ data class GuardState(
     val iam: Float? = null,
     /** IAM at the start of this drive. */
     val iamStart: Float? = null,
+    val afrReading: AfrReading = AfrReading.NORMAL,
     /** Feedback knock correction (now) and fine learning knock correction, degrees (negative = pulled). */
     val fbkc: Float? = null,
     val flkc: Float? = null,
@@ -51,7 +54,7 @@ data class GuardState(
  * What a lost link leaves of the guard: the live readings go (the knock corrections, the oil, the boost target), what is
  * kept is what was learned or decided (IAM, the turbo latch, the cool-down).
  */
-fun GuardState.afterLinkLoss() = copy(fbkc = null, flkc = null, oilC = null, oilEstimated = true, targetBoostKpa = null)
+fun GuardState.afterLinkLoss() = copy(afrReading = AfrReading.NORMAL, fbkc = null, flkc = null, oilC = null, oilEstimated = true, targetBoostKpa = null)
 
 /** Highest (and lowest) values since the start of the trip or the last reset. */
 data class Peaks(
@@ -94,6 +97,7 @@ class EngineGuard {
     private val oilName = Regex("\\boil temp", RegexOption.IGNORE_CASE)
     private val notOil = Regex("centrifug|transm|gear|start|limit|thresh|correct|exceed|warn|target|specified|switch", RegexOption.IGNORE_CASE)
     private var lastMs = 0L
+    private val afrMonitor = AfrMonitor()
     private var engineOnSince = 0L
     private var oilEst: Float? = null
     /** Air flow averaged over the last few minutes, g/s: how hard the engine has been working (heats the oil). */
@@ -155,12 +159,13 @@ class EngineGuard {
         // the driver's own address for a role comes first: it is there because the base had none (or a wrong one);
         // then a role given to a parameter of the driver's own RomRaider file (one under RomRaider's id needs none)
         val own = com.o2z.subidash.light.data.EcuDefs.roles(romId) + com.o2z.subidash.light.data.CustomParams.roles(romId)
+        if (customRomId != romId) camSkewMs = 0L
         customRomId = romId
         fun pick(role: String, vararg ids: String) =
             (listOfNotNull(own[role]) + ids).firstNotNullOfOrNull { id -> list.firstOrNull { it.id == id } }
         val knock = Repo.settings.feature("knock")
         roles = listOfNotNull(
-            pick("iam", "P90", "E31", "E96", "E111", "E1")?.takeIf { knock }?.let { "iam" to it },
+            pick("iam", *Iam.ids.toTypedArray())?.takeIf { knock }?.let { "iam" to it },
             pick("fbkc", "E39", "E94", "E102", "E10")?.takeIf { knock }?.let { "fbkc" to it },
             pick("flkc", "P91", "E41", "E95", "E101", "E12")?.takeIf { knock }?.let { "flkc" to it },
             pick("learned", "P29", "P153")?.takeIf { knock }?.let { "learned" to it },
@@ -189,12 +194,7 @@ class EngineGuard {
             pick("gearEcu", "E25", "E59")?.let { "gearEcu" to it },
             // Knock Sum per cylinder (SH, 20X ROMs): 16 bytes more per poll, so only when asked for in «Откаты и наддув»
             *(1..4).map { n -> pick("ks$n", "E${164 + n}")?.takeIf { knock && Repo.settings.knockSums }?.let { "ks$n" to it } }.toTypedArray(),
-            // the real camshaft angles (EJ20X, addresses from Zombie47): the standard AVCS parameter stops at 0°
-            pick("camInL", "Z1")?.let { "camInL" to it },
-            pick("camInR", "Z2")?.let { "camInR" to it },
-            pick("camExL", "Z3")?.let { "camExL" to it },
-            pick("camExR", "Z4")?.let { "camExR" to it },
-        ).toMap() + CustomParam.STAND_IN.mapNotNull { r -> pick(r)?.let { r to it } }
+        ).toMap() + actualCamRoles(list) + CustomParam.STAND_IN.mapNotNull { r -> pick(r)?.let { r to it } }
         // «Engine oil temperature» first, then «Oil temperature», then the rest (measured, pulse sensor, calculated…)
         oilObdb = if (roles["oil"] != null) emptyList() else list
             .filter { it.id.startsWith(com.o2z.subidash.light.ssm.Obdb.PREFIX) && it.units == "°C" && oilName.containsMatchIn(it.name) && !notOil.containsMatchIn(it.name) }
@@ -231,34 +231,44 @@ class EngineGuard {
      * correction from the FBKC when that pulls deeper than the standard byte. The standard byte stays the reference
      * ([com.o2z.subidash.light.data.romMapAgrees]): a unit that doesn't serve the parameter's address is left with its byte.
      */
-    fun withDirectMap(e: EcuSnapshot): EcuSnapshot {
-        val rr = rrLiveValues()
+    fun withDirectMap(e: EcuSnapshot, sampled: Map<String, Double>? = null): EcuSnapshot {
+        val rr = sampled ?: rrLiveValues()
         fun v(role: String) = roles[role]?.let { rr[it.id] }?.toFloat()
         fun direct(x: Float) = x in 10f..450f && com.o2z.subidash.light.data.romMapAgrees(e.mapKpa, x)
         val abs = v("mapAbs")?.takeIf { direct(it) }
             ?: v("mapRel")?.let { r -> e.atmKpa?.let { it + r } }?.takeIf { direct(it) }
             ?: v("mapRelSea")?.let { it + 101.325f }?.takeIf { direct(it) }
-        mapLimit(e, abs != null)
+        if (sampled == null) mapLimit(e, abs != null)
         // the live pull comes from the FBKC when there is one: the standard byte 0x22 is the knock correction advance
         // (with the base advance in it), so it hides a pull on some ROMs (a 16-bit 572 keeps it at 0) and shows one
         // from the learned FLKC alone on others
         val fbkc = v("fbkc")?.takeIf { it in -16f..2f }
         // plus the learned FLKC, as up to 0.9-beta32: a pull the ECU keeps holding is a pull too, and the FLKC alarms
         // fired while the widget sat at 0 (kubek19, Forester XT)
-        val flkc = v("flkc")?.takeIf { it in -16f..2f }
-        val knock = livePull(e.knockDeg, fbkc, roles["fbkc"]?.desc?.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE) != true, flkc)
+        val flkc = trustedFlkc(v("flkc"), roles["flkc"]?.desc)
+        // A missing live correction cannot be recovered by the standard advance byte.
+        val awaitingFeedback = sampled != null && fbkc == null && roles["fbkc"]?.let {
+            it.id !in sampled && it.id in rrLiveValues() && !it.desc.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE)
+        } == true
+        val p23 = e.knockDeg.takeUnless { awaitingFeedback }
+        val knockSample = pullSample(p23, fbkc, roles["fbkc"]?.desc?.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE) != true, flkc)
+        val knock = knockSample.degrees
         // the driver's own values for what the ECU doesn't give or gives wrong (old JECS units); a reading out of
         // range is a wrong address or formula and leaves the ECU's value
         val afr = v("afr")?.takeIf { it in 6f..25f }
             // a wideband on the SensorBox stands in for the ECU's own only where it has none (or sends a constant 14.7)
-            ?: com.o2z.subidash.light.data.SensorBox.role("afr")?.takeIf { (e.lambda == null || RulesHost.noWideband.value) && it in 6f..25f }
+            ?: (if (sampled == null) com.o2z.subidash.light.data.SensorBox.role("afr") else null)?.takeIf { (e.lambda == null || RulesHost.noWideband.value) && it in 6f..25f }
         val map = abs ?: e.mapKpa
         // with the engine stopped the manifold sits at the atmosphere: the best stand-in for a missing barometer
-        if ((e.rpm ?: 0) < 100 && map != null && map in ATM_OK) stillMapKpa = map
-        val atm = atmOf(v("atm") ?: e.atmKpa, stillMapKpa, Repo.gps.value?.altitudeM)
+        if (sampled == null && (e.rpm ?: 0) < 100 && map != null && map in ATM_OK) stillMapKpa = map
+        val rawAtm = v("atm") ?: e.atmKpa
+        val atm = if (sampled == null) atmOf(rawAtm, stillMapKpa, Repo.gps.value?.altitudeM)
+            else rawAtm?.takeIf { it in ATM_OK }
         val out = e.copy(
             mapKpa = map,
             knockDeg = knock,
+            knockSource = knockSample.source,
+            learnedPullOnly = learnedPullOnly(p23, fbkc, flkc),
             mafGs = v("maf")?.takeIf { it in 0f..600f } ?: e.mafGs,
             intakeC = v("iat")?.takeIf { it in -40f..150f }?.let { kotlin.math.round(it).toInt() } ?: e.intakeC,
             coolantC = v("coolant")?.takeIf { it in -40f..150f }?.let { kotlin.math.round(it).toInt() } ?: e.coolantC,
@@ -267,6 +277,7 @@ class EngineGuard {
             timingDeg = v("timing")?.takeIf { it in -30f..70f } ?: e.timingDeg,
             atmKpa = atm,
             lambda = afr?.let { it / 14.7f } ?: e.lambda,
+            alternateAfr = afr != null,
         )
         return if (out == e) e else out
     }
@@ -357,8 +368,10 @@ class EngineGuard {
         iamStart = null; iamLogged = false; coldStartMs = 0L; movingMsSinceCold = 0L; warmupMin = null
         thermostatWarned = false; engineOnSince = 0L; lastMs = 0L; romIdSeen = null
         warmLatch.reset(); wasRunning = false
+        camSkewMs = 0L
         romTrust.clear()
         Repo.rrTrustConflicts.value = emptySet()
+        afrMonitor.reset()
         analyzer?.reset()
     }
 
@@ -369,7 +382,7 @@ class EngineGuard {
         iamLogged = false
     }
 
-    fun process(e: EcuSnapshot, t: TcuSnapshot?, now: Long) {
+    fun process(e: EcuSnapshot, t: TcuSnapshot?, now: Long, frame: FrameReadings? = null) {
         val list = Repo.rrAvailable.value
         val romId = Repo.ecuInit.value?.romId?.uppercase()
         if (list !== avail || features != Repo.featureVersion.value || custom != Repo.customVersion.value ||
@@ -395,7 +408,8 @@ class EngineGuard {
         }
         if (!running) { engineOnSince = 0L; oilEst = null }
         else if (engineOnSince == 0L) engineOnSince = now
-        val rr = rrLiveValues(now)
+        // 'now' is wall time for the trip and IAM log. RR read ages use elapsedRealtime.
+        val rr = rrLiveValues()
         fun v(role: String) = roles[role]?.let { rr[it.id] }?.toFloat()
 
         // --- IAM and knock corrections
@@ -408,7 +422,7 @@ class EngineGuard {
         camCheck(v("camInL"), v("camInR"), v("camExL"), v("camExR"), e, dt)
 
         val fbkc = v("fbkc")?.takeIf { it in -16f..2f }
-        val flkc = v("flkc")?.takeIf { it in -16f..2f }
+        val flkc = trustedFlkc(v("flkc"), roles["flkc"]?.desc)
         val target = targetBoost(e)
 
         // --- turbo heat and cool-down
@@ -526,10 +540,12 @@ class EngineGuard {
 
         val atf = t?.atfC
         // the transmission's sample only while fresh: a TCU that stopped answering must not feed a gear frozen at 3
-        val tFresh = t?.takeIf { now - it.timeMs in 0L..2500L }
+        val tFresh = freshTcu(t, now)
         // a rule failing must not cost the guard's own update below
         runCatching {
-            analyzer?.process(RuleInput(e, tFresh, now, iam = if (fKnock) iam else null, fbkc = if (fKnock) fbkc else null, flkc = if (fKnock) flkc else null,
+            fun measured(role: String) = frame == null || roles[role]?.id?.let { it in frame.ecu } == true
+            analyzer?.process(RuleInput(e, tFresh, now, knockFrame = frame?.engine, iam = if (fKnock) iam else null,
+                fbkc = fbkc.takeIf { fKnock && measured("fbkc") }, flkc = flkc.takeIf { fKnock && measured("flkc") },
                 iamInitial = romIam.initial, iamBoostCut = romIam.boostCut, oilC = oil, turbo = turboCar, targetBoostKpa = target, sportEcu = sport, box = boxInput(), cold = cold,
                 targetAfr = roles["afrTarget"]?.let { p -> v("afrTarget")?.let { afrOf(it, p.units) } }, mods = s.carMods,
                 boostNormCar = if (otherState == com.o2z.subidash.light.data.TurboState.TURBO) s.otherTurbo.car else null,
@@ -550,7 +566,9 @@ class EngineGuard {
         Repo.shift.value = s.shiftLight && rpm >= s.shiftRpm
 
         val g = Repo.guard.value
+        val afrReading = afrMonitor.read(e, now, RulesHost.noWideband.value)
         Repo.guard.value = GuardState(
+            afrReading = afrReading,
             iam = iam, iamStart = iamStart, fbkc = fbkc, flkc = flkc, targetBoostKpa = target,
             learnedDeg = v("learned")?.takeIf { it in -20f..30f },
             oilC = oil, oilEstimated = oilEcu == null, cold = cold, turbo = turbo, turboCar = turboCar, heat = heat, cooldownSec = cooldown,
@@ -563,7 +581,7 @@ class EngineGuard {
             coolantMax = maxOf(g.coolantMax ?: Int.MIN_VALUE, c ?: Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             atfMax = maxOf(g.atfMax ?: Int.MIN_VALUE, atf ?: Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
         )
-        updatePeaks(e, t)
+        updatePeaks(e, t, afrReading)
         updateRange(e, t)
     }
 
@@ -611,6 +629,15 @@ class EngineGuard {
     }
 
     companion object {
+        /** Only unambiguous actual angles from this ROM may trigger a left/right timing warning. */
+        internal fun actualCamRoles(list: List<RrParam>): Map<String, RrParam> =
+            list.mapNotNull { p ->
+                val role = p.actualCamRole ?: return@mapNotNull null
+                if (p.desc.startsWith(RomRaider.SIBLING_NOTE) || list.count { it.id == p.id } != 1) null else role to p
+            }.groupBy({ it.first }, { it.second }).mapNotNull { (role, rows) ->
+                rows.singleOrNull()?.let { role to it }
+            }.toMap()
+
         /** What a barometer on the ground can read, kPa (sea level storms to about 4 km up). */
         val ATM_OK = 60f..110f
 
@@ -631,21 +658,43 @@ class EngineGuard {
             return 101.3f
         }
 
-        /**
-         * The live timing pull. The standard byte 0x22 (P23) is the knock correction advance, KA x IAM + FBKC + FLKC:
-         * it can read positive while timing is pulled, and negative from the learned FLKC alone. The pull is the
-         * FBKC (E39 / E10) when the ROM has it; only without one is P23 all there is.
-         */
+        internal fun freshTcu(t: TcuSnapshot?, now: Long) = t?.takeIf { now - it.timeMs in 0L..2500L }
+
         /** The direct pressure [withDirectMap] takes over the MAP byte: read it as fresh as the byte, or its old value freezes the boost. */
         fun <T> fastMap(roles: Map<String, T>): T? = roles["mapAbs"] ?: roles["mapRel"] ?: roles["mapRelSea"]
 
-        fun livePull(p23: Float?, fbkc: Float?, own: Boolean, flkc: Float? = null): Float? = when {
-            fbkc == null -> p23
-            // assumption: an address taken from a sibling ROM (RomRaider.sibling) may be wrong and read a constant 0,
-            // which would hide a real pull in P23, so the deeper of the two stays as before
-            !own -> if (fbkc < (p23 ?: 0f)) fbkc else p23
-            // the whole knock correction without the advance KA: the live FBKC and the learned FLKC
-            else -> (fbkc + (flkc ?: 0f).coerceAtMost(0f)).coerceAtMost(0f)
+        internal fun trustedFlkc(value: Float?, description: String?): Float? =
+            value?.takeIf { it in -16f..2f && description?.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE) != true }
+
+        /** Keep a measured recovery separate from the absent live channel, without inventing a P23 reading. */
+        internal fun learnedPullOnly(p23: Float?, fbkc: Float?, flkc: Float?): Boolean? =
+            if (fbkc == null && (p23 ?: 0f) >= 0f && flkc != null) flkc < 0f else null
+
+        /** P23 can include FLKC already. Only the ROM's own FBKC is independent of the learned correction. */
+        fun livePull(p23: Float?, fbkc: Float?, own: Boolean, flkc: Float? = null): Float? =
+            pullSample(p23, fbkc, own, flkc).degrees
+
+        internal data class PullSample(val degrees: Float?, val source: String?)
+
+        internal fun pullSample(p23: Float?, fbkc: Float?, own: Boolean, flkc: Float?): PullSample {
+            if (own && fbkc != null) {
+                val learned = minOf(flkc ?: 0f, 0f)
+                val source = when {
+                    learned == 0f -> "FBKC"
+                    fbkc == 0f -> "FLKC"
+                    else -> "FBKC+FLKC"
+                }
+                return PullSample((fbkc + learned).coerceAtMost(0f), source)
+            }
+            // P23 can include FLKC already. Never add the two, even if they tie.
+            val borrowed = fbkc != null && fbkc < (p23 ?: 0f)
+            val live = if (borrowed) fbkc else p23
+            if (flkc != null && flkc < minOf(live ?: 0f, 0f)) return PullSample(flkc, "FLKC")
+            return PullSample(live, when {
+                borrowed -> "FBKC*"
+                p23 != null -> "P23"
+                else -> null
+            })
         }
 
         /**
@@ -704,16 +753,8 @@ class EngineGuard {
          * ones: the ECU's 0…16) over 16, a "multiplier" (P90, E31) as it is, a percentage over 100. A driver's own
          * definition with other units: by the size of the value, as before. Null when it is no IAM at all.
          */
-        fun iamOf(v: Float, units: String): Float? {
-            val u = units.lowercase()
-            val x = when {
-                "raw" in u -> v / 16f
-                "multiplier" in u -> v
-                "%" in u || "percent" in u -> v / 100f
-                else -> if (v > 1.5f) v / 16f else v
-            }
-            return x.takeIf { it in 0f..1f }
-        }
+        fun iamOf(v: Float, units: String): Float? =
+            Iam.multiplier(v.toDouble(), units).takeIf { it in 0.0..1.0 }?.toFloat()
     }
 
     private fun targetBoost(e: EcuSnapshot): Float? {
@@ -723,15 +764,15 @@ class EngineGuard {
     }
 
     /** Extra values feed calculations only while their successful read is current and ROMTrust has not flagged them. */
-    private fun rrLiveValues(nowMs: Long = android.os.SystemClock.elapsedRealtime()): Map<String, Double> =
-        com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value, nowMs)
+    private fun rrLiveValues(): Map<String, Double> =
+        com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value)
             .filterKeys { it !in Repo.rrTrustConflicts.value }
 
-    private fun updatePeaks(e: EcuSnapshot, t: TcuSnapshot?) {
+    private fun updatePeaks(e: EcuSnapshot, t: TcuSnapshot?, afrReading: AfrReading) {
         val p = Repo.peaks.value
         fun mx(a: Float?, b: Float?) = if (a == null) b else if (b == null) a else maxOf(a, b)
         fun mxi(a: Int?, b: Int?) = if (a == null) b else if (b == null) a else maxOf(a, b)
-        val lean = e.afr?.takeIf { (e.gaugeKpa ?: 0f) > 30f }
+        val lean = e.afr?.takeIf { afrReading == AfrReading.NORMAL && (e.gaugeKpa ?: 0f) > 30f && e.injPwMs != 0f }
         Repo.peaks.value = p.copy(
             boostBar = mx(p.boostBar, e.boostBar),
             mafGs = mx(p.mafGs, e.mafGs),

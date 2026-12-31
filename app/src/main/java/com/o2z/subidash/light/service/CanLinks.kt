@@ -137,16 +137,15 @@ object CanLinks {
         return if (host.isEmpty() || port !in 1..65535) null else host to port
     }
 
-    /** A TCP connection to [host]:[port], over the Wi-Fi network when there is one (it has no internet: Android skips it otherwise). */
+    /** Bind only this socket to the adapter's Wi-Fi, never to the default mobile network. */
     suspend fun tcp(ctx: Context, host: String, port: Int): ByteLink? {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        @Suppress("DEPRECATION")
-        val wifi = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+        val wifi = AdapterWifi.find(cm, host, manual = true) ?: return null
         val sock = try {
             connectCancellable(
-                create = { wifi?.socketFactory?.createSocket() ?: java.net.Socket() },
+                create = { wifi.network.socketFactory.createSocket() },
                 connect = {
-                    it.connect(java.net.InetSocketAddress(host, port), 3000)
+                    it.connect(wifi.endpoint(port), 3000)
                     it.tcpNoDelay = true
                 },
             )

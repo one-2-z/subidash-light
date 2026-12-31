@@ -166,13 +166,13 @@ private val Dash = androidx.compose.runtime.mutableStateOf("—")
 /** One value of a bar on its own: a reading recomposes this value when its text or its warning changes, not the bar and the header. */
 @Composable
 private fun BottomSlotItem(s: BottomSlot, m: Indicator, ctx: androidx.compose.runtime.State<MetricCtx>, modifier: Modifier) {
-    val v = metricSlot(ctx, m.id) { m.read(it) }
-    val warn by remember(m.id) { androidx.compose.runtime.derivedStateOf { m.warn(v.value) } }
+    val v = metricSlot(ctx, m) { m.read(it) }
+    val warn by remember(m) { androidx.compose.runtime.derivedStateOf { m.warn(v.value) } }
     val text = rememberDigits {
         val now = v.value
         m.text(now) + if (m.unit.isEmpty() || now == null) "" else if (m.unit.startsWith("°")) m.unit else " ${m.unit}"
     }
-    val frac = if (!s.bar) null else metricSlot(ctx, m.id + ":bar") { c ->
+    val frac = if (!s.bar) null else metricSlot(ctx, m) { c ->
         if (m.id == "range") {
             val tank = Repo.settings.tankL
             if (tank > 0) ((c.trip.fuelLeftL ?: 0.0) / tank).toFloat() else null
@@ -226,8 +226,7 @@ private fun BarEditor(
     val cfg by flow.collectAsStateWithLifecycle()
     val slots = BottomBarCfg.parse(BottomBarCfg.effective(cfg, LocalCar.current.small && bars)).take(max)
     val avail by Repo.rrAvailable.collectAsStateWithLifecycle()
-    Repo.watchVersion.collectAsStateWithLifecycle().value
-    val all = Metrics.all(avail, Repo.settings.watchIds)
+    val groups = rememberIndicatorGroups()
     fun save(l: List<BottomSlot>) { store(BottomBarCfg.format(l)) }
     CarSheet(onClose, 860.dp, 600.dp, head = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -263,7 +262,7 @@ private fun BarEditor(
             T(if (slots.size >= max) "Панель заполнена: уберите что-нибудь, чтобы добавить другое" else "Добавить:", 13.sp, C.Sub)
             Spacer(Modifier.height(6.dp))
             Column {
-                all.groupBy { it.group }.forEach { (group, list) ->
+                groups.forEach { (group, list) ->
                     T(group, 12.sp, C.Sub, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         list.forEach { m ->

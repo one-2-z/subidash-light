@@ -90,9 +90,18 @@ class BusListenTest {
         assertEquals(5, CanBroadcast.idsSeen)
         // the diagnostics win; the bus fills only what they left empty
         val e = CanBroadcast.fill(EcuSnapshot(timeMs = now, rpm = 2490), now + 100, elapsedAt = now + 100)
+        val next = CanBroadcast.fill(EcuSnapshot(timeMs = now), now + 101, elapsedAt = now + 101, afterElapsedMs = now + 100)
+        org.junit.Assert.assertNull(next.speedKmh)
+        org.junit.Assert.assertNull(next.rpm)
+        org.junit.Assert.assertNull(next.coolantC)
         assertEquals(2490, e.rpm)
         assertEquals(88, e.coolantC)
         assertEquals(72, e.speedKmh)
+        assertEquals(com.o2z.subidash.light.ssm.ReadingSource.CAN, e.speedSource)
+        val stopped = e.copy(speedKmh = 0, speedSource = com.o2z.subidash.light.ssm.ReadingSource.OBD)
+        val kept = CanBroadcast.fill(stopped, now + 100, elapsedAt = now + 100)
+        assertEquals(0, kept.speedKmh)
+        assertEquals(stopped.speedSource, kept.speedSource)
         // old frames are not taken for live ones
         assertNull(CanBroadcast.values(now + 5000, elapsedAt = now + 5000).rpm)
         assertFalse(CanBroadcast.fresh(now + 5000, elapsedAt = now + 5000))

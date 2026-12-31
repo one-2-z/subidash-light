@@ -1,8 +1,12 @@
 package com.o2z.subidash.light
 
+import com.o2z.subidash.light.service.LogUpload
+import com.o2z.subidash.light.service.ManualReport
 import com.o2z.subidash.light.ssm.LearnedValues
 import com.o2z.subidash.light.ui.LearningReport
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -30,6 +34,33 @@ class LearningReportTest {
         assertTrue(LearningReport.statusFor(result).contains("2"))
         assertFalse(report.contains("VIN"))
         assertTrue(report.contains("Нов"))
+    }
+
+    @Test fun manualReportIncludesOnlySelectedLearningForThisCarAndMarksPartialReads() {
+        val result = LearnedValues.Result(
+            romId = "5242164007", cal = "E2TB102L", timeMs = 1234L, iam = 0.75,
+            afStarts = listOf(0.0, 4.5), afBanks = listOf(listOf(0.0, null)),
+            rpmStarts = null, loadStarts = null, flkc = null,
+            missed = 1, transportError = "Связь прервалась",
+        )
+        val connection = Any()
+        val owner = LearningReport.owner("", connection)
+        val saved = requireNotNull(LearningReport.encode(result, owner))
+        fun snapshot(key: String, rom: String = result.romId) = LearningReport.attachment(saved, rom, key)
+        assertNull(snapshot(LearningReport.owner("", Any())))
+        assertNull(snapshot(owner, "6202154007"))
+        val selected = requireNotNull(snapshot(LearningReport.owner("", connection)))
+        assertTrue(selected.partial)
+        val manual = ManualReport(emptyList(), "", learning = selected)
+        val preview = LogUpload.prepare("system", manual.section(), "", emptySet()).text
+        assertTrue(preview.contains("Обучение ЭБУ"))
+        assertTrue(preview.contains("Неполное чтение"))
+        assertTrue(preview.contains("Банк 1: 0.00, —"))
+        assertTrue(preview.contains("Не получено значений: 1"))
+        assertTrue(preview.contains("Связь прервалась"))
+        assertFalse(preview.contains(owner))
+        assertFalse(preview.contains(result.romId))
+        assertEquals("", manual.copy(learning = null).section())
     }
 
     @Test fun missingFlkcAndNonFiniteValuesAreRenderedSafely() {

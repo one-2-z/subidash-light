@@ -2,6 +2,7 @@ package com.o2z.subidash.light.data
 
 import android.os.SystemClock
 import com.o2z.subidash.light.ssm.LinkDash
+import com.o2z.subidash.light.ssm.ReadingSource
 import com.o2z.subidash.light.ssm.RrParam
 
 /**
@@ -16,7 +17,7 @@ object CanEcu {
 
     private val linkParams: List<RrParam> = LinkDash.channels.map { c ->
         RrParam(
-            id = PREFIX + c.key, kind = RrParam.Kind.EXT, target = 1, name = c.name, nameEn = c.nameEn, desc = "Link по CAN",
+            externalSource = ReadingSource.LINK_CAN, id = PREFIX + c.key, kind = RrParam.Kind.EXT, target = 1, name = c.name, nameEn = c.nameEn, desc = "Link по CAN",
             addr = -1, len = 0, bit = -1, units = c.units, format = c.format, storage = "", expr = null,
             deps = emptyList(), conversions = emptyMap(),
         )

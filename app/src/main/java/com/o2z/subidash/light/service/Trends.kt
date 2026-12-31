@@ -20,7 +20,15 @@ class GearSense {
     val wot = HashMap<Int, Ratio>()
 
     /** The learned gears, 1st first: rpm per km/h. */
-    fun gears(): List<Float> = clusters.filter { it.n >= CONFIRMED }.map { it.ratio }.sortedDescending()
+    fun gears(): List<Float> {
+        // Suppress secondary lines only in the readout. Retain the original counts for relearning and storage.
+        val strongest = ArrayList<Float>()
+        for (c in clusters.sortedByDescending { it.n }) {
+            if (c.n < CONFIRMED || !c.ratio.isFinite() || c.ratio <= 0f) continue
+            if (strongest.none { maxOf(it, c.ratio) < minOf(it, c.ratio) * 1.12f }) strongest += c.ratio
+        }
+        return strongest.apply { sortDescending() }
+    }
 
     /** Steady driving with the clutch in: one more sample for the clusters. */
     fun learn(ratio: Float) {

@@ -54,6 +54,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -313,6 +314,10 @@ internal fun RoundIcon(icon: ImageVector, label: String, selected: Boolean = fal
 
 // --- the player's parts -------------------------------------------------------------------------------
 
+internal fun mediaSwipe(dx: Float, next: (() -> Unit)?, previous: (() -> Unit)?) {
+    if (dx < -80f) next?.invoke() else if (dx > 80f) previous?.invoke()
+}
+
 /**
  * The left of the player: [cover] (swipe it for the next / previous one), the [info] beside it, [middle] (the
  * spectrum and seek bar, the radio's scale) and the [controls].
@@ -325,14 +330,17 @@ internal fun Hero(
     middle: @Composable ColumnScope.() -> Unit,
     controls: ButtonGroupScope.() -> Unit,
 ) {
+    // A drag may outlive the selected player. Resolve its actions at release.
+    val next by rememberUpdatedState(onNext)
+    val previous by rememberUpdatedState(onPrev)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
-                    .pointerInput(onNext, onPrev) {
+                    .pointerInput(Unit) {
                         var dx = 0f
                         detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
-                            if (dx < -80) onNext?.invoke() else if (dx > 80) onPrev?.invoke()
+                            mediaSwipe(dx, next, previous)
                         }) { _, d -> dx += d }
                     },
                 contentAlignment = Alignment.Center,
@@ -932,12 +940,12 @@ private fun BluetoothHero(bt: BtBackend) {
     val dur = t.totalMs
     val track = t.title
     val cover = rememberCover(t.art, artist, track)
-    fun prev() = bt.send(Transport.PREV)
-    fun next() = bt.send(Transport.NEXT)
+    val prev: () -> Unit = { bt.send(Transport.PREV) }
+    val next: () -> Unit = { bt.send(Transport.NEXT) }
     Hero(
         // a track without a cover gets a note, nothing at all the Bluetooth sign
         cover = { GlowCover(cover, if (track.isNotBlank()) Lucide.Music else Lucide.Bluetooth, playing, it) },
-        onNext = ::next, onPrev = ::prev,
+        onNext = next, onPrev = prev,
         info = { TrackInfo("Bluetooth · телефон", title, artist) },
         middle = { Spectrum(playing, Modifier.fillMaxWidth().height(48.dp).padding(bottom = 4.dp)); SeekBar(pos, dur, null) },
         controls = {
@@ -1020,11 +1028,11 @@ private fun AppsHero() {
     val label = remember(pkg) { appLabel(ctx, pkg) }
     fun control(block: (android.media.session.MediaController.TransportControls) -> Unit) = appControl(ctx, pkg, block)
     val playing = if (stock) m.source == "music" && m.playing else ext.playing
-    fun prev() { if (stock) Fyt.prev() else if (pkg.isNotEmpty()) control { it.skipToPrevious() } }
-    fun next() { if (stock) Fyt.next() else if (pkg.isNotEmpty()) control { it.skipToNext() } }
+    val prev: () -> Unit = { if (stock) Fyt.prev() else if (pkg.isNotEmpty()) control { it.skipToPrevious() } }
+    val next: () -> Unit = { if (stock) Fyt.next() else if (pkg.isNotEmpty()) control { it.skipToNext() } }
     Hero(
         cover = { GlowCover(rememberCover(ext.art, ext.artist, if (stock) "" else ext.title), Lucide.Music, playing, it) },
-        onNext = ::next, onPrev = ::prev,
+        onNext = next, onPrev = prev,
         info = {
             when {
                 pkg.isEmpty() -> TrackInfo("Приложения", "Выберите плеер в списке", "Яндекс Музыка, VK, YouTube Music…")

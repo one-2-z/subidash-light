@@ -5,6 +5,7 @@ import com.o2z.subidash.light.data.LinkState
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.Trip
 import com.o2z.subidash.light.data.TripState
+import com.o2z.subidash.light.data.instantPer100
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import kotlinx.coroutines.delay
@@ -75,7 +76,8 @@ internal class DemoSessionRunner(
                 trip = demoTrip,
                 instLh = litresPerHour,
                 instKnown = true,
-                instPer100 = if (speed >= 5) litresPerHour / speed * 100 else null,
+                instSpeedKmh = snap.speedKmh?.toDouble(),
+                instPer100 = instantPer100(litresPerHour, snap.speedKmh?.toDouble()),
                 fuelLeftL = left,
                 // As with the car: the trip's first minutes must not swing the range.
                 rangeKm = left / FuelCalc.rangePer100(demoTrip, emptyList()) * 100,
@@ -89,7 +91,7 @@ internal class DemoSessionRunner(
         Repo.history.clear()
         Repo.tcuHistory.clear()
         Repo.gps.value = null
-        Repo.trip.value = TripState()
+        Repo.trip.value = TripState(instKnown = false)
         Repo.guard.value = GuardState()
         resetGuard()
         restoreRules()

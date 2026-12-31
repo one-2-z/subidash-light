@@ -103,7 +103,7 @@ class OpenPort2(private val port: UsbSerialPort) {
         try {
             while (true) {
                 val left = deadline - System.currentTimeMillis()
-                if (left <= 0) throw IOException("OpenPort: нет ответа на «$cmd»")
+                if (left <= 0) throw OpenPortTimeout("OpenPort: нет ответа на «$cmd»")
                 val r = replies.poll(left, TimeUnit.MILLISECONDS) ?: continue
                 SsmTrace.log("<< $r")
                 if (r.startsWith("ari")) {
@@ -145,12 +145,12 @@ class OpenPort2(private val port: UsbSerialPort) {
                 val left = deadlineNanos - System.nanoTime()
                 if (left <= 0) {
                     canReceiveRetired = true
-                    throw IOException("OpenPort: нет ответа на «$cmd» до deadline")
+                    throw OpenPortTimeout("OpenPort: нет ответа на «$cmd» до deadline")
                 }
                 val r = replies.poll(left, TimeUnit.NANOSECONDS) ?: continue
                 if (deadlineNanos - System.nanoTime() <= 0) {
                     canReceiveRetired = true
-                    throw IOException("OpenPort: ответ адаптера на «$cmd» пришёл после таймаута; состояние передачи неизвестно")
+                    throw OpenPortTimeout("OpenPort: ответ адаптера на «$cmd» пришёл после таймаута; состояние передачи неизвестно")
                 }
                 SsmTrace.log("<< $r")
                 if (r.startsWith("ari")) {
@@ -237,6 +237,8 @@ class OpenPort2(private val port: UsbSerialPort) {
         fun matches(vid: Int, pid: Int) = vid == VID && pid in PIDS
     }
 }
+
+internal class OpenPortTimeout(message: String) : IOException(message)
 
 /** An "are <code>" reply: the adapter refused [cmd] with a J2534 error code. */
 class OpenPortError(val code: Int, cmd: String) : IOException("OpenPort: ошибка $code на «$cmd»")

@@ -1,6 +1,7 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.service.BtPlayStep
+import com.o2z.subidash.light.ui.mediaSwipe
 import com.o2z.subidash.light.service.LocalMusic
 import com.o2z.subidash.light.service.MusicState
 import com.o2z.subidash.light.service.RadioLogos
@@ -56,6 +57,22 @@ import org.junit.Test
 import java.io.File
 
 class MediaTest {
+    @Test fun coverSwipesUseTheSelectedPlayerInBothDirections() {
+        val actions = mutableListOf<String>()
+        val next = androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+        val prev = androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+        val release = { dx: Float -> mediaSwipe(dx, next.value, prev.value) }
+        release(-100f)
+        for (player in listOf("A", "B", "A", "Bluetooth", "fyt")) {
+            next.value = { actions += "$player+" }
+            prev.value = { actions += "$player-" }
+            release(80f)
+            release(-95f)
+            release(120f)
+        }
+        assertEquals(listOf("A+", "A-", "B+", "B-", "A+", "A-", "Bluetooth+", "Bluetooth-", "fyt+", "fyt-"), actions)
+    }
+
     // ---- the microphone's gate
 
     private val chunk = 2048 // 128 ms at 16 kHz, what the capture reads

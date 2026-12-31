@@ -8,14 +8,28 @@ class ReadAges(
     private val ageMs: IntArray,
     /** Expected interval for the slowest rotating value; field-specific minimums still apply. */
     val expectedAgeMs: Int = 0,
+    /** Elapsed milliseconds cannot distinguish two rounds in the same tick. */
+    private val received: Set<Int>? = null,
 ) {
+    fun sampled(vararg requested: Int): Boolean = requested.all { address ->
+        received?.contains(address) ?: (of(address) == 0)
+    }
+
     fun of(vararg requested: Int): Int = requested.maxOfOrNull { address ->
         val index = addresses.indexOf(address)
         if (index in ageMs.indices) ageMs[index] else 0
     } ?: 0
 
+    /** Service procedures must not interpret an untracked address as a fresh byte. */
+    internal fun trackedAge(address: Int): Int? = ageMs.getOrNull(addresses.indexOf(address))
+
     val oldest: Int get() = ageMs.maxOrNull() ?: 0
 }
+
+/** Where a sample was obtained. Independent of the origin of a logger definition. */
+enum class ReadingSource { ECU_SSM, TCU_SSM, ECU_FORMULA, TCU_FORMULA, OBD, OBDB, CAN, LINK_CAN, MULTITRONICS, DEMO, UNKNOWN }
+
+enum class AvcsSide { LEFT, RIGHT }
 
 /** One decoded snapshot of the engine state. Null = not available. */
 data class EcuSnapshot(
@@ -59,6 +73,16 @@ data class EcuSnapshot(
     val ages: ReadAges? = null,
     /** Monotonic sample time for expiry; [timeMs] remains wall-clock for logs and display. */
     val sampleElapsedMs: Long = 0,
+    /** FLKC alone is pulling (true) or recovered (false). Null when missing or another channel is involved. */
+    val learnedPullOnly: Boolean? = null,
+    /** Channel used for knockDeg on this frame, if known. */
+    val knockSource: String? = null,
+    /** A separate wideband or a driver-defined channel supplied this sample. */
+    val alternateAfr: Boolean = false,
+    /** Side of the standard intake reading, if confirmed for the ECU that supplied this sample. */
+    val avcsSide: AvcsSide? = null,
+    /** Identifies the actual speed sample, including a CAN fallback in an SSM session. */
+    val speedSource: ReadingSource? = null,
 ) {
     val afr: Float? get() = lambda?.let { it * 14.7f }
 
@@ -84,13 +108,22 @@ data class EcuSnapshot(
     fun ageMs(vararg addresses: Int): Int = ages?.of(*addresses) ?: 0
 
     /** Cached bytes may be reused briefly, but must not masquerade as current indefinitely. */
-    fun withoutOldValues(): EcuSnapshot {
+    fun withoutOldValues(): EcuSnapshot = selectReadings(frameOnly = false)
+
+    /** Apply before role substitution. A derived value requires all of its bytes in this round. */
+    fun thisFrame(): EcuSnapshot = selectReadings(frameOnly = true)
+
+    private fun selectReadings(frameOnly: Boolean): EcuSnapshot {
         if (ages == null) return this
-        fun young(limit: Int, vararg addresses: Int) = ageMs(*addresses) <= maxOf(limit, ages.expectedAgeMs)
+        fun young(limit: Int, vararg addresses: Int) = if (frameOnly) ages.sampled(*addresses)
+            else ageMs(*addresses) <= maxOf(limit, ages.expectedAgeMs)
+        val speed = speedKmh.takeIf { young(HOT_AGE_MS, EcuParams.SPEED) }
         return copy(
+            ages = if (frameOnly) null else ages,
             coolantC = coolantC.takeIf { young(CALM_AGE_MS, EcuParams.COOLANT) },
             rpm = rpm.takeIf { young(HOT_AGE_MS, EcuParams.RPM_H, EcuParams.RPM_L) },
-            speedKmh = speedKmh.takeIf { young(HOT_AGE_MS, EcuParams.SPEED) },
+            speedKmh = speed,
+            speedSource = speedSource.takeIf { speed != null },
             timingDeg = timingDeg.takeIf { young(HOT_AGE_MS, EcuParams.TIMING) },
             intakeC = intakeC.takeIf { young(CALM_AGE_MS, EcuParams.INTAKE) },
             mafGs = mafGs.takeIf { young(HOT_AGE_MS, EcuParams.MAF_H, EcuParams.MAF_L) },
@@ -98,6 +131,8 @@ data class EcuSnapshot(
             batteryV = batteryV.takeIf { young(HOT_AGE_MS, EcuParams.BATTERY) },
             injPwMs = injPwMs.takeIf { young(HOT_AGE_MS, EcuParams.INJ_PW) },
             knockDeg = knockDeg.takeIf { young(HOT_AGE_MS, EcuParams.KNOCK) },
+            learnedPullOnly = learnedPullOnly.takeIf { young(HOT_AGE_MS, EcuParams.KNOCK) },
+            knockSource = knockSource.takeIf { young(HOT_AGE_MS, EcuParams.KNOCK) },
             kcaDeg = kcaDeg.takeIf { young(HOT_AGE_MS, EcuParams.KNOCK) },
             atmKpa = atmKpa.takeIf { young(MEDIUM_AGE_MS, EcuParams.ATM) },
             boostKpa = boostKpa.takeIf { young(HOT_AGE_MS, EcuParams.BOOST) },
@@ -108,6 +143,7 @@ data class EcuSnapshot(
             pedalPct = pedalPct.takeIf { young(HOT_AGE_MS, EcuParams.PEDAL) },
             mapKpa = mapKpa.takeIf { young(HOT_AGE_MS, EcuParams.MAP) },
             avcsDeg = avcsDeg.takeIf { young(MEDIUM_AGE_MS, EcuParams.AVCS) },
+            avcsSide = avcsSide.takeIf { young(MEDIUM_AGE_MS, EcuParams.AVCS) },
             altDutyPct = altDutyPct.takeIf { young(CALM_AGE_MS, EcuParams.ALT_DUTY) },
             throttleMotorPct = throttleMotorPct.takeIf { young(MEDIUM_AGE_MS, EcuParams.THROTTLE_MOTOR) },
             fuelSensorV = fuelSensorV.takeIf { young(CALM_AGE_MS, EcuParams.FUEL_LEVEL_V) },
@@ -151,6 +187,12 @@ object EcuParams {
     const val INTAKE = 0x12
     const val MAF_H = 0x13
     const val MAF_L = 0x14
+
+    // Forester SF 22611AG380, CarPulse v1.0-beta40 (71a22c0), RomFacts.mafCounts.
+    // Only this exact SSM init ID maps the full unsigned word to 0..250 g/s.
+    internal const val SF_MAF_ROM = "1904400505"
+    internal const val SF_MAF_COUNTS_PER_GS = 65535.0 / 250.0
+
     const val THROTTLE = 0x15
     const val BATTERY = 0x1C
     const val INJ_PW = 0x20
@@ -214,6 +256,8 @@ object EcuParams {
         skip: Set<Int> = emptySet(),
         ages: ReadAges? = null,
         elapsedNow: Long = SystemClock.elapsedRealtime(),
+        avcsSide: AvcsSide? = null,
+        romId: String? = null,
     ): EcuSnapshot {
         val v = HashMap<Int, Int>(addrs.size)
         addrs.forEachIndexed { i, a -> if (i < raw.size && a !in skip) v[a] = raw[i].toInt() and 0xFF }
@@ -227,9 +271,12 @@ object EcuParams {
             coolantC = g(COOLANT)?.let { it - 40 },
             rpm = pair(RPM_H, RPM_L)?.let { it / 4 },
             speedKmh = g(SPEED),
+            speedSource = ReadingSource.ECU_SSM.takeIf { SPEED in v },
             timingDeg = g(TIMING)?.let { (it - 128) / 2f },
             intakeC = g(INTAKE)?.let { it - 40 },
-            mafGs = pair(MAF_H, MAF_L)?.let { it / 100f },
+            mafGs = pair(MAF_H, MAF_L)?.let {
+                if (romId == SF_MAF_ROM) (it / SF_MAF_COUNTS_PER_GS).toFloat() else it / 100f
+            },
             throttlePct = g(THROTTLE)?.let { it * 100f / 255f },
             batteryV = g(BATTERY)?.let { it * 0.08f },
             injPwMs = g(INJ_PW)?.let { it * 0.256f },
@@ -244,6 +291,7 @@ object EcuParams {
             pedalPct = g(PEDAL)?.let { it * 100f / 255f },
             mapKpa = g(MAP)?.toFloat(),
             avcsDeg = g(AVCS)?.let { (it - 50).toFloat() },
+            avcsSide = avcsSide.takeIf { AVCS in v },
             altDutyPct = g(ALT_DUTY)?.toFloat(),
             throttleMotorPct = g(THROTTLE_MOTOR)?.let { (it - 128) * 100f / 128f },
             fuelSensorV = g(FUEL_LEVEL_V)?.let { it / 50f },

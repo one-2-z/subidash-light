@@ -53,6 +53,27 @@ class DiagRulesTest {
 
     // ---------------------------------------------------------------- knock map
 
+    @Test fun knockMapRequiresRpmLoadAndRetardFromOneFrame() {
+        val r = Run()
+        fun loaded(t: Long) = cruise(t).copy(rpm = 3200, mafGs = 64f, throttlePct = 60f, knockDeg = -2f)
+        for (missing in listOf("rpm", "load", "pull")) {
+            r.feed(1) { t ->
+                val e = loaded(t)
+                val frame = when (missing) {
+                    "rpm" -> e.copy(rpm = null)
+                    "load" -> e.copy(mafGs = null)
+                    else -> e.copy(knockDeg = null)
+                }
+                RuleInput(e, knockFrame = frame)
+            }
+            r.feed(5) { RuleInput(loaded(it).copy(knockDeg = 0f)) }
+        }
+        assertEquals(0, r.diag.tripKnock.total)
+        r.feed(1) { RuleInput(loaded(it)) }
+        r.feed(5) { RuleInput(loaded(it).copy(knockDeg = 0f)) }
+        assertEquals(1, r.diag.tripKnock.total)
+    }
+
     @Test fun knockMapCountsRealPullsAndKeepsNoiseOut() {
         val r = Run()
         warmUp(r)
@@ -431,6 +452,6 @@ class DiagRulesTest {
         assertEquals(-2.1f, m.worstDeg!!, 0.01f)
         assertEquals(m, KnockMap.fromJson(m.toJson()))
         assertNull(KnockMap.indexOf(900, 1f))
-        assertEquals(KnockMap.ROWS * KnockMap.COLS - 1, KnockMap.indexOf(7200, 3f))
+        assertEquals(KnockMap.ROWS * KnockMap.COLS - 1, KnockMap.indexOf(7200, 4f))
     }
 }

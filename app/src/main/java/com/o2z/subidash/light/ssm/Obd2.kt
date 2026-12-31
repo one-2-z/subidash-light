@@ -173,8 +173,16 @@ class Obd2(val link: ObdLink, private val elapsedNow: () -> Long = SystemClock::
 
     /** Reads vehicle speed directly for a destructive-operation safety check; cached PID data is not sufficient. */
     fun readSpeedKmh(): Int? {
-        if (0x0D !in supported || readMany(listOf(0x0D), elapsedNow()) == 0) return null
-        return values[0x0D]?.firstOrNull()?.toInt()?.and(0xFF)
+        if (0x0D !in supported) return null
+        val replies = link.request(byteArrayOf(0x01, 0x0D)) ?: return null
+        val first = replies.firstOrNull() ?: return null
+        // A functional request can reach multiple ECUs. Require complete, agreeing speed replies
+        // before touching the poll cache, so neither a different PID nor reply order can allow a reset.
+        if (first.size != 3 || first[0] != 0x41.toByte() || first[1] != 0x0D.toByte()) return null
+        if (replies.any { !it.contentEquals(first) }) return null
+        values[0x0D] = byteArrayOf(first[2])
+        pidSuccessMs[0x0D] = elapsedNow()
+        return first[2].toInt() and 0xFF
     }
 
     /** Reads the "PIDs supported" bitmaps (01 00, 01 20 … 01 C0). */
@@ -274,6 +282,7 @@ class Obd2(val link: ObdLink, private val elapsedNow: () -> Long = SystemClock::
             coolantC = a(0x05)?.let { it - 40 },
             rpm = ab(0x0C)?.let { it / 4 },
             speedKmh = a(0x0D),
+            speedSource = ReadingSource.OBD.takeIf { a(0x0D) != null },
             timingDeg = a(0x0E)?.let { it / 2f - 64f },
             intakeC = a(0x0F)?.let { it - 40 },
             mafGs = ab(0x10)?.let { it / 100f },
@@ -292,24 +301,27 @@ class Obd2(val link: ObdLink, private val elapsedNow: () -> Long = SystemClock::
         )
     }
 
-    /** Stored (mode 03) and pending (mode 07) trouble codes; null when the ECU did not answer. */
-    fun readDtcs(): Pair<List<String>, List<String>>? {
+    /** A missing mode 07 response cannot confirm that a pending code has disappeared. */
+    fun readDtcs(): Pair<List<String>, List<String>?>? {
         val stored = codes(0x03) ?: return null
-        return stored to (codes(0x07) ?: emptyList())
+        return stored to codes(0x07)
     }
 
     private fun codes(mode: Int): List<String>? {
-        val frames = link.request(byteArrayOf(mode.toByte())) ?: return null
+        val frames = link.request(byteArrayOf(mode.toByte()))?.takeIf { it.isNotEmpty() } ?: return null
         val out = ArrayList<String>()
         for (f in frames) {
-            // CAN: 43 <count> <pairs>; K-line/KWP: 43 <3 pairs, padded with 00 00> per frame
+            // CAN: 43 <count> <pairs>. ISO 9141 / KWP: three pairs per frame, unused slots padded with zeros.
+            if (f.firstOrNull() != (mode + 0x40).toByte()) return null
             val start = if (link.isCan) 2 else 1
-            var i = start
-            while (i + 1 < f.size) {
+            val count = if (link.isCan) f.getOrNull(1)?.toInt()?.and(0xff) ?: return null else 3
+            val end = start + count * 2
+            if (f.size < end || (!link.isCan && f.size != end) || (end until f.size).any { f[it] != 0.toByte() }) return null
+            for (i in start until end step 2) {
                 val hi = f[i].toInt() and 0xFF
                 val lo = f[i + 1].toInt() and 0xFF
                 if (hi != 0 || lo != 0) out += dtc(hi, lo)
-                i += 2
+                else if (link.isCan) return null
             }
         }
         return out.distinct()

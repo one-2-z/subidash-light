@@ -431,8 +431,13 @@ object LearnedValues {
             "Для прошивки ${init.romId} в базе RomRaider нет адресов обучения, прочитать таблицу не получится")
         SsmTrace.log("learning: start ROM ${init.romId}, ${client.transport.name}, P90 ${if ("P90" in params) "yes" else "no"}, E31 ${if (iam32 != null) "yes" else "no"}")
         // the gauge's source first (P90), then the table's own (E31, or the 16-bit E1: 16 = full advance)
-        val iamRead = (if ("P90" in params) value("P90") else null)
-            ?: if (iam32 != null) value("E31") else value("E1")?.let { it / 16.0 }
+        fun readIam(id: String): Double? {
+            val p = params[id] ?: return null
+            val units = p.units.ifBlank { if (id == "E1") "raw ecu value" else "multiplier" }
+            return value(id)?.let { Iam.multiplier(it, units) }
+        }
+        val iamRead = readIam("P90") ?: readIam(if (iam32 != null) "E31" else "E1")
+        val invalidIam = iamRead != null && iamRead !in 0.0..1.0
         val banksRead = bankLists
             // a 32-bit ROM may list the 16-bit ones too: keep the first bank #1 found and bank #2
             .let { found -> listOfNotNull(found.firstOrNull { it[0] != "E62" }, found.firstOrNull { it[0] == "E62" }) }
@@ -478,8 +483,8 @@ object LearnedValues {
         fun axisOk(l: List<Double>?) = l?.all { it.isFinite() } ?: true
         val badAxes = listOf("af" to afLimits, "rpm" to rpmLimits, "load" to loadLimits).filter { !axisOk(it.second) }.map { it.first }
         val badBanks = banksRead.count { b -> b.any { !aValue(it) } }
-        if (!aValue(iamRead) || badBanks > 0 || badAxes.isNotEmpty()) {
-            SsmTrace.log("learning: what came is no learned value (NaN, infinity, out of range), not shown: IAM ${!aValue(iamRead)}, " +
+        if (invalidIam || badBanks > 0 || badAxes.isNotEmpty()) {
+            SsmTrace.log("learning: what came is no learned value (NaN, infinity, out of range), not shown: IAM $invalidIam, " +
                 "A/F $badBanks bank(s), axes ${badAxes.joinToString(", ").ifEmpty { "none" }}", keep = true)
             // the bytes around IAM and the trims: a report then shows where they really lie (ROM 5242164007: its addresses give other memory)
             val words = listOf("E31", "E1", "E44", "E45", "E46", "E47", "E13", "E14", "E15", "E16").mapNotNull { params[it]?.addresses?.firstOrNull() }
@@ -489,10 +494,10 @@ object LearnedValues {
                 SsmTrace.log("learning: raw %06X…%06X: ${it.joinToString(" ") { byte -> "%02X".format(byte.toInt() and 0xFF) }}", keep = true)
             }
         }
-        val iam = iamRead?.takeIf { aValue(it) }
+        val iam = iamRead.takeUnless { invalidIam }
         val banks = banksRead.map { b -> b.map { it?.takeIf { aValue(it) } } }
         // said to the driver as «the unit gave no value» (missed), though it answered: what it gave was other memory
-        missed += (if (!aValue(iamRead)) 1 else 0) + banksRead.sumOf { b -> b.count { !aValue(it) } }
+        missed += (if (invalidIam) 1 else 0) + banksRead.sumOf { b -> b.count { !aValue(it) } }
         afLimits = afLimits?.takeIf { axisOk(it) }; rpmLimits = rpmLimits?.takeIf { axisOk(it) }; loadLimits = loadLimits?.takeIf { axisOk(it) }
         fun num(x: Double?) = x?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "none"
         fun span(l: List<Double>?) = l?.let { "${num(it.first())}-${num(it.last())} (${it.size})" } ?: "none"

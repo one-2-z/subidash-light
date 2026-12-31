@@ -1,6 +1,11 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.data.CustomParam
+import com.o2z.subidash.light.service.FastPollPlan
+import com.o2z.subidash.light.service.FastPollStarts
+import com.o2z.subidash.light.service.CrankWindow
+import com.o2z.subidash.light.service.StreamFrames
+import kotlinx.coroutines.runBlocking
 import com.o2z.subidash.light.ssm.KLineTransport
 import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrExpr
@@ -14,7 +19,7 @@ import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** A K-line with an ECU on it: echoes every request, answers A8 00 once and A8 01 over and over until the next one. */
-private class FakeLine(private val memory: (Int) -> Int) : KLineTransport() {
+private class FakeLine(private val streamLimit: Int = Int.MAX_VALUE, private val memory: (Int) -> Int) : KLineTransport() {
     override val name = "fake"
     @Volatile private var streamer: Thread? = null
 
@@ -29,6 +34,7 @@ private class FakeLine(private val memory: (Int) -> Int) : KLineTransport() {
         }
         fun answer() = frame(byteArrayOf(0xE8.toByte()) + ByteArray(addrs.size) { memory(addrs[it]).toByte() })
         if (body[1] == 0x00.toByte()) { onBytes(answer()); return }
+        if (addrs.size > streamLimit) return
         streamer = Thread {
             try { while (true) { onBytes(answer()); Thread.sleep(20) } } catch (_: InterruptedException) {}
         }.also { it.start() }
@@ -65,6 +71,59 @@ class FastPollTest {
         client.close()
     }
 
+    @Test fun diagnosticsWakeTheWaitAndOldCallbacksCannotSupplyTheNewStream() = runBlocking {
+        val client = SsmClient(FakeLine { it })
+        val inbox = StreamFrames({}, { 200L })
+        val old = inbox.begin()
+        try {
+            assertTrue(client.startStream(intArrayOf(8), old))
+            assertEquals(200L, inbox.receive { client.streaming }?.receivedMs)
+            assertArrayEquals(byteArrayOf(9), client.read(intArrayOf(9)))
+            assertEquals(null, inbox.receive { client.streaming })
+            val next = inbox.begin()
+            old(byteArrayOf(8))
+            assertTrue(client.startStream(intArrayOf(16, 17), next))
+            assertArrayEquals(byteArrayOf(16, 17), inbox.receive { client.streaming }?.bytes)
+        } finally {
+            client.stopStream()
+            client.close()
+        }
+    }
+
+    @Test fun queuedFramesKeepTheirOwnReceiveTimeAndInterruptionsAreNotTimeouts() = runBlocking {
+        var now = 100L
+        var dropped = 0
+        val inbox = StreamFrames({ dropped++ }, { now })
+        val previous = inbox.begin()
+        previous(byteArrayOf(1))
+        val next = inbox.begin()
+        previous(byteArrayOf(2))
+        next(byteArrayOf(3))
+        now = 150L
+        assertEquals(100L, inbox.receive { true }?.receivedMs)
+        assertEquals(2, dropped)
+        var checks = 0
+        assertEquals(null, inbox.receive { ++checks == 1 })
+        assertEquals(2, checks)
+    }
+
+    @Test fun aStarterDipOnlyExemptsOneSilentRestartNearTheStart() {
+        val c = CrankWindow()
+        c.observe(0, 0)
+        assertFalse(c.consume(1000))
+        c.observe(220, 1200)
+        c.observe(850, 1800)
+        assertTrue(c.consume(3000))
+        assertFalse(c.consume(3100))
+        c.observe(1000, 3200)
+        assertFalse(c.consume(3400))
+        c.observe(0, 4000)
+        c.observe(750, 4100)
+        assertFalse(c.consume(7101))
+        c.observe(null, 8000)
+        assertFalse(c.consume(8500))
+    }
+
     @Test fun anotherRequestStopsTheStream() {
         val client = SsmClient(FakeLine { it })
         assertTrue(client.startStream(intArrayOf(0x08)) { })
@@ -72,6 +131,157 @@ class FastPollTest {
         assertArrayEquals(byteArrayOf(0x15, 0x20), client.read(intArrayOf(0x15, 0x20)))
         assertFalse(client.streaming)
         client.close()
+    }
+
+    @Test fun unansweredWatchAndOversizedFormulasNeverJoinPartially() {
+        val base = intArrayOf(8, 14)
+        val plan = FastPollPlan(base)
+        val watch = intArrayOf(14, 19, 20, 19)
+        assertArrayEquals(base, plan.select(watch, false, 64))
+        assertFalse(plan.retryBase(0, true, false, false))
+        assertArrayEquals(base, plan.select(watch, true, 3))
+        assertTrue(plan.separate)
+        assertFalse(plan.retryBase(0, true, false, false))
+        assertArrayEquals(intArrayOf(8, 14, 19, 20), FastPollPlan(base).select(watch, true, 4))
+    }
+
+    @Test fun onlyOneFallbackPerSelectionEvenAfterTransmissionOrLearningStops() {
+        val base = intArrayOf(8)
+        val watch = intArrayOf(9, 10)
+        val plan = FastPollPlan(base)
+        assertArrayEquals(base + watch, plan.select(watch, true, 64))
+        assertTrue(plan.retryBase(0, true, false, false))
+        repeat(3) {
+            assertArrayEquals(base, plan.select(watch.copyOf(), true, 64))
+            assertFalse(plan.retryBase(0, true, false, false))
+        }
+        assertArrayEquals(base + watch, FastPollPlan(base).select(watch, true, 64))
+        assertArrayEquals(intArrayOf(8, 11), plan.select(intArrayOf(11), true, 64))
+        assertFalse(plan.separate)
+    }
+
+    @Test fun unsafeStopsPassiveLinesAndEstablishedStreamsDoNotTriggerProbes() {
+        val plan = FastPollPlan(intArrayOf(8))
+        plan.select(intArrayOf(9), true, 64)
+        assertFalse(plan.retryBase(0, false, false, false))
+        assertFalse(plan.retryBase(0, true, true, false))
+        assertFalse(plan.retryBase(0, true, false, true))
+        assertFalse(plan.retryBase(1, true, false, false))
+        assertFalse(plan.separate)
+    }
+
+    private val profile = FastPollStarts.Profile(
+        "6202154007", "A00001", "KKL", "stock", listOf(8, 14), listOf(19, 20), 64,
+    )
+
+    private fun FastPollStarts.session(p: FastPollStarts.Profile = profile) =
+        FastPollPlan(p.base.toIntArray(), this, p.rom, p.ssm, p.adapter)
+    private fun FastPollPlan.start(p: FastPollStarts.Profile = profile, answered: Boolean = true) =
+        select(p.watch.toIntArray(), answered, p.limit, p.logger)
+
+    @Test fun aSentStartAndShortRunsDoNotTeachTheNextConnection() {
+        val starts = FastPollStarts()
+        val plan = starts.session()
+        plan.start()
+        assertTrue(plan.retryBase(0, true, false, false))
+        repeat(2) {
+            assertArrayEquals(profile.base.toIntArray(), plan.start())
+            plan.frame(1)
+            plan.frame(2)
+            assertFalse(plan.confirmed)
+            assertEquals(null, starts.preferred(profile))
+            assertArrayEquals(intArrayOf(8, 14, 19, 20), starts.session().start())
+        }
+        plan.frame(3)
+        assertTrue(plan.confirmed)
+        assertEquals(FastPollStarts.Mode.BASE, starts.preferred(profile))
+        assertFalse(starts.session().confirmed)
+    }
+
+    @Test fun onlyTheExactOrderedProfileReusesTheBase() {
+        val starts = FastPollStarts()
+        val plan = starts.session()
+        plan.start()
+        assertTrue(plan.retryBase(0, true, false, false))
+        plan.start()
+        (1..3).forEach(plan::frame)
+        for (changed in listOf(
+            profile.copy(rom = "52421A4007"), profile.copy(ssm = "A00002"),
+            profile.copy(adapter = "OpenPort 2.0"), profile.copy(logger = "carberry42"),
+            profile.copy(base = listOf(14, 8)), profile.copy(watch = listOf(20, 19)),
+            profile.copy(limit = 32),
+        )) {
+            assertArrayEquals((changed.base + changed.watch).toIntArray(), starts.session(changed).start(changed))
+        }
+        val next = starts.session()
+        assertArrayEquals(intArrayOf(8, 14), next.start())
+        assertTrue(next.separate)
+        assertFalse(next.retryBase(0, true, false, false))
+        assertArrayEquals(intArrayOf(8, 14, 19, 20), next.start(profile.copy(logger = "carberry42")))
+        assertFalse(next.separate)
+        assertArrayEquals(intArrayOf(8, 14), next.start())
+    }
+
+    @Test fun noEvidenceFromMissingWatchAnswersAdapterLimitsOrUnknownRom() {
+        val starts = FastPollStarts()
+        for (p in listOf(profile, profile.copy(limit = 3), profile.copy(rom = ""), profile.copy(watch = listOf(8)))) {
+            val plan = starts.session(p)
+            plan.start(p, answered = p != profile)
+            (1..3).forEach(plan::frame)
+            assertTrue(plan.confirmed)
+            assertEquals(null, starts.preferred(p))
+        }
+        assertArrayEquals(intArrayOf(8, 14, 19, 20), starts.session().start())
+    }
+
+    @Test fun crankSilenceDoesNotReplaceAConfirmedCombinedStart() {
+        val starts = FastPollStarts()
+        val plan = starts.session()
+        plan.start()
+        (1..3).forEach(plan::frame)
+        assertEquals(FastPollStarts.Mode.COMBINED, starts.preferred(profile))
+        val crank = CrankWindow()
+        crank.observe(230, 1000)
+        plan.start()
+        assertTrue(plan.retryBase(0, true, false, false, crank.active(2500)))
+        assertArrayEquals(intArrayOf(8, 14), plan.start())
+        (1..3).forEach(plan::frame)
+        assertTrue(crank.consume(2600))
+        assertFalse(crank.consume(2700))
+        assertEquals(FastPollStarts.Mode.COMBINED, starts.preferred(profile))
+        val next = starts.session()
+        assertArrayEquals(intArrayOf(8, 14), next.start(answered = false))
+        assertArrayEquals(intArrayOf(8, 14, 19, 20), next.start())
+    }
+
+    @Test fun silentExtendedStreamFallsBackToWorkingBaseAndReadsWatchSeparately() {
+        val line = FakeLine(streamLimit = 2) { it }
+        val client = SsmClient(line)
+        val base = intArrayOf(8, 14)
+        val watch = intArrayOf(19, 20)
+        val starts = FastPollStarts()
+        val plan = starts.session()
+        val frames = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+        try {
+            val combined = plan.select(watch, client.read(watch) != null, 64)
+            assertArrayEquals(base + watch, combined)
+            assertTrue(client.startStream(combined) { frames.offer(it) })
+            assertTrue(frames.isEmpty()) // FakeLine deliberately emits no response for this list
+            assertTrue(plan.retryBase(0, client.stopStream() == true, line.passive, line.retired))
+            val read = plan.select(watch, true, 64)
+            assertArrayEquals(base, read)
+            assertTrue(client.startStream(read) { frames.offer(it) })
+            repeat(3) {
+                assertArrayEquals(byteArrayOf(8, 14), frames.poll(2, java.util.concurrent.TimeUnit.SECONDS))
+                plan.frame(it + 1)
+            }
+            assertArrayEquals(byteArrayOf(19, 20), client.read(watch))
+            assertArrayEquals(base, plan.select(watch, true, 64))
+            val reconnected = starts.session()
+            assertArrayEquals("reuse the confirmed base on reconnect", base, reconnected.select(watch, client.read(watch) != null, 64))
+        } finally {
+            client.close()
+        }
     }
 
     @Test fun formulaOverOtherValues() {

@@ -78,10 +78,12 @@ object Gears {
 
     /**
      * The gear of [ratio] by this car's learned ratios, 1st first; null with under two of them or between gears. The
-     * highest gear the ratio may belong to: at or a little above that gear's line.
+     * nearest line wins before considering the wider range for a slipping clutch.
      */
     fun byLearned(ratio: Double, learned: List<Float>): Int? {
         if (learned.size < 2) return null
+        val nearest = learned.indices.minByOrNull { abs(ratio / learned[it] - 1.0) } ?: return null
+        if (ratio / learned[nearest] in 0.96..1.04) return nearest + 1
         val i = learned.indexOfLast { (ratio / it) in 0.97..1.25 }
         return if (i >= 0) i + 1 else null
     }

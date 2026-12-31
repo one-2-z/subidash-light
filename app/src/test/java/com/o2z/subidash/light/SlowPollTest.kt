@@ -17,6 +17,31 @@ class SlowPollTest {
 
     private fun answer(asked: IntArray, round: Int) = ByteArray(asked.size) { (asked[it] + round).toByte() }
 
+    @Test fun priorityGetsAnExtraTurnWithoutStarvingTheTailOrSplittingAFormula() {
+        val list = intArrayOf(EcuParams.RPM_H, EcuParams.RPM_L, 1000, 1001, 2000, 3000, 4000, 5000, 6000)
+        val p = SlowPoll(slice = 1)
+        p.watch(listOf(setOf(1001, 3000), setOf(3000, 5000)), setOf(1001, 4000))
+        p.fill(list, list, answer(list, 0))
+        val counts = mutableMapOf<Int, Int>()
+        repeat(25) { round ->
+            val ask = p.plan(list)
+            p.rollbackPlan()
+            assertArrayEquals(ask, p.plan(list))
+            assertEquals(1000 in ask, 1001 in ask)
+            assertEquals(1001 in ask, 3000 in ask)
+            assertEquals(3000 in ask, 5000 in ask)
+            assertTrue(EcuParams.RPM_H in ask && EcuParams.RPM_L in ask)
+            assertEquals(list.filter { it in ask }, ask.toList())
+            ask.forEach { counts[it] = (counts[it] ?: 0) + 1 }
+            p.fill(list, ask, answer(ask, round))
+        }
+        assertTrue(list.all { counts.getValue(it) >= 5 })
+        assertTrue(counts.getValue(1000) > counts.getValue(6000))
+        assertTrue(counts.getValue(4000) > counts.getValue(6000))
+        p.watch(emptyList(), emptySet())
+        repeat(10) { assertTrue(p.plan(list).size <= 4) }
+    }
+
     @Test fun theFirstRoundReadsEverything() {
         val p = SlowPoll()
         assertArrayEquals(read, p.plan(read))

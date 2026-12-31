@@ -39,7 +39,12 @@ class SleepWakes {
  * in the manifest; registered here at run time they do. As a fallback, a jump in deep-sleep time between two
  * ticks means the unit slept, whatever the firmware sends.
  */
-class WakeWatch(private val ctx: Context, private val onSleptWake: () -> Unit, private val onWake: (String) -> Unit) {
+class WakeWatch(
+    private val ctx: Context,
+    private val onSleptWake: () -> Unit,
+    private val onScreen: (Boolean) -> Unit = {},
+    private val onWake: (String) -> Unit,
+) {
     private var lastWakeMs = 0L
     private val sleepWakes = SleepWakes()
 
@@ -47,6 +52,7 @@ class WakeWatch(private val ctx: Context, private val onSleptWake: () -> Unit, p
         override fun onReceive(c: Context, i: Intent) {
             val action = i.action ?: return
             if (action !in ACTIONS) return
+            if (action == Intent.ACTION_SCREEN_ON) onScreen(true)
             wake(action)
         }
     }
@@ -62,6 +68,7 @@ class WakeWatch(private val ctx: Context, private val onSleptWake: () -> Unit, p
         override fun onReceive(c: Context, i: Intent) {
             val a = i.action ?: return
             if (a !in OFF_ACTIONS) return
+            if (a == Intent.ACTION_SCREEN_OFF) onScreen(false)
             val usb = a == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED || a == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED
             if (usb && usbLines++ >= MAX_USB_LINES) return
             @Suppress("DEPRECATION")
@@ -89,6 +96,7 @@ class WakeWatch(private val ctx: Context, private val onSleptWake: () -> Unit, p
             if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(offReceiver, off, Context.RECEIVER_EXPORTED)
             else ctx.registerReceiver(offReceiver, off)
         }
+        ctx.getSystemService(android.os.PowerManager::class.java)?.let { onScreen(it.isInteractive) }
         scope.launch {
             // elapsedRealtime counts deep sleep, uptimeMillis doesn't: their gap grows only while the unit sleeps
             var slept = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()

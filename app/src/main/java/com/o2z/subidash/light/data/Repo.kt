@@ -1,9 +1,11 @@
 package com.o2z.subidash.light.data
 
 import android.content.Context
+import androidx.core.content.edit
 import android.content.SharedPreferences
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ssm.TelemetryCatalogEntry
 import com.o2z.subidash.light.ssm.TelemetryProvenance
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,9 @@ data class GpsFix(
     /** From the network provider, not GPS: good for the map only, passed over when poor soon after a good fix. */
     val network: Boolean = false,
 ) {
+    /** An absent speed is stored as zero by Android, but it does not mean the car stopped. */
+    val measuredSpeedKmh: Float? get() = speedKmh.takeIf { speedKnown && !network && it.isFinite() && it >= 0f }
+
     companion object {
         /** A network fix: a place and no speed ([speedKnown] false), never better than 50 m. */
         fun fromNetwork(lat: Double, lon: Double, altitudeM: Double, accuracyM: Float, hasAccuracy: Boolean, satellites: Int, timeMs: Long, arrivedMs: Long) =
@@ -65,17 +70,22 @@ data class BatteryState(
 data class TripState(
     val trip: Trip? = null,
     val instLh: Double = 0.0,
-    /** False after the link was lost: [instLh] says nothing then. */
+    /** False when the link or the inputs needed to estimate flow are missing. */
     val instKnown: Boolean = true,
     val instPer100: Double? = null,
     val fuelLeftL: Double? = null,
     /** [fuelLeftL] comes from the ECU's fuel sender, not from counting since the refill. */
     val fuelFromSensor: Boolean = false,
     val rangeKm: Double? = null,
+    /** Speed used for this consumption sample, null when neither car nor GPS supplied it. */
+    val instSpeedKmh: Double? = null,
 )
 
+internal fun instantPer100(lh: Double?, speedKmh: Double?): Double? =
+    if (lh != null && speedKmh != null && speedKmh >= 20.0) lh / speedKmh * 100 else null
+
 /** The trip's totals stay, the readings of the moment go: no instantaneous consumption without a car. */
-fun TripState.afterLinkLoss() = copy(instLh = 0.0, instKnown = false, instPer100 = null)
+fun TripState.afterLinkLoss() = copy(instLh = 0.0, instKnown = false, instPer100 = null, instSpeedKmh = null)
 
 /** The instantaneous consumption in l/h, null when there is none (the link was lost). */
 val TripState.lhNow: Double? get() = if (instKnown) instLh else null
@@ -328,6 +338,22 @@ class Settings(ctx: Context) {
         get() = p.getString("sensorBox", "{}")!!
         set(v) = p.edit().putString("sensorBox", v).apply()
 
+    /** Only used by rotating ECU reads. Changing this must not restart a live stream. */
+    var priorityIds: Set<String>
+        get() = str("watchPriority", "").split(',').filter { it.isNotBlank() }.toSet()
+        set(v) { putStr("watchPriority", v.joinToString(",")); Repo.priorityVersion.value++ }
+
+    var mixtureLambda: Boolean
+        get() = p.getBoolean("mixtureLambda", false)
+        set(v) { p.edit().putBoolean("mixtureLambda", v).apply(); MixtureDisplay.preferLambda = v }
+
+    var sensorTiles: Boolean
+        get() = p.getBoolean("sensorTiles", false)
+        set(v) { p.edit().putBoolean("sensorTiles", v).apply() }
+
+    fun sensorZoom(key: String): Float = p.getFloat(key, 1f)
+    fun setSensorZoom(key: String, zoom: Float) { p.edit().putFloat(key, zoom).apply() }
+
     var watchIds: Set<String>
         get() = str("watch", "").split(',').filter { it.isNotBlank() }.toSet()
         set(v) { p.edit().putString("watch", v.joinToString(",")).apply(); Repo.watchVersion.value++ }
@@ -345,7 +371,19 @@ class Settings(ctx: Context) {
     fun feature(id: String) = p.getBoolean("f_$id", id != "motion")
     fun setFeature(id: String, on: Boolean) { p.edit().putBoolean("f_$id", on).apply(); Repo.featureVersion.value++ }
 
+    /** Override continuous polling without changing either saved Fast Poll preference. */
+    var gentleKLine: Boolean
+        get() = p.getBoolean("gentleKLine", false)
+        set(v) = p.edit { putBoolean("gentleKLine", v) }
+
     /** K-line: the ECU sends the values by itself (SSM continuous mode, RomRaider's «fast poll»), where it can. */
+    // A previous global choice must never opt the STI into continuous polling.
+    var stiFastPoll: Boolean
+        get() = p.getBoolean("stiFastPoll", false)
+        set(v) = p.edit { putBoolean("stiFastPoll", v) }
+
+    fun fastPollFor(rom: String) = com.o2z.subidash.light.service.FastPollPolicy.enabled(rom, fastPoll, stiFastPoll, gentleKLine)
+
     var fastPoll: Boolean
         get() = p.getBoolean("fastPoll", true)
         set(v) {
@@ -478,6 +516,14 @@ class Settings(ctx: Context) {
     var maintenance: String
         get() = str("maintenance", "")
         set(v) = putStr("maintenance", v)
+
+    /** IAM display preference, independent of the ECU scaling. */
+    var iamSixteen: Boolean
+        get() = p.getBoolean("iamSixteen", false)
+        set(value) {
+            p.edit().putBoolean("iamSixteen", value).apply()
+            IamScale.sixteen = value
+        }
 
     /** IAM readings worth keeping (start of each drive), JSON list. */
     var iamLog: String
@@ -921,11 +967,11 @@ object Repo {
     val gpsStatus = MutableStateFlow("")
     /** Satellites used in the fix and seen, from GnssStatus (the header's satellite icon); 0 to 0 before the first report. */
     val gnssSats = MutableStateFlow(0 to 0)
-    val trip = MutableStateFlow(TripState())
+    val trip = MutableStateFlow(TripState(instKnown = false))
     val dataVersion = MutableStateFlow(0L) // bump to make screens re-query the DB
     val logFile = MutableStateFlow<String?>(null)
     /** The record button of the «Лог» screen: written as usual, held, or stopped for the rest of this run. */
-    val logCtl = MutableStateFlow(LogCtl.AUTO)
+    val recording = MutableStateFlow(Recording())
 
     /** Last ~60 s of samples for the live charts. */
     val history = SampleLog<EcuSnapshot>(300)
@@ -980,10 +1026,15 @@ object Repo {
     val pollAddresses = MutableStateFlow(0)
     /** What the connected engine and transmission units can give from the RomRaider list. */
     val rrAvailable = MutableStateFlow<List<com.o2z.subidash.light.ssm.RrParam>>(emptyList())
+    /** SSM rows in rrAvailable order, including unticked definitions. CAN channels follow these rows. */
+    val rrCatalog = MutableStateFlow<List<TelemetryCatalogEntry?>>(emptyList())
     /** Latest values of the ticked parameters, by id. */
     val rrValues = MutableStateFlow<Map<String, Double>>(emptyMap())
     /** Monotonic poll heartbeat: lets screens age cached RR values even while the ECU stops answering. */
     val rrAgeTick = MutableStateFlow(0L)
+    val rrSession = MutableStateFlow(0L)
+    val priorityVersion = MutableStateFlow(0)
+    val rrRotating = MutableStateFlow(false)
     /** Ticked parameters that are being read now (the rest are not supported or answered nothing). */
     val rrPolled = MutableStateFlow<List<com.o2z.subidash.light.ssm.RrParam>>(emptyList())
     /** Provenance for the exact live Watch row occurrence, keyed by endpoint and ID. */
@@ -1033,6 +1084,9 @@ object Repo {
         if (!::db.isInitialized) {
             db = Db(ctx.applicationContext)
             settings = Settings(ctx.applicationContext)
+            IamScale.sixteen = settings.iamSixteen
+            MixtureDisplay.preferLambda = settings.mixtureLambda
+            TripMeters.init(ctx.applicationContext)
             I18n.init(ctx, settings.language)
             DeviceTier.init(ctx.applicationContext)
             // the rev scales and the shift light of the last connected engine until this drive's first sample; CarKind

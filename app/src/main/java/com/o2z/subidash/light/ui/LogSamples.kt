@@ -20,7 +20,7 @@ internal fun normalizeLogValues(unit: String, values: FloatArray): String {
         "psi" -> convert("кПа") { it * 6.894757f }
         "мм рт. ст.", "mmhg" -> convert("кПа") { it * 0.13332237f }
         "mph", "миль/ч" -> convert(DistanceUnits.speedUnit) { DistanceUnits.speed(it * DistanceUnits.KM_IN_MILE).toFloat() }
-        "км/ч" -> convert(DistanceUnits.speedUnit) { DistanceUnits.speed(it) }
+        DistanceUnits.STORED_SPEED -> convert(DistanceUnits.speedUnit) { DistanceUnits.speed(it) }
         "rev/min", "r/min", "об/мин", "об/мин." -> "об/мин"
         "g/rev", "grams/rev", "g/r", "г/об" -> "г/об"
         "msec" -> "мс"
@@ -84,7 +84,8 @@ internal fun stats(v: FloatArray, i0: Int, i1: Int): FloatArray {
 }
 
 internal fun comparableUnit(unit: String): Boolean = unit in setOf(
-    "°C", "кПа", "В", "км/ч", "миль/ч", "об/мин", "г/об", "г/с", "мс", "с", "л/ч", "°", "%", "AFR", "λ", "g", "м", "Ом",
+    "°C", "кПа", "В", DistanceUnits.STORED_SPEED, "миль/ч", "об/мин", "г/об", "г/с", "мс", "с", "л/ч",
+    "°", "%", "AFR", "λ", "g", "м", "Ом",
 )
 
 /** Identical units only establish scale. Different signals always require a deliberate selection. */

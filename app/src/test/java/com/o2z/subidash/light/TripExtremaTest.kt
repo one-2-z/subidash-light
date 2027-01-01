@@ -30,6 +30,21 @@ class TripExtremaTest {
         assertFalse(trip.canUndo.value)
     }
 
+    @Test fun newExtremesDoNotMutateEarlierSnapshotsOrReplaceUnchangedRanges() {
+        trip.include(Peaks(), mapOf("rpm" to 800f, "speed" to 0f))
+        trip.include(Peaks(), mapOf("rpm" to 3000f))
+        val before = trip.ranges.value
+        trip.include(Peaks(), mapOf("rpm" to 1500f, "speed" to Float.NaN, "temp" to null))
+        assertSame(before, trip.ranges.value)
+        trip.include(Peaks(), mapOf("rpm" to 2000f, "speed" to 60f, "temp" to -12f))
+        val after = trip.ranges.value
+        assertSame(before["rpm"], after["rpm"])
+        assertEquals(0f to 0f, before["speed"])
+        assertEquals(0f to 60f, after["speed"])
+        assertEquals(-12f to -12f, after["temp"])
+        assertFalse("temp" in before)
+    }
+
     @Test fun selectiveResetHasOneUndoAndCannotCarryAcrossTripsOrDefinitions() {
         table.include(mapOf("P" to 2.0))
         trip.include(Peaks(rpm = 3000), mapOf("rpm" to 3000f))

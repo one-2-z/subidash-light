@@ -6183,8 +6183,6 @@ Lcom/o2z/subidash/light/service/TelemetryWatch$poll$1;
 Lcom/o2z/subidash/light/service/TelemetryWatch$pollAlongside$1;
 Lcom/o2z/subidash/light/service/TelemetryWatch$prune$1;
 Lcom/o2z/subidash/light/service/TelemetryWatch;
-Lcom/o2z/subidash/light/service/TlsRoots$Combined;
-Lcom/o2z/subidash/light/service/TlsRoots;
 Lcom/o2z/subidash/light/service/Toasts;
 Lcom/o2z/subidash/light/service/TripTracker;
 Lcom/o2z/subidash/light/service/UsbAdapterDiscovery;
@@ -17314,9 +17312,6 @@ SPLcom/o2z/subidash/light/service/TcuSessionPoller;-><clinit>()V
 SPLcom/o2z/subidash/light/service/TcuSessionPoller;-><init>(Lcom/o2z/subidash/light/service/TelemetryWatch;)V
 SPLcom/o2z/subidash/light/service/TelemetryWatch;-><clinit>()V
 SPLcom/o2z/subidash/light/service/TelemetryWatch;-><init>(Landroid/content/Context;IZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
-SPLcom/o2z/subidash/light/service/TlsRoots;-><clinit>()V
-SPLcom/o2z/subidash/light/service/TlsRoots;-><init>()V
-SPLcom/o2z/subidash/light/service/TlsRoots;->install(Landroid/content/Context;)V
 SPLcom/o2z/subidash/light/service/Toasts;-><clinit>()V
 SPLcom/o2z/subidash/light/service/Toasts;-><init>()V
 SPLcom/o2z/subidash/light/service/Toasts;->getCurrent()Lkotlinx/coroutines/flow/MutableStateFlow;
@@ -19579,7 +19574,6 @@ SPLkotlinx/coroutines/sync/SemaphoreSegment;-><init>(JLkotlinx/coroutines/sync/S
 [Lcom/o2z/subidash/light/service/NowPlaying;
 [Lcom/o2z/subidash/light/service/RomTrust$What;
 [Lcom/o2z/subidash/light/service/ServiceItem;
-[Lcom/o2z/subidash/light/service/TlsRoots$Combined;
 [Lcom/o2z/subidash/light/ssm/GasketMode;
 [Lcom/o2z/subidash/light/ssm/LinkDash$Channel;
 [Lcom/o2z/subidash/light/ssm/LinkDash$Format;

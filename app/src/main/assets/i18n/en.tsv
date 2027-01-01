@@ -4420,6 +4420,7 @@ RealDash: передавать адаптеру скорость и режим (
 Силовая и неотмеченная шина: адаптер только слушает (без подтверждений, если он это умеет), передача запрещена. Своя шина датчиков: адаптер участвует в обмене (иначе датчик без подтверждений уйдёт в ошибку). Шину с потоком Link приложение всегда считает силовой	Powertrain and unmarked bus: the adapter only listens (no acknowledgements, if it can do that), transmitting is forbidden. Own sensor bus: the adapter takes part (otherwise a sensor without acknowledgements goes into error). A bus with a Link stream always counts as powertrain
 Ищу BLE…	Searching BLE…
 Найти BLE-адаптер	Find a BLE adapter
+Нет разрешения на поиск BLE. Можно выбрать сопряжённый адаптер из списка.	BLE scan permission denied. You can still select a paired adapter from the list.
 Классический Bluetooth (SPP) сопрягите в настройках Android. BLE-адаптер (сервис UART: Nordic, HM-10, Microchip) можно найти поиском здесь, сопрягать не нужно	Pair classic Bluetooth (SPP) in the Android settings. A BLE adapter (UART service: Nordic, HM-10, Microchip) can be found with the search here, no pairing needed
 Адрес (IP:порт), пусто: поиск по mDNS, затем {}	Address (IP:port), empty: mDNS search, then {}
 Ищу в сети…	Searching the network…
@@ -5458,6 +5459,8 @@ ATF ≥ 110 °C, порог 60 с	ATF ≥ 110 °C, threshold 60 s
 Завершить эпизод	Stop episode
 Отдельный файл с текущими показаниями. Можно начать до пуска двигателя.	Save live readings to a separate file, even before the engine starts.
 Не удалось записать эпизод. Проверьте свободное место.	Could not record the episode. Check available storage.
+Не удалось записать основной лог. Проверьте свободное место и доступ к папке.	Could not write the main log. Check available storage and folder access.
+Не удалось записать последние строки лога. Проверьте свободное место и доступ к папке.	Could not write the latest log entries. Check available storage and folder access.
 Средние значения, путь, топливо и счётчики A/B сохранятся.	Averages, distance, fuel and trip meters A/B will be kept.
 Таблица датчиков	Sensor table
 Минимумы и максимумы отмеченных параметров	Lowest and highest readings for selected parameters

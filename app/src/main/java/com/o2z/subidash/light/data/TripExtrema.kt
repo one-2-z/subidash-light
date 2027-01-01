@@ -31,12 +31,17 @@ internal class TripExtrema(start: Long = System.currentTimeMillis()) {
     @Synchronized fun include(sample: Peaks, values: Map<String, Float?>) {
         peaks.value = peaks.value.merge(sample)
         if (values.isEmpty()) return
-        val next = HashMap(ranges.value)
+        // Most frames stay inside the recorded ranges. Copy the snapshot only on a new extreme.
+        val current = ranges.value
+        var next: HashMap<String, Pair<Float, Float>>? = null
         for ((key, value) in values) {
             if (value == null || !value.isFinite()) continue
-            next.extend(key, value to value)
+            val old = current[key]
+            if (old != null && value >= old.first && value <= old.second) continue
+            if (next == null) next = HashMap(current)
+            next[key] = if (old == null) value to value else minOf(old.first, value) to maxOf(old.second, value)
         }
-        ranges.value = next
+        if (next != null) ranges.value = next
     }
 
     @Synchronized fun reset(groups: Set<ExtremaGroup>, current: SensorExtrema, now: Long) {

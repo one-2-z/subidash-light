@@ -1,5 +1,7 @@
 package com.o2z.subidash.light.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,7 @@ import com.o2z.subidash.light.data.CanConfig
 import com.o2z.subidash.light.service.CanLinks
 import com.o2z.subidash.light.ssm.CanTx
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,53 +128,48 @@ private fun CanBusRoles() {
 
 /** The Bluetooth CAN adapter: a paired one (SPP or BLE), or one found by a BLE scan (BLE adapters are often not paired). */
 @OptIn(ExperimentalLayoutApi::class)
-@android.annotation.SuppressLint("MissingPermission")
 @Composable
 private fun CanBluetoothPicker() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     val cfg = CanConfig
-    val perms = if (android.os.Build.VERSION.SDK_INT >= 31)
-        arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN)
-        else arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
-    fun granted() = perms.all { ctx.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
-    var ok by remember { mutableStateOf(granted()) }
+    val paired = pairedAdapters() ?: return
     var chosen by remember { mutableStateOf(cfg.btAddress) }
     val scanned = remember { mutableStateListOf<Pair<String, String>>() }
     var scanning by remember { mutableStateOf(false) }
+    var scanDenied by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
-    ) { ok = granted() }
-    if (!ok) {
-        ActionButton("Разрешить Bluetooth", true) { ask.launch(perms) }
-        return
+    val permissions = remember { bluetoothPermissions(scan = true) }
+    val search = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        scanDenied = !permissions.all { grants[it] == true }
+        if (scanDenied || scanning) return@rememberLauncherForActivityResult
+        scanning = true
+        scope.launch {
+            try {
+                val found = withContext(Dispatchers.IO) { bleScan(paired.adapter, 8000) }
+                found.forEach { f -> if (scanned.none { it.second == f.second }) scanned += f }
+            } catch (_: SecurityException) {
+                scanDenied = true
+            } finally {
+                scanning = false
+            }
+        }
     }
-    val bt = (ctx.getSystemService(android.content.Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
-    if (bt == null) { T("На устройстве нет Bluetooth", 12.sp, C.Orange); return }
-    if (!bt.isEnabled) T("Bluetooth выключен", 12.sp, C.Orange)
-    val bonded = runCatching { bt.bondedDevices?.toList() }.getOrNull().orEmpty().map { (it.name ?: it.address) to it.address }
-    val all = (bonded + scanned).distinctBy { it.second }
+    val all = (paired.devices + scanned).distinctBy { it.second }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         all.forEach { (name, addr) ->
             Chip(name, chosen == addr, { chosen = addr; cfg.btAddress = addr; cfg.btName = name })
         }
         Chip(if (scanning) "Ищу BLE…" else "Найти BLE-адаптер", false, {
-            if (scanning) return@Chip
-            scanning = true
-            scope.launch {
-                val found = withContext(Dispatchers.IO) { bleScan(bt, 8000) }
-                found.forEach { f -> if (scanned.none { it.second == f.second }) scanned += f }
-                scanning = false
-            }
+            if (!scanning) search.launch(permissions)
         }, Lucide.Search)
     }
+    if (scanDenied) SettingHint("Нет разрешения на поиск BLE. Можно выбрать сопряжённый адаптер из списка.")
     SettingHint("Классический Bluetooth (SPP) сопрягите в настройках Android. BLE-адаптер (сервис UART: Nordic, HM-10, Microchip) " +
         "можно найти поиском здесь, сопрягать не нужно")
 }
 
 /** Named BLE devices seen within [ms], the ones advertising a UART service first. */
 @android.annotation.SuppressLint("MissingPermission")
-private fun bleScan(bt: android.bluetooth.BluetoothAdapter, ms: Long): List<Pair<String, String>> {
+private suspend fun bleScan(bt: android.bluetooth.BluetoothAdapter, ms: Long): List<Pair<String, String>> {
     val scanner = bt.bluetoothLeScanner ?: return emptyList()
     val uart = com.o2z.subidash.light.service.BleUart.serviceIds.map { android.os.ParcelUuid(it) }.toSet()
     val seen = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Boolean>>()
@@ -182,9 +180,16 @@ private fun bleScan(bt: android.bluetooth.BluetoothAdapter, ms: Long): List<Pair
             seen[r.device.address] = name to isUart
         }
     }
-    runCatching { scanner.startScan(cb) }.onFailure { return emptyList() }
-    Thread.sleep(ms)
-    runCatching { scanner.stopScan(cb) }
+    try {
+        scanner.startScan(cb)
+    } catch (_: IllegalStateException) {
+        return emptyList() // Bluetooth was switched off before the scan started.
+    }
+    try {
+        delay(ms)
+    } finally {
+        runCatching { scanner.stopScan(cb) }
+    }
     return seen.entries.sortedByDescending { it.value.second }.map { it.value.first to it.key }
 }
 

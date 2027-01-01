@@ -24,25 +24,21 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 
-/**
- * The window's room on the app's canvas ([carDensity]). LocalConfiguration says it in the window's own dp, which are
- * another size: at 240 dpi on 1024×600 its 400 «dp» are a good half of the screen on the canvas.
- */
+/** Window size in the current canvas density, including any override in a narrow screen or dialog. */
 @Immutable
 data class CanvasScreen(val screenWidthDp: Int, val screenHeightDp: Int)
 
-fun canvasDp(windowDp: Int, densityDpi: Int, canvasDensity: Float): Int =
-    (windowDp * densityDpi / 160f / canvasDensity).toInt()
+internal fun canvasDp(windowPx: Int, canvasDensity: Float): Int = (windowPx / canvasDensity).toInt()
 
 @Composable
 fun canvasScreen(): CanvasScreen {
-    val cfg = LocalConfiguration.current
+    val window = LocalWindowInfo.current.containerSize
     val d = LocalDensity.current.density
-    return CanvasScreen(canvasDp(cfg.screenWidthDp, cfg.densityDpi, d), canvasDp(cfg.screenHeightDp, cfg.densityDpi, d))
+    return CanvasScreen(canvasDp(window.width, d), canvasDp(window.height, d))
 }
 
 /** The bar's place in the room of a list, as parts of the room: the start and the length; null when all of it is seen. */

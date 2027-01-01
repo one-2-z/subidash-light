@@ -435,27 +435,15 @@ internal fun ScreenInchesChooser(onPicked: () -> Unit = {}) {
 
 /** Paired Bluetooth devices to pick the OBD adapter from (pairing itself is done in the phone's settings). */
 @OptIn(ExperimentalLayoutApi::class)
-@android.annotation.SuppressLint("MissingPermission")
 @Composable
 private fun BluetoothPicker() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     val s = Repo.settings
-    fun granted() = android.os.Build.VERSION.SDK_INT < 31 ||
-        ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    var ok by remember { mutableStateOf(granted()) }
     var chosen by remember { mutableStateOf(s.btAddress) }
-    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { ok = it }
-    if (!ok) {
-        ActionButton("Разрешить Bluetooth", true) { ask.launch(android.Manifest.permission.BLUETOOTH_CONNECT) }
-        return
+    val paired = pairedAdapters() ?: return
+    val devices = remember(paired) {
+        val hints = listOf("OBD", "ELM", "V-LINK", "VLINK", "KONNWEI", "VGATE")
+        paired.devices.sortedByDescending { (name, _) -> hints.any { name.contains(it, ignoreCase = true) } }
     }
-    val bt = (ctx.getSystemService(android.content.Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
-    val devices = runCatching { bt?.bondedDevices?.toList() }.getOrNull().orEmpty()
-        .sortedByDescending { d -> listOf("OBD", "ELM", "V-LINK", "VLINK", "KONNWEI", "VGATE").any { (d.name ?: "").uppercase().contains(it) } }
-    if (bt == null) { T("На устройстве нет Bluetooth", 12.sp, C.Orange); return }
-    if (!bt.isEnabled) T("Bluetooth выключен", 12.sp, C.Orange)
     if (devices.isEmpty()) {
         SettingHint("Нет сопряжённых устройств. Сопрягите адаптер в настройках Bluetooth телефона (PIN обычно 1234 или 0000).")
         return
@@ -463,9 +451,9 @@ private fun BluetoothPicker() {
     T("Адаптер", 13.sp, C.Sub)
     Spacer(Modifier.height(6.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        devices.forEach { d ->
-            Chip(d.name ?: d.address, chosen == d.address, {
-                chosen = d.address; s.btAddress = d.address; s.btName = d.name ?: d.address
+        devices.forEach { (name, address) ->
+            Chip(name, chosen == address, {
+                chosen = address; s.btAddress = address; s.btName = name
                 Repo.autoBtPause.reset()
             })
         }

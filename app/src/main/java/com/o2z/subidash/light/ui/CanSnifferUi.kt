@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,7 +84,7 @@ fun CanSnifferDialog(onClose: () -> Unit) {
     var start by remember { mutableStateOf<CanChannel?>(null) }
     val ctx = LocalContext.current
     // the fades and the countdowns move on with no frame coming too
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(250); now = System.currentTimeMillis() } }
 
     start?.let { c -> CanChannelsDialog(c) { start = null }; return }
@@ -266,7 +267,7 @@ fun CanBitsDialog(key: Long, marks: Set<Int>, onClose: () -> Unit, onChannel: (C
     var last by remember { mutableStateOf<CanMonitor.Row?>(null) }
     val live = rows.firstOrNull { it.key == key }
     if (live != null && live !== last) last = live
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(250); now = System.currentTimeMillis() } }
     var be by remember { mutableStateOf(false) }
     var a by remember { mutableStateOf<Int?>(null) }

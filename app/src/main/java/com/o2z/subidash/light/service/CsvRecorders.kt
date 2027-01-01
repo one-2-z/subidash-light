@@ -4,7 +4,6 @@ import com.o2z.subidash.light.data.LogCtl
 import com.o2z.subidash.light.data.Recording
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import java.io.IOException
 
 /** Both writers receive exactly the same row, source values and wall-clock timestamp. */
 internal class CsvFrame(
@@ -22,7 +21,7 @@ internal class CsvRecorders(
     mainName: MutableStateFlow<String?>,
     episodeName: MutableStateFlow<String?>,
     private val open: (CsvFrame, Boolean) -> CsvLogger,
-    private val episodeFailed: () -> Unit,
+    private val recordingFailed: (episode: Boolean) -> Unit,
 ) {
     private var vehicle: LogVehicle? = null
     private val main = Output(mainName, false)
@@ -52,30 +51,33 @@ internal class CsvRecorders(
         val mode = if (request.active(running, enabled)) request.mode else LogCtl.STOPPED
         when (mode) {
             LogCtl.STOPPED -> main.close()
-            LogCtl.PAUSED -> main.flush()
+            LogCtl.PAUSED -> if (!main.flush()) stopMain(request)
             LogCtl.AUTO -> Unit
         }
         if (mode != LogCtl.AUTO && token == null) return
         val frame = sample()
-        if (mode == LogCtl.AUTO) main.write(frame)
-        if (token != null) {
-            try {
-                episode.write(frame)
-            } catch (e: Exception) {
-                if (e !is IOException && e !is SecurityException) throw e
-                episode.close()
-                control.update { if (it.episode === token) it.copy(episode = null) else it }
-                token = null
-                episodeFailed()
-            }
+        if (mode == LogCtl.AUTO && !main.write(frame)) stopMain(request)
+        if (token != null && !episode.write(frame)) {
+            control.update { if (it.episode === token) it.copy(episode = null) else it }
+            token = null
+            episode.close(failed = true)
         }
+    }
+
+    private fun stopMain(request: Recording) {
+        // Leave a more recent UI command, the independent episode and defog controls alone.
+        control.update {
+            if (it.session === request.session && it.manual == request.manual && it.mode == request.mode)
+                it.stop() else it
+        }
+        main.close(failed = true)
     }
 
     private inner class Output(private val name: MutableStateFlow<String?>, private val isEpisode: Boolean) {
         private var plan = CsvPlan()
         private var logger: CsvLogger? = null
 
-        fun write(frame: CsvFrame) {
+        fun write(frame: CsvFrame): Boolean = csvIo {
             val action = plan.next(frame.layout, frame.choice, frame.elapsed)
             if (action == CsvPlan.Action.OPEN) release()
             val file = logger ?: open(frame, isEpisode).also {
@@ -85,18 +87,24 @@ internal class CsvRecorders(
             file.write(frame.row, frame.values, frame.choice.off)
         }
 
-        fun flush() = logger?.flush()
+        fun flush(): Boolean = csvIo { logger?.flush() }
 
         private fun release() {
-            logger?.close()
-            logger = null
-            name.value = null
+            val file = logger ?: return
+            try {
+                file.close()
+            } finally {
+                logger = null
+                name.value = null
+            }
         }
 
-        fun close() {
-            if (logger == null) return
-            release()
+        fun close(failed: Boolean = false) {
+            // Even a failed open can have advanced the plan. Report at most once per file.
+            if (logger == null && !failed) return
+            val closed = csvIo { release() }
             plan = CsvPlan()
+            if (failed || !closed) recordingFailed(isEpisode)
         }
     }
 }

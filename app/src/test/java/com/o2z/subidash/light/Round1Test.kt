@@ -11,6 +11,8 @@ import com.o2z.subidash.light.data.TurboState
 import com.o2z.subidash.light.data.TurboWatch
 import com.o2z.subidash.light.data.turboFromPids
 import com.o2z.subidash.light.service.GuardState
+import com.o2z.subidash.light.service.OilComparison
+import com.o2z.subidash.light.service.Regulator
 import com.o2z.subidash.light.service.RunEdge
 import com.o2z.subidash.light.ui.CarTokens
 import com.o2z.subidash.light.ui.carMmPerDp
@@ -51,9 +53,14 @@ class Round1Test {
 
     // ---- I1
     @Test fun linkLossWipesEveryLiveReadingAndKeepsWhatMustSurvive() {
-        val g = GuardState(fbkc = -5f, flkc = -2f, oilC = 95f, targetBoostKpa = 80f, turbo = true, turboCar = true, heat = 40f, iam = 0.9f, cooldownSec = 20)
+        val g = GuardState(fbkc = -5f, flkc = -2f, oilC = 95f, targetBoostKpa = 80f, turbo = true,
+            turboCar = true, heat = 40f, iam = 0.9f, cooldownSec = 20, learnedDeg = 4f,
+            regulator = Regulator.MANIFOLD, oilComparison = OilComparison(2000, 2.8f, 4f, true))
         val w = g.afterLinkLoss()
         assertNull(w.fbkc); assertNull(w.flkc); assertNull(w.oilC); assertNull(w.targetBoostKpa)
+        assertNull(w.oilComparison)
+        assertNull(w.regulator)
+        assertNull(w.learnedDeg)
         assertTrue(w.turboCar); assertTrue(w.turbo); assertEquals(40f, w.heat, 0f); assertEquals(0.9f, w.iam!!, 0f); assertEquals(20, w.cooldownSec)
         val t = TripState(instLh = 7.0, instPer100 = 9.0, rangeKm = 300.0).afterLinkLoss()
         assertFalse(t.instKnown); assertNull(t.instPer100); assertNull(t.lhNow); assertEquals(300.0, t.rangeKm!!, 0.0)

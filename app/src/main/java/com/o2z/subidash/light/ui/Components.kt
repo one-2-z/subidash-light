@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -972,7 +973,7 @@ fun GpsIcon(size: Dp) {
     val fixState = com.o2z.subidash.light.data.Repo.gps.collectAsStateWithLifecycle()
     val sats by com.o2z.subidash.light.data.Repo.gnssSats.collectAsStateWithLifecycle()
     val status by com.o2z.subidash.light.data.Repo.gpsStatus.collectAsStateWithLifecycle()
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(2000); now = System.currentTimeMillis() } }
     var ask by remember { mutableStateOf(false) }
     val fresh by remember { androidx.compose.runtime.derivedStateOf { fixState.value?.let { now - it.timeMs < 5000 } == true } }

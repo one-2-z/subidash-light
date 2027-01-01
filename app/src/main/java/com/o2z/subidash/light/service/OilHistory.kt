@@ -100,7 +100,8 @@ internal class OilHistory(
         val field = "$id.$band"
         if (!references.containsKey(band)) references[band] = load(field)?.takeIf { it in 0.98f..10f }
         val usual = references[band]
-        val low = usual != null && usual - p >= maxOf(0.4f, usual * 0.20f)
+        // Subtracting the readings first rounds a 4.0 -> 3.2 bar drop below 20%.
+        val low = usual != null && p <= usual - maxOf(0.4f, usual * 0.20f)
         if (!low) lowSince = 0L else if (lowSince == 0L) lowSince = at
         // Freeze the reference once established. A deteriorating pump must never lower its own baseline.
         if (usual == null) learn(field, band, rpm, p, at)

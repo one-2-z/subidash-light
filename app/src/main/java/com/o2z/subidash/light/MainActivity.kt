@@ -3,6 +3,7 @@ package com.o2z.subidash.light
 import com.o2z.subidash.light.ui.keepInView
 
 import com.o2z.subidash.light.ui.DriverOverlays
+import com.o2z.subidash.light.ui.compactLayout
 import com.o2z.subidash.light.ui.dragsLikeFinger
 import com.o2z.subidash.light.ui.Icon
 import android.Manifest
@@ -48,6 +49,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.findViewTreeCompositionContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +66,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -159,7 +164,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // a phone on its side: the background goes under the camera cutout too (it was a black strip there); the
         // content keeps out of it by the cutout's inset (see App)
-        if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
+        window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         hideSystemBars()
@@ -401,28 +406,29 @@ private fun ScaledDensity(content: @Composable () -> Unit) {
     val scale by Repo.uiScale.collectAsState()
     val inches by Repo.screenInches.collectAsState()
     val textPct by Repo.textScale.collectAsState()
-    val base = androidx.compose.ui.platform.LocalDensity.current
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val base = LocalDensity.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val phone = isPhone(ctx)
-    val panel = remember(cfg.screenWidthDp, cfg.screenHeightDp, cfg.densityDpi) { panelPx(ctx) }
-    val density = remember(scale, textPct, base, panel, phone, cfg.screenWidthDp, cfg.screenHeightDp, cfg.smallestScreenWidthDp) {
-        if (phone) {
-            val fit = minOf(cfg.screenWidthDp * base.density / 1180f, cfg.screenHeightDp * base.density / 660f)
-            // only in landscape: an upright phone gets the compact panel instead
-            val landscape = cfg.screenWidthDp > cfg.screenHeightDp
-            val auto = if (landscape && fit < base.density && fit >= base.density * 0.5f) fit else base.density
-            val d = auto * scale.coerceAtLeast(100) / 100f
-            val widest = if (landscape) cfg.screenWidthDp * base.density / 920f else d
-            androidx.compose.ui.unit.Density(minOf(d, widest).coerceAtLeast(auto), base.fontScale.coerceIn(0.85f, 1.3f) * textPct / 100f)
-        } else androidx.compose.ui.unit.Density(com.o2z.subidash.light.ui.carDensity(panel.first, panel.second, scale), textPct / 100f)
+    val window = LocalWindowInfo.current.containerSize
+    val size = if (phone) {
+        // App pads its content for the cutout. Fit to that same space, leaving the background edge to edge.
+        val cutout = WindowInsets.displayCutout
+        val direction = LocalLayoutDirection.current
+        IntSize(
+            (window.width - cutout.getLeft(base, direction) - cutout.getRight(base, direction)).coerceAtLeast(0),
+            (window.height - cutout.getTop(base) - cutout.getBottom(base)).coerceAtLeast(0),
+        )
+    } else remember(ctx, window, base.density) { panelPx(ctx) }
+    val density = remember(scale, textPct, base, size, phone) {
+        if (phone) com.o2z.subidash.light.ui.phoneDensity(size.width, size.height, base, scale, textPct)
+        else androidx.compose.ui.unit.Density(com.o2z.subidash.light.ui.carDensity(size.width, size.height, scale), textPct / 100f)
     }
-    val tokens = remember(inches, panel, phone) {
-        com.o2z.subidash.light.ui.CarTokens(if (phone) com.o2z.subidash.light.ui.MM_PER_DP_UNKNOWN else com.o2z.subidash.light.ui.carMmPerDp(inches, panel.first, panel.second))
+    val tokens = remember(inches, size, phone) {
+        com.o2z.subidash.light.ui.CarTokens(if (phone) com.o2z.subidash.light.ui.MM_PER_DP_UNKNOWN else com.o2z.subidash.light.ui.carMmPerDp(inches, size.width, size.height))
     }
     androidx.compose.runtime.SideEffect { com.o2z.subidash.light.ui.CarScreen.small = tokens.small }
     androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalDensity provides density,
+        LocalDensity provides density,
         com.o2z.subidash.light.ui.LocalCar provides tokens,
         androidx.compose.material3.LocalTextStyle provides C.palette.fieldStyle(androidx.compose.material3.LocalTextStyle.current),
     ) {
@@ -431,12 +437,12 @@ private fun ScaledDensity(content: @Composable () -> Unit) {
 }
 
 /** The whole panel in pixels, also with this window beside another one. */
-private fun panelPx(ctx: android.content.Context): Pair<Int, Int> {
+private fun panelPx(ctx: android.content.Context): IntSize {
     val wm = ctx.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager
-    if (android.os.Build.VERSION.SDK_INT >= 30) return wm.maximumWindowMetrics.bounds.let { it.width() to it.height() }
+    if (android.os.Build.VERSION.SDK_INT >= 30) return wm.maximumWindowMetrics.bounds.let { IntSize(it.width(), it.height()) }
     val p = android.graphics.Point()
     @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(p)
-    return p.x to p.y
+    return IntSize(p.x, p.y)
 }
 
 private val phoneKnown = com.o2z.subidash.light.ui.OnceKnown<Boolean>()
@@ -545,7 +551,7 @@ fun App() {
     ) {
         // Split screen next to the navigator: switch to the compact driver layout instead of squeezing.
         // Narrow: split screen next to the navigator on the head unit, or a phone held upright.
-        if (maxWidth < 900.dp) {
+        if (compactLayout(constraints.maxWidth, LocalDensity.current.density)) {
             var menu by remember { mutableStateOf(false) }
             val phone = isPhone(ctx)
             // `screen` is the sole navigation state in both layouts. A second `picked` state used
@@ -850,11 +856,11 @@ private fun NavRail(current: Screen, onHide: (() -> Unit)? = null, onSelect: (Sc
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                if (scroll.value > 0) {
+                if (scroll.canScrollBackward) {
                     Box(Modifier.fillMaxWidth().height(28.dp).align(Alignment.TopCenter)
                         .background(Brush.verticalGradient(listOf(C.palette.railTop, Color.Transparent))))
                 }
-                if (scroll.value < scroll.maxValue) {
+                if (scroll.canScrollForward) {
                     Box(Modifier.fillMaxWidth().height(36.dp).align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, C.palette.railFoot))))
                 }
@@ -918,11 +924,11 @@ private fun NavBar(current: Screen, onSelect: (Screen) -> Unit) {
                 }
             }
         }
-        if (scroll.value > 0) {
+        if (scroll.canScrollBackward) {
             Box(Modifier.fillMaxHeight().width(28.dp).align(Alignment.CenterStart)
                 .background(Brush.horizontalGradient(listOf(C.Card, Color.Transparent))))
         }
-        if (scroll.value < scroll.maxValue) {
+        if (scroll.canScrollForward) {
             Box(Modifier.fillMaxHeight().width(36.dp).align(Alignment.CenterEnd)
                 .background(Brush.horizontalGradient(listOf(Color.Transparent, C.Card))))
         }

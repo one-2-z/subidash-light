@@ -60,9 +60,7 @@ android {
 
     defaultConfig {
         applicationId = "com.o2z.subidash.light" // EXPERIMENTAL (0.57-ui.1): installs beside the regular app
-        // minSdk 24: material3-ripple 1.5.0 (Material 3 1.5.0) declares 24 and the manifest merger stops below it. Android 6 units (API 23) are
-        // no longer supported; the owner's head unit is Android 9. The way back for API 23 would be tools:overrideLibrary for that one library.
-        minSdk = 24
+        minSdk = 28 // Android 9
         targetSdk = 34
         versionCode = 71
         versionName = "0.71"
@@ -144,9 +142,7 @@ android {
         }
     }
 
-    // minSdk 24 (was 23, the budget head units of Android 6): a call above it compiles and crashes there, and no JVM test or new emulator
-    // shows it. NewApi is fatal, so every release build (lintVitalRelease) stops on one; the other checks are left as they were.
-    // abortOnError stays on: with it off a fatal issue no longer stops the release build either.
+    // Keep NewApi fatal so lintVitalRelease rejects unguarded calls unavailable on Android 9.
     lint {
         fatal += "NewApi"
     }

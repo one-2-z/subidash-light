@@ -175,8 +175,9 @@ class EcuService : Service() {
     @Volatile private var trackerShutdown = false
     private val battery by lazy { BatteryMonitor(this) }
     private var mafDropLogged = false
-    private val recorders = CsvRecorders(Repo.recording, Repo.logFile, Repo.episodeFile, ::openCsv) {
-        Toasts.show("Не удалось записать эпизод. Проверьте свободное место.")
+    private val recorders = CsvRecorders(Repo.recording, Repo.logFile, Repo.episodeFile, ::openCsv) { episode ->
+        if (episode) Toasts.show("Не удалось записать эпизод. Проверьте свободное место.")
+        else Toasts.show("Не удалось записать основной лог. Проверьте свободное место и доступ к папке.")
     }
     private var triedHostFix = false
     /** elapsedRealtime of the last successful USB claim: used to hint «перевоткните кабель» after the cable was just working. */
@@ -2561,8 +2562,7 @@ class EcuService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        // Android 7.1 (some head units claim 13 and run 7.1 underneath) has no channels
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "ЭБУ", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "ЭБУ", NotificationManager.IMPORTANCE_LOW))
         val n = notificationFactory.create("Подключение…")
         if (Build.VERSION.SDK_INT >= 29) {
             var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
@@ -2654,8 +2654,7 @@ class EcuService : Service() {
 
         internal fun restartAfterRestoreFailure(ctx: Context) {
             val intent = Intent(ctx.applicationContext, EcuService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.applicationContext.startForegroundService(intent)
-            else ctx.applicationContext.startService(intent)
+            ctx.applicationContext.startForegroundService(intent)
         }
 
         /** The charts' step (see addHistory): every sample of the plain polling, every third of the fast poll. */
@@ -2728,7 +2727,7 @@ class EcuService : Service() {
 
         fun start(ctx: Context, action: String? = null) {
             val i = Intent(ctx, EcuService::class.java).setAction(action)
-            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+            ctx.startForegroundService(i)
         }
     }
 }

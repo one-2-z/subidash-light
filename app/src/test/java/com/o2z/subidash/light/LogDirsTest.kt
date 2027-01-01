@@ -103,6 +103,6 @@ class LogDirsTest {
         val view = File(dir, "ui/LogViewer.kt").readText()
         assertFalse(view.contains("IconTap(Lucide.Send"))
         assertFalse(view.contains("if (!writing) Chip(\"Отправить разработчику\""))
-        assertTrue(view.contains("CsvLogger.flushOpen()"))
+        assertTrue(view.contains("if (CsvLogger.flushOpen(file)) action(ctx, file)"))
     }
 }

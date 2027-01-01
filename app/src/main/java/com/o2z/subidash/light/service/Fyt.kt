@@ -187,7 +187,8 @@ object Fyt {
     @Volatile private var sound: IBinder? = null
     private var app: Context? = null
     private val handler = Handler(Looper.getMainLooper())
-    @Volatile private var stations: Map<String, Pair<String, String>> = emptyMap() // "102.90" -> (id, name)
+    private data class Station(val name: String, val logo: File)
+    @Volatile private var stations: Map<String, Station> = emptyMap() // "102.90" -> station
 
     // --- binder plumbing -------------------------------------------------------------------------
 
@@ -366,20 +367,24 @@ object Fyt {
             androidx.core.content.ContextCompat.registerReceiver(application, btMeta, f, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         }
         app = application
-        // a file on /sdcard, which is still being mounted right after a wake: not on the main thread
+        // Shared storage can still be mounting right after wake. Keep file access off the main thread.
         Thread({ loadStations() }, "fyt-stations").start()
         runCatching {
             application.bindService(Intent("com.syu.ms.toolkit").setPackage("com.syu.ms"), conn, Context.BIND_AUTO_CREATE)
         }
     }
 
-    // --- stations (Teyes online list in /sdcard/fmbd) -----------------------------------------------
-
+    // Teyes puts its optional list and logos in fmbd on the primary shared volume.
+    @Suppress("DEPRECATION")
     private fun loadStations() {
         stations = runCatching {
-            File("/sdcard/fmbd/fmbd.txt").readText().split('|').mapNotNull { rec ->
+            val root = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                app?.getSystemService(android.os.storage.StorageManager::class.java)?.primaryStorageVolume?.directory
+            } else android.os.Environment.getExternalStorageDirectory()
+            val dir = File(root ?: return@runCatching emptyMap(), "fmbd")
+            File(dir, "fmbd.txt").readText().split('|').mapNotNull { rec ->
                 val f = rec.split(',')
-                if (f.size >= 5) f[4].trim() to (f[0].trim() to f[3].trim()) else null
+                if (f.size >= 5) f[4].trim() to Station(f[3].trim(), File(dir, "${f[0].trim()}.bmp")) else null
             }.toMap()
         }.getOrDefault(emptyMap())
     }
@@ -394,8 +399,8 @@ object Fyt {
     private fun withStation(r: RadioState): RadioState {
         val key = if (r.isFm || r.band == -1) String.format(Locale.US, "%.02f", r.freq / 100.0) else r.freq.toString()
         val st = stations[key] ?: return r.copy(name = "", logo = null)
-        val logo = runCatching { BitmapFactory.decodeFile("/sdcard/fmbd/${st.first}.bmp") }.getOrNull()
-        return r.copy(name = st.second, logo = logo)
+        val logo = runCatching { BitmapFactory.decodeFile(st.logo.path) }.getOrNull()
+        return r.copy(name = st.name, logo = logo)
     }
 
     // --- controls ----------------------------------------------------------------------------------

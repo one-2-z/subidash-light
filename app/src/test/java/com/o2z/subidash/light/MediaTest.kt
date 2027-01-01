@@ -57,6 +57,15 @@ import org.junit.Test
 import java.io.File
 
 class MediaTest {
+    @Test fun reasonNamesTheExceptionAndItsCause() {
+        val e = javax.net.ssl.SSLHandshakeException("Handshake failed").apply {
+            initCause(java.security.cert.CertPathValidatorException("Trust anchor for certification path not found."))
+        }
+        val r = RadioLogos.reason(e)
+        assertTrue(r, r.startsWith("SSLHandshakeException: Handshake failed"))
+        assertTrue(r, r.contains("CertPathValidatorException: Trust anchor for certification path not found."))
+    }
+
     @Test fun coverSwipesUseTheSelectedPlayerInBothDirections() {
         val actions = mutableListOf<String>()
         val next = androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)

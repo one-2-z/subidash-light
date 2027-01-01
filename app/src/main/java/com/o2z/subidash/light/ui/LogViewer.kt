@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -333,6 +334,8 @@ fun logLabel(name: String): String {
     return "$d.$mo.$y $h:$mi" + rest.trim('_', '-', ' ').let { if (it.isEmpty()) "" else " · $it" }
 }
 
+private const val CSV_FLUSH_ERROR = "Не удалось записать последние строки лога. Проверьте свободное место и доступ к папке."
+
 /**
  * Saves or shares the file, and (with [onDeleted]) deletes it after a confirmation.
  */
@@ -343,14 +346,18 @@ fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? 
     val episode by com.o2z.subidash.light.data.Repo.episodeFile.collectAsStateWithLifecycle()
     val writing = file.name == current || file.name == episode
     var ask by remember(file) { mutableStateOf(false) }
+    fun export(action: (Context, File) -> Unit) {
+        if (CsvLogger.flushOpen(file)) action(ctx, file)
+        else com.o2z.subidash.light.service.Toasts.show(CSV_FLUSH_ERROR)
+    }
     if (small) {
-        IconTap(Lucide.Download, "Скачать", side = 72.dp, onClick = { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); saveLog(ctx, file) }, tint = C.Text)
-        IconTap(Lucide.Share2, "Поделиться", side = 72.dp, onClick = { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); shareLog(ctx, file) }, tint = C.Text)
+        IconTap(Lucide.Download, "Скачать", side = 72.dp, onClick = { export(::saveLog) }, tint = C.Text)
+        IconTap(Lucide.Share2, "Поделиться", side = 72.dp, onClick = { export(::shareLog) }, tint = C.Text)
         if (onDeleted != null) IconTap(Lucide.Trash2, "Удалить", side = 72.dp, onClick = { ask = true }, tint = C.Text, enabled = !writing)
     } else {
-        Chip("Скачать", false, { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); saveLog(ctx, file) }, Lucide.Download)
+        Chip("Скачать", false, { export(::saveLog) }, Lucide.Download)
         Spacer(Modifier.width(6.dp))
-        Chip("Поделиться", false, { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); shareLog(ctx, file) }, Lucide.Share2)
+        Chip("Поделиться", false, { export(::shareLog) }, Lucide.Share2)
         Spacer(Modifier.width(6.dp))
         if (onDeleted != null && !writing) {
             Spacer(Modifier.width(6.dp))
@@ -419,7 +426,7 @@ internal fun LogViewer(file: File, firstRow: Int = 0, onPick: ((CsvSnapshot) -> 
     LaunchedEffect(file, firstRow, onPick != null) {
         com.o2z.subidash.light.service.runSuspendCatching {
             withContext(Dispatchers.IO) {
-                if (onPick != null) CsvLogger.flushOpen()
+                if (!CsvLogger.flushOpen(file)) throw java.io.IOException(CSV_FLUSH_ERROR)
                 readLog(file, com.o2z.subidash.light.ssm.RomRaider.load(ctx).associateBy { it.id },
                     reportFromRow = firstRow.takeIf { onPick != null })
             }
@@ -442,9 +449,9 @@ internal fun LogViewer(file: File, firstRow: Int = 0, onPick: ((CsvSnapshot) -> 
     var tableColumns by remember(file) { mutableStateOf<List<String>?>(null) }
     var picked by remember(file) { mutableStateOf(listOf<String>()) }
     // the window shown: centre and width as fractions of the whole file
-    var zoom by remember(file) { mutableStateOf(1f) }
-    var centre by remember(file) { mutableStateOf(0.5f) }
-    var cursor by remember(file) { mutableStateOf(0.5f) } // 0…1 across the window
+    var zoom by remember(file) { mutableFloatStateOf(1f) }
+    var centre by remember(file) { mutableFloatStateOf(0.5f) }
+    var cursor by remember(file) { mutableFloatStateOf(0.5f) } // 0…1 across the window
     // all picked lines on one tall chart (each in its own scale), and a value scale over the whole file
     var together by remember { mutableStateOf(false) }
     var wholeScale by remember { mutableStateOf(false) }
@@ -605,7 +612,7 @@ internal fun LogViewer(file: File, firstRow: Int = 0, onPick: ((CsvSnapshot) -> 
                             SeriesGroups(d.series, picked, ::toggle)
                         }
                         // gone at the end of the list, so it never hides the last chips
-                        if (list.value < list.maxValue) MoreBelow(Modifier.align(Alignment.BottomCenter)) {
+                        if (list.canScrollForward) MoreBelow(Modifier.align(Alignment.BottomCenter)) {
                             scope.launch { list.animateScrollTo(list.value + (list.viewportSize * 0.7f).toInt()) }
                         }
                     }

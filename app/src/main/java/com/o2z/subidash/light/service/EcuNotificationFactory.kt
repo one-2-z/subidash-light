@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import com.o2z.subidash.light.MainActivity
 import com.o2z.subidash.light.R
 import com.o2z.subidash.light.data.Repo
@@ -15,8 +14,7 @@ internal class EcuNotificationFactory(private val context: Context) {
         val openApp = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        @Suppress("DEPRECATION")
-        return (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, EcuService.CHANNEL) else Notification.Builder(context))
+        return Notification.Builder(context, EcuService.CHANNEL)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(com.o2z.subidash.light.data.tr(text))
             .setSmallIcon(android.R.drawable.ic_menu_compass)

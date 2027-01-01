@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -97,6 +98,19 @@ private fun fit(widthPx: Int, heightPx: Int) =
 fun carDensity(widthPx: Int, heightPx: Int, scale: Int): Float {
     val d = fit(widthPx, heightPx) * if (scale > 0) scale / 100f else 1f
     return minOf(d, maxOf(widthPx, heightPx) / CANVAS_MIN)
+}
+
+/** Compare in whole pixels, as Compose measures them. At the scale cap, width / density can be 899.99994. */
+internal fun compactLayout(widthPx: Int, density: Float) = widthPx < (CANVAS_MIN * density).roundToInt()
+
+/** Phone content after cutout padding. Keep portrait and very small windows at system density before zoom. */
+internal fun phoneDensity(widthPx: Int, heightPx: Int, base: Density, scale: Int, textPct: Int): Density {
+    val landscape = widthPx > heightPx
+    val fit = fit(widthPx, heightPx)
+    val auto = if (landscape && fit >= base.density * 0.5f) minOf(fit, base.density) else base.density
+    val zoom = auto * scale.coerceAtLeast(100) / 100f
+    val density = if (landscape) minOf(zoom, widthPx / 920f).coerceAtLeast(auto) else zoom
+    return Density(density, base.fontScale.coerceIn(0.85f, 1.3f) * textPct / 100f)
 }
 
 /** Millimetres in a dp on the canvas of [carDensity] at 100 %; the scale then makes everything larger, tokens too. */

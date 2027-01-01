@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.o2z.subidash.light.ssm.SsmTrace
@@ -60,12 +59,10 @@ object AudioWatch {
     @Synchronized
     fun start(ctx: Context, owner: Any) {
         if (started) { this.owner = owner; return }
-        if (Build.VERSION.SDK_INT < 26) return
         this.owner = owner
         register(ctx)
     }
 
-    @androidx.annotation.RequiresApi(26)
     @Synchronized
     private fun register(ctx: Context) {
         val am = ctx.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -103,13 +100,12 @@ object AudioWatch {
         audioManager = null
         playbackCallback = null
         started = false
-        if (am != null && callback != null && Build.VERSION.SDK_INT >= 26) {
+        if (am != null && callback != null) {
             runCatching { am.unregisterAudioPlaybackCallback(callback) }
                 .onFailure { SsmTrace.log("audio watch: unregister failed $it") }
         }
     }
 
-    @androidx.annotation.RequiresApi(26)
     private fun changed(configs: List<AudioPlaybackConfiguration>) {
         val now = summary(configs.map { Player(it.audioAttributes.usage, it.audioAttributes.contentType) })
         if (now == last) return

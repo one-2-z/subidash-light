@@ -86,9 +86,8 @@ object BtAudio {
         val c = controller(ctx)
         // the head-unit families by their package prefixes: FYT, Microntek, NWD, TS, TW, SPD, HCN
         val families = listOf("com.syu.", "android.microntek.", "com.microntek.", "com.nwd.", "com.ts.", "android.tw.", "com.spd.", "com.hcn.")
-        val pkgs = runCatching {
-            ctx.packageManager.getInstalledPackages(0).map { it.packageName }.filter { p -> families.any { p.startsWith(it) } }
-        }.getOrDefault(emptyList())
+        val launchers = launchable(ctx).map { it.activityInfo.packageName }.filter { p -> families.any { p.startsWith(it) } }
+        val pkgs = com.o2z.subidash.light.service.audio.PlatformProbe.visiblePackages(ctx) + launchers
         SsmTrace.log("bt pick: mcu_current_source=${src ?: "—"} sdk=${android.os.Build.VERSION.SDK_INT} " +
             "session=${c?.packageName ?: "—"}/${c?.playbackState?.state ?: "—"} track=${!c?.metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).isNullOrEmpty()} " +
             "a2dp=${runCatching { MediaSessions.a2dpConnected(ctx) }.getOrDefault(false)} packages(${pkgs.size})=${pkgs.joinToString(",")}", keep = true)
@@ -133,7 +132,6 @@ object BtAudio {
     internal fun voiceBusy(ctx: Context): Boolean {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (callOn(ctx)) return true
-        if (android.os.Build.VERSION.SDK_INT < 26) return false
         return runCatching { am.activePlaybackConfigurations.any { it.audioAttributes.usage in VOICE_USAGES } }.getOrDefault(false)
     }
 

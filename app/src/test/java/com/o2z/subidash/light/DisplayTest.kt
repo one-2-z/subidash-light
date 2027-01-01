@@ -15,6 +15,9 @@ import com.o2z.subidash.light.service.DisplayEngine
 import com.o2z.subidash.light.ui.BottomBarCfg
 import com.o2z.subidash.light.ui.CarTokens
 import com.o2z.subidash.light.ui.carDensity
+import com.o2z.subidash.light.ui.compactLayout
+import com.o2z.subidash.light.ui.phoneDensity
+import androidx.compose.ui.unit.Density
 import com.o2z.subidash.light.ui.carMmPerDp
 import com.o2z.subidash.light.ui.compactChrome
 import com.o2z.subidash.light.ui.contrast
@@ -190,6 +193,49 @@ class DisplayTest {
         }
         // the scale still works, on top of the fit
         assertEquals(carDensity(1280, 720, 0) * 1.1f, carDensity(1280, 720, 110), 0.001f)
+    }
+
+    @Test fun onlyTheWindowShrinksBesideTheNavigator() {
+        for ((w, h) in listOf(800 to 480, 1024 to 600, 1280 to 720, 1920 to 1080, 2000 to 1200)) {
+            for (scale in listOf(0, 80, 90, 100, 110, 120, 145)) {
+                val density = carDensity(w, h, scale)
+                assertFalse("$w × $h at $scale%", compactLayout(w, density))
+                assertTrue("$w × $h split at $scale%", compactLayout(w / 2, density))
+            }
+        }
+        // 1920 / (1920 / 900f) is just under 900. Only losing a real pixel should switch layouts.
+        val capped = carDensity(1920, 1080, 145)
+        assertFalse(compactLayout(1920, capped))
+        assertTrue(compactLayout(1919, capped))
+    }
+
+    @Test fun phoneFitsTheAvailableLandscapeAndKeepsRoomForTheMenu() {
+        val base = Density(2.625f, 1f)
+        assertEquals(1920f / 1180f, phoneDensity(1920, 1080, base, 0, 100).density, 0.0001f)
+        assertEquals(1080f / 660f, phoneDensity(2400, 1080, base, 0, 100).density, 0.0001f)
+        // 80 px reserved for the camera. The old full-window cap left only 882 dp of content.
+        val available = 1920 - 80
+        val zoom = phoneDensity(available, 1080, base, 145, 100)
+        assertEquals(920f, available / zoom.density, 0.001f)
+        assertFalse(compactLayout(available, zoom.density))
+    }
+
+    @Test fun phoneRetainsSystemDensityInPortraitAndVerySmallWindows() {
+        val base = Density(2f, 1f)
+        assertEquals(1f, phoneDensity(1180, 660, base, 0, 100).density, 0f)
+        assertEquals(2f, phoneDensity(1180, 659, base, 0, 100).density, 0f)
+        assertEquals(2f, phoneDensity(1080, 1920, base, 0, 100).density, 0f)
+        assertEquals(2.3f, phoneDensity(1080, 1920, base, 115, 100).density, 0.0001f)
+        assertEquals(2f, phoneDensity(0, 0, base, 0, 100).density, 0f)
+    }
+
+    @Test fun phoneTextScalingDoesNotResizeTheCanvas() {
+        val large = phoneDensity(2400, 1080, Density(3f, 2f), 115, 150)
+        val small = phoneDensity(2400, 1080, Density(3f, 0.5f), 115, 80)
+        assertEquals(1.95f, large.fontScale, 0.0001f)
+        assertEquals(0.68f, small.fontScale, 0.0001f)
+        assertEquals(1080f / 660f * 1.15f, large.density, 0.0001f)
+        assertEquals(large.density, small.density, 0f)
     }
 
     @Test fun compactAlwaysHasMenu() {

@@ -553,27 +553,21 @@ object Updater {
         return md.digest()
     }
 
-    @Suppress("DEPRECATION")
     private fun certsOf(p: PackageInfo?): Set<String>? {
         if (p == null) return null
-        val sigs = if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
-        else p.signatures
+        val sigs = p.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
         return sigs?.filterNotNull()?.map { hex(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }?.toSet()?.takeIf { it.isNotEmpty() }
     }
 
-    @Suppress("DEPRECATION")
-    private fun codeOf(p: PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
-
-    @Suppress("DEPRECATION")
-    private val SIG_FLAGS get() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+    private const val SIG_FLAGS = PackageManager.GET_SIGNING_CERTIFICATES
 
     /** What [verdict] says of [apk] against this install. */
     fun verdictOf(ctx: Context, apk: File): Verdict {
         val pm = ctx.packageManager
         val a = runCatching { pm.getPackageArchiveInfo(apk.path, SIG_FLAGS) }.getOrNull()
         val own = pm.getPackageInfo(ctx.packageName, SIG_FLAGS)
-        val v = verdict(a?.packageName, a?.let { codeOf(it) } ?: 0, certsOf(a), ctx.packageName, codeOf(own), certsOf(own))
-        SsmTrace.log("update: ${apk.name}: ${a?.packageName} code ${a?.let { codeOf(it) }} over ${codeOf(own)}, " +
+        val v = verdict(a?.packageName, a?.longVersionCode ?: 0, certsOf(a), ctx.packageName, own.longVersionCode, certsOf(own))
+        SsmTrace.log("update: ${apk.name}: ${a?.packageName} code ${a?.longVersionCode} over ${own.longVersionCode}, " +
             "signed ${if (certsOf(a) == null) "unknown" else if (v == Verdict.OTHER_SIGNATURE) "by another key" else "alike"}: $v", keep = true)
         return v
     }
@@ -584,21 +578,12 @@ object Updater {
      * not an update of this install. The result of the session comes to [InstallReceiver].
      */
     fun install(ctx: Context, apk: File): Pair<Boolean, String> {
-        if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
+        if (!ctx.packageManager.canRequestPackageInstalls()) {
             runCatching {
                 ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             return false to "Разрешите установку из этого приложения и нажмите «Скачать и установить» ещё раз"
-        }
-        // before Android 8 one switch for every app: «Неизвестные источники» in the security settings (hvte62's
-        // Android 6 unit, beta11: «не хочет обновляться»)
-        @Suppress("DEPRECATION")
-        if (Build.VERSION.SDK_INT < 26 && runCatching {
-                Settings.Secure.getInt(ctx.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS) == 0 }.getOrDefault(false)) {
-            runCatching { ctx.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            SsmTrace.log("update: unknown sources off (SDK ${Build.VERSION.SDK_INT}), security settings opened", keep = true)
-            return false to "Включите «Неизвестные источники» в настройках безопасности и нажмите «Скачать и установить» ещё раз"
         }
         val v = verdictOf(ctx, apk)
         verdictText(v)?.let { text ->

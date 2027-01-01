@@ -13,8 +13,6 @@ class SubiDashApplication : Application() {
         super.onCreate()
         CrashLog.install(this)
         com.o2z.subidash.light.service.UsbPermissions.register(this)
-        // before anything goes online: API 24 (Android 7.0) may need the bundled Let's Encrypt roots (see TlsRoots)
-        com.o2z.subidash.light.service.TlsRoots.install(this)
         // how the previous run ended when it left no crash trace (a kill, an ANR, a native crash), and a watch on the
         // main thread that logs where it is stuck before Android's ANR kills the process
         RunTrail.start(this, CrashLog.version)

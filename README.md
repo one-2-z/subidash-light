@@ -28,7 +28,7 @@ Compared with CarPulse, Light has no 3D car and 3D engine, voice control, built-
 
 ## Requirements
 
-- Android 7.0 or later (minSdk 24). Tested on an Android 9 head unit.
+- Android 9 or later (minSdk 28).
 - A Subaru with a diagnostic port, and a cable or adapter from the list above. A KKL (FTDI) cable is the most reliable link for live data.
 
 Tested on a Subaru Legacy 2.5i 2008 (K-line). Reports from other models are welcome in [Issues](https://github.com/one-2-z/subidash-light/issues).

@@ -4,7 +4,7 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
-    <!-- only Android 8–9: saving a log to «Загрузки» (later versions need no permission for that) -->
+    <!-- only Android 9: saving a log to «Загрузки» (later versions need no permission for that) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -29,7 +29,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Bluetooth LE CAN adapters: only looked for, never used to find the location -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -41,8 +41,9 @@
         <!-- where the radio's exported service may be, to wake the radio without opening its screen -->
         <package android:name="com.syu.radio" />
         <package android:name="com.syu.broadcast" />
-        <!-- one package of each other head-unit family, to tell it in the log (BtAudio "bt pick") -->
+        <!-- PlatformProbe needs explicit visibility for head-unit services without a launcher on Android 11+. -->
         <package android:name="com.syu.bt" />
+        <package android:name="android.microntek.service" />
         <package android:name="android.microntek.mtcser" />
         <package android:name="com.microntek.bluetooth" />
         <package android:name="com.nwd.kernel" />

@@ -8,12 +8,15 @@ internal data class TimedRole(val value: Float, val at: Long, val source: Any) {
         at > 0 && engineAt > 0 && now - at in 0..750L && now - engineAt in 0..750L && abs(engineAt - at) <= 300L
 
     companion object {
+        private val celsiusUnits = setOf("°c", "°с", "c", "с")
+        private val pressureUnits = setOf("bar", "бар", "кпа", "kpa", "psi", "мпа", "mpa")
+
         fun of(role: String, raw: Float, unit: String, at: Long, source: Any): TimedRole? {
             if (at <= 0 || !raw.isFinite()) return null
             val u = unit.trim().lowercase()
             val value = when {
-                role == "oil" -> raw.takeIf { u in setOf("°c", "°с", "c", "с") }
-                u in setOf("bar", "бар", "кпа", "kpa", "psi", "мпа", "mpa") -> Derived.bar(raw, u)
+                role == "oil" -> raw.takeIf { u in celsiusUnits }
+                u in pressureUnits -> Derived.bar(raw, u)
                 else -> null
             } ?: return null
             return TimedRole(value, at, source)

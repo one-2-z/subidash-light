@@ -58,7 +58,11 @@ data class GuardState(
  * What a lost link leaves of the guard: the live readings go (the knock corrections, the oil, the boost target), what is
  * kept is what was learned or decided (IAM, the turbo latch, the cool-down).
  */
-fun GuardState.afterLinkLoss() = copy(roughness = emptyList(), afrReading = AfrReading.NORMAL, fbkc = null, flkc = null, oilC = null, oilEstimated = true, targetBoostKpa = null)
+fun GuardState.afterLinkLoss() = copy(
+    roughness = emptyList(), afrReading = AfrReading.NORMAL, fbkc = null, flkc = null,
+    learnedDeg = null, targetBoostKpa = null, oilC = null, oilEstimated = true,
+    oilComparison = null, regulator = null,
+)
 
 /** Highest (and lowest) values since the start of the trip or the last reset. */
 data class Peaks(

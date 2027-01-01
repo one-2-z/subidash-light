@@ -147,14 +147,17 @@ internal object PlatformProbe {
     private const val LIMIT_MS = 1500L
     /** onServiceConnected comes on the main thread, which is busy while the app starts. */
     private const val BIND_LIMIT_MS = 5000L
-    private val ASKED = MICRONTEK_PACKAGES + listOf(
+    internal val queriedPackages = MICRONTEK_PACKAGES + listOf(
         "com.syu.ms", "com.nwd.kernel", "com.nwd.radio.service", "com.ts.MainUI", "com.spd.radio", "com.hcn.autoradio",
     )
+
+    fun visiblePackages(ctx: Context): Set<String> =
+        queriedPackages.filterTo(mutableSetOf()) { p -> runCatching { ctx.packageManager.getPackageInfo(p, 0); true }.getOrDefault(false) }
 
     /** At once, on any thread: the package manager and the class loader, as the old checks on the UI thread. */
     fun quick(ctx: Context, launchers: Boolean = true): PlatformSignals {
         val s = PlatformSignals(
-            packages = ASKED.filter { p -> runCatching { ctx.packageManager.getPackageInfo(p, 0); true }.getOrDefault(false) }.toSet(),
+            packages = visiblePackages(ctx),
             classes = listOf(MICRONTEK_CLASS, TOPWAY_CLASS).filter { c ->
                 runCatching { Class.forName(c, false, ctx.classLoader); true }.getOrDefault(false)
             }.toSet(),

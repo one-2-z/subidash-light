@@ -642,9 +642,13 @@ object SensorBox {
     internal fun timedRole(role: String): TimedRole? {
         if (Repo.demoOn.value) return null
         if (enabled.value) {
-            val configured = slots.value.filter { it.role == role }
-            if (configured.isNotEmpty()) {
-                val slot = configured.singleOrNull() ?: return null
+            var slot: BoxSlot? = null
+            for (candidate in slots.value) {
+                if (candidate.role != role) continue
+                if (slot != null) return null // Ambiguous input must not fall back to CAN.
+                slot = candidate
+            }
+            if (slot != null) {
                 val sample = readings.value[slot.input] ?: return null
                 if (sample.slot != slot || sample.problem != null) return null
                 return TimedRole.of(role, sample.value ?: return null, slot.unit, sample.receivedMs, slot)

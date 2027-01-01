@@ -4,9 +4,21 @@ import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.RrParam
 import java.io.File
 import java.io.FileWriter
+import java.io.IOException
+import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** Only storage failures may stop an individual recorder. Other exceptions must remain visible. */
+internal inline fun csvIo(action: () -> Unit): Boolean = try {
+    action()
+    true
+} catch (_: IOException) {
+    false
+} catch (_: SecurityException) {
+    false
+}
 
 /** The recording token changes on reconnect or vehicle change. A manual file can span trip resets. */
 internal class TripCsv(val file: File, val firstRow: Int, private val session: Any, private val sinceMs: Long) {
@@ -30,17 +42,19 @@ class CsvLogger(
     val endpointIdentities: Map<String, Pair<String, String>> = emptyMap(),
     val columns: List<LogColumn> = LogColumns.enabled(),
     private val episode: Boolean = false,
+    writer: (File) -> Writer = { FileWriter(it) },
 ) {
     val file: File
-    private val w: FileWriter
+    private val w: Writer
     private var lines = 0
+    private var dirty = false
     /** The start: now, down to the whole second the file name shows. */
     private val t0 = System.currentTimeMillis() / 1000 * 1000
 
     init {
         val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(t0))
         file = LogDirs.createCsv(dir, if (episode) "${stamp}_episode" else stamp)
-        w = FileWriter(file)
+        w = writer(file)
         try {
             LogDirs.preface(romId, vin, car, gearbox).forEach { w.write(it + "\n") }
             TelemetryCsvMetadata.comment(extras, provenance, columns.size, endpointIdentities)?.let { w.write(it + "\n") }
@@ -53,14 +67,17 @@ class CsvLogger(
         if (episode) currentEpisode = this else current = this
     }
 
-    /** What is buffered goes to the file (the logger is held, or the file is about to be sent). */
-    fun flush() {
-        runCatching { w.flush() }
+    // The viewer can flush from another thread. A paused recorder receives a call on every frame.
+    @Synchronized fun flush() {
+        if (!dirty) return
+        w.flush()
+        dirty = false
     }
 
-    fun write(row: LogRow, extra: Map<String, Double> = emptyMap(), hidden: Set<String> = emptySet()) {
+    @Synchronized fun write(row: LogRow, extra: Map<String, Double> = emptyMap(), hidden: Set<String> = emptySet()) {
         val values = csvCells(row, columns, extras, extra, hidden)
         w.write(LogColumns.line(row.s.timeMs, t0, values.joinToString(","), hasColumns = values.isNotEmpty()) + "\n")
+        dirty = true
         if (!episode) {
             val session = Repo.recording.value.session
             val sinceMs = Repo.knock.value.sinceMs
@@ -68,13 +85,17 @@ class CsvLogger(
                 lastTripCsv = TripCsv(file, lines, session, sinceMs)
             }
         }
-        if (++lines % 20 == 0) w.flush()
+        if (++lines % 20 == 0) flush()
     }
 
-    fun close() {
-        runCatching { w.close() }
-        if (current === this) current = null
-        if (currentEpisode === this) currentEpisode = null
+    @Synchronized fun close() {
+        try {
+            w.close()
+        } finally {
+            dirty = false
+            if (current === this) current = null
+            if (currentEpisode === this) currentEpisode = null
+        }
     }
 
     companion object {
@@ -86,7 +107,11 @@ class CsvLogger(
         @Volatile internal var lastTripCsv: TripCsv? = null
             private set
 
-        fun flushOpen() { current?.flush(); currentEpisode?.flush() }
+        /** Exporting one file must not depend on the other recorder's storage. */
+        fun flushOpen(file: File): Boolean = csvIo {
+            current?.takeIf { it.file == file }?.flush()
+            currentEpisode?.takeIf { it.file == file }?.flush()
+        }
     }
 }
 

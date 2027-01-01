@@ -77,7 +77,7 @@ object MediaSessions {
     fun allowed(ctx: Context): Boolean {
         val listener = ComponentName(ctx, MediaListener::class.java)
         val listed = runCatching { androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName) }.getOrDefault(false)
-        val granted = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1 && runCatching {
+        val granted = runCatching {
             ctx.getSystemService(android.app.NotificationManager::class.java).isNotificationListenerAccessGranted(listener)
         }.getOrDefault(false)
         val readable = !listed && !granted && runCatching {

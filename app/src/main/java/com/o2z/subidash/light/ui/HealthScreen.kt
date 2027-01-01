@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,7 +114,7 @@ fun HealthScreen() {
 @Composable
 private fun IdleStatusBox() {
     val st by com.o2z.subidash.light.service.RulesHost.idleStatus.collectAsStateWithLifecycle()
-    var tick by remember { mutableStateOf(System.currentTimeMillis()) }
+    var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) { kotlinx.coroutines.delay(1000); tick = System.currentTimeMillis() }
     }
@@ -134,11 +137,12 @@ private fun IdleStatusBox() {
 }
 
 // ScaledDensity can turn an 800 px head unit into a 1180 dp canvas.
+internal fun compactMonitor(widthPx: Int, canvasDensity: Float): Boolean =
+    widthPx <= 840 || canvasDp(widthPx, canvasDensity) <= 840
+
 @Composable
-private fun compactMonitor(): Boolean {
-    val window = androidx.compose.ui.platform.LocalConfiguration.current
-    return canvasScreen().screenWidthDp <= 840 || window.screenWidthDp * (window.densityDpi / 160f) <= 840f
-}
+private fun compactMonitor(): Boolean =
+    compactMonitor(LocalWindowInfo.current.containerSize.width, LocalDensity.current.density)
 
 /**
  * «Проверка»: half a minute of warm idle against the factory Select Monitor table for this engine, and what the

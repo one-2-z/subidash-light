@@ -1,6 +1,7 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.ui.canvasDp
+import com.o2z.subidash.light.ui.compactMonitor
 import com.o2z.subidash.light.ui.canPinListHead
 import com.o2z.subidash.light.data.SplitHelp
 import com.o2z.subidash.light.ui.scrollThumb
@@ -72,10 +73,21 @@ class ScrollCueTest {
     }
 
     @Test fun windowRoomOnTheCanvas() {
-        // 1024×600 at 160 dpi: canvas density 0.867
-        assertEquals(692, canvasDp(600, 160, 0.867f))
-        // the same panel saying 240 dpi: 400 of its dp, still 692 on the canvas
-        assertEquals(692, canvasDp(400, 240, 0.867f))
+        // 1024×600: both 600 system dp at 160 dpi and 400 at 240 dpi are the same 600 px.
+        assertEquals(692, canvasDp(600, 0.867f))
+        // At 420 dpi, 1024 px used to round to 390 system dp and back to 1023.75 px.
+        assertEquals(1024, canvasDp(1024, 1f))
+        assertEquals(512, canvasDp(1024, 2f))
+        assertEquals(0, canvasDp(0, 2f))
+    }
+
+    @Test fun monitorChecksBothWindowPixelsAndCanvasWidth() {
+        // 840 and 841 px both round to 320 system dp at 420 dpi.
+        assertTrue(compactMonitor(800, 0.68f))
+        assertTrue(compactMonitor(840, 0.8f))
+        assertEquals(false, compactMonitor(841, 0.8f))
+        assertTrue(compactMonitor(1260, 1.5f))
+        assertEquals(false, compactMonitor(1262, 1.5f))
     }
 
     private val ui = listOf("src/main/java/com/o2z/subidash/light/ui", "app/src/main/java/com/o2z/subidash/light/ui").map(::File).first { it.isDirectory }
@@ -149,7 +161,7 @@ class ScrollCueTest {
     /** A fixed height, or the window's dp taken for the canvas's, doesn't fit a low screen. */
     @Test fun dialogHeightsGoByTheCanvas() {
         val bad = ArrayList<String>()
-        ui.walk().filter { it.extension == "kt" && it.name != "ScrollCue.kt" }.forEach { f ->
+        ui.walk().filter { it.extension == "kt" }.forEach { f ->
             f.readLines().forEachIndexed { i, l ->
                 if (l.contains("LocalConfiguration.current.screenHeightDp") || Regex("""heightIn\(max = [56]\d\d\.dp\)""").containsMatchIn(l)) bad += "${f.name}:${i + 1}"
             }

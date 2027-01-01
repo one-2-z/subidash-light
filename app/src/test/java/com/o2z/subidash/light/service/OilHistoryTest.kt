@@ -34,6 +34,23 @@ class OilHistoryTest {
         assertEquals(1, saved.size)
     }
 
+    @Test fun exactTwentyPercentDropCountsAfterFiveSecondsButNotBefore() {
+        sample(800, 1.5f)
+        repeat(33) { sample(2200, 4f) }
+        repeat(12) { assertFalse(sample(2200, 3.21f)!!.below) }
+        repeat(10) { assertFalse(sample(2200, 3.2f)!!.below) }
+        assertTrue(sample(2200, 3.2f)!!.below)
+        assertFalse(sample(2200, 3.21f)!!.below)
+    }
+
+    @Test fun twentyPercentAloneIsInsufficientForLowPressureAtIdle() {
+        sample(2200, 4f)
+        repeat(33) { sample(800, 1.5f) }
+        repeat(12) { assertFalse(sample(800, 1.2f)!!.below) }
+        repeat(10) { assertFalse(sample(800, 1.1f)!!.below) }
+        assertTrue(sample(800, 1.1f)!!.below)
+    }
+
     @Test fun missingColdStuckDelayedOrLowPressureNeverTeaches() {
         assertEquals(0.98f, oilMinimumBar(800), 0.001f)
         assertEquals(2.94f, oilMinimumBar(5000), 0.001f)

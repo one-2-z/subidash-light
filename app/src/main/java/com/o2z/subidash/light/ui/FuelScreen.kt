@@ -2,7 +2,6 @@ package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +27,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.o2z.subidash.light.data.Refill
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.data.RussianLocale
 import com.o2z.subidash.light.data.lhNow
 import com.o2z.subidash.light.data.Trip
 import com.o2z.subidash.light.data.FuelBoard
@@ -473,7 +473,7 @@ private fun chartData(range: Range): Triple<List<Float?>, Float?, Long> {
 @Composable
 private fun ChartPanel(version: Long, modifier: Modifier) {
     var range by remember { mutableStateOf(Range.H1) }
-    var tick by remember { mutableStateOf(0) }
+    var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(10_000); tick++ } }
     // off the main thread (every 10 s, while the service writes to the same database): the panel stands empty until the
     // first result, and the chart keeps the last one until the new one is in
@@ -976,7 +976,7 @@ private fun HistoryTab() {
                 val per = if (b.km > 0.5) b.fuelL / b.km * 100 else null
                 DataRow(
                     listOf(
-                        SimpleDateFormat("dd.MM.yyyy, EE", Locale("ru")).format(Date(b.timeMs)),
+                        SimpleDateFormat("dd.MM.yyyy, EE", RussianLocale).format(Date(b.timeMs)),
                         fmt(com.o2z.subidash.light.data.DistanceUnits.distance(b.km)), fmt(b.fuelL), fmt(com.o2z.subidash.light.data.DistanceUnits.consumption(per)), fmt(b.fuelL * Repo.settings.pricePerL, 0)
                     ),
                     gap = 8.dp,

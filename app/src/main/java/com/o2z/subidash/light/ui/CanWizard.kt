@@ -24,8 +24,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -224,7 +224,7 @@ private fun BusStep(scenario: Scenario?, make: String?, busId: String, onMake: (
         Scenario.ECU -> {
             T("Спортивный ЭБУ", 17.sp, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            var ek by remember { mutableStateOf(Repo.settings.canKbit) }
+            var ek by remember { mutableIntStateOf(Repo.settings.canKbit) }
             CanBusGuide.ECUS.forEach { e ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.CardHi).padding(10.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -350,10 +350,10 @@ private fun DrawScope.adapter(tm: TextMeasurer, x: Float, y: Float, w: Float, h:
 
 /** The OBD-II socket as seen from the driver's seat, pins 1–8 above 9–16; [pins] lit and wired to the adapter. */
 @Composable
-private fun ObdPicture(m: Modifier, pins: Pair<Int, Int>) {
+private fun ObdPicture(modifier: Modifier, pins: Pair<Int, Int>) {
     val tm = rememberTextMeasurer()
     val card = C.CardHi; val edge = C.Border; val text = C.Text; val sub = C.Sub; val warn = C.Red
-    Canvas(m) {
+    Canvas(modifier) {
         val d = density
         val sw = size.width * 0.5f
         val sh = size.height * 0.5f
@@ -400,11 +400,11 @@ private fun ObdPicture(m: Modifier, pins: Pair<Int, Int>) {
 
 /** A twisted pair between a unit and the head unit, the adapter tapped into its middle with a short stub. */
 @Composable
-private fun HeadUnitPicture(m: Modifier, bus: CanBusGuide.Bus?) {
+private fun HeadUnitPicture(modifier: Modifier, bus: CanBusGuide.Bus?) {
     val tm = rememberTextMeasurer()
     val card = C.CardHi; val edge = C.Border; val text = C.Text; val sub = C.Sub
     val single = bus?.phys == CanBusGuide.Phys.SINGLE_WIRE
-    Canvas(m) {
+    Canvas(modifier) {
         val d = density
         val bw = size.width * 0.2f
         val bh = size.height * 0.34f
@@ -447,10 +447,10 @@ private fun HeadUnitPicture(m: Modifier, bus: CanBusGuide.Bus?) {
 
 /** An own bus: a straight pair, the sensor at one end and the adapter at the other, 120 Ω across each end. */
 @Composable
-private fun OwnBusPicture(m: Modifier) {
+private fun OwnBusPicture(modifier: Modifier) {
     val tm = rememberTextMeasurer()
     val card = C.CardHi; val edge = C.Border; val text = C.Text; val sub = C.Sub; val res = C.Orange
-    Canvas(m) {
+    Canvas(modifier) {
         val d = density
         val yH = size.height * 0.45f
         val yL = size.height * 0.62f
@@ -530,7 +530,7 @@ private fun TerminationStep(scenario: Scenario?, bus: CanBusGuide.Bus?) {
 @Composable
 private fun SpeedStep(scenario: Scenario?) {
     val s = Repo.settings
-    var kbit by remember { mutableStateOf(s.canKbit) }
+    var kbit by remember { mutableIntStateOf(s.canKbit) }
     var listen by remember { mutableStateOf(s.canListenOnly) }
     val probe by CanBaudProbe.state.collectAsStateWithLifecycle()
     LaunchedEffect(probe) {

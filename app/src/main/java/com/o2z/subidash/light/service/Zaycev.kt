@@ -3,8 +3,8 @@ package com.o2z.subidash.light.service
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
-import androidx.media3.common.C
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -15,7 +15,6 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -303,10 +302,8 @@ object Zaycev {
     private val bigCovers = ConcurrentHashMap<Long, String>()
     private val failures = ConcurrentHashMap<Long, Throwable>()
     private val retried = HashSet<Long>()
-    private var app: Context? = null
     private var from = ""
     private var errors = 0
-    private val scope = CoroutineScope(Dispatchers.Main)
 
     fun isZy(mediaId: String?) = mediaId?.startsWith(PREFIX) == true
     fun trackOf(mediaId: String?): Track? = mediaId?.takeIf(::isZy)?.let { known[it.removePrefix(PREFIX).toLongOrNull()] }
@@ -324,12 +321,17 @@ object Zaycev {
         }
     }
 
+    internal fun playerReleased() {
+        onPlayerTrack(null)
+        ui.value = ui.value.copy(loading = false)
+    }
+
     fun loadArt(mediaId: String, cover: String) {
-        val c = app ?: return
+        val c = LocalMusic.appContext ?: return
         if (cover.isBlank() || requestedArtId == mediaId) return
         requestedArtId = mediaId
         artJob?.cancel()
-        artJob = scope.launch {
+        artJob = LocalMusic.playbackScope.launch {
             val b = withContext(Dispatchers.IO) {
                 cleanupLegacyCovers(c)
                 coverTrack(c, idOf(mediaId), cover, 512)
@@ -342,9 +344,9 @@ object Zaycev {
 
     fun item(t: Track): MediaItem {
         known[t.id] = t
-        return MediaItem.Builder().setUri(Uri.parse("$SCHEME://track/${t.id}")).setMediaId(PREFIX + t.id)
+        return MediaItem.Builder().setUri("$SCHEME://track/${t.id}".toUri()).setMediaId(PREFIX + t.id)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist)
-                .setArtworkUri(t.cover.takeIf { it.isNotEmpty() }?.let(Uri::parse)).build())
+                .setArtworkUri(t.cover.takeIf { it.isNotEmpty() }?.toUri()).build())
             .build()
     }
 
@@ -372,7 +374,7 @@ object Zaycev {
                 throw if (e is Err && e.code in 400..499) FileNotFoundException("zaycev ${e.code}") else e as? IOException ?: IOException(e)
             }
             failures.remove(id)
-            return dataSpec.withUri(Uri.parse(url)).withAdditionalHeaders(mapOf("User-Agent" to UA))
+            return dataSpec.withUri(url.toUri()).withAdditionalHeaders(mapOf("User-Agent" to UA))
         }
     }
 
@@ -381,7 +383,6 @@ object Zaycev {
     /** A section's tracks: [from] is its name (shown in the hero while it plays). */
     fun playQueue(ctx: Context, tracks: List<Track>, index: Int, from: String, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
-        app = ctx.applicationContext
         this.from = from
         errors = 0
         retried.clear()
@@ -405,18 +406,18 @@ object Zaycev {
 
     /** Automatic resume only uses the active or saved queue. Popular tracks require a manual start. */
     fun resume(ctx: Context, allowPopular: Boolean = true): Boolean {
-        app = ctx.applicationContext
         val p = LocalMusic.playerOrNull()
         if (p != null && isZy(p.currentMediaItem?.mediaId)) { if (!p.isPlaying) LocalMusic.toggle(ctx); return true }
         if (restore(ctx)) return true
         if (!allowPopular) return false
 
         // No saved Zaycev queue yet: start with today's popular tracks, off the main thread.
-        scope.launch {
+        val c = ctx.applicationContext
+        LocalMusic.playbackScope.launch {
             ui.value = Ui(from = "Популярное", loading = true)
             val result = withContext(Dispatchers.IO) { runSuspendCatching { popular("day", 1).tracks } }
             val tracks = result.getOrNull().orEmpty()
-            if (tracks.isNotEmpty()) playQueue(ctx, tracks, 0, "Популярное")
+            if (tracks.isNotEmpty()) playQueue(c, tracks, 0, "Популярное")
             else ui.value = Ui(from = "Популярное", error = result.exceptionOrNull()?.let(::message).orEmpty())
         }
         return true
@@ -437,9 +438,9 @@ object Zaycev {
             return true
         }
         if (++errors >= 3) { fail(cause ?: Err(502, "playback")); return true }
-        scope.launch {
+        LocalMusic.playbackScope.launch {
             kotlinx.coroutines.delay(1200)
-            if (!isZy(p.currentMediaItem?.mediaId)) return@launch
+            if (LocalMusic.playerOrNull() !== p || !isZy(p.currentMediaItem?.mediaId)) return@launch
             if (p.hasNextMediaItem()) { p.seekToNextMediaItem(); p.prepare(); p.playWhenReady = true }
         }
         return true
@@ -457,7 +458,7 @@ object Zaycev {
 
     /** Kept by LocalMusic.save for a zaycev queue: five behind, sixty ahead, the track and its position. */
     fun save(p: Player) {
-        val c = app ?: return
+        val c = LocalMusic.appContext ?: return
         val i = p.currentMediaItemIndex
         if (i < 0 || !isZy(p.currentMediaItem?.mediaId)) return
         val lo = maxOf(0, i - 5)
@@ -465,7 +466,10 @@ object Zaycev {
         val q = JSONArray()
         for (k in lo until hi) trackOf(p.getMediaItemAt(k).mediaId)?.let { q.put(it.save()) }
         val o = JSONObject().put("f", from).put("i", i - lo).put("p", p.currentPosition)
-        saved(c).edit().putString("q", o.toString()).putString("queue", q.toString()).apply()
+        saved(c).edit {
+            putString("q", o.toString())
+            putString("queue", q.toString())
+        }
     }
 
     fun hasSaved(c: Context) = saved(c).contains("q")
@@ -490,5 +494,5 @@ object Zaycev {
         return true
     }
 
-    fun forget(c: Context) { saved(c).edit().clear().apply() }
+    fun forget(c: Context) = saved(c).edit { clear() }
 }

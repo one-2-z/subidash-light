@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,8 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -109,7 +108,7 @@ private fun ShiftLight() {
 }
 
 @Composable
-private fun AlertBanner(m: Modifier) {
+private fun AlertBanner(modifier: Modifier) {
     val a by Alerts.current.collectAsStateWithLifecycle()
     val alert = a ?: return
     // information and warnings go away on their own, danger stays until tapped
@@ -118,7 +117,7 @@ private fun AlertBanner(m: Modifier) {
     }
     val col = when (alert.level) { Alerts.Level.DANGER -> C.Red; Alerts.Level.WARN -> C.Orange; else -> C.Violet }
     Row(
-        m.widthIn(max = 760.dp).clip(RoundedCornerShape(14.dp)).background(C.Overlay)
+        modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(14.dp)).background(C.Overlay)
             .border(2.dp, col, RoundedCornerShape(14.dp)).clickable { Alerts.dismiss(alert) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +129,7 @@ private fun AlertBanner(m: Modifier) {
 }
 
 @Composable
-private fun TurboChip(m: Modifier) {
+private fun TurboChip(modifier: Modifier) {
     val guard = Repo.guard.collectAsStateWithLifecycle()
     val g by androidx.compose.runtime.remember {
         androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
@@ -141,7 +140,7 @@ private fun TurboChip(m: Modifier) {
     if (g.cooldownSec <= 0) return
     val col = if (g.cooldownSec > 45) C.Orange else C.Green
     Row(
-        m.clip(RoundedCornerShape(18.dp)).background(C.Overlay).border(2.dp, col, RoundedCornerShape(18.dp))
+        modifier.clip(RoundedCornerShape(18.dp)).background(C.Overlay).border(2.dp, col, RoundedCornerShape(18.dp))
             .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -203,7 +202,7 @@ fun rememberStatusPill(): StatusPillUi? {
         }
     }
     // the countdown never hides early: orange while it runs, then green «можно глушить» for a while
-    var cooledAt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0L) }
+    var cooledAt by androidx.compose.runtime.remember { mutableLongStateOf(0L) }
     var wasCounting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(g.cooldownSec > 0) {
         if (g.cooldownSec > 0) { wasCounting = true; cooledAt = 0L }

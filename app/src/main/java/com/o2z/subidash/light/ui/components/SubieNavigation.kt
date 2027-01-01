@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Assignment
+import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timeline
@@ -40,7 +40,7 @@ import com.o2z.subidash.light.ui.theme.SubieTextStyles
 enum class SubieTab(val label: String, val icon: ImageVector) {
     Dashboard("Dashboard", Icons.Rounded.Speed),
     Logger("Logger", Icons.Rounded.Timeline),
-    Tests("Tests", Icons.Rounded.Assignment),
+    Tests("Tests", Icons.AutoMirrored.Rounded.Assignment),
     Codes("Codes", Icons.Rounded.Warning),
     More("More", Icons.Rounded.Menu),
 }

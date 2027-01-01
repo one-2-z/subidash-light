@@ -124,6 +124,21 @@ internal fun microntekSound(byUser: Boolean, unmuted: Boolean, hopFree: Boolean)
  */
 internal fun unmuteCode(unmute: Int?, mute: Int?): Int? = unmute?.takeIf { it in IBinder.FIRST_CALL_TRANSACTION..IBinder.LAST_CALL_TRANSACTION && it != mute }
 
+private const val DESCRIPTOR = "android.microntek.mtcser.BTServiceInf"
+
+/**
+ * This is the firmware's own AIDL interface, absent from the Android SDK. Only musicMute may be missing.
+ * Let other lookup failures reach MtcBtService.unmute so it can fall back without sending a transaction.
+ */
+internal fun microntekUnmuteCode(cl: ClassLoader): Int? {
+    cl.loadClass(DESCRIPTOR).getMethod("musicUnmute") // no arguments, as sent below
+    val stub = cl.loadClass("$DESCRIPTOR\$Stub")
+    fun field(name: String) = stub.getDeclaredField(name).apply { isAccessible = true }.getInt(null)
+    val unmute = field("TRANSACTION_musicUnmute")
+    val mute = try { field("TRANSACTION_musicMute") } catch (_: NoSuchFieldException) { null }
+    return unmuteCode(unmute, mute)
+}
+
 /** The unit's Bluetooth service (android.microntek.mtcser), reached only with what its own APK says about it. */
 private class MtcBtService(private val ctx: Context) {
     @Volatile private var binder: IBinder? = null
@@ -180,13 +195,10 @@ private class MtcBtService(private val ctx: Context) {
     /** Reading the stub runs its static initialiser in this process, and binding starts it: the firmware's own app only. */
     private fun systemApp() = ctx.packageManager.getApplicationInfo(PACKAGE, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
 
-    /** From the Stub class in the unit's APK; an obfuscated or a different one gives null. */
+    /** Called only after checking that the package belongs to the system image. */
     private fun readCode(): Int? {
         val cl = ctx.createPackageContext(PACKAGE, Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY).classLoader
-        cl.loadClass(DESCRIPTOR).getMethod("musicUnmute") // no arguments, as sent below
-        val stub = cl.loadClass("$DESCRIPTOR\$Stub")
-        fun field(name: String) = runCatching { stub.getDeclaredField(name).apply { isAccessible = true }.getInt(null) }.getOrNull()
-        return unmuteCode(field("TRANSACTION_musicUnmute"), field("TRANSACTION_musicMute"))
+        return microntekUnmuteCode(cl)
     }
 
     /** The service isn't named anywhere reliable: its Bluetooth-looking services, and only the one that answers as this interface. */
@@ -223,7 +235,6 @@ private class MtcBtService(private val ctx: Context) {
 
     private companion object {
         const val PACKAGE = "android.microntek.mtcser"
-        const val DESCRIPTOR = "android.microntek.mtcser.BTServiceInf"
         const val TRANSACT_MS = 1000L
     }
 }

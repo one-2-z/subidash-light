@@ -1,8 +1,9 @@
 package com.o2z.subidash.light.service.yandex
 
 import android.content.Context
-import android.net.Uri
 import android.os.SystemClock
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -57,7 +58,6 @@ object YaMusic {
     private val failures = ConcurrentHashMap<String, Throwable>()
     private val retried = HashSet<String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var app: Context? = null
     private var errors = 0
     private var gen = 0
     private var wave = false
@@ -79,9 +79,9 @@ object YaMusic {
 
     fun item(t: YaApi.Track): MediaItem {
         known[t.key] = t
-        return MediaItem.Builder().setUri(Uri.parse("$SCHEME://track/${t.id}")).setMediaId(PREFIX + t.key)
+        return MediaItem.Builder().setUri("$SCHEME://track/${t.id}".toUri()).setMediaId(PREFIX + t.key)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(t.fullTitle).setArtist(t.artists).setAlbumTitle(t.album)
-                .setArtworkUri(YaApi.cover(t.cover, 400).takeIf { it.isNotEmpty() }?.let(Uri::parse)).build())
+                .setArtworkUri(YaApi.cover(t.cover, 400).takeIf { it.isNotEmpty() }?.toUri()).build())
             .build()
     }
 
@@ -107,7 +107,7 @@ object YaMusic {
             }
             failures.remove(id)
             if (s.preview) previews += id else previews -= id
-            val uri = Uri.parse(s.url)
+            val uri = s.url.toUri()
             val host = uri.host.orEmpty()
             val ours = host.endsWith(".yandex.net") || host.endsWith(".yandex.ru")
             return dataSpec.withUri(uri).let { if (ours) it.withAdditionalHeaders(mapOf("Authorization" to "OAuth $tok")) else it }
@@ -125,7 +125,7 @@ object YaMusic {
 
     /** «Моя волна», a new session with [seeds] (the mood and character chosen when none are given). */
     fun playWave(ctx: Context, seeds: List<String> = moodSeeds(ctx)) {
-        app = ctx.applicationContext
+        val c = ctx.applicationContext
         val g = ++gen
         wave = true
         from = "Моя волна"
@@ -137,25 +137,25 @@ object YaMusic {
         errors = 0
         LocalMusic.pause()
         ui.value = Ui(wave = true, from = from, loading = true)
-        val tok = YaAuth.token(ctx) ?: run { fail(YaApi.Err(401, "no token")); return }
+        val tok = YaAuth.token(c) ?: run { fail(YaApi.Err(401, "no token")); return }
         loadingMore = true
-        scope.launch {
+        LocalMusic.playbackScope.launch(Dispatchers.Main.immediate) {
             val r = withContext(Dispatchers.IO) { runSuspendCatching { YaApi.waveNew(tok, seeds, emptyList()) } }
-            loadingMore = false
             if (g != gen) return@launch
+            loadingMore = false
             val b = r.getOrNull()
             if (b == null || b.tracks.isEmpty()) { fail(r.exceptionOrNull() ?: YaApi.Err(404, "empty wave")); return@launch }
             waveSession = b.session; waveBatch = b.batch
-            feedback("radioStarted", null, 0.0)
-            start(ctx, b.tracks, 0, 0, play = true)
+            feedback("radioStarted", null, 0.0, c)
+            start(c, b.tracks, 0, 0, play = true)
         }
     }
 
     /** A queue: a playlist, «Мне нравится», an album, an artist, the found tracks. */
     fun playQueue(ctx: Context, tracks: List<YaApi.Track>, index: Int, from: String, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
-        app = ctx.applicationContext
         gen++
+        loadingMore = false
         wave = false
         this.from = from
         seeds.clear()
@@ -185,7 +185,6 @@ object YaMusic {
      */
     fun resume(ctx: Context): Boolean {
         if (!YaAuth.signedIn(ctx)) return false
-        app = ctx.applicationContext
         val p = LocalMusic.player(ctx)
         if (isYa(p.currentMediaItem?.mediaId)) { if (!p.isPlaying) LocalMusic.toggle(ctx); return true }
         if (!restore(ctx, play = true)) playWave(ctx)
@@ -236,7 +235,7 @@ object YaMusic {
         val t = trackOf(p.currentMediaItem?.mediaId) ?: return false
         val cause = failures[t.id]
         SsmTrace.log("yandex: ${e.errorCodeName} on ${t.id}${cause?.let { " (" + ((it as? YaApi.Err)?.code ?: it.javaClass.simpleName) + ")" }.orEmpty()}")
-        if (YaApi.isAuth(cause)) { app?.let(YaAuth::expired); fail(cause); return true }
+        if (YaApi.isAuth(cause)) { LocalMusic.appContext?.let(YaAuth::expired); fail(cause); return true }
         if (t.id !in retried && (cause == null || cause !is YaApi.Err || cause.code !in 400..499)) {
             // once more, MP3 only: some AAC links don't play on older units
             retried += t.id
@@ -247,9 +246,9 @@ object YaMusic {
             return true
         }
         if (++errors >= 3) { fail(cause ?: YaApi.Err(502, "playback")); return true }
-        scope.launch {
+        LocalMusic.playbackScope.launch(Dispatchers.Main.immediate) {
             kotlinx.coroutines.delay(1200)
-            if (!isYa(p.currentMediaItem?.mediaId)) return@launch
+            if (LocalMusic.playerOrNull() !== p || !isYa(p.currentMediaItem?.mediaId)) return@launch
             if (p.hasNextMediaItem()) { p.seekToNextMediaItem(); p.prepare(); p.playWhenReady = true }
             else if (wave) more(then = true)
         }
@@ -268,7 +267,7 @@ object YaMusic {
         if (!wave) return
         if (then) waitingMore = true
         if (loadingMore) return
-        val c = app ?: return
+        val c = LocalMusic.appContext ?: return
         val tok = YaAuth.token(c) ?: return
         loadingMore = true
         if (then) ui.value = ui.value.copy(loading = true)
@@ -276,10 +275,10 @@ object YaMusic {
         val q = played.toList()
         val sd = seeds.toList()
         val g = gen
-        scope.launch {
+        LocalMusic.playbackScope.launch(Dispatchers.Main.immediate) {
             val r = withContext(Dispatchers.IO) { runSuspendCatching { if (ses.isEmpty()) YaApi.waveNew(tok, sd, q) else YaApi.waveMore(tok, ses, q) } }
-            loadingMore = false
             if (g != gen) return@launch
+            loadingMore = false
             ui.value = ui.value.copy(loading = false)
             val b = r.getOrNull()
             if (b == null) {
@@ -290,7 +289,7 @@ object YaMusic {
             val fresh = ses.isEmpty()
             waveSession = b.session; waveBatch = b.batch
             if (fresh) feedback("radioStarted", null, 0.0)
-            val p = LocalMusic.player(c)
+            val p = LocalMusic.playerOrNull() ?: return@launch
             if (!isYa(p.currentMediaItem?.mediaId)) return@launch
             val have = (0 until p.mediaItemCount).mapNotNull { trackOf(p.getMediaItemAt(it).mediaId)?.id }.toHashSet()
             p.addMediaItems(b.tracks.filter { have.add(it.id) }.map(::item))
@@ -310,16 +309,16 @@ object YaMusic {
         feedback("trackStarted", t, 0.0)
     }
 
-    private fun feedback(type: String, t: YaApi.Track?, sec: Double) {
+    private fun feedback(type: String, t: YaApi.Track?, sec: Double, ctx: Context? = LocalMusic.appContext) {
         if (!wave || waveSession.isEmpty()) return
-        val tok = app?.let(YaAuth::token) ?: return
+        val tok = ctx?.let(YaAuth::token) ?: return
         val ses = waveSession
         val batch = waveBatch
         scope.launch(Dispatchers.IO) { runSuspendCatching { YaApi.waveFeedback(tok, ses, batch, type, t?.key, sec) } }
     }
 
     private fun report(t: YaApi.Track, sec: Double) {
-        val c = app ?: return
+        val c = LocalMusic.appContext ?: return
         val tok = YaAuth.token(c) ?: return
         if (sec < 1) return
         val uid = YaAuth.uid(c)
@@ -336,8 +335,9 @@ object YaMusic {
     }
 
     fun setLike(ctx: Context, t: YaApi.Track, on: Boolean) {
+        val c = ctx.applicationContext
         scope.launch {
-            val msg = YaLibrary.setLike(ctx, t, on)
+            val msg = YaLibrary.setLike(c, t, on)
             if (current()?.id == t.id) feedback(if (on) "like" else "unlike", t, 0.0)
             note(msg)
         }
@@ -346,7 +346,8 @@ object YaMusic {
     /** «Не нравится»: the API's dislike (the wave stops offering it), then the next track. */
     fun dislike(ctx: Context) {
         val t = current() ?: return
-        scope.launch { if (!YaLibrary.dislike(ctx, t)) note("Не получилось: сервис недоступен") }
+        val c = ctx.applicationContext
+        scope.launch { if (!YaLibrary.dislike(c, t)) note("Не получилось: сервис недоступен") }
         LocalMusic.next(ctx)
     }
 
@@ -355,7 +356,7 @@ object YaMusic {
     /** The cover of the item [mediaId] into the player's state when it has come, if that item still plays. */
     fun loadArt(mediaId: String, cover: String) {
         if (cover.isEmpty() || !artLoading.add(mediaId)) return
-        scope.launch {
+        LocalMusic.playbackScope.launch(Dispatchers.Main.immediate) {
             val b = YaLibrary.cover(cover, 400)
             artLoading.remove(mediaId)
             if (b != null && LocalMusic.state.value.current == mediaId) LocalMusic.state.value = LocalMusic.state.value.copy(art = b)
@@ -379,7 +380,7 @@ object YaMusic {
 
     /** Kept by LocalMusic.save for a Yandex queue: five behind, sixty ahead, the track and its position. */
     fun save(p: Player) {
-        val c = app ?: return
+        val c = LocalMusic.appContext ?: return
         val i = p.currentMediaItemIndex
         if (i < 0 || !isYa(p.currentMediaItem?.mediaId)) return
         val lo = maxOf(0, i - 5)
@@ -387,7 +388,10 @@ object YaMusic {
         val q = JSONArray()
         for (k in lo until hi) trackOf(p.getMediaItemAt(k).mediaId)?.let { q.put(it.save()) }
         val o = JSONObject().put("w", wave).put("s", JSONArray(seeds)).put("f", from).put("i", i - lo).put("p", p.currentPosition)
-        saved(c).edit().putString("q", o.toString()).putString("queue", q.toString()).apply()
+        saved(c).edit {
+            putString("q", o.toString())
+            putString("queue", q.toString())
+        }
     }
 
     fun hasSaved(c: Context) = saved(c).contains("q")
@@ -402,6 +406,7 @@ object YaMusic {
         val sd = o.optJSONArray("s")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
         if (tracks.isEmpty()) { if (w) { playWave(ctx, sd.ifEmpty { moodSeeds(ctx) }); return true }; return false }
         gen++
+        loadingMore = false
         wave = w
         from = o.optString("f", "")
         seeds.clear(); seeds += if (w && sd.isEmpty()) listOf(YaApi.WAVE) else sd
@@ -414,6 +419,15 @@ object YaMusic {
         return true
     }
 
+    /** A late wave response must not create another player after the service has stopped. */
+    internal fun playerReleased() {
+        gen++
+        loadingMore = false
+        waitingMore = false
+        artLoading.clear()
+        ui.value = ui.value.copy(loading = false)
+    }
+
     /** Signed out: the Yandex queue leaves the player. */
     fun signedOut(c: Context) {
         gen++
@@ -423,5 +437,5 @@ object YaMusic {
         ui.value = Ui()
     }
 
-    fun forget(c: Context) { saved(c).edit().clear().apply() }
+    fun forget(c: Context) = saved(c).edit { clear() }
 }

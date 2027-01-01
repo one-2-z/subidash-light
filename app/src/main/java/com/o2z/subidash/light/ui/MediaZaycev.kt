@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,10 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.*
 import kotlinx.coroutines.Dispatchers
@@ -108,7 +108,7 @@ internal fun ZaycevPanel() {
             ).forEach { (id, name, icon) ->
                 Pill(name, icon, section == id, 40.dp) {
                     section = id
-                    Zaycev.prefs(ctx).edit().putString("section", id).apply()
+                    Zaycev.prefs(ctx).edit { putString("section", id) }
                 }
             }
         }
@@ -126,7 +126,7 @@ internal fun ZaycevPanel() {
                     PERIODS.forEach { (id, name) ->
                         Pill(name, null, period == id, 34.dp) {
                             period = id
-                            Zaycev.prefs(ctx).edit().putString("period", id).apply()
+                            Zaycev.prefs(ctx).edit { putString("period", id) }
                         }
                     }
                 }
@@ -145,7 +145,7 @@ private fun ColumnScope.TrackPage(key: String, from: String, load: suspend (Int)
     val st by LocalMusic.state.collectAsStateWithLifecycle()
     var tracks by remember(key) { mutableStateOf<List<Zaycev.Track>?>(null) }
     var more by remember(key) { mutableStateOf(false) }
-    var nextPage by remember(key) { mutableStateOf(2) }
+    var nextPage by remember(key) { mutableIntStateOf(2) }
     var loadingMore by remember(key) { mutableStateOf(false) }
     var error by remember(key) { mutableStateOf("") }
     var emptyText by remember(key) { mutableStateOf("Здесь пока пусто") }

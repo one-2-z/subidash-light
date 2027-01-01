@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +33,10 @@ data class InfoText(val what: String, val how: String, val norm: String? = null)
 
 /** "i" next to a card title; does nothing for keys without a text in [InfoTexts]. */
 @Composable
-fun InfoButton(title: String, key: String = title, modifier: Modifier = Modifier) {
+fun InfoButton(title: String, modifier: Modifier = Modifier) = InfoButton(title, title, modifier)
+
+@Composable
+fun InfoButton(title: String, key: String, modifier: Modifier = Modifier) {
     val info = InfoTexts.byKey[key] ?: return
     var open by remember { mutableStateOf(false) }
     // the small "i" keeps its place in the 20 dp title rows; the round area that takes the tap is 48 dp, centred on

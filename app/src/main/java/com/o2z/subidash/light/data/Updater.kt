@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.os.StatFs
 import android.provider.Settings
@@ -580,7 +580,7 @@ object Updater {
     fun install(ctx: Context, apk: File): Pair<Boolean, String> {
         if (!ctx.packageManager.canRequestPackageInstalls()) {
             runCatching {
-                ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+                ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${ctx.packageName}".toUri())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             return false to "Разрешите установку из этого приложения и нажмите «Скачать и установить» ещё раз"

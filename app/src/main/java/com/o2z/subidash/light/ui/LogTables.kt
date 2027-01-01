@@ -27,11 +27,9 @@ import com.o2z.subidash.light.data.KnockEvent
 import com.o2z.subidash.light.service.runSuspendCatching
 import com.o2z.subidash.light.ssm.RomRaider
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.InputStream
 import java.util.Locale
 
 private fun seconds(value: Double) = String.format(Locale.ROOT, "%.3f", value)
@@ -149,78 +147,75 @@ internal fun LogTable(
     }
 }
 
-/** A document provider can be slow. Stop between blocks and remove the private copy on every exit. */
-internal suspend fun <T> readImportedCsv(cacheDir: File, open: () -> InputStream, read: (File) -> T): T {
-    val context = currentCoroutineContext()
-    context.ensureActive()
-    val tmp = File.createTempFile("compare-", ".csv", cacheDir)
-    try {
-        open().use { input ->
-            tmp.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    context.ensureActive()
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    context.ensureActive()
-                    output.write(buffer, 0, n)
+// Each selection is a new effect key, even when the file or URI is the same.
+internal sealed interface ComparisonRequest {
+    class Local(val file: File) : ComparisonRequest
+    class Document(val uri: android.net.Uri) : ComparisonRequest
+}
+
+internal class LogComparison {
+    var pending by mutableStateOf<ComparisonRequest?>(null)
+        private set
+    var loaded by mutableStateOf<Pair<String, LogData>?>(null)
+        private set
+    var failure by mutableStateOf<String?>(null)
+
+    fun select(request: ComparisonRequest?) {
+        failure = null
+        loaded = null
+        pending = request
+    }
+
+    fun complete(request: ComparisonRequest, result: Result<Pair<String, LogData>>) {
+        // Another click can arrive before Compose cancels the old effect.
+        if (pending !== request) return
+        pending = null
+        failure = result.fold(
+            onSuccess = { (_, data) ->
+                when {
+                    !data.hasTime -> "В этом файле нет однозначного времени."
+                    data.series.isEmpty() -> "Не удалось открыть файл"
+                    else -> null
                 }
-            }
-        }
-        context.ensureActive()
-        return read(tmp)
-    } finally {
-        tmp.delete()
+            },
+            onFailure = { com.o2z.subidash.light.data.Failure.text(it, "Не удалось открыть файл") },
+        )
+        loaded = if (failure == null) result.getOrNull() else null
     }
 }
 
 @Composable
 internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, close: () -> Unit) {
     val context = LocalContext.current
-    var local by remember { mutableStateOf<File?>(null) }
-    var imported by remember { mutableStateOf<android.net.Uri?>(null) }
-    var second by remember { mutableStateOf<LogData?>(null) }
-    var label by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var noClock by remember { mutableStateOf(false) }
+    val comparison = remember(primary) { LogComparison() }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { local = null; imported = uri }
+        if (uri != null) comparison.select(ComparisonRequest.Document(uri))
     }
-    LaunchedEffect(local, imported) {
-        val file = local
-        val uri = imported
-        if (file == null && uri == null) return@LaunchedEffect
-        error = false
-        failure = null
-        noClock = false
-        runSuspendCatching {
+    val request = comparison.pending
+    LaunchedEffect(request) {
+        if (request == null) return@LaunchedEffect
+        val result = runSuspendCatching {
             withContext(Dispatchers.IO) {
                 val defs = RomRaider.load(context).associateBy { it.id }
-                if (file != null) file.name to indexLog(file, context = coroutineContext).readWhole(defs, coroutineContext)
-                else {
-                    val source = requireNotNull(uri)
-                    val name = context.contentResolver.query(source, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-                        null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "CSV"
-                    name to readImportedCsv(context.cacheDir, {
-                        requireNotNull(context.contentResolver.openInputStream(source))
-                    }) { tmp ->
-                        indexLog(tmp, context = coroutineContext).readWhole(defs, coroutineContext)
+                fun read(file: File) = indexLog(file, context = coroutineContext).readWhole(defs, coroutineContext)
+                when (request) {
+                    is ComparisonRequest.Local -> request.file.name to read(request.file)
+                    is ComparisonRequest.Document -> {
+                        val resolver = context.contentResolver
+                        val name = resolver.csvDisplayName(request.uri) ?: "CSV"
+                        name to readImportedCsv(context.cacheDir, {
+                            requireNotNull(resolver.openInputStream(request.uri))
+                        }) { read(it) }
                     }
                 }
             }
-        }.onSuccess { (name, loaded) ->
-            label = name
-            noClock = !loaded.hasTime
-            second = loaded.takeIf { it.series.isNotEmpty() && it.hasTime }
-            error = second == null
-        }.onFailure {
-            error = true
-            failure = com.o2z.subidash.light.data.Failure.text(it, "Не удалось открыть файл")
         }
+        ensureActive()
+        comparison.complete(request, result)
     }
-    val b = second
-    if (b == null) {
+    val loaded = comparison.loaded
+    if (loaded == null) {
+        val failure = comparison.failure
         val files by produceState(emptyList<File>(), primary) {
             value = withContext(Dispatchers.IO) {
                 LogDirs.csvFiles(LogDirs.root(context)).filter { it != primary }.sortedByDescending { it.lastModified() }
@@ -231,30 +226,27 @@ internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, 
                 Chip("Назад", false, close)
                 Chip("Открыть CSV…", false, { runCatching {
                     open.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
-                }.onFailure { error = true } })
-                T(when {
-                    noClock -> "В этом файле нет однозначного времени."
-                    error -> failure ?: "Не удалось открыть файл"
-                    local != null || imported != null -> "читаю…"
-                    else -> "Выберите второй лог"
-                }, 14.sp, if (error) C.Orange else C.Sub)
+                }.onFailure { comparison.failure = "Не удалось открыть файл" } })
+                T(failure ?: if (request != null) "читаю…" else "Выберите второй лог",
+                    14.sp, if (failure != null) C.Orange else C.Sub)
             }
             LazyColumn {
                 items(files) { file ->
                     T(file.parentFile?.name.orEmpty() + " / " + file.name, 15.sp, modifier = Modifier.fillMaxWidth()
-                        .clickable { imported = null; local = file }.padding(12.dp))
+                        .clickable { comparison.select(ComparisonRequest.Local(file)) }.padding(12.dp))
                 }
             }
         }
         return
     }
+    val (label, b) = loaded
     val available = remember(a, b) {
         a.series.filter { x -> comparableUnit(x.unit) && b.series.any { it.unit == x.unit } }
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Другой лог", false, { local = null; imported = null; second = null })
+            Chip("Другой лог", false, { comparison.select(null) })
             T("A · " + primary.name, 13.sp, C.Blue)
             T("B · " + label, 13.sp, C.Orange)
         }
@@ -265,9 +257,9 @@ internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, 
         var left by remember(b) { mutableStateOf(available.first()) }
         val candidates = remember(b, left) { b.series.filter { it.unit == left.unit } }
         var right by remember(b, left) { mutableStateOf(matchingSeries(left, candidates)) }
-        var choosing by remember { mutableStateOf(0) }
+        var choosing by remember { mutableIntStateOf(0) }
         var rpm by remember { mutableStateOf(false) }
-        var offsetMs by remember { mutableStateOf(0L) }
+        var offsetMs by remember { mutableLongStateOf(0L) }
         if (choosing != 0) {
             val options = if (choosing == 1) available else candidates
             val selected = if (choosing == 1) left else right

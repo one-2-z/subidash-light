@@ -90,6 +90,8 @@
         android:requestLegacyExternalStorage="true"
         android:largeHeap="@bool/large_heap">
 
+        <!-- Start the HOME dashboard in landscape on fixed head units. Android can ignore this request.
+             MainActivity selects the layout from the available window width, including in split screen. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

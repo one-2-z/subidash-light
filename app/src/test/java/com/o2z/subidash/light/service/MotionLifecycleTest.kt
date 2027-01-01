@@ -3,7 +3,7 @@ package com.o2z.subidash.light.service
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.o2z.subidash.light.data.Repo
-import com.o2z.subidash.light.data.Settings
+import com.o2z.subidash.light.withHeadUnitSettings
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
@@ -32,24 +32,17 @@ class MotionLifecycleTest {
         }
     }
 
-    // As in the audit, bypass hardware detection and restore all process-wide settings afterwards.
-    private suspend fun withSettings(test: suspend () -> Unit) {
+    private suspend fun withSettings(test: suspend () -> Unit) = withHeadUnitSettings(context) { headUnit ->
         val settings = Repo::class.java.getDeclaredField("settings").apply { isAccessible = true }
         val oldSettings = settings.get(Repo)
-        val phone = Class.forName("com.o2z.subidash.light.MainActivityKt")
-            .getDeclaredField("phoneKnown").apply { isAccessible = true }.get(null)
-        val known = phone.javaClass.getDeclaredField("known").apply { isAccessible = true }
-        val oldPhone = known.get(phone)
         val oldMotion = Repo.motion.value
         try {
-            known.set(phone, false)
-            settings.set(Repo, Settings(context))
+            settings.set(Repo, headUnit)
             Repo.motion.value = MotionState()
             test()
         } finally {
             Repo.motion.value = oldMotion
             settings.set(Repo, oldSettings)
-            known.set(phone, oldPhone)
         }
     }
 

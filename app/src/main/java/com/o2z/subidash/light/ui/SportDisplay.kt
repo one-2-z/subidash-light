@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -153,7 +152,7 @@ data class SportCfg(
 private val LocalSport = staticCompositionLocalOf { SportThemes.first() }
 
 @Composable
-fun SportDisplayCard(info: String, m: Modifier, style: String = "") {
+fun SportDisplayCard(info: String, modifier: Modifier, style: String = "") {
     val redline = Repo.engineProfile.collectAsStateWithLifecycle().value.redlineRpm
     val cfg = remember(style, redline) { SportCfg.parse(style, redline) }
     val p = cfg.look
@@ -166,7 +165,7 @@ fun SportDisplayCard(info: String, m: Modifier, style: String = "") {
     val rpm = rememberSmooth(reading, cfg.top.toFloat()) { live.value.rpm != null }
     CompositionLocalProvider(LocalSport provides p) {
         BoxWithConstraints(
-            m.clip(RoundedCornerShape(18.dp)).background(p.bezel).padding(3.dp).clip(RoundedCornerShape(15.dp))
+            modifier.clip(RoundedCornerShape(18.dp)).background(p.bezel).padding(3.dp).clip(RoundedCornerShape(15.dp))
                 .background(p.bg).pointerInput(info, cfg.pages.size) {
                     // a short tap turns the page; the down is left unconsumed, so the screen's long press (editing) still works
                     awaitEachGesture {
@@ -216,7 +215,7 @@ fun SportDisplayCard(info: String, m: Modifier, style: String = "") {
 
 /** The bezel's LED row: green, yellow, red as the revs climb, all of them flashing red at the shift point. */
 @Composable
-private fun ShiftLights(smooth: Smooth, reading: androidx.compose.runtime.State<Float>, cfg: SportCfg, m: Modifier) {
+private fun ShiftLights(smooth: Smooth, reading: androidx.compose.runtime.State<Float>, cfg: SportCfg, modifier: Modifier) {
     val p = LocalSport.current
     val red = cfg.red.toFloat()
     val from = red - 2000f
@@ -229,7 +228,7 @@ private fun ShiftLights(smooth: Smooth, reading: androidx.compose.runtime.State<
         blink = true
         while (over) { kotlinx.coroutines.delay(200); blink = !blink }
     }
-    Canvas(m) {
+    Canvas(modifier) {
         val rpm = smooth.value.floatValue
         val n = 9
         val r = minOf(size.height / 2f, size.width / (n * 4.5f))
@@ -284,16 +283,16 @@ private class JPath(val x0: Float, val yBottom: Float, val top: Float, val r: Fl
 }
 
 @Composable
-private fun ArcPage(rpm: Smooth, cfg: SportCfg, m: Modifier) {
+private fun ArcPage(rpm: Smooth, cfg: SportCfg, modifier: Modifier) {
     val p = LocalSport.current
     val vals = sportValues(cfg.arc)
-    BoxWithConstraints(m) {
+    BoxWithConstraints(modifier) {
         val d = LocalDensity.current
         val w = with(d) { maxWidth.toPx() }
         val h = with(d) { maxHeight.toPx() }
         val path = remember(w, h) { JPath(h * 0.02f, h * 0.99f, h * 0.03f, h * 0.36f, w * 0.99f) }
         val thick = { s: Float -> h * (0.06f + 0.15f * (s / path.length).let { it * it }) }
-        Box(Modifier.fillMaxSize().then(remember(path, cfg, p, h) { tachDrawing(path, thick, rpm, h, cfg, p) }))
+        Box(remember(path, cfg, p, h) { Modifier.fillMaxSize().tachDrawing(path, thick, rpm, h, cfg, p) })
         // the numbers sit in the bend of the bar, out of the way of its thickest part
         val left = with(d) { (path.x0 + thick(path.length * 0.3f) + h * 0.17f).toDp() }
         val topPad = with(d) { (path.top + thick(path.length) + h * 0.14f).toDp() }
@@ -311,7 +310,7 @@ private fun ArcPage(rpm: Smooth, cfg: SportCfg, m: Modifier) {
 }
 
 /** The tachometer: its segments, rail and numbers are worked out once for a size, a frame of the bar only paints them. */
-private fun tachDrawing(path: JPath, thick: (Float) -> Float, rpm: Smooth, h: Float, cfg: SportCfg, p: SportTheme) = Modifier.drawWithCache {
+private fun Modifier.tachDrawing(path: JPath, thick: (Float) -> Float, rpm: Smooth, h: Float, cfg: SportCfg, p: SportTheme) = drawWithCache {
     val top = cfg.top.toFloat()
     val red = cfg.red.toFloat()
     val yellow = red - 1000f
@@ -368,9 +367,9 @@ private fun tachDrawing(path: JPath, thick: (Float) -> Float, rpm: Smooth, h: Fl
 // ---- page 2: nine values ----
 
 @Composable
-private fun TablePage(cfg: SportCfg, m: Modifier) {
+private fun TablePage(cfg: SportCfg, modifier: Modifier) {
     val vals = sportValues(cfg.table)
-    Column(m.padding(top = 4.dp)) {
+    Column(modifier.padding(top = 4.dp)) {
         vals.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { Cell(it, Modifier.weight(1f)) }
@@ -529,7 +528,7 @@ private object Locus {
 }
 
 @Composable
-private fun GForcePage(m: Modifier) {
+private fun GForcePage(modifier: Modifier) {
     val p = LocalSport.current
     val motion = Repo.motion.collectAsStateWithLifecycle()
     // read in the drawing only: the dot's frames and the sensor's readings redraw the ring, not the page
@@ -542,7 +541,7 @@ private fun GForcePage(m: Modifier) {
         val g = gps ?: return@LaunchedEffect
         if (g.lat != null && g.lon != null && g.accuracyM < 30f) { Locus.add(g.lat, g.lon); points = Locus.lat.size }
     }
-    Column(m) {
+    Column(modifier) {
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header("ПЕРЕГРУЗКИ")
@@ -630,14 +629,14 @@ private fun Header(text: String) {
 
 /** A value as the Defi prints it: italic label and unit on top, a big italic number on the right, a line under it. */
 @Composable
-private fun Cell(value: androidx.compose.runtime.State<SportValue>, m: Modifier) {
+private fun Cell(value: androidx.compose.runtime.State<SportValue>, modifier: Modifier) {
     val p = LocalSport.current
     // the number at its own pace, the colour from the reading at once
     val text by rememberDigits { value.value.text }
     val head by remember(value) {
         androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { value.value.copy(text = "") }
     }
-    BoxWithConstraints(m.fillMaxHeight()) {
+    BoxWithConstraints(modifier.fillMaxHeight()) {
         val small = (maxHeight.value * 0.2f).coerceIn(9f, 15f).sp
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -653,8 +652,8 @@ private fun Cell(value: androidx.compose.runtime.State<SportValue>, m: Modifier)
 }
 
 @Composable
-private fun BigNumber(value: String, color: Color, m: Modifier, align: Alignment = Alignment.CenterEnd) {
-    BoxWithConstraints(m, contentAlignment = align) {
+private fun BigNumber(value: String, color: Color, modifier: Modifier, align: Alignment = Alignment.CenterEnd) {
+    BoxWithConstraints(modifier, contentAlignment = align) {
         val d = LocalDensity.current
         val byH = with(d) { (maxHeight * 0.92f).toSp().value }
         val byW = with(d) { (maxWidth / (value.length.coerceAtLeast(2) * 0.62f)).toSp().value }
@@ -671,12 +670,12 @@ private fun BigNumber(value: String, color: Color, m: Modifier, align: Alignment
 
 /** The bottom strip: «ВРЕМЯ» on a slanted plate and the time of this trip. */
 @Composable
-private fun TimeRow(m: Modifier) {
+private fun TimeRow(modifier: Modifier) {
     val p = LocalSport.current
     val ts by Repo.trip.collectAsStateWithLifecycle()
     val sec = ts.trip?.durationS ?: 0L
     val text = if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60)
-    BoxWithConstraints(m.padding(top = 3.dp)) {
+    BoxWithConstraints(modifier.padding(top = 3.dp)) {
         val plateH: Dp = minOf(maxHeight * 0.55f, 22.dp)
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(

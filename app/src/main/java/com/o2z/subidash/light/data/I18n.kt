@@ -1,6 +1,9 @@
 package com.o2z.subidash.light.data
 
 import android.content.Context
+import java.util.Locale
+
+internal val RussianLocale: Locale = Locale.forLanguageTag(I18n.RU)
 
 /**
  * The app's texts are Russian literals, some of them logic keys too, so they are translated where they are shown, not

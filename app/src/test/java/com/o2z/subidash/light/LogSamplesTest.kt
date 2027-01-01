@@ -84,6 +84,32 @@ class LogSamplesTest {
         }
     }
 
+    @Test fun comparisonRetriesTheSameFileAfterFailureAndIgnoresSupersededReads() {
+        val file = File.createTempFile("retry", ".csv")
+        try {
+            val comparison = LogComparison()
+            fun select() = ComparisonRequest.Local(file).also { comparison.select(it) }
+            val first = select()
+            comparison.complete(first, Result.failure(java.io.IOException("read failed")))
+            assertNotNull(comparison.failure)
+            assertNull(comparison.pending)
+
+            val slow = select()
+            assertNull(comparison.failure)
+            val retry = select()
+            comparison.complete(slow, Result.failure(java.io.IOException("late failure")))
+            assertSame(retry, comparison.pending)
+            assertNull(comparison.failure)
+
+            file.writeText("Time (s),RPM\n0,800\n1,1200\n")
+            comparison.complete(retry, Result.success(file.name to readLog(file)))
+            assertArrayEquals(floatArrayOf(800f, 1200f), comparison.loaded!!.second.engineRpm, 0f)
+            assertNull(comparison.pending)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun compareRequiresNamedClocksAndMatchingSignals() {
         val f = File.createTempFile("comparison", ".csv")
         try {

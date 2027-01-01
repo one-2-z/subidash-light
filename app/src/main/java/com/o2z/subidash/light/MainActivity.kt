@@ -10,7 +10,6 @@ import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,11 +24,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -58,21 +55,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.o2z.subidash.light.data.LinkState
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.EcuService
 import com.o2z.subidash.light.ssm.SsmTrace
@@ -85,7 +76,6 @@ import com.o2z.subidash.light.ui.DtcScreen
 import com.o2z.subidash.light.ui.FuelScreen
 import com.o2z.subidash.light.ui.HomeScreen
 import com.o2z.subidash.light.ui.LogScreen
-import com.o2z.subidash.light.ui.ProgressBar
 import com.o2z.subidash.light.ui.SettingsScreen
 import com.o2z.subidash.light.ui.T
 import com.o2z.subidash.light.ui.fmt
@@ -96,8 +86,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.sin
 
 enum class Screen(val title: String, val icon: ImageVector) {
     // the order as it is in the factory menu: the driver hides what he doesn't want and moves the rest in «Настроить меню»
@@ -1031,7 +1019,7 @@ private fun TopBar(screen: Screen, logo: Boolean) {
             }
             Spacer(Modifier.width(14.dp))
             com.o2z.subidash.light.ui.TopValues(if (plan.values > 0) Modifier.width(plan.valuesDp.dp) else Modifier.weight(1f), limit = plan.values)
-            if (plan.demoDp > 0f) com.o2z.subidash.light.ui.DemoPill(short = true, Modifier.width(plan.demoDp.dp)) // the caption under the name says «демо-данные» already
+            if (plan.demoDp > 0f) com.o2z.subidash.light.ui.DemoPill(modifier = Modifier.width(plan.demoDp.dp), short = true) // the caption under the name says «демо-данные» already
             if (pill != null && plan.statusDp > 0f) com.o2z.subidash.light.ui.StatusPill(pill, Modifier.width(plan.statusDp.dp))
           }
             if (plan.checkDp > 0f) com.o2z.subidash.light.ui.CheckEngineIcon()

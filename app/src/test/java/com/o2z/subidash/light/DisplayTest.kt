@@ -195,6 +195,20 @@ class DisplayTest {
         assertEquals(carDensity(1280, 720, 0) * 1.1f, carDensity(1280, 720, 110), 0.001f)
     }
 
+    @Test fun ignoredLandscapeRequestKeepsTheMenuOnUprightPanels() {
+        for ((w, h) in listOf(480 to 800, 600 to 1024, 720 to 1280, 1080 to 1920)) {
+            for (scale in listOf(0, 100, 145)) {
+                val density = carDensity(w, h, scale)
+                assertTrue("$w × $h at $scale%", compactLayout(w, density))
+                assertFalse(compactLayout(h, carDensity(h, w, scale)))
+            }
+        }
+        assertTrue(compactChrome(phone = false).menu)
+        val phone = phoneDensity(1080, 2400, Density(3f), 145, 100)
+        assertTrue(compactLayout(1080, phone.density))
+        assertTrue(compactChrome(phone = true).menu)
+    }
+
     @Test fun onlyTheWindowShrinksBesideTheNavigator() {
         for ((w, h) in listOf(800 to 480, 1024 to 600, 1280 to 720, 1920 to 1080, 2000 to 1200)) {
             for (scale in listOf(0, 80, 90, 100, 110, 120, 145)) {

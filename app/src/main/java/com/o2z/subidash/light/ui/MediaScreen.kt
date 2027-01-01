@@ -52,9 +52,9 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,6 +112,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ripple
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -138,7 +139,7 @@ fun MediaScreen() {
     val mediaUiPrefs = remember { ctx.getSharedPreferences("media_ui", Context.MODE_PRIVATE) }
     // The list is expanded on first use; thereafter the driver's last choice is remembered.
     var panel by remember { mutableStateOf(mediaUiPrefs.getBoolean("panel_expanded", true)) }
-    var appsKey by remember { mutableStateOf(0) }
+    var appsKey by remember { mutableIntStateOf(0) }
     val appsVer by appsRefresh.collectAsStateWithLifecycle()
     fun pick(s: String) {
         if (s == mode) return
@@ -214,7 +215,7 @@ fun MediaScreen() {
                 RoundIcon(if (panel) Lucide.PanelRightClose else Lucide.PanelRightOpen, if (panel) "Скрыть список" else "Список", panel) {
                     val expanded = !panel
                     panel = expanded
-                    mediaUiPrefs.edit().putBoolean("panel_expanded", expanded).apply()
+                    mediaUiPrefs.edit { putBoolean("panel_expanded", expanded) }
                 }
             } }
             Spacer(Modifier.height(14.dp))
@@ -805,7 +806,7 @@ private fun FilesPanel() {
         if (dir === last && (last == null || gone)) dir = roots.firstOrNull()?.dir
         while (true) { delay(4000); roots = withContext(Dispatchers.IO) { LocalMusic.roots(ctx) } }
     }
-    var favVersion by remember { mutableStateOf(0) }
+    var favVersion by remember { mutableIntStateOf(0) }
     val root = roots.filter { r -> dir?.path?.startsWith(r.dir.path) == true }.maxByOrNull { it.dir.path.length }
     var listing by remember { mutableStateOf(LocalMusic.Listing(emptyList(), emptyList())) }
     LaunchedEffect(dir, favVersion) {

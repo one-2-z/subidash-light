@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,8 +40,6 @@ import com.o2z.subidash.light.data.BoxWire
 import com.o2z.subidash.light.data.SensorBox
 import com.o2z.subidash.light.data.WIRE_BLACK
 import com.o2z.subidash.light.data.WIRE_BLUE
-import com.o2z.subidash.light.data.WIRE_GREEN
-import com.o2z.subidash.light.data.WIRE_ORANGE
 import com.o2z.subidash.light.data.WIRE_RED
 import com.o2z.subidash.light.data.WIRE_YELLOW
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

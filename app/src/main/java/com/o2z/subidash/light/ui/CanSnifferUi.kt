@@ -14,14 +14,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -198,8 +197,8 @@ private fun bitsText(bits: List<Int>): String = bits.groupBy { it / 8 }.toSorted
 @Composable
 private fun CapturePanel(now: Long, rows: List<CanMonitor.Row>, open: (Long, Set<Int>) -> Unit) {
     val cap by CanCapture.state.collectAsStateWithLifecycle()
-    var base by remember { mutableStateOf(5) }
-    var act by remember { mutableStateOf(5) }
+    var base by remember { mutableIntStateOf(5) }
+    var act by remember { mutableIntStateOf(5) }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(C.Card)
         .border(1.dp, C.Border, RoundedCornerShape(12.dp)).padding(12.dp)) {
         val c = cap
@@ -368,7 +367,7 @@ private fun LogsPanel() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val dir = remember { CanRecording.dir(ctx) }
-    var version by remember { mutableStateOf(0) }
+    var version by remember { mutableIntStateOf(0) }
     val files = remember(version) { CanRecording.files(dir) }
     val rec by CanRecording.recorder.collectAsStateWithLifecycle()
     var msg by remember { mutableStateOf<String?>(null) }

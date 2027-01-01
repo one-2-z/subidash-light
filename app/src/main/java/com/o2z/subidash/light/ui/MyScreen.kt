@@ -3,7 +3,6 @@ package com.o2z.subidash.light.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.o2z.subidash.light.data.MyBoard
@@ -61,7 +60,7 @@ fun MyScreen() {
             val info = "home.${t.id}"
             val ind = Metrics.of(t.id, avail)
             if (ind == null) {
-                if (!ExtraCard(t.id, info, m, t.style)) Panel(m) { FitText(names[t.id]?.first ?: "Датчик не настроен", LocalCar.current.secondary, color = C.Sub, maxLines = 3) }
+                if (!renderExtraCard(t.id, info, m, t.style)) Panel(m) { FitText(names[t.id]?.first ?: "Датчик не настроен", LocalCar.current.secondary, color = C.Sub, maxLines = 3) }
                 return@BoardScreen
             }
             // this card's own value: a reading recomposes the cards whose number changed

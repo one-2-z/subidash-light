@@ -31,7 +31,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import com.composables.icons.lucide.*
 import com.o2z.subidash.light.data.BOX_FIRMWARE
 import com.o2z.subidash.light.data.BoxBoard
@@ -70,6 +70,7 @@ import com.o2z.subidash.light.data.BoxPresets
 import com.o2z.subidash.light.data.BoxRoles
 import com.o2z.subidash.light.data.BoxSlot
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.data.RussianLocale
 import com.o2z.subidash.light.data.SensorBox
 import com.o2z.subidash.light.data.WIRE_BLACK
 import com.o2z.subidash.light.data.WIRE_RED
@@ -153,11 +154,11 @@ fun SensorBoxSettings() {
 }
 
 @Composable
-private fun UndoBar(m: Modifier) {
+private fun UndoBar(modifier: Modifier) {
     val u = undoState.value ?: return
     LaunchedEffect(u) { kotlinx.coroutines.delay(6000); if (undoState.value === u) undoState.value = null }
     Row(
-        m.padding(12.dp).clip(RoundedCornerShape(14.dp)).background(C.CardHi).border(1.dp, C.Border, RoundedCornerShape(14.dp))
+        modifier.padding(12.dp).clip(RoundedCornerShape(14.dp)).background(C.CardHi).border(1.dp, C.Border, RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -340,7 +341,7 @@ private fun shortProblem(p: String) = when {
     else -> p.replaceFirstChar { it.uppercase() }
 }
 
-private fun valueText(s: BoxSlot, v: Float) = "%.${s.p.decimals}f".format(Locale("ru"), v)
+private fun valueText(s: BoxSlot, v: Float) = "%.${s.p.decimals}f".format(RussianLocale, v)
 
 // ---------------------------------------------------------------- right: step 1, the board
 
@@ -930,7 +931,7 @@ private fun BuyInfo(p: BoxPreset) {
         p.sources.take(4).forEach { url ->
             T(url.removePrefix("https://").removePrefix("www.").take(70), 12.sp, C.Violet, maxLines = 1,
                 modifier = Modifier.clickable {
-                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }.padding(vertical = 2.dp))
         }
     }
@@ -1221,7 +1222,7 @@ private fun FuelLineCalibration(input: String) {
             "сколько сожгло, и на каждой остановке от 15 секунд (светофор, пробка, стоянка с мотором) само ставит точку " +
             "«напряжение = литры», примерно через каждые 3 л. За один бак шкала готова, следующие баки её уточняют.")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            T("Сейчас на проводе " + (volts?.let { "%.2f В".format(Locale("ru"), it) } ?: "—"), 13.sp)
+            T("Сейчас на проводе " + (volts?.let { "%.2f В".format(RussianLocale, it) } ?: "—"), 13.sp)
             val span = if (pts.size >= 2) pts.maxOf { it.second } - pts.minOf { it.second } else 0f
             T("точек ${pts.size}" + if (pts.size >= 2) ", от %.0f до %.0f л".format(pts.minOf { it.second }, pts.maxOf { it.second }) else "", 13.sp, C.Sub)
             if (tank > 0 && pts.size >= 2) T("${(span / tank * 100).toInt()} % бака", 13.sp, if (span >= tank * 0.8f) C.Green else C.Violet)
@@ -1255,11 +1256,11 @@ private fun FuelLineCalibration(input: String) {
                 Chip("+1", false, { com.o2z.subidash.light.data.FuelLine.litres.value = (litres + 1f).let { if (tank > 0) it.coerceAtMost(tank) else it } })
                 Chip("+5", false, { com.o2z.subidash.light.data.FuelLine.litres.value = (litres + 5f).let { if (tank > 0) it.coerceAtMost(tank) else it } })
                 if (tank > 0) Chip("Полный (${tank.toInt()} л)", false, { com.o2z.subidash.light.data.FuelLine.litres.value = tank })
-                Chip(volts?.let { "Запомнить: %.2f В = %.0f л".format(Locale("ru"), it, litres) } ?: "Нет показаний", false,
+                Chip(volts?.let { "Запомнить: %.2f В = %.0f л".format(RussianLocale, it, litres) } ?: "Нет показаний", false,
                     { volts?.let { com.o2z.subidash.light.data.FuelLine.mark(it) } }, Lucide.MapPin)
             }
             if (pts.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                pts.forEach { p -> Chip("%.2f В · %.0f л".format(Locale("ru"), p.first, p.second), false, { com.o2z.subidash.light.data.FuelLine.remove(p) }, Lucide.X) }
+                pts.forEach { p -> Chip("%.2f В · %.0f л".format(RussianLocale, p.first, p.second), false, { com.o2z.subidash.light.data.FuelLine.remove(p) }, Lucide.X) }
             }
         }
     }

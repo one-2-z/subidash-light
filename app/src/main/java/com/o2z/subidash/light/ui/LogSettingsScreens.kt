@@ -1,12 +1,15 @@
 package com.o2z.subidash.light.ui
 
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import com.composables.icons.lucide.*
@@ -30,9 +32,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,9 +44,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.EcuCaps
+import com.o2z.subidash.light.service.runSuspendCatching
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -52,11 +60,48 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 
 @Composable
+private fun ImportedLogViewer(uri: Uri, close: () -> Unit) {
+    val ctx = LocalContext.current
+    var file by remember(uri) { mutableStateOf<File?>(null) }
+    LaunchedEffect(uri) {
+        runSuspendCatching<Unit> {
+            withContext(Dispatchers.IO) {
+                val resolver = ctx.contentResolver
+                val name = resolver.csvDisplayName(uri)
+                readImportedCsv<Unit>(ctx.cacheDir, {
+                    resolver.openInputStream(uri) ?: throw java.io.IOException("Не удалось открыть CSV-файл")
+                }, name) { copy ->
+                    withContext(Dispatchers.Main.immediate) { file = copy }
+                    // Keep the copy available to the viewer until it leaves composition.
+                    awaitCancellation()
+                }
+            }
+        }.onFailure {
+            ensureActive()
+            com.o2z.subidash.light.ssm.SsmTrace.log("csv open: $it")
+            android.widget.Toast.makeText(ctx, com.o2z.subidash.light.data.tr("Не удалось открыть файл"), android.widget.Toast.LENGTH_SHORT).show()
+            close()
+        }
+    }
+    file?.let { LogViewer(it, onClose = close); return }
+    BackHandler(onBack = close)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Chip("Отмена", false, close)
+        T("читаю…", 14.sp, C.Sub)
+    }
+}
+
+@Composable
 fun LogScreen() {
     val ctx = LocalContext.current
     // Keep exports alive when a row scrolls offscreen or the viewer opens. Stop the list and live panel.
     val listScope = androidx.compose.runtime.rememberCoroutineScope()
     var viewing by remember { mutableStateOf<File?>(null) }
+    var imported by remember { mutableStateOf<Uri?>(null) }
+    val openCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) imported = uri
+    }
+    imported?.let { uri -> ImportedLogViewer(uri) { imported = null }; return }
     viewing?.let { f -> LogViewer(f) { viewing = null }; return }
     val live = Repo.live.collectAsStateWithLifecycle()
     val current by Repo.logFile.collectAsStateWithLifecycle()
@@ -70,7 +115,7 @@ fun LogScreen() {
     var enabled by remember { mutableStateOf(Repo.settings.logEnabled) }
     var listing by remember { mutableStateOf(LogListing(emptyList(), 0, 0L)) }
     val rows = listing.rows
-    var revision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var revision by remember { mutableIntStateOf(0) }
     val control by Repo.recording.collectAsStateWithLifecycle()
     val link by Repo.link.collectAsStateWithLifecycle()
     val available = control.session != null && link == com.o2z.subidash.light.data.LinkState.CONNECTED
@@ -78,7 +123,7 @@ fun LogScreen() {
     LaunchedEffect(ctx, owner, revision, current, episode) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                listing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                listing = withContext(Dispatchers.IO) {
                     readLogListing(com.o2z.subidash.light.service.LogDirs.root(ctx)) { carFolderTitle(ctx, it) }
                 }
                 delay(5000)
@@ -145,7 +190,7 @@ fun LogScreen() {
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            var hours by remember { mutableStateOf(Repo.settings.logRetentionHours) }
+            var hours by remember { mutableIntStateOf(Repo.settings.logRetentionHours) }
             T("Хранить подробные логи:", 14.sp)
             Spacer(Modifier.height(6.dp))
             androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -157,25 +202,6 @@ fun LogScreen() {
             SettingHint("Старые файлы удаляются автоматически раз в час, папка не больше 200 МБ. Графики расхода хранятся 35 дней, поездки и заправки — всегда.")
             Spacer(Modifier.height(8.dp))
             var pick by remember { mutableStateOf(false) }
-            // a CSV from elsewhere (a laptop logger, a spreadsheet, a friend's log) opens in the same charts
-            val openCsv = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) listScope.launch {
-                    val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            val name = ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-                                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "import.csv"
-                            val dir = File(ctx.cacheDir, "import").apply { deleteRecursively(); mkdirs() }
-                            File(dir, name.replace('/', '_')).also { out ->
-                                (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Не удалось открыть CSV-файл"))
-                                    .use { i -> out.outputStream().use { i.copyTo(it) } }
-                            }
-                        }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("csv open: $it") }.getOrNull()
-                    }
-                    if (f != null) viewing = f
-                    else android.widget.Toast.makeText(ctx, com.o2z.subidash.light.data.tr("Не удалось открыть файл"), android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
             androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Что писать в лог…", false, { pick = true })
                 Spacer(Modifier.width(6.dp))
@@ -377,7 +403,7 @@ private fun LiveGroup(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen() {
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
     var showSensorSettings by remember { mutableStateOf(Repo.settings.showSensorSettings) }
     val tabs = remember(showSensorSettings) { settingsTabs(showSensorSettings) }
     // Back from a tab goes to the first one, then out; it was out to Home at once
@@ -758,7 +784,7 @@ private fun BackgroundSettings() {
     var app by remember { mutableStateOf(s.autostartApp) }
     var music by remember { mutableStateOf(s.musicOnStart) }
     // re-read the system permissions when coming back from the system settings screens
-    var resumed by remember { mutableStateOf(0) }
+    var resumed by remember { mutableIntStateOf(0) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumed++ }
@@ -793,7 +819,7 @@ private fun BackgroundSettings() {
         Spacer(Modifier.height(4.dp))
         Chip("Разрешить", false, {
             ctx.startActivity(
-                android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}"))
+                android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${ctx.packageName}".toUri())
             )
         })
         Spacer(Modifier.height(8.dp))
@@ -813,7 +839,7 @@ private fun BackgroundSettings() {
         Chip("Не ограничивать", false, {
             runCatching {
                 ctx.startActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:${ctx.packageName}"))
+                    android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${ctx.packageName}".toUri())
                 )
             }
         })
@@ -1008,7 +1034,7 @@ private fun LogColumnsDialog(onClose: () -> Unit) {
 @Composable
 private fun TcuRateSetting() {
     val s = Repo.settings
-    var every by remember { mutableStateOf(s.tcuEvery) }
+    var every by remember { mutableIntStateOf(s.tcuEvery) }
     var atf by remember { mutableStateOf(s.tcuAtfOnly) }
     val ecu by Repo.ecuInit.collectAsStateWithLifecycle()
     val rom = ecu?.romId ?: s.lastRomId
@@ -1073,7 +1099,7 @@ private fun CarouselSettings() {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun WarnColorSetting() {
-    var picked by remember { mutableStateOf(WarnColor.current) }
+    var picked by remember { mutableLongStateOf(WarnColor.current) }
     Column {
         T("Цвет предупреждений", 15.sp)
         SettingHint("Кольцо вокруг прибора, значок и цифры, когда значение выходит за порог")
@@ -1138,8 +1164,8 @@ private fun UpdateSettings(onShowSensorSettingsChanged: (Boolean) -> Unit) {
     val status = st.status
     T("Обновление приложения", 16.sp)
     Spacer(Modifier.height(6.dp))
-    var versionTaps by remember { mutableStateOf(0) }
-    var lastVersionTapAt by remember { mutableStateOf(0L) }
+    var versionTaps by remember { mutableIntStateOf(0) }
+    var lastVersionTapAt by remember { mutableLongStateOf(0L) }
     var developerMenu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clickable {

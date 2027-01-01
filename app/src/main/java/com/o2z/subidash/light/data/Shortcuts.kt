@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.core.content.edit
 import com.composables.icons.lucide.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
@@ -79,7 +80,7 @@ object Shortcuts {
         items.forEach {
             arr.put(JSONObject().put("id", it.id).put("label", it.label).put("pkg", it.pkg).put("icon", it.icon).put("split", it.split))
         }
-        prefs(ctx).edit().putString("list", arr.toString()).apply()
+        prefs(ctx).edit { putString("list", arr.toString()) }
     }
 
     private fun defaults(ctx: Context): List<Shortcut> {

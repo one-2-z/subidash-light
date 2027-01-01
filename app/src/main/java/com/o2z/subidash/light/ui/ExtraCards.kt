@@ -2,14 +2,10 @@ package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,36 +17,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Activity
-import com.composables.icons.lucide.CircleGauge
 import com.composables.icons.lucide.Crosshair
 import com.composables.icons.lucide.Fan
 import com.composables.icons.lucide.Flame
 import com.composables.icons.lucide.Gauge
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Mountain
-import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.TrendingUp
 import com.composables.icons.lucide.Wrench
-import com.composables.icons.lucide.Disc3
 import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Navigation
 import com.o2z.subidash.light.data.Repo
@@ -73,32 +58,32 @@ val ExtraCards: Map<String, Pair<String, ImageVector>> = linkedMapOf(
 
 /** The card for [id] from [ExtraCards], or false if [id] is not one of them. [style]: the card's own settings, if it has any. */
 @Composable
-fun ExtraCard(id: String, info: String, m: Modifier, style: String = ""): Boolean {
+fun renderExtraCard(id: String, info: String, modifier: Modifier, style: String = ""): Boolean {
     when (id) {
-        "defi" -> SportDisplayCard(info, m, style)
-        "navcluster" -> NavClusterCard(info, m, style)
-        "gmeter" -> GMeterCard(info, m)
-        "iam" -> IamCard(info, m)
-        "btarget" -> BoostTargetCard(info, m)
-        "peaks" -> PeaksCard(info, m)
-        "turbo" -> TurboCard(info, m)
-        "service" -> ServiceCard(info, m)
-        in GaugePanelCards -> GaugePanel(id, m)
-        "navmap" -> NavMapCard(info, m)
-        "player" -> PlayerCard(info, m)
-        "gearsel" -> GearSelectorCard(info, m)
+        "defi" -> SportDisplayCard(info, modifier, style)
+        "navcluster" -> NavClusterCard(info, modifier, style)
+        "gmeter" -> GMeterCard(info, modifier)
+        "iam" -> IamCard(info, modifier)
+        "btarget" -> BoostTargetCard(info, modifier)
+        "peaks" -> PeaksCard(info, modifier)
+        "turbo" -> TurboCard(info, modifier)
+        "service" -> ServiceCard(info, modifier)
+        in GaugePanelCards -> GaugePanel(id, modifier)
+        "navmap" -> NavMapCard(info, modifier)
+        "player" -> PlayerCard(info, modifier)
+        "gearsel" -> GearSelectorCard(info, modifier)
         else -> {
             val k = id.removePrefix("s").toIntOrNull()
             if (!id.startsWith("s") || k == null) return false
-            SensorSlotCard(k, info, m)
+            SensorSlotCard(k, info, modifier)
         }
     }
     return true
 }
 
 @Composable
-private fun Card(m: Modifier, icon: ImageVector, title: String, info: String, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
-    Panel(m, padding = 10.dp) {
+private fun Card(modifier: Modifier, icon: ImageVector, title: String, info: String, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    Panel(modifier, padding = 10.dp) {
         CardTitle(icon, title, info)
         Box(Modifier.fillMaxWidth().weight(1f)) { content() }
     }
@@ -107,7 +92,7 @@ private fun Card(m: Modifier, icon: ImageVector, title: String, info: String, co
 private fun sevColor(level: Int) = when (level) { 0 -> C.Green; 1 -> C.Orange; else -> C.Red }
 
 @Composable
-fun GMeterCard(info: String, m: Modifier, big: Boolean = false) {
+fun GMeterCard(info: String, modifier: Modifier, big: Boolean = false) {
     val motion = Repo.motion.collectAsStateWithLifecycle()
     val latDot = rememberSmooth(motion.slot { (it.latG ?: 0f).coerceIn(-1.2f, 1.2f) }, 2.4f)
     val lonDot = rememberSmooth(motion.slot { (it.lonG ?: 0f).coerceIn(-1.2f, 1.2f) }, 2.4f)
@@ -116,7 +101,7 @@ fun GMeterCard(info: String, m: Modifier, big: Boolean = false) {
     val speedingUp by motion.slot { (it.lonG ?: 0f) >= 0f }
     val peaks by motion.slot { "макс: бок %.2f · разгон %.2f · тормоз %.2f".format(it.maxLat, it.maxAccel, it.maxBrake) }
     val source by motion.slot { it.source }
-    Card(m, Lucide.Crosshair, "G-метр", info) {
+    Card(modifier, Lucide.Crosshair, "G-метр", info) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).padding(4.dp)) {
                 val r = size.minDimension / 2
@@ -143,9 +128,9 @@ fun GMeterCard(info: String, m: Modifier, big: Boolean = false) {
 }
 
 @Composable
-fun IamCard(info: String, m: Modifier) {
+fun IamCard(info: String, modifier: Modifier) {
     val g by Repo.guard.collectAsStateWithLifecycle()
-    Card(m, Lucide.Flame, "IAM и детонация", info) {
+    Card(modifier, Lucide.Flame, "IAM и детонация", info) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             val iam = g.iam
             val learned = g.learnedDeg
@@ -170,10 +155,10 @@ fun IamCard(info: String, m: Modifier) {
 }
 
 @Composable
-fun BoostTargetCard(info: String, m: Modifier) {
+fun BoostTargetCard(info: String, modifier: Modifier) {
     val g by Repo.guard.collectAsStateWithLifecycle()
     val e by Repo.live.collectAsStateWithLifecycle()
-    Card(m, Lucide.Fan, "Наддув: цель / факт", info) {
+    Card(modifier, Lucide.Fan, "Наддув: цель / факт", info) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             val fact = e.boostBar
             val target = g.targetBoostKpa?.let { maxOf(0f, it) / 100f }
@@ -197,11 +182,11 @@ private fun Bar(label: String, v: Float?, max: Float, col: Color, fmt: String = 
 }
 
 @Composable
-fun PeaksCard(info: String, m: Modifier) {
+fun PeaksCard(info: String, modifier: Modifier) {
     val trip by Repo.extrema.collectAsStateWithLifecycle()
     val p by trip.peaks.collectAsStateWithLifecycle()
     val tcu by Repo.tcu.collectAsStateWithLifecycle()
-    Panel(m, padding = 10.dp) {
+    Panel(modifier, padding = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { CardTitle(Lucide.TrendingUp, "Пики поездки", info) }
             ExtremaButton(com.o2z.subidash.light.data.ExtremaGroup.PEAKS)
@@ -237,9 +222,9 @@ fun PeaksCard(info: String, m: Modifier) {
 }
 
 @Composable
-fun TurboCard(info: String, m: Modifier) {
+fun TurboCard(info: String, modifier: Modifier) {
     val g by Repo.guard.collectAsStateWithLifecycle()
-    Card(m, Lucide.Activity, "Турбина и масло", info) {
+    Card(modifier, Lucide.Activity, "Турбина и масло", info) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
             if (g.turbo) {
                 Bar("жар", g.heat, 100f, if (g.heat > 60) C.Red else if (g.heat > 30) C.Orange else C.Green, " %.0f")
@@ -256,7 +241,7 @@ fun TurboCard(info: String, m: Modifier) {
 }
 
 @Composable
-fun ServiceCard(info: String, m: Modifier) {
+fun ServiceCard(info: String, modifier: Modifier) {
     val version by Repo.maintenanceVersion.collectAsStateWithLifecycle()
     val data by Repo.dataVersion.collectAsStateWithLifecycle()
     // The odometer comes from the trips table; refresh on IO when trips or the plan change.
@@ -270,7 +255,7 @@ fun ServiceCard(info: String, m: Modifier) {
     val items = androidx.compose.runtime.remember(version) { Maintenance.items() }
     val now = System.currentTimeMillis()
     val next = items.filter { it.on }.maxByOrNull { it.used(odo, now) ?: -1f }
-    Card(m, Lucide.Wrench, "Ближайшее ТО", info) {
+    Card(modifier, Lucide.Wrench, "Ближайшее ТО", info) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             if (odo == null || next?.used(odo, now) == null) {
                 FitText("Введите пробег и даты в «Мониторинг» → «ТО»", LocalCar.current.secondary, Modifier.fillMaxWidth(), C.Sub, maxLines = 3)
@@ -295,7 +280,7 @@ private fun SensorCaption(row: SensorRow, reading: SensorReading) {
 }
 
 @Composable
-fun SensorSlotCard(k: Int, info: String, m: Modifier) {
+fun SensorSlotCard(k: Int, info: String, modifier: Modifier) {
     val avail by Repo.rrAvailable.collectAsStateWithLifecycle()
     val catalog by Repo.rrCatalog.collectAsStateWithLifecycle()
     val rows = androidx.compose.runtime.remember(avail, catalog) { sensorRows(avail, catalog) }
@@ -319,7 +304,7 @@ fun SensorSlotCard(k: Int, info: String, m: Modifier) {
     if (chosen.isNotEmpty()) {
         val ind = Metrics.of(chosen, avail)
         val v by metricSlot(rememberMetricCtx(), chosen to ind) { ind?.read(it) }
-        Card(m, ind?.icon ?: Lucide.ListChecks, ind?.title ?: chosen.removePrefix("rr:"), info) {
+        Card(modifier, ind?.icon ?: Lucide.ListChecks, ind?.title ?: chosen.removePrefix("rr:"), info) {
             if (ind == null) FitText("Параметр появится, когда приложение подключится к машине", LocalCar.current.secondary, Modifier.fillMaxWidth(), C.Sub, maxLines = 3)
             else {
                 val shown = v.takeIf { row == null || reading?.value != null }
@@ -332,7 +317,7 @@ fun SensorSlotCard(k: Int, info: String, m: Modifier) {
         return
     }
     val p = row?.param
-    Card(m, Lucide.ListChecks, p?.name ?: "Датчик $k", info) {
+    Card(modifier, Lucide.ListChecks, p?.name ?: "Датчик $k", info) {
         if (row == null || p == null || reading == null) FitText("Выберите показатель кнопкой со списком в режиме редактирования (долгое нажатие) " +
             "или отметьте параметр на экране «Датчики» — $k-й по списку появится здесь", LocalCar.current.secondary, Modifier.fillMaxSize(), C.Sub, maxLines = 4)
         else Column(Modifier.fillMaxSize()) {

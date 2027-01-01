@@ -81,8 +81,12 @@ class TurboWatch {
         val dt = lastMs?.let { (nowMs - it).coerceAtLeast(0L) } ?: 0L
         lastMs = nowMs
         if (dt > TurboRules.MAX_RUN_GAP_MS) { boostSince = null; boosted = 0 }
-        val plausible = mapKpa != null && mapKpa in TurboRules.MAP_MIN_KPA..TurboRules.MAP_MAX_KPA && (rpm ?: 0) > TurboRules.MIN_RPM
-        if (!plausible || mapKpa == null) { boostSince = null; boosted = 0; return state }
+        if (mapKpa == null || mapKpa !in TurboRules.MAP_MIN_KPA..TurboRules.MAP_MAX_KPA ||
+            rpm == null || rpm <= TurboRules.MIN_RPM) {
+            boostSince = null
+            boosted = 0
+            return state
+        }
         val baro = baroKpa?.takeIf { it in TurboRules.BARO_MIN_KPA..TurboRules.BARO_MAX_KPA } ?: TurboRules.BARO_DEFAULT_KPA
         if (mapKpa - baro >= TurboRules.BOOST_OVER_BARO_KPA) {
             val since = boostSince ?: nowMs.also { boostSince = it }
@@ -93,7 +97,7 @@ class TurboWatch {
         if (state == TurboState.TURBO) return state
         val heavy = (loadPct ?: 0f) >= TurboRules.HIGH_LOAD_PCT || (throttlePct ?: 0f) >= TurboRules.WOT_PCT
         val breathing = mapKpa in (baro - TurboRules.NO_BOOST_UNDER_BARO_KPA)..(baro + TurboRules.NO_BOOST_OVER_BARO_KPA)
-        if (heavy && (rpm ?: 0) >= TurboRules.HIGH_LOAD_RPM && breathing) {
+        if (heavy && rpm >= TurboRules.HIGH_LOAD_RPM && breathing) {
             if (dt <= TurboRules.MAX_RUN_GAP_MS) noBoostMs += minOf(dt, TurboRules.SAMPLE_CAP_MS)
             if (noBoostMs >= TurboRules.NON_TURBO_TOTAL_MS) return TurboState.NON_TURBO
         }

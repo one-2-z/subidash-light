@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,8 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,7 +62,6 @@ import com.o2z.subidash.light.data.WIRE_RED
 import com.o2z.subidash.light.data.WIRE_YELLOW
 import com.o2z.subidash.light.service.RelayEngine
 import com.o2z.subidash.light.service.RuleRunner
-import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /*
@@ -136,18 +134,18 @@ fun outWidgetNames(): Map<String, Pair<String, ImageVector>> =
  * (PWM: fan speed, brightness); the lamp is what the box confirms.
  */
 @Composable
-fun OutputWidget(id: String, m: Modifier) {
+fun OutputWidget(id: String, modifier: Modifier) {
     val ch = id.removePrefix("outw_").toIntOrNull() ?: return
     val chans by Relays.channels.collectAsStateWithLifecycle()
     val status by Relays.status.collectAsStateWithLifecycle()
     val board by SensorBox.board.collectAsStateWithLifecycle()
     Relays.boxStates.collectAsStateWithLifecycle().value
     val c = chans.firstOrNull { it.ch == ch }
-    if (c == null) { Panel(m) { T("Выход $ch не настроен: Настройки, Датчики и экраны, Выходы", 12.sp, C.Sub) }; return }
+    if (c == null) { Panel(modifier) { T("Выход $ch не настроен: Настройки, Датчики и экраны, Выходы", 12.sp, C.Sub) }; return }
     val s = status[ch]
     val on = s?.want == true
     val col = Color(if (on) c.onColor else c.offColor)
-    Panel(m, padding = 10.dp) {
+    Panel(modifier, padding = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(outIcon(c.icon), null, tint = col, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
@@ -164,7 +162,7 @@ fun OutputWidget(id: String, m: Modifier) {
                     Icon(Lucide.Power, "Вкл/выкл", tint = col, modifier = Modifier.size(20.dp))
                 }
             }
-            var v by remember(c.level) { mutableStateOf(c.level.toFloat()) }
+            var v by remember(c.level) { mutableFloatStateOf(c.level.toFloat()) }
             androidx.compose.material3.Slider(
                 value = v, onValueChange = { v = it }, onValueChangeFinished = { Relays.setLevel(ch, v.toInt()) }, valueRange = 0f..100f,
                 colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = C.Violet, activeTrackColor = C.Violet),
@@ -723,10 +721,10 @@ private val LOOK_COLORS = listOf(
 
 /** The output's button in one position, as the widget draws it: its icon, its text and its colour for that position. */
 @Composable
-fun ButtonFace(c: OutChannel, on: Boolean, m: Modifier, blinking: Boolean = false) {
+fun ButtonFace(c: OutChannel, on: Boolean, modifier: Modifier, blinking: Boolean = false) {
     val col = Color(if (on) c.onColor else c.offColor)
     Box(
-        m.clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (on) 0.24f else 0.10f))
+        modifier.clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (on) 0.24f else 0.10f))
             .border(2.dp, col.copy(alpha = if (on) 1f else 0.6f), RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center,
     ) {
@@ -839,12 +837,12 @@ private fun ColorRow(current: Long, onPick: (Long) -> Unit) {
  * tap the middle for on/off; with a real potentiometer as the source it only shows where that one stands.
  */
 @Composable
-private fun Knob(c: OutChannel, on: Boolean, m: Modifier) {
+private fun Knob(c: OutChannel, on: Boolean, modifier: Modifier) {
     val pot = c.levelSrc.isNotEmpty()
-    var v by remember(c.level) { mutableStateOf(c.level.toFloat()) }
+    var v by remember(c.level) { mutableFloatStateOf(c.level.toFloat()) }
     val shown = if (pot) (Relays.status.collectAsStateWithLifecycle().value[c.ch]?.let { c.level.toFloat() } ?: v) else v
     val col = Color(if (on) c.onColor else c.offColor)
-    androidx.compose.foundation.layout.BoxWithConstraints(m, contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val d = minOf(maxWidth, maxHeight)
         Box(
             Modifier.size(d).pointerInput(c.ch, pot) {

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.graphics.createBitmap
 import com.o2z.subidash.light.data.DriveBoard
 import com.o2z.subidash.light.data.HomeLayout
 import com.o2z.subidash.light.data.MyBoard
@@ -122,7 +123,7 @@ object ScreenRenderer {
      */
     fun render(ctx: Context, page: ScreenPage, w: Int, h: Int, round: Boolean, m: MetricCtx = ctxNow(), look: ScreenLook = ScreenLook.classic(), into: Bitmap? = null): Bitmap {
         if (segment == null) segment = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, com.o2z.subidash.light.R.font.dseg7_bold_italic) }.getOrNull()
-        val bmp = into ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bmp = into ?: createBitmap(w, h)
         val canvas = androidx.compose.ui.graphics.Canvas(bmp.asImageBitmap())
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(w.toFloat(), h.toFloat())) {
             drawRect(look.bg)

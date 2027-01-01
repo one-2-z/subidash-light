@@ -27,6 +27,18 @@ class DeviceIdTest {
         assertEquals(first, DeviceId.resolve(Mem(first), Mem(), "ffffffffffff0001", pkg, ::rnd))
     }
 
+    @Test fun storedIdSkipsBothSystemReadsEvenAfterARestart() {
+        val prefs = Mem("invalid")
+        val shared = Mem()
+        val expected = DeviceId.derive("a1b2c3d4e5f60718", pkg, "SERIAL000001")
+        val id = DeviceId.resolveOrCreate(prefs, shared, ::rnd) { expected }
+        assertEquals(expected, id)
+        assertEquals(id, prefs.v)
+        assertEquals(id, DeviceId.resolveOrCreate(prefs, shared, ::rnd) { error("unexpected device lookup") })
+        assertNull(shared.v)
+        assertEquals(0, n)
+    }
+
     @Test fun deviceIdDiffersBetweenDevices() {
         val a = DeviceId.resolve(Mem(), Mem(), "a1b2c3d4e5f60718", pkg, ::rnd)
         val b = DeviceId.resolve(Mem(), Mem(), "a1b2c3d4e5f60719", pkg, ::rnd)

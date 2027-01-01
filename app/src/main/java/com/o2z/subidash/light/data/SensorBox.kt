@@ -671,7 +671,7 @@ object SensorBox {
     /** [s]'s value in frame [f]. */
     fun read(s: BoxSlot, f: BoxFrame): BoxReading {
         val p = s.p
-        fun num(v: Float, d: Int) = "%.${d}f".format(java.util.Locale("ru"), v)
+        fun num(v: Float, d: Int) = "%.${d}f".format(RussianLocale, v)
         return when (p.kind) {
             BoxKind.TC -> {
                 val t = if (s.input == "TC0") f.tc ?: f.tcs["TC0"] else f.tcs[s.input]

@@ -2,12 +2,14 @@ package com.o2z.subidash.light.service
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
+import androidx.core.content.edit
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -18,6 +20,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import com.o2z.subidash.light.service.yandex.YaMusic
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import com.o2z.subidash.light.ssm.SsmTrace
@@ -74,7 +80,11 @@ object LocalMusic {
 
     val state = MutableStateFlow(State())
     @Volatile private var exo: ExoPlayer? = null
-    private var appCtx: Context? = null
+    // The player and its sources share only the application context until release.
+    internal var appContext: Context? = null
+        private set
+    private var musicPrefs: SharedPreferences? = null
+    internal val playbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** A file's name for the list: without the extension and the leading track number ("03 - Song" → "Song"). */
     fun pretty(f: File): String = f.nameWithoutExtension.replace(Regex("^\\d{1,3}(\\s*[-._)]\\s*|\\s+)"), "").ifBlank { f.nameWithoutExtension }
@@ -265,7 +275,8 @@ object LocalMusic {
     fun player(ctx: Context): ExoPlayer {
         exo?.let { return it }
         val app = ctx.applicationContext
-        appCtx = app
+        appContext = app
+        musicPrefs = app.getSharedPreferences("music", Context.MODE_PRIVATE)
         // a Yandex item's link is asked for when the player opens it (YaMusic.resolver), a zaycev:// one the
         // same way (Zaycev.resolver); files pass as they were. Constant-bitrate seeking: Yandex's AAC (ADTS)
         // and an MP3 without a seek table can be wound and resumed in the middle
@@ -321,7 +332,9 @@ object LocalMusic {
                 YaMusic.onTransition(p, item)
                 // an audiobook chapter picks up where it was left; a finished one forgets its place
                 val sp = prefs() ?: return
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) lastId?.let { sp.edit().remove("book:$it").apply() }
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    lastId?.let { id -> sp.edit { remove("book:$id") } }
+                }
                 lastId = item?.mediaId
                 val at = item?.mediaId?.let { sp.getLong("book:$it", 0) } ?: 0
                 if (at > 0 && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) p.seekTo(at)
@@ -418,7 +431,7 @@ object LocalMusic {
                 yandex = false, zaycev = false, internetRadio = true,
             )
             if (state.value.art == null && logo.startsWith("http")) {
-                InternetRadio.loadArt(appCtx ?: return, path, logo)
+                InternetRadio.loadArt(appContext ?: return, path, logo)
             }
             return
         }
@@ -498,7 +511,7 @@ object LocalMusic {
 
     fun bookSpeed(): Float = prefs()?.getFloat("bookSpeed", 1f) ?: 1f
     fun setBookSpeed(ctx: Context, v: Float) {
-        prefs()?.edit()?.putFloat("bookSpeed", v)?.apply()
+        prefs()?.edit { putFloat("bookSpeed", v) }
         player(ctx).let { if (it.duration > LONG_MS) it.setPlaybackSpeed(v) }
     }
 
@@ -509,7 +522,7 @@ object LocalMusic {
     fun setFavourite(dir: File, on: Boolean) {
         val s = prefs()?.getStringSet("favs", emptySet()).orEmpty().toMutableSet()
         if (on) s += dir.path else s -= dir.path
-        prefs()?.edit()?.putStringSet("favs", s)?.apply()
+        prefs()?.edit { putStringSet("favs", s) }
     }
 
     /** Folders played lately, newest first. */
@@ -517,7 +530,7 @@ object LocalMusic {
 
     private fun remember(dir: File) {
         val l = (listOf(dir.path) + recent().map { it.path }).distinct().take(8)
-        prefs()?.edit()?.putString("recent", l.joinToString("\n"))?.apply()
+        prefs()?.edit { putString("recent", l.joinToString("\n")) }
     }
 
     fun toggle(ctx: Context) {
@@ -584,9 +597,16 @@ object LocalMusic {
         runCatching { ctx.startService(Intent(ctx, PlayerService::class.java)) }
     }
 
+    /** Browsing files can create the player before any playback has started PlayerService. */
+    @androidx.annotation.MainThread
+    internal fun stopForExit(ctx: Context) {
+        // When running, the service must release its media session before releasing the player.
+        if (!ctx.stopService(Intent(ctx, PlayerService::class.java))) release()
+    }
+
     // --- remembering where it was ---------------------------------------------------------------------
 
-    private fun prefs() = appCtx?.getSharedPreferences("music", Context.MODE_PRIVATE)
+    private fun prefs() = musicPrefs
 
     fun save() {
         val p = exo ?: return
@@ -595,15 +615,17 @@ object LocalMusic {
         // a Yandex queue keeps its own place; the files' one stays for when they play again
         if (YaMusic.isYa(path)) { YaMusic.save(p); return }
         if (Zaycev.isZy(path)) { Zaycev.save(p); return }
-        if (InternetRadio.isRadio(path)) { InternetRadio.save(appCtx ?: return, p); return }
-        if (p.duration > LONG_MS && p.currentPosition > 30_000) prefs()?.edit()?.putLong("book:$path", p.currentPosition)?.apply()
-        prefs()?.edit()
-            ?.putString("folder", state.value.folder.ifEmpty { File(path).parent.orEmpty() })
-            ?.putString("track", path)
-            ?.putLong("pos", p.currentPosition)
-            ?.putBoolean("shuffle", p.shuffleModeEnabled)
-            ?.putInt("repeat", p.repeatMode)
-            ?.apply()
+        if (InternetRadio.isRadio(path)) { InternetRadio.save(appContext ?: return, p); return }
+        if (p.duration > LONG_MS && p.currentPosition > 30_000) {
+            prefs()?.edit { putLong("book:$path", p.currentPosition) }
+        }
+        prefs()?.edit {
+            putString("folder", state.value.folder.ifEmpty { File(path).parent.orEmpty() })
+            putString("track", path)
+            putLong("pos", p.currentPosition)
+            putBoolean("shuffle", p.shuffleModeEnabled)
+            putInt("repeat", p.repeatMode)
+        }
     }
 
     internal fun restoreTrack(tracks: List<File>, savedPath: String?, positionMs: Long): Pair<Int, Long> {
@@ -631,8 +653,15 @@ object LocalMusic {
         save()
         AudioFx.stopSpectrum()
         AudioFx.release()
+        // Discard pending starts, retries, covers and fades before they can use a released player.
+        playbackScope.coroutineContext.cancelChildren()
+        handler.removeCallbacksAndMessages(null)
         exo?.release()
         exo = null
+        appContext = null
+        YaMusic.playerReleased()
+        Zaycev.playerReleased()
+        InternetRadio.onPlayerTrack(null)
         state.value = State()
     }
 }

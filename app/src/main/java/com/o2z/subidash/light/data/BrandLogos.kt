@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.net.URI
@@ -100,7 +102,7 @@ object BrandLogos {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
             } ?: throw java.io.IOException("Не удалось повторно открыть выбранное изображение")
             val k = MAX_SIDE.toFloat() / maxOf(src.width, src.height)
-            val out = if (k < 1f) Bitmap.createScaledBitmap(src, (src.width * k).toInt(), (src.height * k).toInt(), true) else src
+            val out = if (k < 1f) src.scale((src.width * k).toInt(), (src.height * k).toInt(), filter = true) else src
             val n = "${which}_${System.currentTimeMillis()}.png"
             // PNG keeps a transparent background (a logo cut out on its own)
             File(dir(ctx), n).outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -132,7 +134,7 @@ object BrandLogos {
             var sum = 0.0
             var n = 0
             for (y in 0 until b.height step step) for (x in 0 until b.width step step) {
-                val c = b.getPixel(x, y)
+                val c = b[x, y]
                 if ((c ushr 24) < 128) continue
                 // the brightest channel, not the luminance: a red logo (Mitsubishi, Tesla) shows well as it is
                 sum += maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF) / 255.0

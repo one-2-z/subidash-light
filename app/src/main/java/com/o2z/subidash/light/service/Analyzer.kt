@@ -3,6 +3,7 @@ package com.o2z.subidash.light.service
 import com.o2z.subidash.light.data.Derived
 import com.o2z.subidash.light.data.KnockMap
 import com.o2z.subidash.light.data.KnockStats
+import com.o2z.subidash.light.data.RussianLocale
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import com.o2z.subidash.light.ssm.EngineProfile
 import com.o2z.subidash.light.ssm.EngineProfiles
@@ -11,7 +12,6 @@ import com.o2z.subidash.light.ssm.SsmTrace
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
 
 /** Timing pulled further than this many degrees (FBKC, the live knock pull) is knock: the rules and every screen go by it. */
@@ -634,7 +634,7 @@ class Analyzer(
             val before = refill?.let { store.iamBefore(it) }
             if (refill != null && before != null && before - iam >= 0.1f && !iamFuelSaid) {
                 iamFuelSaid = true
-                say("iamFuel", "IAM упал после заправки ${SimpleDateFormat("dd.MM в HH:mm", Locale("ru")).format(Date(refill))}: был %.2f, сейчас %.2f. ".format(before, iam) +
+                say("iamFuel", "IAM упал после заправки ${SimpleDateFormat("dd.MM в HH:mm", RussianLocale).format(Date(refill))}: был %.2f, сейчас %.2f. ".format(before, iam) +
                     "Этот бензин хуже прошлого, или прошивка настроена под бензин с большим октановым числом. Не давите в пол до заправки на проверенной АЗС",
                     Alerts.Level.WARN, 24 * 3600_000L)
             }

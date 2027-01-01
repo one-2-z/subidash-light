@@ -2,7 +2,6 @@ package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.layout.heightIn
 import com.composables.icons.lucide.ChevronRight
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
@@ -27,11 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -112,7 +110,7 @@ fun CarAdapterSettings() {
             val demoOn by Repo.demoOn.collectAsStateWithLifecycle()
             val turboCar = Repo.guard.collectAsStateWithLifecycle().value.turboCar
             // counted up by «Обновить»: the engine is looked at again
-            var refetch by remember { mutableStateOf(0) }
+            var refetch by remember { mutableIntStateOf(0) }
             val engine = remember(init, demoOn, turboCar, refetch) { com.o2z.subidash.light.ssm.EngineId.detect(ctx) }
             val (hTitle, hSub) = carHeader(engine, s.carTitle, s.carSub, s.carTitleCustom)
             val link = engine.source == "Link"
@@ -259,7 +257,7 @@ private fun OilCorrectionRow() {
     val estimated = Repo.guard.collectAsStateWithLifecycle().value.oilEstimated
     if (!estimated) return
     val s = Repo.settings
-    var value by remember { mutableStateOf(s.oilCorrection) }
+    var value by remember { mutableIntStateOf(s.oilCorrection) }
     Spacer(Modifier.height(14.dp))
     T("Поправка оценки масла", 15.sp)
     SettingHint("Если оценка расходится с настоящим датчиком: сдвигает только оценку, в сторону показаний датчика")
@@ -464,9 +462,9 @@ private fun BluetoothPicker() {
 @Composable
 fun ColourPicker(start: Int, onChange: ((Int) -> Unit)? = null, onApply: (Int) -> Unit) {
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(start or 0xFF000000.toInt(), it) } }
-    var h by remember { mutableStateOf(hsv[0]) }
-    var sat by remember { mutableStateOf(hsv[1]) }
-    var v by remember { mutableStateOf(hsv[2]) }
+    var h by remember { mutableFloatStateOf(hsv[0]) }
+    var sat by remember { mutableFloatStateOf(hsv[1]) }
+    var v by remember { mutableFloatStateOf(hsv[2]) }
     val rgb = android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v))
     if (onChange != null) androidx.compose.runtime.LaunchedEffect(rgb) { onChange(rgb) }
     val sliderColors = androidx.compose.material3.SliderDefaults.colors(

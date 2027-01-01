@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.service
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Tank level from the ECU's fuel sender reading (only ECUs that report it, e.g. some SH; the SG does not).
@@ -61,7 +62,10 @@ class FuelSensorCal(ctx: Context, name: String = "fuelcal", private val vRange: 
         }
         if (u != unit) { // another ECU or sender: start over
             unit = u; sum.fill(0.0); cnt.fill(0); smooth = null
-            p.edit().putString("unit", u).remove("bins").apply()
+            p.edit {
+                putString("unit", u)
+                remove("bins")
+            }
         }
         // the sender swings with every bump and turn: smoothed with a time constant of ~8 s (0.12 of the gap a second),
         // by time (the fast poll samples 3 times as often)
@@ -99,6 +103,8 @@ class FuelSensorCal(ctx: Context, name: String = "fuelcal", private val vRange: 
 
     private fun save(now: Long) {
         lastSaveMs = now
-        p.edit().putString("bins", (0 until bins).filter { cnt[it] > 0 }.joinToString(";") { "$it,${sum[it]},${cnt[it]}" }).apply()
+        p.edit {
+            putString("bins", (0 until bins).filter { cnt[it] > 0 }.joinToString(";") { "$it,${sum[it]},${cnt[it]}" })
+        }
     }
 }

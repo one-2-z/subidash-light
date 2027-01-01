@@ -21,8 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +44,6 @@ import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Sparkles
 import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.Gauge
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.Plus
@@ -55,9 +54,7 @@ import com.composables.icons.lucide.LayoutGrid
 import com.composables.icons.lucide.Move
 import com.composables.icons.lucide.Scaling
 import com.composables.icons.lucide.Layers
-import com.composables.icons.lucide.ZoomIn
 import com.composables.icons.lucide.Palette
-import com.composables.icons.lucide.ZoomOut
 import com.composables.icons.lucide.Ellipsis
 import com.composables.icons.lucide.ArrowLeftRight
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -68,7 +65,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import com.o2z.subidash.light.data.HomeLayout
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.runtime.DisposableEffect
@@ -520,7 +516,7 @@ fun BoardScreen(
     PresetUndoBar(edit.board.key)
     if (edit.board.isFree(layout)) {
         FreeFrame(if (editing) ({ BoardEditBar(edit, names, { editing = false }, leading) }) else null, Modifier.fillMaxSize()) { m ->
-            FreeArea(edit, list.filter { it.on }, editing, names, longPress, m, card = card)
+            FreeArea(edit, list.filter { it.on }, editing, names, modifier = m, longPress = longPress, card = card)
         }
         return
     }
@@ -566,10 +562,10 @@ fun FreeFrame(header: (@Composable () -> Unit)?, modifier: Modifier, editing: Bo
     BoxWithConstraints(modifier) {
         val now = constraints.maxHeight
         // the area's height without the edit bar (and with the bottom bar): the size its cards were set at
-        var usual by remember { mutableStateOf(0) }
+        var usual by remember { mutableIntStateOf(0) }
         if (!editing && now > 0 && usual != now) SideEffect { usual = now }
         val base = (if (usual > 0) usual else now).toFloat()
-        var barH by remember { mutableStateOf(0) }
+        var barH by remember { mutableIntStateOf(0) }
         val gap = with(LocalDensity.current) { 12.dp.toPx() }
         val top = if (header != null && barH > 0) barH + gap else 0f
         val k = if (base > 0f) ((now - top) / base).coerceIn(0.3f, 1f) else 1f
@@ -591,7 +587,7 @@ fun FreeFrame(header: (@Composable () -> Unit)?, modifier: Modifier, editing: Bo
  */
 @Composable
 fun FreeArea(
-    edit: BoardEdit, tiles: List<TileCfg>, editing: Boolean, names: CardNames, longPress: Modifier, modifier: Modifier,
+    edit: BoardEdit, tiles: List<TileCfg>, editing: Boolean, names: CardNames, modifier: Modifier, longPress: Modifier,
     backgroundPress: Boolean = true,
     card: @Composable (TileCfg, Modifier) -> Unit,
 ) {

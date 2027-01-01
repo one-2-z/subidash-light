@@ -14,6 +14,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
+/** Requests live on the dashboard executor. A JPEG can finish decoding on another thread after stop. */
+internal class DashboardFrames<T> {
+    private val requests = linkedMapOf<Any, Triple<Int, Int, Int>>()
+    val size get() = requests.values.lastOrNull()
+    val latest = MutableStateFlow<T?>(null)
+    private var stream: Any? = null
+
+    fun request(owner: Any, size: Triple<Int, Int, Int>?): Boolean {
+        val before = this.size
+        if (size == null) requests.remove(owner) else requests[owner] = size
+        return before != this.size
+    }
+
+    @Synchronized fun open(): (T) -> Unit {
+        val id = Any()
+        stream = id
+        return { value -> synchronized(this) { if (stream === id) latest.value = value } }
+    }
+
+    @Synchronized fun close() {
+        stream = null
+        latest.value = null
+    }
+}
+
 /**
  * 2GIS's own service for car dashboards and head-up displays (ru.dublgis.api.DashboardInformationService, API 2,
  * open to any app): while it guides, the next manoeuvre, the speed bumps and other barriers, the cameras, the speed
@@ -61,16 +86,14 @@ object DgisDashboard {
     }
 
     val info = MutableStateFlow<Info?>(null)
+    private val maps = DashboardFrames<Pair<Bitmap, Long>>()
     /** The last map frame and when it came. */
-    val frame = MutableStateFlow<Pair<Bitmap, Long>?>(null)
+    val frame = maps.latest
 
     private val io = Executors.newSingleThreadExecutor()
-    private var app: Context? = null
-    @Volatile private var binder: IBinder? = null
-    private var bound = false
-    private var users = 0
-    /** The map frames asked: width, height, dpi; null for none. */
-    private var wantFrames: Triple<Int, Int, Int>? = null
+    private var connection: Connection? = null
+    private var binder: IBinder? = null
+    private val users = mutableSetOf<Any>()
     private var framesOn = false
     private val loggedIcons = HashSet<String>()
 
@@ -106,7 +129,7 @@ object DgisDashboard {
 
     private var frameLogged = false
 
-    private val frames by lazy { object : Binder() {
+    private fun frameCallback(publish: (Pair<Bitmap, Long>) -> Unit) = object : Binder() {
         init { attachInterface(null, JPEG) }
 
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
@@ -117,16 +140,17 @@ object DgisDashboard {
             reply?.writeNoException()
             if (bytes != null) BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let {
                 if (!frameLogged) { frameLogged = true; SsmTrace.log("2GIS map frame ${it.width}x${it.height}, ${bytes.size} bytes, value $f") }
-                frame.value = it to System.currentTimeMillis()
+                publish(it to System.currentTimeMillis())
             }
             return true
         }
-    } }
+    }
 
-    private val conn by lazy { object : ServiceConnection {
+    private class Connection : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            binder = service
             io.execute {
+                if (connection !== this) return@execute
+                binder = service
                 runCatching {
                     var v = 0
                     call(VERSION, read = { v = it.readInt() })
@@ -139,57 +163,65 @@ object DgisDashboard {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            binder = null; framesOn = false
-            info.value = null; frame.value = null
-        }
-    } }
-
-    /** A screen that shows it comes on; the service is bound while one is there. */
-    fun start(ctx: Context) {
-        io.execute {
-            users++
-            if (users > 1 || binder != null) return@execute
-            val c = ctx.applicationContext
-            app = c
-            if (!installed(c)) return@execute
-            // the bind is remembered by its own flag: if the composable goes away before onServiceConnected,
-            // stop() still unbinds (binder alone would still be null there)
-            bound = runCatching { c.bindService(Intent(ACTION).setPackage(PKG), conn, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
-            if (!bound) SsmTrace.log("2GIS dashboard service not bound")
-        }
-    }
-
-    fun stop() {
-        io.execute {
-            users = (users - 1).coerceAtLeast(0)
-            if (users > 0) return@execute
-            runCatching {
-                if (framesOn) call(STOP_FRAMES, write = { it.writeString(MAP) })
-                call(UNREGISTER, write = { it.writeStrongBinder(updates) })
+            io.execute {
+                if (connection !== this) return@execute
+                binder = null
+                stopFrames()
+                info.value = null
             }
-            framesOn = false
-            wantFrames = null
-            if (bound) runCatching { app?.unbindService(conn) }
-            bound = false
-            binder = null
-            info.value = null; frame.value = null
         }
     }
 
-    /** The map frames of [w]×[h] px at [dpi] (null: none wanted any more). Only one client gets them at a time. */
-    fun frames(size: Triple<Int, Int, Int>?) {
+    /** Each visible widget owns one subscription and releases it on disposal. */
+    fun start(ctx: Context): () -> Unit {
+        // Resolve the application before queuing work behind possibly slow binder calls.
+        val app = ctx.applicationContext
+        val owner = Any()
         io.execute {
-            if (size == wantFrames) return@execute
-            wantFrames = size
-            syncFrames()
+            users.add(owner)
+            if (users.size > 1 || !installed(app)) return@execute
+            val conn = Connection()
+            val bound = runCatching {
+                app.bindService(Intent(ACTION).setPackage(PKG), conn, Context.BIND_AUTO_CREATE)
+            }.getOrDefault(false)
+            // Remember a pending bind even before onServiceConnected.
+            if (bound) connection = conn else {
+                runCatching { app.unbindService(conn) }
+                SsmTrace.log("2GIS dashboard service not bound")
+            }
         }
+        return {
+            io.execute {
+                if (!users.remove(owner) || users.isNotEmpty()) return@execute
+                stopFrames()
+                runCatching { call(UNREGISTER, write = { it.writeStrongBinder(updates) }) }
+                connection?.let { runCatching { app.unbindService(it) } }
+                connection = null
+                binder = null
+                info.value = null
+            }
+        }
+    }
+
+    /** Map cards request frames independently of widgets that only show turn instructions. */
+    fun requestFrames(size: Triple<Int, Int, Int>): () -> Unit {
+        val owner = Any()
+        io.execute { if (maps.request(owner, size)) syncFrames() }
+        return { io.execute { if (maps.request(owner, null)) syncFrames() } }
+    }
+
+    private fun stopFrames() {
+        maps.close()
+        if (framesOn) runCatching { call(STOP_FRAMES, write = { it.writeString(MAP) }) }
+        framesOn = false
     }
 
     private fun syncFrames() {
         if (binder == null) return
+        stopFrames()
+        val (w, h, dpi) = maps.size ?: return
         runCatching {
-            if (framesOn) { call(STOP_FRAMES, write = { it.writeString(MAP) }); framesOn = false; frame.value = null }
-            val (w, h, dpi) = wantFrames ?: return
+            val frames = frameCallback(maps.open())
             val opts = JSONObject().put("width", w.coerceIn(100, 4000)).put("height", h.coerceIn(100, 4000))
                 .put("dpi", dpi.coerceIn(100, 2000)).put("desiredFps", 15).put("jpegQuality", 80).toString()
             var r = ""
@@ -198,6 +230,7 @@ object DgisDashboard {
             // it sends a frame when its map changes: a car standing still gets the first one once it moves
             SsmTrace.log("2GIS map frames ${w}x$h: $r")
         }.onFailure { SsmTrace.log("2GIS map frames: $it") }
+        if (!framesOn) maps.close()
     }
 
     private fun refresh() {

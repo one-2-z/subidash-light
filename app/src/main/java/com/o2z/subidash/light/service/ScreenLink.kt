@@ -2,6 +2,7 @@ package com.o2z.subidash.light.service
 
 import android.content.Context
 import android.hardware.usb.UsbManager
+import androidx.core.graphics.createBitmap
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.o2z.subidash.light.data.ScreenInfo
@@ -193,7 +194,7 @@ object ScreenLink {
         var countedAt = System.currentTimeMillis()
         var lastSend = 0L
         var upright: android.graphics.Bitmap? = null
-        val panel = android.graphics.Bitmap.createBitmap(inf.w, inf.h, android.graphics.Bitmap.Config.ARGB_8888)
+        val panel = createBitmap(inf.w, inf.h)
         val jpegBuf = java.io.ByteArrayOutputStream(128 * 1024)
         var useJpeg = true
         fun news(l: String) {
@@ -224,7 +225,7 @@ object ScreenLink {
                 if (cfg.rotation % 4 == 0) ScreenRenderer.render(ctx, page, cw, ch, false, m, look, panel)
                 else {
                     val up = upright?.takeIf { it.width == cw && it.height == ch }
-                        ?: android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888).also { upright = it }
+                        ?: createBitmap(cw, ch).also { upright = it }
                     ScreenRenderer.render(ctx, page, cw, ch, false, m, look, up)
                     ScreenRenderer.toPanelInto(up, cfg.rotation, panel)
                 }

@@ -1,14 +1,72 @@
 package com.o2z.subidash.light
 
+import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import com.o2z.subidash.light.service.DashboardFrames
 import com.o2z.subidash.light.service.DgisDashboard
 import com.o2z.subidash.light.service.Turn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DgisDashboardTest {
+    @Test fun resolvesTheApplicationBeforeWorkCanQueueBehindBinderCalls() {
+        val app = Application()
+        var resolvedOn: Thread? = null
+        val screen = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context {
+                resolvedOn = Thread.currentThread()
+                return app
+            }
+        }
+        val stop = DgisDashboard.start(screen)
+        try {
+            assertSame(Thread.currentThread(), resolvedOn)
+        } finally {
+            stop()
+        }
+    }
+
+    @Test fun removingMapCardsReleasesFramesIndependentlyOfTurnHints() {
+        val frames = DashboardFrames<String>()
+        val first = Any()
+        val second = Any()
+        val small = Triple(480, 320, 160)
+        val large = Triple(800, 480, 240)
+        assertTrue(frames.request(first, small))
+        assertTrue(frames.request(second, large))
+        assertEquals(large, frames.size)
+        assertTrue(frames.request(second, null))
+        assertEquals(small, frames.size)
+        assertFalse(frames.request(second, small))
+        assertFalse(frames.request(first, null))
+        assertEquals(small, frames.size)
+        assertTrue(frames.request(second, null))
+        assertNull(frames.size)
+        assertFalse(frames.request(second, null))
+    }
+
+    @Test fun lateDecodedFrameCannotRefillOrOverwriteTheMapAfterStop() {
+        val frames = DashboardFrames<String>()
+        val previous = frames.open()
+        previous("first")
+        assertEquals("first", frames.latest.value)
+        frames.close()
+        assertNull(frames.latest.value)
+        previous("after disposal")
+        assertNull(frames.latest.value)
+        val current = frames.open()
+        current("new map")
+        previous("old map")
+        assertEquals("new map", frames.latest.value)
+        frames.close()
+        assertNull(frames.latest.value)
+    }
+
     @Test
     fun theJsonOfItsServiceAsItBuildsIt() {
         // the keys of DashboardInformationService.buildJsonData (2GIS 7.30, API 2)

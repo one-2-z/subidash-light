@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 
 data class Trip(
     val id: Long = 0,
@@ -232,18 +233,13 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
     /** Merges 10 s buckets older than [compactBefore] into 10 min ones and drops data older than [dropBefore]. */
     @Synchronized
     fun compact(compactBefore: Long, dropBefore: Long) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete("buckets", "time<?", arrayOf(dropBefore.toString()))
-            db.delete("volts", "time<?", arrayOf(dropBefore.toString()))
+        writableDatabase.transaction(exclusive = true) {
+            delete("buckets", "time<?", arrayOf(dropBefore.toString()))
+            delete("volts", "time<?", arrayOf(dropBefore.toString()))
             // No high-water mark: a clock change can put new detail into an already compacted slot.
             val bounds = arrayOf<Any>(dropBefore, compactBefore)
-            db.execSQL(BucketSql.COMPACT, bounds)
-            db.execSQL(BucketSql.DELETE_DETAILS, bounds)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+            execSQL(BucketSql.COMPACT, bounds)
+            execSQL(BucketSql.DELETE_DETAILS, bounds)
         }
     }
 

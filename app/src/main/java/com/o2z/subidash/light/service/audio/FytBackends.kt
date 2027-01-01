@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.service.audio
 
 import android.content.Context
+import androidx.core.content.edit
 import com.o2z.subidash.light.service.BtAudio
 import com.o2z.subidash.light.service.Fyt
 import com.o2z.subidash.light.service.MusicState
@@ -136,7 +137,7 @@ class FytRadio(private val ctx: Context) : RadioBackend {
             Fyt.radioTune(target, mode)
             if (withTimeoutOrNull(2500) { Fyt.radio.first { abs(it.freq - target) <= tol } } == null) continue
             Fyt.radio.settled(Fyt.radio.value.freq, 400)
-            if (mode != learned) sp.edit().putInt("tuneMode", mode).apply()
+            if (mode != learned) sp.edit { putInt("tuneMode", mode) }
             return near(target, tol)
         }
         return false

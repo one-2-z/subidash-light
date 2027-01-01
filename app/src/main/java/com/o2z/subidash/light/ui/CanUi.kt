@@ -1,10 +1,8 @@
 package com.o2z.subidash.light.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,15 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,7 +27,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.lucide.Activity
 import com.composables.icons.lucide.Layers
 import com.composables.icons.lucide.ListPlus
@@ -55,7 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun CanablePanel() {
     val s = Repo.settings
-    var kbit by remember { mutableStateOf(s.canKbit) }
+    var kbit by remember { mutableIntStateOf(s.canKbit) }
     var monitor by remember { mutableStateOf(false) }
     var channels by remember { mutableStateOf(false) }
     var profiles by remember { mutableStateOf(false) }
@@ -173,19 +167,19 @@ private fun CanChannelForm(start: CanChannel, onDone: () -> Unit) {
     var idText by remember { mutableStateOf("%X".format(start.canId)) }
     var ext by remember { mutableStateOf(start.ext) }
     var mux by remember { mutableStateOf(if (start.mux >= 0) start.mux.toString() else "") }
-    var byte by remember { mutableStateOf(start.byte) }
-    var len by remember { mutableStateOf(start.len) }
+    var byte by remember { mutableIntStateOf(start.byte) }
+    var len by remember { mutableIntStateOf(start.len) }
     var be by remember { mutableStateOf(start.bigEndian) }
     var signed by remember { mutableStateOf(start.signed) }
     var formula by remember { mutableStateOf(start.formula) }
     var units by remember { mutableStateOf(start.units) }
-    var dec by remember { mutableStateOf(start.decimals) }
+    var dec by remember { mutableIntStateOf(start.decimals) }
     var role by remember { mutableStateOf(start.role) }
     // a bit-level signal (DBC start bit and length) instead of whole bytes
     var bitMode by remember { mutableStateOf(start.bits) }
     var sbText by remember { mutableStateOf(if (start.bits) start.startBit.toString() else "") }
     var blText by remember { mutableStateOf(if (start.bits) start.bitLen.toString() else "") }
-    var vt by remember { mutableStateOf(start.valueType) }
+    var vt by remember { mutableIntStateOf(start.valueType) }
     // CAN FD: a byte past 7 typed in
     var byteText by remember { mutableStateOf(if (start.byte > 7) start.byte.toString() else "") }
     val sb = sbText.trim().toIntOrNull()

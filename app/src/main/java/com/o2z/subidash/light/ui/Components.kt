@@ -24,15 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -255,11 +252,36 @@ fun Panel(
 }
 
 @Composable
+fun T(text: String, modifier: Modifier = Modifier) = T(text, 14.sp, modifier = modifier)
+
+@Composable
 fun T(
     text: String,
-    size: TextUnit = 14.sp,
-    color: Color = C.Text,
+    size: TextUnit,
+    modifier: Modifier = Modifier,
     weight: FontWeight = FontWeight.Normal,
+    maxLines: Int = Int.MAX_VALUE,
+    textAlign: androidx.compose.ui.text.style.TextAlign? = null,
+    tracking: TextUnit = TextUnit.Unspecified,
+) = T(text, size, C.Text, weight, modifier, maxLines, textAlign, tracking)
+
+@Composable
+fun T(
+    text: String,
+    size: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    textAlign: androidx.compose.ui.text.style.TextAlign? = null,
+    tracking: TextUnit = TextUnit.Unspecified,
+) = T(text, size, color, FontWeight.Normal, modifier, maxLines, textAlign, tracking)
+
+@Composable
+fun T(
+    text: String,
+    size: TextUnit,
+    color: Color,
+    weight: FontWeight,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
     textAlign: androidx.compose.ui.text.style.TextAlign? = null,
@@ -358,7 +380,7 @@ fun Modifier.tapClickable(
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val shape = RoundedCornerShape(10.dp)
     Row(
         modifier
@@ -380,6 +402,10 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector
         T(text, 14.sp, if (selected) C.activeText(C.Text) else C.Sub, FontWeight.Medium, maxLines = 1)
     }
 }
+
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    Chip(text, selected, onClick, icon = null, modifier = modifier, enabled = enabled)
 
 /** Small stat tile: icon + label + value + unit. */
 @Composable
@@ -956,7 +982,7 @@ fun RingGauge(
  * and the app goes back to looking for the car.
  */
 @Composable
-fun DemoPill(short: Boolean = false, modifier: Modifier = Modifier) {
+fun DemoPill(modifier: Modifier = Modifier, short: Boolean = false) {
     val on by com.o2z.subidash.light.data.Repo.demoOn.collectAsStateWithLifecycle()
     if (!on) return
     var ask by remember { mutableStateOf(false) }

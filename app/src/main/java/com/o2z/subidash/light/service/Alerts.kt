@@ -3,6 +3,7 @@ package com.o2z.subidash.light.service
 import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
+import androidx.core.content.edit
 import com.o2z.subidash.light.data.Repo
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -77,7 +78,7 @@ object Alerts {
 
     private fun save() {
         val p = prefs ?: return
-        p.edit().putString("history", AlertHistory.encode(history.value)).apply()
+        p.edit { putString("history", AlertHistory.encode(history.value)) }
     }
 
     /** The banner goes away when the condition is over (e.g. the turbo has cooled down). */

@@ -15,7 +15,6 @@ import android.os.IBinder
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.o2z.subidash.light.data.Failure
-import com.o2z.subidash.light.data.GpsFix
 import com.o2z.subidash.light.data.LinkState
 import com.o2z.subidash.light.data.afterLinkLoss
 import com.o2z.subidash.light.data.Repo
@@ -32,10 +31,6 @@ import com.o2z.subidash.light.ssm.Obd2
 import com.o2z.subidash.light.ssm.ObdLink
 import com.o2z.subidash.light.ssm.RomRaider
 import com.o2z.subidash.light.ssm.RrParam
-import com.o2z.subidash.light.ssm.TelemetryCatalogEntry
-import com.o2z.subidash.light.ssm.TelemetryEndpoint
-import com.o2z.subidash.light.ssm.TelemetryEndpointCatalog
-import org.json.JSONObject
 import com.o2z.subidash.light.ssm.UsbStreams
 import com.o2z.subidash.light.ssm.Op2KLineTransport
 import com.o2z.subidash.light.ssm.Op2CanTransport
@@ -300,7 +295,7 @@ class EcuService : Service() {
         battery // restore the last battery readings for the UI right away
         guard.analyzer = RulesHost.create(this)
         guard.ctx = applicationContext
-        Fyt.bind(this)
+        Fyt.bind(application)
         pollJob = scope.launch { pollLoop() }
         (getSystemService(Context.USB_SERVICE) as UsbManager).let { usb ->
             RelayEngine.start(scope)
@@ -347,8 +342,8 @@ class EcuService : Service() {
                 ACTION_RECONNECT -> reconnectAdapter()
                 ACTION_EXIT -> {
                     com.o2z.subidash.light.RunTrail.note("exit by the user (notification)")
+                    withContext(Dispatchers.Main.immediate) { LocalMusic.stopForExit(this@EcuService) }
                     exitRequested.tryEmit(Unit)
-                    stopService(Intent(this@EcuService, PlayerService::class.java))
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }

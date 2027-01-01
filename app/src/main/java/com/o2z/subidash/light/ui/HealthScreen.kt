@@ -1,9 +1,5 @@
 package com.o2z.subidash.light.ui
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -29,8 +25,9 @@ import com.composables.icons.lucide.Box
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +65,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
@@ -77,7 +75,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun HealthScreen() {
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
     var engine3d by remember { mutableStateOf(Repo.settings.engine3d) }
     // another make: no Subaru engine in 3D, no ECU learning, idle references or knock map (all of them SSM)
     val other by com.o2z.subidash.light.data.CarKind.other.collectAsStateWithLifecycle()
@@ -338,7 +336,7 @@ private fun PersonalIdleRange(profile: String, row: IdleRef.Row, auto: IdleRef.B
         val checked = IdleRef.custom(low, high)
         fun save(value: IdleRef.Band?) {
             custom = value
-            if (profile != "demo") prefs.edit().putString(key, value?.let { "${it.low}|${it.high}" }).apply()
+            if (profile != "demo") prefs.edit { putString(key, value?.let { "${it.low}|${it.high}" }) }
             open = false
         }
         CarSheet({ open = false }, 430.dp, scroll = true) {
@@ -566,8 +564,8 @@ private fun KnockGrid(map: com.o2z.subidash.light.data.KnockMap, turbo: Boolean,
 @Composable
 private fun KnockOptions(all: Boolean, ctx: android.content.Context) {
     val s = Repo.settings
-    var deg by remember { mutableStateOf(s.knockBeepDeg) }
-    var rpm by remember { mutableStateOf(s.knockBeepRpm) }
+    var deg by remember { mutableFloatStateOf(s.knockBeepDeg) }
+    var rpm by remember { mutableIntStateOf(s.knockBeepRpm) }
     var sums by remember { mutableStateOf(s.knockSums) }
     SectionLine(Lucide.BellRing, "Пищалка на откат")
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

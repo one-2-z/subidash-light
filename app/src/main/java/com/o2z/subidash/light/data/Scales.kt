@@ -1,6 +1,8 @@
 package com.o2z.subidash.light.data
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.ceil
@@ -51,16 +53,15 @@ object Scales {
     val load = LearnedScale("load", 2.5f, 0.5f, 5f, sane = 5f)
     private val all = mapOf("boost" to boost, "maf" to maf, "load" to load)
 
-    private var appCtx: Context? = null
-    private fun prefs() = appCtx?.getSharedPreferences("learned_scales", Context.MODE_PRIVATE)
+    private var prefs: SharedPreferences? = null
 
     fun init(ctx: Context) {
-        appCtx = ctx.applicationContext
-        val p = prefs() ?: return
+        val p = ctx.applicationContext.getSharedPreferences("learned_scales", Context.MODE_PRIVATE)
+        prefs = p
         for ((k, s) in all) s.load(p.getFloat(k, s.stock))
     }
 
-    internal fun save(key: String, v: Float) { prefs()?.edit()?.putFloat(key, v)?.apply() }
+    internal fun save(key: String, v: Float) { prefs?.edit { putFloat(key, v) } }
 
     /** Boost scale in kPa, for the values shown in kPa. */
     val boostKpa: Float get() = boost.top.value * 100f
@@ -76,6 +77,6 @@ object Scales {
     /** Back to stock scales, e.g. another car was chosen. */
     fun reset() {
         all.values.forEach { it.reset() }
-        prefs()?.edit()?.clear()?.apply()
+        prefs?.edit { clear() }
     }
 }

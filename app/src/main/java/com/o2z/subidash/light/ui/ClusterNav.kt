@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.ui
 
 import android.content.Intent
+import androidx.core.net.toUri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,13 +29,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +57,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +79,6 @@ import com.composables.icons.lucide.RotateCcw
 import com.composables.icons.lucide.FlagTriangleRight
 import com.composables.icons.lucide.Cctv
 import com.composables.icons.lucide.Construction
-import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Fuel
 import com.composables.icons.lucide.Thermometer
 import androidx.compose.ui.draw.clipToBounds
@@ -204,7 +201,7 @@ private const val ROUTE_EVERY_MS = 3000L
 
 /** [interactive] false: a preview (the settings window), a tap does nothing there. */
 @Composable
-fun NavClusterCard(info: String, m: Modifier, style: String = "", interactive: Boolean = true) {
+fun NavClusterCard(info: String, modifier: Modifier, style: String = "", interactive: Boolean = true) {
     val ctx = LocalContext.current
     val cfg = remember(style) { NavCfg.parse(style) }
     val look = ClusterMaps.firstOrNull { it.id == cfg.map } ?: ClusterMaps.first()
@@ -241,8 +238,7 @@ fun NavClusterCard(info: String, m: Modifier, style: String = "", interactive: B
     if (interactive) DisposableEffect(Unit) {
         // without it no navigator's turn hint ever reaches the card (Yandex has no other way out)
         if (!com.o2z.subidash.light.service.MediaSessions.allowed(ctx)) com.o2z.subidash.light.ssm.SsmTrace.log("nav hint: no notification access")
-        com.o2z.subidash.light.service.DgisDashboard.start(ctx)
-        onDispose { com.o2z.subidash.light.service.DgisDashboard.stop() }
+        onDispose(com.o2z.subidash.light.service.DgisDashboard.start(ctx))
     }
     val dgis by com.o2z.subidash.light.service.DgisDashboard.info.collectAsStateWithLifecycle()
     val dgisFrame by com.o2z.subidash.light.service.DgisDashboard.frame.collectAsStateWithLifecycle()
@@ -293,7 +289,7 @@ fun NavClusterCard(info: String, m: Modifier, style: String = "", interactive: B
     var choosing by remember { mutableStateOf(false) }
     if (choosing) DestinationDialog { choosing = false }
 
-    BoxWithConstraints(m.clip(RoundedCornerShape(18.dp)).background(look.bg)) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(18.dp)).background(look.bg)) {
         val d = LocalDensity.current
         val wPx = with(d) { maxWidth.toPx() }
         val hPx = with(d) { maxHeight.toPx() }
@@ -304,8 +300,9 @@ fun NavClusterCard(info: String, m: Modifier, style: String = "", interactive: B
         val dpi = with(d) { (density * 160 * Math.pow(2.0, (cfg.zoom - 15.0) / 2)).toInt() }
         // the card's own size (2GIS sends nothing for a frame much taller than its screen); the tilt stretches it (see below)
         val frameH = hPx.toInt()
-        LaunchedEffect(interactive, guiding, wPx.toInt(), frameH, dpi) {
-            com.o2z.subidash.light.service.DgisDashboard.frames(if (interactive && guiding) Triple(wPx.toInt(), frameH, dpi) else null)
+        if (interactive && guiding) DisposableEffect(wPx.toInt(), frameH, dpi) {
+            val cancel = com.o2z.subidash.light.service.DgisDashboard.requestFrames(Triple(wPx.toInt(), frameH, dpi))
+            onDispose(cancel)
         }
         val ownMap = dgisFrame?.takeIf { guiding }?.first
         // the map set up only when what it shows changes: the card recomposes with every ECU sample (up to 12 a second),
@@ -437,7 +434,7 @@ internal fun DrawScope.drawCar(c: Offset, s: Float, accent: Color) {
 /** One round gauge of the cluster: the ring with a big number, or a needle dial in one of the gauge designs. */
 @Composable
 private fun NavGauge(
-    cfg: NavCfg, id: String, left: Boolean, ctx: State<MetricCtx>, avail: List<com.o2z.subidash.light.ssm.RrParam>, accent: Color, m: Modifier,
+    cfg: NavCfg, id: String, left: Boolean, ctx: State<MetricCtx>, avail: List<com.o2z.subidash.light.ssm.RrParam>, accent: Color, modifier: Modifier,
 ) {
     val ind = Metrics.of(id, avail)
     val value = metricSlot(ctx, ind) { ind?.read(it) }
@@ -448,7 +445,7 @@ private fun NavGauge(
         val (lo, hi, step) = niceScale(ind.min, ind.max)
         val div = if (hi >= 1000f) 1000f else 1f
         val st = dialStyle(cfg.gauge)
-        Box(m.clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6070A12))) {
+        Box(modifier.clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6070A12))) {
             Dial(value, hi, step, div, ind.unit, if (div > 1f) "x1000" else null, ind.warnAbove, Modifier.fillMaxSize(), st,
                 min = lo, format = ind.format, warn = WarnRule(ind.warnAbove, ind.warnBelow, ind.warnAbs))
         }
@@ -464,7 +461,7 @@ private fun NavGauge(
     val warn by remember(value, ind?.warnAbove, ind?.warnBelow) { derivedStateOf { ind?.warn(value.value) == true } }
     val lit = if (warn) C.Warn else accent
     val text by rememberDigits { ind?.text(value.value) ?: "—" }
-    BoxWithConstraints(m, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val r = maxWidth
         Canvas(Modifier.fillMaxSize()) {
             val shown = ring.value.floatValue.coerceIn(0f, 1f)
@@ -534,12 +531,12 @@ private fun fuelShare(ctx: MetricCtx): Float? {
 /** 2GIS's warnings in a row: the speed limit sign, a barrier (or speed bump) ahead, a camera, the traffic light. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DgisAlerts(i: com.o2z.subidash.light.service.DgisDashboard.Info, accent: Color, m: Modifier) {
+private fun DgisAlerts(i: com.o2z.subidash.light.service.DgisDashboard.Info, accent: Color, modifier: Modifier) {
     val barrier = i.barrierDescription.ifEmpty { if (i.barrierIcon.isNotEmpty()) "Препятствие" else "" }
     val camera = i.cameraType.takeIf { it.isNotEmpty() }?.let { com.o2z.subidash.light.service.DgisDashboard.cameraText(it) }
     val light = i.lightColor.takeIf { it.isNotEmpty() }
     if (barrier.isEmpty() && camera == null && light == null && i.speedLimit <= 0.0) return
-    FlowRow(m, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // the road sign: a red ring, the number black (red over the limit)
         if (i.speedLimit > 0.0) Box(
             Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White)
@@ -613,9 +610,9 @@ internal fun turnWords(kind: String?): String = when (kind) {
 
 /** The next turn: its arrow on an accent disc, the distance big, what to do and the street under it. */
 @Composable
-internal fun TurnHint(h: Shown, accent: Color, m: Modifier) {
+internal fun TurnHint(h: Shown, accent: Color, modifier: Modifier) {
     Row(
-        m.clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xF00E1424), Color(0xF0080B14))))
+        modifier.clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xF00E1424), Color(0xF0080B14))))
             .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -641,7 +638,7 @@ internal fun TurnHint(h: Shown, accent: Color, m: Modifier) {
 }
 
 @Composable
-private fun Clock(m: Modifier) {
+private fun Clock(modifier: Modifier) {
     var now by remember { mutableStateOf(java.util.Calendar.getInstance()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -649,7 +646,7 @@ private fun Clock(m: Modifier) {
             kotlinx.coroutines.delay(60_000L - now.get(java.util.Calendar.SECOND) * 1000L)
         }
     }
-    T("%d:%02d".format(now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE)), 15.sp, Color(0xFFC9CFDB), FontWeight.Medium, modifier = m)
+    T("%d:%02d".format(now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE)), 15.sp, Color(0xFFC9CFDB), FontWeight.Medium, modifier = modifier)
 }
 
 /**
@@ -850,9 +847,9 @@ fun sendToNavigator(ctx: android.content.Context, p: Place) {
         "com.waze" -> "waze://?ll=${p.lat},${p.lon}&navigate=yes"
         else -> "geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}(${android.net.Uri.encode(p.name)})"
     }
-    val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val i = Intent(Intent.ACTION_VIEW, uri.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (pkg.isNotEmpty()) i.setPackage(pkg)
     runCatching { ctx.startActivity(i) }.onFailure {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, "geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

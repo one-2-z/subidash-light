@@ -101,53 +101,53 @@ object RulesHost {
         private val journal = java.io.File(ctx.getExternalFilesDir(null), "logs/knock.csv")
         override var lastRunMs: Long
             get() = p.getLong("lastRun", 0L)
-            set(v) = p.edit().putLong("lastRun", v).apply()
+            set(v) = p.edit { putLong("lastRun", v) }
         override var lastIam: Float
             get() = p.getFloat("lastIam", Float.NaN)
-            set(v) = p.edit().putFloat("lastIam", v).apply()
+            set(v) = p.edit { putFloat("lastIam", v) }
         override var iamResetMs: Long
             // Never trust the old "iamReset" key: older builds inferred it from IAM alone.
             get() {
                 val rom = Repo.ecuInit.value?.romId ?: return 0L
                 return if (rom == p.getString("clearedEcuRom", null)) p.getLong("clearedEcuAt", 0L) else 0L
             }
-            set(v) = p.edit().putLong("clearedEcuAt", v).apply()
+            set(v) = p.edit { putLong("clearedEcuAt", v) }
         override var boostBase: Float
             get() = p.getFloat("boostBase", 0f)
-            set(v) = p.edit().putFloat("boostBase", v).apply()
+            set(v) = p.edit { putFloat("boostBase", v) }
         override var boostNorm: String
             get() = p.getString("boostNorm", "").orEmpty()
-            set(v) = p.edit().putString("boostNorm", v).apply()
+            set(v) = p.edit { putString("boostNorm", v) }
         override var lastAfLearn: Float
             get() = p.getFloat("lastAfLearn", Float.NaN)
-            set(v) = p.edit().putFloat("lastAfLearn", v).apply()
+            set(v) = p.edit { putFloat("lastAfLearn", v) }
         override var ambientC: Float
             get() = p.getFloat("ambientC", 0f)
-            set(v) = p.edit().putFloat("ambientC", v).apply()
+            set(v) = p.edit { putFloat("ambientC", v) }
         override var ambientMs: Long
             get() = p.getLong("ambientMs", 0L)
-            set(v) = p.edit().putLong("ambientMs", v).apply()
+            set(v) = p.edit { putLong("ambientMs", v) }
         override var gears: String
             get() = p.getString("gears", "").orEmpty()
-            set(v) = p.edit().putString("gears", v).apply()
+            set(v) = p.edit { putString("gears", v) }
         override var spool: String
             get() = p.getString("spool", "").orEmpty()
-            set(v) = p.edit().putString("spool", v).apply()
+            set(v) = p.edit { putString("spool", v) }
         // the all-time knock map: a few KB, saved at most every half minute (see Analyzer.commit)
         override var knockMap: String
             get() {
                 val raw = p.getString("knockMap", "").orEmpty()
                 val updated = KnockMigration.upgrade(raw, journal) ?: return raw
-                p.edit().putString("knockMap", updated).apply()
+                p.edit { putString("knockMap", updated) }
                 return updated
             }
-            set(v) = p.edit().putString("knockMap", v).apply()
+            set(v) = p.edit { putString("knockMap", v) }
         override var spikeDrives: Int
             get() = p.getInt("spikeDrives", 0)
-            set(v) = p.edit().putInt("spikeDrives", v).apply()
+            set(v) = p.edit { putInt("spikeDrives", v) }
         override var spikeLastMs: Long
             get() = p.getLong("spikeLastMs", 0L)
-            set(v) = p.edit().putLong("spikeLastMs", v).apply()
+            set(v) = p.edit { putLong("spikeLastMs", v) }
         override fun lastRefillMs(): Long? = runCatching { Repo.db.refills().maxOfOrNull { it.timeMs } }.getOrNull()
         override fun iamBefore(timeMs: Long) = iamLogBefore(timeMs)
     }
@@ -171,7 +171,7 @@ object RulesHost {
         val h = histPrefs(ctx)
         if (engine.source == "прошлое") return h.getString("last/$base", null) ?: base
         val key = idleKey(engine, Repo.vin.value)
-        if (base.isNotBlank()) h.edit().putString("last/$base", key).apply()
+        if (base.isNotBlank()) h.edit { putString("last/$base", key) }
         return key
     }
 
@@ -181,7 +181,11 @@ object RulesHost {
         // Pre-0.71 stored just the last ROM. Migrate once, only into that ROM's profile.
         if (stored && h.contains("idleHist") && Repo.settings.lastRomId.isNotBlank() &&
             key.startsWith("${Repo.settings.lastRomId}/") && !h.contains("history/$key")) {
-            h.edit().putString("history/$key", h.getString("idleHist", null)).remove("idleHist").remove("idle").apply()
+            h.edit {
+                putString("history/$key", h.getString("idleHist", null))
+                remove("idleHist")
+                remove("idle")
+            }
         }
         val list = if (!stored) emptyList() else runCatching {
             val a = org.json.JSONArray(h.getString("history/$key", "[]"))
@@ -203,12 +207,25 @@ object RulesHost {
 
     /** Another car on the cable: its own IAM, usual boost and idle history, nothing from the last one. */
     fun forgetCar(ctx: Context) {
-        ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit()
-            .remove("lastIam").remove("iamReset").remove("clearedEcuAt").remove("clearedEcuRom")
-            .remove("boostBase").remove("lastRun").remove("lastAfLearn")
-            .remove("gears").remove("spool").remove("knockMap").remove("spikeDrives").remove("spikeLastMs").apply()
+        ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit {
+            remove("lastIam")
+            remove("iamReset")
+            remove("clearedEcuAt")
+            remove("clearedEcuRom")
+            remove("boostBase")
+            remove("lastRun")
+            remove("lastAfLearn")
+            remove("gears")
+            remove("spool")
+            remove("knockMap")
+            remove("spikeDrives")
+            remove("spikeLastMs")
+        }
         // The legacy unscoped entries belong to the previous ROM only.
-        histPrefs(ctx).edit().remove("idle").remove("idleHist").apply()
+        histPrefs(ctx).edit {
+            remove("idle")
+            remove("idleHist")
+        }
         idleProfile.value = ""
         idle.value = null
         idleStatus.value = null
@@ -220,7 +237,7 @@ object RulesHost {
 
     /** «Сбросить» under the all-time knock map: this car's map starts over (after a fix, another fuel). */
     fun clearKnockMap(ctx: Context) {
-        ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit().remove("knockMap").apply()
+        ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit { remove("knockMap") }
         analyzer?.clearKnockMap()
         diag.value = diag.value.copy(allKnock = com.o2z.subidash.light.data.KnockMap(System.currentTimeMillis()))
     }
@@ -230,8 +247,11 @@ object RulesHost {
      * spool points and the learned norm start over, so underboost and a late spool aren't judged by the old car.
      */
     fun forgetBoostNorms(ctx: Context) {
-        ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit()
-            .remove("boostBase").remove("spool").remove("boostNorm").apply()
+        ctx.applicationContext.getSharedPreferences("analyzer", Context.MODE_PRIVATE).edit {
+            remove("boostBase")
+            remove("spool")
+            remove("boostNorm")
+        }
         analyzer?.forgetBoostNorms()
         diag.value = diag.value.copy(spool = SpoolTrend())
     }
@@ -274,7 +294,7 @@ object RulesHost {
                 idleHistory.value = addToHistory(idleHistory.value, sample)
                 val arr = org.json.JSONArray(); idleHistory.value.forEach { arr.put(toJson(it)) }
                 val key = idleProfile.value
-                if (key.isNotEmpty() && key != "demo") histPrefs(ctx).edit().putString("history/$key", arr.toString()).apply()
+                if (key.isNotEmpty() && key != "demo") histPrefs(ctx).edit { putString("history/$key", arr.toString()) }
             }
         }
         a.onStatus = { idleStatus.value = it }

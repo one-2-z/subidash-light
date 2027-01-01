@@ -2,6 +2,7 @@ package com.o2z.subidash.light.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.o2z.subidash.light.ssm.CanTx
 
 /**
@@ -19,11 +20,11 @@ object CanConfig {
     }
 
     private fun str(k: String, d: String) = p?.getString(k, d) ?: d
-    private fun putStr(k: String, v: String) { p?.edit()?.putString(k, v)?.apply(); version.value++ }
+    private fun putStr(k: String, v: String) { p?.edit { putString(k, v) }; version.value++ }
     private fun bool(k: String, d: Boolean) = p?.getBoolean(k, d) ?: d
-    private fun putBool(k: String, v: Boolean) { p?.edit()?.putBoolean(k, v)?.apply(); version.value++ }
+    private fun putBool(k: String, v: Boolean) { p?.edit { putBoolean(k, v) }; version.value++ }
     private fun int(k: String, d: Int) = p?.getInt(k, d) ?: d
-    private fun putInt(k: String, v: Int) { p?.edit()?.putInt(k, v)?.apply(); version.value++ }
+    private fun putInt(k: String, v: Int) { p?.edit { this.putInt(k, v) }; version.value++ }
 
     /** The protocols, by key, with what the settings call them. */
     val PROTOCOLS = listOf("auto" to "Авто", "slcan" to "slcan (CANable)", "realdash" to "RealDash CAN", "gvret" to "GVRET (ESP32RET)")
@@ -68,7 +69,10 @@ object CanConfig {
     /** What a USB device (VID:PID[/serial]) turned out to speak: the next time it is opened straight away. */
     fun usbProtocol(id: String): String? = p?.getString("can.usb.$id", null)
     fun setUsbProtocol(id: String, proto: String?) {
-        p?.edit()?.apply { if (proto == null) remove("can.usb.$id") else putString("can.usb.$id", proto) }?.apply()
+        p?.edit {
+            val key = "can.usb.$id"
+            if (proto == null) remove(key) else putString(key, proto)
+        }
     }
 
     // ---- the transmit gate

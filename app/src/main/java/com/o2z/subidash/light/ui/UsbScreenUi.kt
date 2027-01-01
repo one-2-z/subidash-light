@@ -28,8 +28,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,7 +68,7 @@ fun UsbScreenSettings() {
     val selId by UsbScreen.selected.collectAsStateWithLifecycle()
     val id = selId.takeIf { it in screens } ?: screens.keys.first()
     val cfg = screens.getValue(id)
-    var sel by remember(id) { mutableStateOf(0) }
+    var sel by remember(id) { mutableIntStateOf(0) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val leftW = if (maxWidth >= 1050.dp) 420.dp else 360.dp
         Row(Modifier.fillMaxSize()) {

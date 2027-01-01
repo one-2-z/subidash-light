@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.core.content.edit
 import com.o2z.subidash.light.ssm.SsmTrace
 import java.io.File
 import java.text.SimpleDateFormat
@@ -256,7 +257,7 @@ object ExitInfo {
         val am = ctx.getSystemService(ActivityManager::class.java) ?: return
         val fresh = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 5).filter { it.timestamp > seen }
         if (fresh.isEmpty()) return
-        sp.edit().putLong(SEEN, fresh.maxOf { it.timestamp }).apply()
+        sp.edit { putLong(SEEN, fresh.maxOf { it.timestamp }) }
         val time = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
         fresh.sortedBy { it.timestamp }.forEach { r ->
             val head = "exit: ${reasonName(r.reason)} at ${time.format(Date(r.timestamp))}, importance ${r.importance}, " +

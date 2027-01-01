@@ -26,14 +26,36 @@ import java.util.concurrent.atomic.AtomicInteger
  * the open leaves the mark of [TwMark]), kept while it plays and closed again by [TopwayRadio.off]. [caps] stays
  * empty until such a report has been seen: a unit that says nothing gets internet radio.
  */
-private const val TW_CHANNELS = "265,513,769,1025,1026,1028,1029,1030"
+internal const val TOPWAY_CLASS = "android.tw.john.TWUtil"
 private const val TW_TUNE = 1026
 private const val TW_SEEK = 1025
 private const val TW_SOURCE = 769
 private const val TW_SOURCE_HI = 40465
-private const val TW_CLASS = "android.tw.john.TWUtil"
 // TWUtil's reflected registration key is a vendor contract; changing it can break callbacks on the head unit.
 private const val TW_HANDLER_NAME = "carpulse"
+
+/**
+ * TWUtil is supplied by the firmware. Both callers run behind TwMark on a worker thread.
+ * Resolve close before acquiring any channels so an incompatible implementation can't strand them.
+ */
+internal class TopwayChannels(cls: Class<*> = Class.forName(TOPWAY_CLASS)) {
+    private val openMethod = cls.getMethod("open", ShortArray::class.java)
+    private val closeMethod = cls.getMethod("close")
+    val util: Any = cls.getConstructor(Int::class.javaPrimitiveType).newInstance(1)
+
+    fun open(): Int = try {
+        openMethod.invoke(util, shortArrayOf(265, 513, 769, 1025, 1026, 1028, 1029, 1030)) as Int
+    } catch (failure: Throwable) {
+        // The native call may have acquired channels before failing or returning a malformed answer.
+        runCatching { close() }
+        throw failure
+    }
+
+    fun close() { closeMethod.invoke(util) }
+
+    /** Only a successful open owns the channels. A busy stock radio must be left alone. */
+    fun probe(): Int = open().also { if (it == 0) close() }
+}
 
 class TopwayRadio(private val ctx: Context) : RadioBackend {
     private val capsState = MutableStateFlow(emptySet<RadioCap>())
@@ -44,7 +66,7 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
     private val running = MutableStateFlow(false)
     override val active: StateFlow<Boolean> = running.asStateFlow()
 
-    @Volatile private var tw: Any? = null
+    @Volatile private var tw: TopwayChannels? = null
     private var seen = 0
     /** Counts the valid frequency reports; a state seen before a command can't confirm it. */
     private val reports = AtomicInteger()
@@ -52,7 +74,7 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
     @Volatile private var first = CompletableDeferred<Unit>()
 
     private fun write(what: Int, a: Int, b: Int) {
-        val t = tw ?: return
+        val t = tw?.util ?: return
         runCatching { t.javaClass.getMethod("write", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(t, what, a, b) }
             .onFailure { SsmTrace.log("topway: write $what failed: $it", keep = true) }
     }
@@ -92,36 +114,35 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
     }
 
     /** The open on its own thread with a limit; the mark stays if it doesn't come back, so a hang isn't repeated. */
-    private suspend fun openWithin(limitMs: Long): Any? {
-        val done = CompletableDeferred<Any?>()
+    private suspend fun openWithin(limitMs: Long): TopwayChannels? {
+        val done = CompletableDeferred<TopwayChannels?>()
         val gate = Any()
         var abandoned = false
         TwMark.begin(ctx)
         val t = Thread({
-            var util: Any? = null
+            var opened: TopwayChannels? = null
             try {
-                val cls = Class.forName(TW_CLASS)
-                util = cls.getConstructor(Int::class.javaPrimitiveType).newInstance(1)
-                val channels = TW_CHANNELS.split(',').map { it.toShort() }.toShortArray()
-                val code = cls.getMethod("open", ShortArray::class.java).invoke(util, channels) as? Int
+                val channels = TopwayChannels()
+                val code = channels.open()
                 if (code != 0) {
                     SsmTrace.log("topway: open answered $code, radio left alone", keep = true)
-                    util = null
                 } else {
+                    opened = channels
+                    val util = channels.util
                     val h = object : Handler(Looper.getMainLooper()) { override fun handleMessage(msg: Message) { onMessage(msg) } }
-                    cls.getMethod("addHandler", String::class.java, Handler::class.java).invoke(util, TW_HANDLER_NAME, h)
-                    cls.getMethod("start").invoke(util)
+                    util.javaClass.getMethod("addHandler", String::class.java, Handler::class.java).invoke(util, TW_HANDLER_NAME, h)
+                    util.javaClass.getMethod("start").invoke(util)
                 }
             } catch (e: Throwable) {
                 SsmTrace.log("topway: open failed: $e", keep = true)
-                util?.let { close(it) }
-                util = null
+                opened?.let(::close)
+                opened = null
             }
             TwMark.end(ctx)
             val closeLate = synchronized(gate) {
-                if (abandoned) true else { done.complete(util); false }
+                if (abandoned) true else { done.complete(opened); false }
             }
-            if (closeLate) util?.let { close(it) }
+            if (closeLate) opened?.let(::close)
         }, "tw-open")
         t.isDaemon = true
         t.start()
@@ -155,9 +176,10 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
         }
     }
 
-    private fun close(util: Any) {
+    private fun close(channels: TopwayChannels) {
+        val util = channels.util
         runCatching { util.javaClass.getMethod("removeHandler", String::class.java).invoke(util, TW_HANDLER_NAME) }
-        runCatching { util.javaClass.getMethod("close").invoke(util) }
+        runCatching { channels.close() }
     }
 
     /** Source off, handler removed, channels closed: the stock radio can have them again. */

@@ -8,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import com.composables.icons.lucide.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +33,6 @@ import com.o2z.subidash.light.data.TileCfg
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.o2z.subidash.light.data.Repo
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.TextButton
@@ -150,7 +147,7 @@ fun DriveScreen() {
                 "throttleMotor" -> Small(Lucide.Cog, "Привод др.", live.pick { it.throttleMotorPct }, -100f, 100f, "%", "%.0f")
                 "wgdc" -> Small(Lucide.Wind, "Wastegate", live.pick { it.wastegatePct }, 0f, 100f, "%", "%.0f")
                 "pressure" -> Tile(Lucide.Gauge, "Абс. давление", live.pick { e -> "${fmtF(e.mapKpa, 0)} / ${fmtF(e.atmKpa, 0)}" }, "кПа", m, info)
-                else -> ExtraCard(t.id, info, m, t.style)
+                else -> renderExtraCard(t.id, info, m, t.style)
             }
         }
     }

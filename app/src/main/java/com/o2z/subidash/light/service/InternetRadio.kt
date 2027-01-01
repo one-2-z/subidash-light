@@ -1,7 +1,8 @@
 package com.o2z.subidash.light.service
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
@@ -9,7 +10,6 @@ import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -34,7 +34,6 @@ object InternetRadio {
 
     private val known = ConcurrentHashMap<String, RadioLogos.Station>()
     private val liveTracks = ConcurrentHashMap<String, Pair<String, String>>()
-    private val scope = CoroutineScope(Dispatchers.Main)
     private var artJob: Job? = null
     private var requestedArtId: String? = null
 
@@ -101,7 +100,7 @@ object InternetRadio {
         val list = (listOf(station) + recent(ctx).filterNot { it.id == station.id || it.url == station.url }).take(30)
         val a = JSONArray()
         list.forEach { a.put(it.json()) }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("recent", a.toString()).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("recent", a.toString()) }
     }
 
     fun isFavorite(ctx: Context, station: RadioLogos.Station): Boolean =
@@ -113,7 +112,7 @@ object InternetRadio {
         if (at >= 0) list.removeAt(at) else list.add(station)
         val a = JSONArray()
         list.forEach { a.put(it.json()) }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("favorites", a.toString()).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("favorites", a.toString()) }
     }
 
     private fun key(station: RadioLogos.Station): String =
@@ -128,10 +127,10 @@ object InternetRadio {
             .setTitle(station.name)
             .setArtist(station.tags)
             .setAlbumTitle(station.name)
-            .setArtworkUri(station.logo.takeIf { it.startsWith("http") }?.let(Uri::parse))
+            .setArtworkUri(station.logo.takeIf { it.startsWith("http") }?.toUri())
             .build()
         return MediaItem.Builder()
-            .setUri(Uri.parse(station.url))
+            .setUri(station.url.toUri())
             .setMediaId(PREFIX + id)
             .setMediaMetadata(metadata)
             .build()
@@ -164,10 +163,12 @@ object InternetRadio {
             a.put(station.json())
         }
         if (a.length() > 0) {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("queue", a.toString())
-                .putInt("index", player.currentMediaItemIndex)
-                .putBoolean("shuffle", player.shuffleModeEnabled)
-                .putInt("repeat", player.repeatMode).apply()
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+                putString("queue", a.toString())
+                putInt("index", player.currentMediaItemIndex)
+                putBoolean("shuffle", player.shuffleModeEnabled)
+                putInt("repeat", player.repeatMode)
+            }
         }
     }
 
@@ -203,11 +204,12 @@ object InternetRadio {
             LocalMusic.play(p)
             return true
         }
-        scope.launch {
-            val list = favorites(ctx).ifEmpty {
-                withContext(Dispatchers.IO) { runSuspendCatching { popular(ctx) }.getOrDefault(emptyList()) }
+        val app = ctx.applicationContext
+        LocalMusic.playbackScope.launch {
+            val list = favorites(app).ifEmpty {
+                withContext(Dispatchers.IO) { runSuspendCatching { popular(app) }.getOrDefault(emptyList()) }
             }
-            if (list.isNotEmpty()) playQueue(ctx, list, 0)
+            if (list.isNotEmpty()) playQueue(app, list, 0)
         }
         return true
     }
@@ -217,8 +219,9 @@ object InternetRadio {
         if (logoUrl.isBlank() || requestedArtId == mediaId) return
         requestedArtId = mediaId
         artJob?.cancel()
-        artJob = scope.launch {
-            val bitmap = withContext(Dispatchers.IO) { RadioLogos.bitmap(ctx, logoUrl) }
+        val app = ctx.applicationContext
+        artJob = LocalMusic.playbackScope.launch {
+            val bitmap = withContext(Dispatchers.IO) { RadioLogos.bitmap(app, logoUrl) }
             if (bitmap != null && LocalMusic.state.value.current == mediaId) {
                 LocalMusic.state.value = LocalMusic.state.value.copy(art = bitmap)
             }

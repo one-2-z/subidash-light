@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.core.graphics.createBitmap
 import com.o2z.subidash.light.data.ScreenLayout
 import com.o2z.subidash.light.data.ScreenModel
 import com.o2z.subidash.light.data.ScreenPage
@@ -54,7 +55,7 @@ class ScreenDumpReceiver : BroadcastReceiver() {
         val up = ScreenRenderer.render(c, pages[0], 1280, 800, false, look = ScreenLook.current())
         for (q in 1..3) {
             val turned = ScreenRenderer.toPanel(up, q)
-            val into = Bitmap.createBitmap(turned.width, turned.height, Bitmap.Config.ARGB_8888)
+            val into = createBitmap(turned.width, turned.height)
             ScreenRenderer.toPanelInto(up, q, into)
             wire.append("turn$q same=").append(turned.sameAs(into)).append('\n')
         }

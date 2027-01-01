@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.service
 
 import android.content.Context
+import androidx.core.content.edit
 import com.o2z.subidash.light.data.BatteryEvent
 import com.o2z.subidash.light.data.BatteryState
 import com.o2z.subidash.light.data.Repo
@@ -213,7 +214,7 @@ class BatteryMonitor(private val ctx: Context) {
     private fun cutoutInfo(avg: Float, now: Long) {
         val p = ctx.getSharedPreferences("analyzer", Context.MODE_PRIVATE)
         if (now - p.getLong("cutoutInfo", 0L) < 30L * 24 * 3600_000L) return
-        p.edit().putLong("cutoutInfo", now).apply()
+        p.edit { putLong("cutoutInfo", now) }
         Alerts.raise("altCutout", "Напряжение %.1f В на ходу у этой Subaru нормально: блок двигателя сам временно отключает зарядку при малой нагрузке. ".format(avg) +
             "Включите фары или печку, и зарядка вернётся", Alerts.Level.INFO, 0L, speak = false)
     }

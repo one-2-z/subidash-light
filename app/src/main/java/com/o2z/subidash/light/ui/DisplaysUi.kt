@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +45,6 @@ import com.o2z.subidash.light.data.DispKind
 import com.o2z.subidash.light.data.DispLayout
 import com.o2z.subidash.light.data.DispLine
 import com.o2z.subidash.light.data.Displays
-import com.o2z.subidash.light.data.Relays
 import com.o2z.subidash.light.data.RuleSources
 import com.o2z.subidash.light.data.SensorBox
 import com.o2z.subidash.light.service.DisplayEngine

@@ -26,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -37,7 +36,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -99,12 +97,12 @@ private fun Modifier.feathered(): Modifier = this
 /** EXPERIMENTAL (0.57-ui.6): a compact player for a dial slot: a round cover, a marquee title, three controls. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SideMiniPlayer(m: Modifier) {
+private fun SideMiniPlayer(modifier: Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val now = MiniPlayerState.shared.track
     fun openMedia() { Repo.openScreen.value = System.nanoTime() to "Media" }
-    Column(m.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             // EXPERIMENTAL (0.57-ui.9): the cover fills the widget's whole free area
             val cover = minOf(maxWidth, maxHeight)

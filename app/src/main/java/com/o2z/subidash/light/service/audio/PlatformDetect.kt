@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.media.AudioManager
 import android.os.IBinder
+import androidx.core.content.edit
 import com.o2z.subidash.light.service.BtAudio
 import com.o2z.subidash.light.ssm.SsmTrace
 import java.util.concurrent.CountDownLatch
@@ -46,8 +47,6 @@ data class Detected(val id: String, val matches: List<String>)
 
 private val MICRONTEK_PACKAGES = listOf("android.microntek.service", "com.microntek.bluetooth", "android.microntek.mtcser")
 private const val MICRONTEK_CLASS = "android.microntek.CarManager"
-private const val TOPWAY_CLASS = "android.tw.john.TWUtil"
-
 private const val TW_RETRY_MS = 30L * 24 * 60 * 60 * 1000
 
 /** The TWUtil probe that began at [startedAt] and never finished (the process died in it) is tried again after 30 days. */
@@ -65,12 +64,15 @@ internal object TwMark {
         val now = System.currentTimeMillis()
         val at = twMarkFrom(sp.contains(OLD), sp.getLong(KEY, 0L), now)
         // the flag of earlier builds stayed for good: it becomes a mark of today
-        if (sp.contains(OLD)) sp.edit().remove(OLD).putLong(KEY, at).commit()
+        if (sp.contains(OLD)) sp.edit(commit = true) {
+            remove(OLD)
+            putLong(KEY, at)
+        }
         return twProbeDue(at, now)
     }
 
-    fun begin(ctx: Context) { sp(ctx).edit().putLong(KEY, System.currentTimeMillis()).commit() }
-    fun end(ctx: Context) { sp(ctx).edit().remove(KEY).apply() }
+    fun begin(ctx: Context) = sp(ctx).edit(commit = true) { putLong(KEY, System.currentTimeMillis()) }
+    fun end(ctx: Context) = sp(ctx).edit { remove(KEY) }
 }
 
 /** The mark's time: the one kept, else now for the old flag of earlier builds, else none (0). */
@@ -213,7 +215,7 @@ internal object PlatformProbe {
 
     /**
      * A crash in TWUtil's native code can't be caught and would come back on every start: the mark is written first
-     * and stays if the process died (or the call hung) in there, and the probe isn't made again.
+     * and stays if the process died (or the call hung) in there, and the probe is deferred until [twProbeDue].
      */
     private fun twProbe(ctx: Context): Int? {
         if (!TwMark.due(ctx)) {
@@ -223,17 +225,7 @@ internal object PlatformProbe {
         // written before the call, not in the background: a crash wouldn't leave time for that
         TwMark.begin(ctx)
         return limited {
-            try { twOpen() } finally { TwMark.end(ctx) }
+            try { TopwayChannels().probe() } finally { TwMark.end(ctx) }
         }
-    }
-
-    /** TWUtil's own open over the radio's channels, closed again at once if it opened; it fails while the stock radio holds them. */
-    private fun twOpen(): Int? {
-        val cls = Class.forName(TOPWAY_CLASS)
-        val tw = cls.getConstructor(Int::class.javaPrimitiveType).newInstance(1)
-        val channels = intArrayOf(265, 513, 769, 1025, 1026, 1028, 1029, 1030).map { it.toShort() }.toShortArray()
-        val code = cls.getMethod("open", ShortArray::class.java).invoke(tw, channels) as? Int
-        if (code == 0) runCatching { cls.getMethod("close").invoke(tw) }
-        return code
     }
 }

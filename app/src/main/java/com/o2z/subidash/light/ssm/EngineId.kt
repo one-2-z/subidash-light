@@ -1,6 +1,7 @@
 package com.o2z.subidash.light.ssm
 
 import android.content.Context
+import androidx.core.content.edit
 import com.o2z.subidash.light.data.Repo
 
 /**
@@ -158,7 +159,7 @@ object EngineId {
     private fun save(ctx: Context, e: EngineInfo) {
         val o = org.json.JSONObject().put("family", e.family).put("turbo", e.turbo).put("code", e.code)
             .put("romId", e.romId ?: "").put("car", e.car ?: "")
-        prefs(ctx).edit().putString("engine", o.toString()).apply()
+        prefs(ctx).edit { putString("engine", o.toString()) }
     }
 
     /** What the ECU said at the last connection. */

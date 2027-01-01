@@ -3,6 +3,7 @@ package com.o2z.subidash.light.data
 import android.content.Context
 import android.os.Environment
 import android.provider.Settings
+import androidx.core.content.edit
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -57,7 +58,10 @@ object DeviceId {
         return fromBytes(MessageDigest.getInstance("SHA-256").digest((parts + pkg).joinToString("|").toByteArray()))
     }
 
-    /** ro.serialno, by reflection: the class is hidden, and later Android versions answer nothing to an app. Null when unreadable. */
+    /**
+     * Some head units share ANDROID_ID but expose distinct ro.serialno values. Keep their existing derivation
+     * on reinstall. Build.getSerial needs phone privileges we don't request. An unavailable serial is optional.
+     */
     fun hardwareSerial(): String? = runCatching {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "ro.serialno") as? String
     }.getOrNull()?.takeUnless { isBad(it) }
@@ -65,9 +69,13 @@ object DeviceId {
     fun random(): String = fromBytes(ByteArray(5).also { SecureRandom().nextBytes(it) })
 
     /** The id by the order above; writes what it settled on to [prefs] (and [shared] when it had to draw a random one). */
-    fun resolve(prefs: Slot, shared: Slot, androidId: String?, pkg: String, random: () -> String = ::random, serial: String? = null): String {
+    fun resolve(prefs: Slot, shared: Slot, androidId: String?, pkg: String, random: () -> String = ::random, serial: String? = null): String =
+        resolveOrCreate(prefs, shared, random) { derive(androidId, pkg, serial) }
+
+    /** After a process restart a saved id needs neither ANDROID_ID nor the optional firmware lookup. */
+    internal fun resolveOrCreate(prefs: Slot, shared: Slot, random: () -> String = ::random, deriveId: () -> String?): String {
         prefs.get()?.takeIf { isValid(it) }?.let { return it }
-        derive(androidId, pkg, serial)?.let { prefs.put(it); return it }
+        deriveId()?.let { prefs.put(it); return it }
         val id = runCatching { shared.get() }.getOrNull()?.takeIf { isValid(it) } ?: random().also { runCatching { shared.put(it) } }
         prefs.put(id)
         return id
@@ -94,7 +102,7 @@ object DeviceId {
                 key(object : Slot {
                     override fun get() = p.getString("key", null)
                     // commit: a key lost to a killed process would look like a clone at the next send
-                    override fun put(id: String) { p.edit().putString("key", id).commit() }
+                    override fun put(id: String) = p.edit(commit = true) { putString("key", id) }
                 })
             }.also { cachedKey = it }
         }
@@ -110,10 +118,12 @@ object DeviceId {
                 val p = app.getSharedPreferences("device_id", Context.MODE_PRIVATE)
                 val prefs = object : Slot {
                     override fun get() = p.getString("id", null)
-                    override fun put(id: String) { p.edit().putString("id", id).apply() }
+                    override fun put(id: String) = p.edit { putString("id", id) }
                 }
-                val aid = runCatching { Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) }.getOrNull()
-                resolve(prefs, SharedFile, aid, app.packageName, serial = hardwareSerial())
+                resolveOrCreate(prefs, SharedFile) {
+                    val aid = runCatching { Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) }.getOrNull()
+                    derive(aid, app.packageName, hardwareSerial())
+                }
             }.also { cached = it }
         }
     }

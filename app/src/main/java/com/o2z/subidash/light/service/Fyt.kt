@@ -1,5 +1,6 @@
 package com.o2z.subidash.light.service
 
+import android.app.Application
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -185,7 +186,8 @@ object Fyt {
     @Volatile private var radioModule: IBinder? = null
     @Volatile private var bt: IBinder? = null
     @Volatile private var sound: IBinder? = null
-    private var app: Context? = null
+    @Volatile private var app: Application? = null
+    private var bound = false
     private val handler = Handler(Looper.getMainLooper())
     private data class Station(val name: String, val logo: File)
     @Volatile private var stations: Map<String, Station> = emptyMap() // "102.90" -> station
@@ -333,6 +335,7 @@ object Fyt {
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val tk = service ?: return
+            handler.removeCallbacks(reconnect)
             // off the main thread: four synchronous calls into com.syu.ms and a getprop process. com.syu.ms runs the unit's
             // ACC sleep and wake itself and may answer late right then, and this comes again after each of its restarts;
             // on the main thread that wait is an ANR («the app stops responding», Teyes CC3, 1.0-beta12)
@@ -355,12 +358,33 @@ object Fyt {
             main = null; radioModule = null; bt = null; sound = null
             com.o2z.subidash.light.RunTrail.note("fyt: com.syu.ms disconnected")
             trace("disconnected from com.syu.ms")
-            handler.postDelayed({ app?.let { bind(it) } }, 3000)
+            // Android normally reconnects this binding itself. Keep the OEM fallback only while disconnected.
+            handler.removeCallbacks(reconnect)
+            handler.postDelayed(reconnect, 3000)
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            onServiceDisconnected(name)
+            unbind()
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            unbind()
         }
     }
 
-    fun bind(ctx: Context) {
-        val application = ctx.applicationContext
+    private val reconnect = Runnable {
+        unbind()
+        app?.let { bind(it) }
+    }
+
+    private fun unbind() {
+        if (bound) runCatching { app?.unbindService(conn) }
+        bound = false
+    }
+
+    /** Shared by the UI and services. Keep a single process binding across EcuService restarts. */
+    fun bind(application: Application) {
         if (app == null) runCatching {
             val f = IntentFilter(AVRCP_TRACK).apply { addAction("com.android.music.metachanged") }
             // the head unit's Bluetooth module and players are other apps
@@ -369,9 +393,13 @@ object Fyt {
         app = application
         // Shared storage can still be mounting right after wake. Keep file access off the main thread.
         Thread({ loadStations() }, "fyt-stations").start()
-        runCatching {
-            application.bindService(Intent("com.syu.ms.toolkit").setPackage("com.syu.ms"), conn, Context.BIND_AUTO_CREATE)
-        }
+        if (bound) return
+        handler.removeCallbacks(reconnect)
+        bound = runCatching {
+            val intent = Intent("com.syu.ms.toolkit").apply { setPackage("com.syu.ms") }
+            application.bindService(intent, conn, Context.BIND_AUTO_CREATE)
+        }.getOrDefault(false)
+        if (!bound) runCatching { application.unbindService(conn) }
     }
 
     // Teyes puts its optional list and logos in fmbd on the primary shared volume.

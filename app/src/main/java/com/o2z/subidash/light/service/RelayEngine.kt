@@ -11,6 +11,7 @@ import com.o2z.subidash.light.data.Relays
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.RuleKind
 import com.o2z.subidash.light.data.RuleSources
+import com.o2z.subidash.light.data.RussianLocale
 import com.o2z.subidash.light.data.SensorBox
 import com.o2z.subidash.light.data.Threshold
 import com.o2z.subidash.light.data.LostState
@@ -20,7 +21,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /** Update a command cache only after its writer has accepted the command. */
 internal fun <K> offerIfChanged(
@@ -120,16 +120,16 @@ class RuleRunner {
 
     companion object {
         private const val NONE = Long.MIN_VALUE
-        fun say(src: String) = RuleSources.of(src)?.title?.lowercase(Locale("ru")) ?: src
+        fun say(src: String) = RuleSources.of(src)?.title?.lowercase(RussianLocale) ?: src
         fun num(src: String, v: Float): String {
             val s = RuleSources.of(src)
             if (s?.bool == true) return if (v >= 0.5f) "включён" else "выключен"
             val d = s?.decimals ?: 1
             // a speed rule is kept in km/h, as the log and the engine read it, and said in the driver's unit
-            if (src == "speed") return "%.0f".format(Locale("ru"), com.o2z.subidash.light.data.DistanceUnits.speed(v)) + " " + com.o2z.subidash.light.data.DistanceUnits.speedUnit
-            return "%.${d}f".format(Locale("ru"), v) + (s?.unit?.takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
+            if (src == "speed") return "%.0f".format(RussianLocale, com.o2z.subidash.light.data.DistanceUnits.speed(v)) + " " + com.o2z.subidash.light.data.DistanceUnits.speedUnit
+            return "%.${d}f".format(RussianLocale, v) + (s?.unit?.takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
         }
-        fun fmt(v: Float) = if (v == v.toInt().toFloat()) v.toInt().toString() else "%.1f".format(Locale("ru"), v)
+        fun fmt(v: Float) = if (v == v.toInt().toFloat()) v.toInt().toString() else "%.1f".format(RussianLocale, v)
     }
 }
 

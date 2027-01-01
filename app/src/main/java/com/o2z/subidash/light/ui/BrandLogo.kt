@@ -1,6 +1,5 @@
 package com.o2z.subidash.light.ui
 
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,14 +17,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -46,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.scale
 import com.composables.icons.lucide.CircleGauge
 import com.composables.icons.lucide.Lucide
 import com.o2z.subidash.light.R
@@ -121,7 +119,7 @@ private object LogoBitmaps {
         val dark = ref != "res:subaru_logo" && !BrandLogos.isOwn(ref) && BrandLogos.isDark(ref, src)
         val (w, h) = LogoScale.fit(src.width, src.height, boxW, boxH)
         var b: android.graphics.Bitmap = src
-        LogoScale.steps(src.width, src.height, w, h).forEach { (sw, sh) -> b = android.graphics.Bitmap.createScaledBitmap(b, sw, sh, true) }
+        LogoScale.steps(src.width, src.height, w, h).forEach { (sw, sh) -> b = b.scale(sw, sh, filter = true) }
         // made smaller by more than a little: its edges back; an own picture at its size stays as it is
         if (b !== src && src.width >= w * 3 / 2) {
             val px = IntArray(w * h)

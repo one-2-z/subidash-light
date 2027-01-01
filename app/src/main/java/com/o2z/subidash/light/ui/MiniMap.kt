@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,14 +21,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +45,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -479,7 +475,7 @@ private val KnownMapApps = listOf(
 /** Installed apps the mini-map can open: the known navigators first, then anything that opens a map link. */
 fun mapApps(ctx: Context): List<com.o2z.subidash.light.data.InstalledApp> {
     val pm = ctx.packageManager
-    val geo = pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")), 0).map { it.activityInfo.packageName }
+    val geo = pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, "geo:0,0".toUri()), 0).map { it.activityInfo.packageName }
     val pkgs = (KnownMapApps.filter { pm.getLaunchIntentForPackage(it) != null } + geo)
         .distinct().filter { it != ctx.packageName && pm.getLaunchIntentForPackage(it) != null }
     return pkgs.map { p ->
@@ -525,5 +521,5 @@ fun openNavigator(ctx: Context) {
     }
     val g = Repo.gps.value
     val uri = if (g?.lat != null && g.lon != null) "geo:${g.lat},${g.lon}" else "geo:0,0"
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import com.o2z.subidash.light.ssm.SsmTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,9 +125,11 @@ object YaAuth {
                 }
                 synchronized(this@YaAuth) { token = t; loaded = true }
                 val exp = if (expiresInSec > 0) System.currentTimeMillis() + expiresInSec * 1000 else 0
-                val e = prefs(c).edit()
-                if (blob != null) e.putString("tok", blob) else e.remove("tok")
-                putAccount(e, acc).putLong("exp", exp).apply()
+                prefs(c).edit {
+                    if (blob != null) putString("tok", blob) else remove("tok")
+                    putAccount(acc)
+                    putLong("exp", exp)
+                }
                 state.value = State(acc, if (blob == null) "Хранилище ключей недоступно: вход действует до перезапуска" else "", exp)
                 YaLibrary.reset()
                 SsmTrace.log("yandex: signed in", keep = true)
@@ -135,19 +138,28 @@ object YaAuth {
         }
     }
 
-    private fun putAccount(e: SharedPreferences.Editor, a: YaApi.Account) = e.putString("uid", a.uid).putString("login", a.login).putString("name", a.name)
-        .putBoolean("plus", a.plus).putString("until", a.until).putLong("checked", System.currentTimeMillis())
+    private fun SharedPreferences.Editor.putAccount(a: YaApi.Account) {
+        putString("uid", a.uid)
+        putString("login", a.login)
+        putString("name", a.name)
+        putBoolean("plus", a.plus)
+        putString("until", a.until)
+        putLong("checked", System.currentTimeMillis())
+    }
 
     /** Reads the account (the subscription) again in the background, at most every 6 h, or now when [force]. */
     fun refresh(ctx: Context, force: Boolean) {
         val c = ctx.applicationContext
         val t = token(c) ?: return
         if (!force && System.currentTimeMillis() - prefs(c).getLong("checked", 0) < 6 * 3600_000L) return
-        prefs(c).edit().putLong("checked", System.currentTimeMillis()).apply()
+        prefs(c).edit { putLong("checked", System.currentTimeMillis()) }
         io.launch {
             val r = runCatching { YaApi.account(t) }
             withContext(Dispatchers.Main) {
-                r.getOrNull()?.let { a -> putAccount(prefs(c).edit(), a).apply(); state.value = state.value.copy(account = a) }
+                r.getOrNull()?.let { a ->
+                    prefs(c).edit { putAccount(a) }
+                    state.value = state.value.copy(account = a)
+                }
                 if (YaApi.isAuth(r.exceptionOrNull())) expired(c)
             }
         }
@@ -164,7 +176,7 @@ object YaAuth {
         val c = ctx.applicationContext
         YaMusic.signedOut(c)
         synchronized(this) { token = null; loaded = true }
-        prefs(c).edit().clear().apply()
+        prefs(c).edit { clear() }
         YaMusic.forget(c)
         runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) }
         clearCookies()

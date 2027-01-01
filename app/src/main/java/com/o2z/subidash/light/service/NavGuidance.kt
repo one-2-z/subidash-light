@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.Context
 import android.graphics.Bitmap
 import android.service.notification.StatusBarNotification
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The next manoeuvre as a navigator shows it in its notification: "300 м", "Поверните направо на ул. Ленина", an arrow. */
@@ -131,7 +132,7 @@ object NavGuidance {
 
     private fun bitmapOf(d: android.graphics.drawable.Drawable): Bitmap {
         val side = 128
-        val b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val b = createBitmap(side, side)
         d.setBounds(0, 0, side, side)
         d.draw(android.graphics.Canvas(b))
         return b

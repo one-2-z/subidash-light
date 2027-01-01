@@ -9,6 +9,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -291,7 +292,7 @@ private fun TcuResetDialog(snapshotStore: TcuAdjustmentSnapshotStore, onClose: (
     var guide by remember { mutableStateOf<TcuLearning?>(null) }
     var learning by remember { mutableStateOf(false) }
     var stage by remember { mutableStateOf(TcuReset.Stage.IGNITION_OFF) }
-    var waitLeft by remember { mutableStateOf(0) }
+    var waitLeft by remember { mutableIntStateOf(0) }
     var parkedConfirmed by remember { mutableStateOf(false) }
     var restoreParkedConfirmed by remember { mutableStateOf(false) }
     var restoreAttempted by remember { mutableStateOf(false) }

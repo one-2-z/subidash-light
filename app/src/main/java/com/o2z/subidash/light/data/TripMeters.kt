@@ -2,6 +2,7 @@ package com.o2z.subidash.light.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal data class TripMeter(val km: Double = 0.0, val litres: Double = 0.0, val seconds: Double = 0.0) {
@@ -43,7 +44,7 @@ internal object TripMeters {
         save()
         load(owner)
         // Without a VIN or a ROM there is no safe way to identify this car after disconnect.
-        prefs.edit().putString("last", owner.takeIf { current.value.persistent }).apply()
+        prefs.edit { putString("last", owner.takeIf { current.value.persistent }) }
     }
 
     @Synchronized fun add(delta: TripMeter) {
@@ -59,6 +60,9 @@ internal object TripMeters {
     @Synchronized fun save() {
         val pair = current.value
         if (!pair.persistent) return
-        prefs.edit().putString("A/${pair.owner}", pair.a.encode()).putString("B/${pair.owner}", pair.b.encode()).apply()
+        prefs.edit {
+            putString("A/${pair.owner}", pair.a.encode())
+            putString("B/${pair.owner}", pair.b.encode())
+        }
     }
 }

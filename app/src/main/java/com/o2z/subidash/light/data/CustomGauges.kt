@@ -1,9 +1,11 @@
 package com.o2z.subidash.light.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -59,15 +61,13 @@ data class CustomGauge(
 object CustomGauges {
     var list by mutableStateOf(listOf<CustomGauge>())
         private set
-    private lateinit var appCtx: Context
-
-    private fun prefs() = appCtx.getSharedPreferences("custom_gauges", Context.MODE_PRIVATE)
+    private lateinit var prefs: SharedPreferences
 
     fun init(ctx: Context) {
-        if (::appCtx.isInitialized) return
-        appCtx = ctx.applicationContext
+        if (::prefs.isInitialized) return
         list = runCatching {
-            val a = JSONArray(prefs().getString("list", "[]"))
+            prefs = ctx.applicationContext.getSharedPreferences("custom_gauges", Context.MODE_PRIVATE)
+            val a = JSONArray(prefs.getString("list", "[]"))
             (0 until a.length()).map { CustomGauge.fromJson(a.getJSONObject(it)) }
         }.getOrDefault(emptyList())
     }
@@ -87,5 +87,5 @@ object CustomGauges {
         persist()
     }
 
-    private fun persist() = prefs().edit().putString("list", JSONArray(list.map { it.toJson() }).toString()).apply()
+    private fun persist() = prefs.edit { putString("list", JSONArray(list.map { it.toJson() }).toString()) }
 }

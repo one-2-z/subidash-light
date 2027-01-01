@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
+import androidx.core.content.edit
+import androidx.core.graphics.scale
 import java.io.File
 
 /**
@@ -32,7 +34,7 @@ object GaugeImages {
         } ?: throw java.io.IOException("Не удалось повторно открыть выбранное изображение")
         val side = minOf(src.width, src.height)
         val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
-        val out = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)
+        val out = square.scale(SIZE, SIZE, filter = true)
         val name = "g${System.currentTimeMillis()}.jpg"
         File(dir(ctx), name).outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         cache.put(name, out)
@@ -45,12 +47,12 @@ object GaugeImages {
      * Where the next picked picture goes: "tach", "speedo", "custom:<id>" (own design) or "<layout key>/<card id>". Kept in the prefs, not in
      * the picker dialog, because the dialog (or the whole activity) may be gone when the gallery returns.
      */
-    fun setTarget(ctx: Context, target: String) = prefs(ctx).edit().putString("target", target).apply()
+    fun setTarget(ctx: Context, target: String) = prefs(ctx).edit { putString("target", target) }
 
     /** Gallery result: import the picture and give the waiting gauge the "photo:<name>" style. */
     fun onPicked(ctx: Context, uri: Uri?) {
         val target = prefs(ctx).getString("target", null) ?: return
-        prefs(ctx).edit().remove("target").apply()
+        prefs(ctx).edit { remove("target") }
         // the header's logo or the start-up picture: kept whole, not cut square like a gauge face
         if (target.startsWith("brand:")) { uri?.let { BrandLogos.importCustom(ctx, target.removePrefix("brand:"), it) }; return }
         val name = uri?.let { import(ctx, it) } ?: return

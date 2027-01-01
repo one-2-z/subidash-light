@@ -1,6 +1,9 @@
 package com.o2z.subidash.light.service
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import com.o2z.subidash.light.service.audio.AudioPlatform
 import com.o2z.subidash.light.service.audio.AudioPlatforms
 import com.o2z.subidash.light.service.audio.RadioBackend
 import com.o2z.subidash.light.service.audio.RadioCap
@@ -11,6 +14,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -33,18 +37,20 @@ object FmRadio {
     var tuning by mutableStateOf(false)
         private set
 
-    private var app: Context? = null
+    private var prefs: SharedPreferences? = null
+    private var platform: StateFlow<AudioPlatform>? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private fun radio() = app?.let { AudioPlatforms.current(it).radio }
-
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("radio", Context.MODE_PRIVATE)
+    private fun radio() = platform?.value?.radio
 
     fun load(ctx: Context) {
-        if (app != null) return
-        app = ctx.applicationContext
+        if (prefs != null) return
+        val app = ctx.applicationContext
+        platform = AudioPlatforms.state(app)
+        val p = app.getSharedPreferences("radio", Context.MODE_PRIVATE)
+        prefs = p
         // "freq|name" (before 0.9-beta30) or "freq|name|band"
-        mine = prefs(ctx).getString("mine", "").orEmpty().split(';').mapNotNull { e ->
+        mine = p.getString("mine", "").orEmpty().split(';').mapNotNull { e ->
             val f = e.split('|')
             val freq = f[0].toIntOrNull() ?: return@mapNotNull null
             Station(freq, f.getOrElse(1) { "" }, f.getOrNull(2)?.toIntOrNull() ?: 65536)
@@ -52,8 +58,8 @@ object FmRadio {
     }
 
     private fun save() {
-        app?.let { ctx ->
-            prefs(ctx).edit().putString("mine", mine.joinToString(";") { "${it.freq}|${it.name.replace(";", " ").replace("|", " ")}|${it.band}" }).apply()
+        prefs?.edit {
+            putString("mine", mine.joinToString(";") { "${it.freq}|${it.name.replace(";", " ").replace("|", " ")}|${it.band}" })
         }
     }
 

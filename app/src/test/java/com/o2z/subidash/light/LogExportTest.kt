@@ -9,6 +9,7 @@ import com.o2z.subidash.light.ui.writeLegacyLog
 import com.o2z.subidash.light.ui.writePendingLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
@@ -173,6 +174,25 @@ class LogExportTest {
         val data = "Time,rpm,epoch_ms\n0,800,1700000000000\n100,3456,1700000000100"
         val loaded = readImportedCsv(folder.root, { data.byteInputStream() }) { com.o2z.subidash.light.ui.readLog(it) }
         assertArrayEquals(floatArrayOf(800f, 3456f), loaded.engineRpm, 0f)
+        assertTrue(folder.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun closingViewerRemovesOnlyItsOwnCopyOfSameNamedImports() = runBlocking {
+        val ready = CompletableDeferred<File>()
+        val viewer = launch {
+            readImportedCsv<Unit>(folder.root, { "first".byteInputStream() }, "trip.csv") {
+                ready.complete(it)
+                awaitCancellation()
+            }
+        }
+        val first = ready.await()
+        assertEquals("trip.csv", first.name)
+        readImportedCsv(folder.root, { "second".byteInputStream() }, "trip.csv") { second ->
+            assertEquals("first", first.readText())
+            viewer.cancelAndJoin()
+            assertFalse(first.exists())
+            assertEquals("second", second.readText())
+        }
         assertTrue(folder.root.listFiles()!!.isEmpty())
     }
 

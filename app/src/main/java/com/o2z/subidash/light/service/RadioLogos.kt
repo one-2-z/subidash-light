@@ -3,6 +3,7 @@ package com.o2z.subidash.light.service
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.content.edit
 import com.o2z.subidash.light.ssm.SsmTrace
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,7 +55,7 @@ object RadioLogos {
         return if (loc in COUNTRIES) loc else "RU"
     }
 
-    fun setCountry(ctx: Context, cc: String) { prefs(ctx).edit().putString("country", cc).apply() }
+    fun setCountry(ctx: Context, cc: String) = prefs(ctx).edit { putString("country", cc) }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("radio", Context.MODE_PRIVATE)
 
@@ -67,9 +68,10 @@ object RadioLogos {
         }
 
     fun setNamed(ctx: Context, cc: String, freqText: String, st: Station?) {
-        val e = prefs(ctx).edit()
-        if (st == null) e.remove("st:$cc:$freqText") else e.putString("st:$cc:$freqText", JSONObject().put("n", st.name).put("l", st.logo).toString())
-        e.apply()
+        prefs(ctx).edit {
+            val key = "st:$cc:$freqText"
+            if (st == null) remove(key) else putString(key, JSONObject().put("n", st.name).put("l", st.logo).toString())
+        }
     }
 
     /** Every frequency named in [cc], for the marks on the scale: "101.70" → station. */

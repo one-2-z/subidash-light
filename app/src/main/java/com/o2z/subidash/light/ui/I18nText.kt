@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import com.o2z.subidash.light.data.I18n
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.tr
-import com.o2z.subidash.light.service.Alerts
 import kotlinx.coroutines.launch
 
 /** English chosen and its dictionary not read yet: a moment of nothing rather than of Russian. Russian: always ready. */

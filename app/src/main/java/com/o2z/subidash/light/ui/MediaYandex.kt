@@ -33,7 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -69,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // --- Yandex Music: the own player with Yandex's tracks (service/yandex), ported from FreeLite ---------------------
@@ -154,7 +154,7 @@ internal fun YandexPanel() {
                 Triple("lists", "Плейлисты", Lucide.ListMusic), Triple("search", "Поиск", Lucide.Search)).forEach { (id, name, icon) ->
                 Pill(name, icon, section == id && level == null, 40.dp) {
                     section = id; level = null
-                    YaAuth.prefs(ctx).edit().putString("section", id).apply()
+                    YaAuth.prefs(ctx).edit { putString("section", id) }
                 }
             }
         }
@@ -185,7 +185,7 @@ private fun ColumnScope.WaveCard() {
     var div by remember { mutableStateOf(p.getString("diversity", "") ?: "") }
     val waveOn = st.yandex && ya.wave
     fun setting(key: String, v: String) {
-        p.edit().putString(key, v).apply()
+        p.edit { putString(key, v) }
         if (key == "mood") mood = v else div = v
         // a wave that plays starts over with the new seeds
         if (waveOn) YaMusic.playWave(ctx)

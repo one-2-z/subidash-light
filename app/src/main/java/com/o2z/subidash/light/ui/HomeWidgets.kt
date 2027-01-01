@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -68,8 +67,6 @@ import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Radio
-import com.composables.icons.lucide.Repeat
-import com.composables.icons.lucide.Repeat1
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Shuffle
 import com.composables.icons.lucide.SkipBack
@@ -161,7 +158,7 @@ object GearSlots {
 }
 
 @Composable
-fun GearSelectorCard(info: String, m: Modifier) {
+fun GearSelectorCard(info: String, modifier: Modifier) {
     val tcu by Repo.tcu.collectAsStateWithLifecycle()
     val live = Repo.live.collectAsStateWithLifecycle()
     val other by CarKind.other.collectAsStateWithLifecycle()
@@ -172,7 +169,7 @@ fun GearSelectorCard(info: String, m: Modifier) {
         if (t != null) null else LensMath.gear(null, e.rpm, e.speedKmh, automatic, RulesHost.diag.value.gears, other)
     }.value
     val connected = live.pick { it.rpm != null }
-    Panel(m, padding = 10.dp) {
+    Panel(modifier, padding = 10.dp) {
         Box(Modifier.fillMaxSize()) {
             if (t != null) SelectorColumn(t.range, GearSlots.gearShown(t.range, t.gear))
             else EstimatedGear(estimated, connected, automatic && !other)
@@ -301,7 +298,7 @@ internal fun etaText(leftS: Double, leftM: Double, nowMs: Long = System.currentT
  * card's height has room for. A tap on the map opens the navigator, as the mini-map does.
  */
 @Composable
-fun NavMapCard(info: String, m: Modifier) {
+fun NavMapCard(info: String, modifier: Modifier) {
     val ctx = LocalContext.current
     val accent = C.Violet
     val gps by Repo.gps.collectAsStateWithLifecycle()
@@ -331,8 +328,7 @@ fun NavMapCard(info: String, m: Modifier) {
     DisposableEffect(rig) { onDispose { SmoothDriver.drop(rig) } }
     // 2GIS's turn and arrival while it guides (its map frames are the cluster's, never asked for here)
     DisposableEffect(Unit) {
-        DgisDashboard.start(ctx)
-        onDispose { DgisDashboard.stop() }
+        onDispose(DgisDashboard.start(ctx))
     }
     val route by Routing.route.collectAsStateWithLifecycle()
     val progress by Routing.progress.collectAsStateWithLifecycle()
@@ -367,7 +363,7 @@ fun NavMapCard(info: String, m: Modifier) {
     var choosing by remember { mutableStateOf(false) }
     if (choosing) DestinationDialog { choosing = false }
 
-    BoxWithConstraints(m.clip(RoundedCornerShape(18.dp)).background(MapBg).border(1.dp, C.Border, RoundedCornerShape(18.dp))) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(18.dp)).background(MapBg).border(1.dp, C.Border, RoundedCornerShape(18.dp))) {
         val d = LocalDensity.current
         val wPx = with(d) { maxWidth.toPx() }
         val hPx = with(d) { maxHeight.toPx() }
@@ -508,9 +504,9 @@ private fun Compass(size: Dp, northUp: Boolean, rig: CameraRig, onClick: () -> U
  * they stay greyed. A tap on the words opens Media.
  */
 @Composable
-fun PlayerCard(info: String, m: Modifier) {
+fun PlayerCard(info: String, modifier: Modifier) {
     // no padding: the cover is the widget's background, the panel's own corners clip it
-    Panel(m, padding = 0.dp) { PlayerBody(info, corner = 0.dp) }
+    Panel(modifier, padding = 0.dp) { PlayerBody(info, corner = 0.dp) }
 }
 
 /**
@@ -590,7 +586,10 @@ fun PlayerBody(info: String?, corner: Dp = 14.dp) {
                 fun button(icon: ImageVector, what: String, size: Dp, active: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) = customItem(
                     buttonGroupContent = {
                         val src = remember { MutableInteractionSource() }
-                        PlayerButton(icon, what, size, active, enabled, Modifier.animateWidth(src, compressionLimit = size * 0.2f), src, onClick)
+                        PlayerButton(
+                            icon, what, size, modifier = Modifier.animateWidth(src, compressionLimit = size * 0.2f),
+                            active = active, enabled = enabled, src = src, onClick = onClick,
+                        )
                     },
                     menuContent = { menu ->
                         DropdownMenuItem(
@@ -672,8 +671,8 @@ internal fun clock(ms: Long): String {
 
 @Composable
 private fun PlayerButton(
-    icon: ImageVector, what: String, size: Dp, active: Boolean = false, enabled: Boolean = true,
-    modifier: Modifier = Modifier, src: MutableInteractionSource? = null, onClick: () -> Unit,
+    icon: ImageVector, what: String, size: Dp, modifier: Modifier = Modifier,
+    active: Boolean = false, enabled: Boolean = true, src: MutableInteractionSource? = null, onClick: () -> Unit,
 ) {
     // in the group the width is the group's: a circle at rest, a pill while pressed
     // switched on (shuffle, repeat) it is a toggle button of Material 3: a filled rounded square

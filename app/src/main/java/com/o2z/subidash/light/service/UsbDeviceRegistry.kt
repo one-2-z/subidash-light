@@ -1,15 +1,6 @@
 package com.o2z.subidash.light.service
 
 import android.hardware.usb.UsbDevice
-import android.hardware.usb.UsbManager
-import com.hoho.android.usbserial.driver.Ch34xSerialDriver
-import com.hoho.android.usbserial.driver.Cp21xxSerialDriver
-import com.hoho.android.usbserial.driver.FtdiSerialDriver
-import com.hoho.android.usbserial.driver.ProlificSerialDriver
-import com.hoho.android.usbserial.driver.UsbSerialDriver
-import com.o2z.subidash.light.ssm.OpenPort13
-import com.o2z.subidash.light.ssm.OpenPort2
-import com.o2z.subidash.light.ssm.Slcan
 
 /**
  * Who may open which USB device: a firmware update keeps its device to itself, the ECU, box and screen loops
@@ -40,5 +31,4 @@ object UsbDeviceRegistry {
     fun available(d: UsbDevice, owner: String): Boolean = ownership.available(d.deviceName, owner)
 
     fun claim(d: UsbDevice, owner: String): UsbOwnership.Lease? = ownership.claim(d.deviceName, owner)
-
 }

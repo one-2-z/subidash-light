@@ -18,9 +18,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -84,7 +84,7 @@ fun CanAdapterPanel() {
         "bt" -> CanBluetoothPicker()
         "tcp" -> CanWifiHost()
         else -> {
-            var baud by remember { mutableStateOf(cfg.baud) }
+            var baud by remember { mutableIntStateOf(cfg.baud) }
             Labeled("Скорость USB") {
                 listOf(0 to "по протоколу", 115_200 to "115200", 500_000 to "500000", 1_000_000 to "1 Мбод", 2_000_000 to "2 Мбод").forEach { (b, l) ->
                     Chip(l, baud == b, { baud = b; cfg.baud = b })
@@ -270,8 +270,8 @@ fun CanTxDialog(onClose: () -> Unit) {
         val parsed = CanConfig.parseIds(ids)
         T(if (parsed.isEmpty()) "Список пуст: не уйдёт ни один кадр" else "В списке ${parsed.size} ID", 12.sp, C.Sub)
         Spacer(Modifier.height(6.dp))
-        var perId by remember { mutableStateOf(cfg.txPerIdPerSec) }
-        var total by remember { mutableStateOf(cfg.txTotalPerSec) }
+        var perId by remember { mutableIntStateOf(cfg.txPerIdPerSec) }
+        var total by remember { mutableIntStateOf(cfg.txTotalPerSec) }
         Labeled("Не чаще, на ID в секунду") { listOf(1, 5, 10, 20).forEach { n -> Chip("$n", perId == n, { perId = n; cfg.txPerIdPerSec = n }) } }
         Labeled("Всего в секунду") { listOf(10, 50, 100).forEach { n -> Chip("$n", total == n, { total = n; cfg.txTotalPerSec = n }) } }
         Spacer(Modifier.height(8.dp))
@@ -302,7 +302,7 @@ private fun CanSendTool() {
     var idText by remember { mutableStateOf("") }
     var ext by remember { mutableStateOf(false) }
     var dataText by remember { mutableStateOf("") }
-    var bus by remember { mutableStateOf(0) }
+    var bus by remember { mutableIntStateOf(0) }
     var fd by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<CanTx.Verdict?>(null) }
     val scope = rememberCoroutineScope()

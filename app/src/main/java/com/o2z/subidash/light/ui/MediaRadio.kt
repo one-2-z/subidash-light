@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -33,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +61,6 @@ import com.composables.icons.lucide.*
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.service.FmRadio
 import com.o2z.subidash.light.service.Fyt
-import com.o2z.subidash.light.service.LocalMusic
 import com.o2z.subidash.light.service.RadioLogos
 import com.o2z.subidash.light.service.RadioState
 import com.o2z.subidash.light.service.audio.RadioBackend
@@ -74,9 +71,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.abs
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Made-up tuner for the demo mode, so the FM side can be seen without an FYT unit. */
@@ -344,7 +341,7 @@ private fun FmPanel(ui: RadioUi) {
     LaunchedEffect(r.preset, r.freq, r.name) {
         if (tuner && r.preset in 1..6 && r.freq > 0) {
             val v = r.freqText + "|" + r.name.ifBlank { ui.named[r.freqText]?.name.orEmpty() }
-            sp.edit().putString("p${r.preset}", v).apply()
+            sp.edit { putString("p${r.preset}", v) }
             known = known + (r.preset to v)
         }
     }

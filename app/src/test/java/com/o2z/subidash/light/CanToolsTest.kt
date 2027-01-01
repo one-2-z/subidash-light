@@ -24,6 +24,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.StringReader
 import java.io.StringWriter
+import kotlin.io.path.createTempDirectory
 
 class CanToolsTest {
     private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
@@ -123,7 +124,7 @@ class CanToolsTest {
         assertEquals(CanLogFormat.GVRET_CSV, CanLogs.detect(listOf("", GvretCsv.HEADER)))
         assertEquals(CanLogFormat.CANDUMP, CanLogs.detect(listOf("(1.0) can0 123#00")))
         assertNull(CanLogs.detect(listOf("hello", "world")))
-        val dir = createTempDir()
+        val dir = createTempDirectory("can-convert-").toFile()
         try {
             val csv = File(dir, "a.csv").also { f -> f.bufferedWriter().use { GvretCsv.write(it, frames) } }
             val log = File(dir, "a.log")
@@ -142,7 +143,7 @@ class CanToolsTest {
 
     @Test
     fun recorderWritesReadableCsv() {
-        val dir = createTempDir()
+        val dir = createTempDirectory("can-recorder-").toFile()
         try {
             val r = CanLogRecorder(File(dir, "rec.csv"))
             r.add(0x360, false, bytes(1, 2, 3), 1000L)

@@ -3,18 +3,13 @@ package com.o2z.subidash.light.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -23,12 +18,13 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Power
 import com.o2z.subidash.light.service.EcuService
+import com.o2z.subidash.light.service.LocalMusic
 
 /** Stops the service (polling, fuel, logs) and closes the app, so nothing keeps running on a phone. */
 fun exitApp(ctx: Context) {
     com.o2z.subidash.light.RunTrail.note("exit by the user")
     ctx.stopService(Intent(ctx, EcuService::class.java))
-    ctx.stopService(Intent(ctx, com.o2z.subidash.light.service.PlayerService::class.java))
+    LocalMusic.stopForExit(ctx)
     (ctx as? Activity)?.finishAndRemoveTask()
 }
 

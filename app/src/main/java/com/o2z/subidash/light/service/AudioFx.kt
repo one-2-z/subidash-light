@@ -1,11 +1,13 @@
 package com.o2z.subidash.light.service
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
 import android.media.audiofx.Visualizer
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -65,12 +67,13 @@ object AudioFx {
     private var bassFx: BassBoost? = null
     private var surroundFx: Virtualizer? = null
     private var loudFx: LoudnessEnhancer? = null
-    private var appCtx: Context? = null
+    private var prefs: SharedPreferences? = null
     @Volatile private var speedGainDb = 0f
 
     fun load(ctx: Context) {
-        appCtx = ctx.applicationContext
-        val s = ctx.getSharedPreferences("music", Context.MODE_PRIVATE).getString("fx", null) ?: return
+        val p = ctx.applicationContext.getSharedPreferences("music", Context.MODE_PRIVATE)
+        prefs = p
+        val s = p.getString("fx", null) ?: return
         runCatching {
             val o = JSONObject(s)
             val b = o.optJSONArray("bands")
@@ -88,11 +91,14 @@ object AudioFx {
 
     private fun save() {
         val c = cfg.value
-        appCtx?.getSharedPreferences("music", Context.MODE_PRIVATE)?.edit()?.putString("fx", JSONObject().apply {
-            put("own", c.own); put("preset", c.preset); put("bands", JSONArray(c.bands)); put("bass", c.bass.toDouble())
-            put("surround", c.surround.toDouble()); put("loud", c.loud.toDouble())
-            put("speedVolume", c.speedVolume); put("fadeIn", c.fadeIn); put("strip", c.vis); put("ring", c.ring)
-        }.toString())?.apply()
+        prefs?.edit {
+            val fx = JSONObject().apply {
+                put("own", c.own); put("preset", c.preset); put("bands", JSONArray(c.bands)); put("bass", c.bass.toDouble())
+                put("surround", c.surround.toDouble()); put("loud", c.loud.toDouble())
+                put("speedVolume", c.speedVolume); put("fadeIn", c.fadeIn); put("strip", c.vis); put("ring", c.ring)
+            }
+            putString("fx", fx.toString())
+        }
     }
 
     /** The player's audio session last given to [attach]: the effects go back on it when «own» is switched on again. */

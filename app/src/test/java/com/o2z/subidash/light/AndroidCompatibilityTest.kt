@@ -23,6 +23,20 @@ class AndroidCompatibilityTest {
     private fun permission(name: String) = elements("uses-permission")
         .single { it.getAttribute("android:name") == "android.permission.$name" }
 
+    @Test fun dashboardCanResizeWhenTheSystemIgnoresLandscape() {
+        val activity = elements("activity").single { it.getAttribute("android:name") == ".MainActivity" }
+        assertEquals("landscape", activity.getAttribute("android:screenOrientation"))
+        assertEquals("true", activity.getAttribute("android:resizeableActivity"))
+        val changes = activity.getAttribute("android:configChanges").split('|')
+        assertTrue(changes.containsAll(listOf("orientation", "screenSize", "smallestScreenSize")))
+    }
+
+    @Test fun deviceIdDoesNotRequestPhonePrivileges() {
+        val permissions = elements("uses-permission").map { it.getAttribute("android:name") }
+        assertFalse("android.permission.READ_PHONE_STATE" in permissions)
+        assertFalse("android.permission.READ_PRIVILEGED_PHONE_STATE" in permissions)
+    }
+
     @Test fun storageGrantsStopWhenAndroidReplacesThem() {
         assertEquals("28", permission("WRITE_EXTERNAL_STORAGE").getAttribute("android:maxSdkVersion"))
         assertEquals("32", permission("READ_EXTERNAL_STORAGE").getAttribute("android:maxSdkVersion"))

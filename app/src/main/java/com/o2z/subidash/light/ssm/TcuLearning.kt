@@ -24,6 +24,7 @@ internal class TcuLearning private constructor(private val engine: EcuInit, priv
 
     companion object {
         private const val AGE = 2500L
+        private val engineBytes = intArrayOf(EcuParams.RPM_H, EcuParams.RPM_L, EcuParams.PEDAL)
         private const val OFF_MS = 30_000L
         private const val HOLD_MS = 3001L // more than three seconds, never exactly three
 
@@ -70,8 +71,13 @@ internal class TcuLearning private constructor(private val engine: EcuInit, priv
     private var previous: Frame? = null
     private var beforeOff: EcuInit? = null
     private var resumedAt = 0L
-    private var lastReading = 0L
     private var stopped: String? = null
+
+    private fun EcuSnapshot.readAt(address: Int): Long {
+        val tracked = ages ?: return sampleElapsedMs // All bytes in a single read.
+        val age = tracked.trackedAge(address)?.takeIf { it >= 0 } ?: return 0L
+        return sampleElapsedMs - age
+    }
 
     private fun go(next: Step): View {
         step = next
@@ -140,18 +146,19 @@ internal class TcuLearning private constructor(private val engine: EcuInit, priv
             return pause("Нет данных ATF или однозначного сигнала селектора.")
         if (e.rpm == null || e.pedalPct == null || e.pedalPct !in 0f..100f)
             return pause("Нет данных об оборотах или положении педали газа.")
-        fun age(address: Int): Int = e.ages?.let { ages ->
-            ages.trackedAge(address)?.takeIf { it >= 0 } ?: Int.MAX_VALUE
-        } ?: 0
-        val age = maxOf(age(EcuParams.RPM_H), age(EcuParams.RPM_L), age(EcuParams.PEDAL))
-        val oldest = minOf(t.sampleElapsedMs, e.sampleElapsedMs - age)
+        // The oldest sample bounds progress, but can mask a gap in another channel.
+        var oldest = t.sampleElapsedMs
+        for (address in engineBytes) {
+            val at = e.readAt(address)
+            oldest = minOf(oldest, at)
+            if (last != null && at - last.live.readAt(address) !in 0L..AGE) since = null
+        }
         if (oldest <= resumedAt || maxOf(t.sampleElapsedMs, e.sampleElapsedMs) > now || now - oldest > AGE)
             return pause("Показания устарели. Жду свежих данных АКПП и двигателя.")
-        if (last != null && (now - last.now > AGE || last.line.tcu !== f.line.tcu || oldest - lastReading !in 0..AGE ||
+        if (last != null && (now - last.now > AGE || last.line.tcu !== f.line.tcu ||
                 t.sampleElapsedMs - (last.tcu?.sampleElapsedMs ?: 0) !in 0..AGE ||
                 e.sampleElapsedMs - last.live.sampleElapsedMs !in 0..AGE)) since = null
 
-        lastReading = oldest
         val range = t.serviceRange
         val released = e.pedalPct == 0f
         val idle = e.rpm in 500..1200 // Additional guard only. The operator must verify actual idle.

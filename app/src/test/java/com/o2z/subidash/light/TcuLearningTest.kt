@@ -168,6 +168,32 @@ class TcuLearningTest {
         assertTrue(tick().confirm)
     }
 
+    @Test fun olderTransmissionSampleCannotHideGapInOneEngineByte() {
+        toPark()
+        val bytes = intArrayOf(EcuParams.RPM_H, EcuParams.RPM_L, EcuParams.PEDAL)
+        for (index in bytes.indices) for (gap in listOf(2500L, 2501L)) {
+            val start = now
+            assertEquals(3001L, tick(confirm = Step.PARK).remainingMs)
+            // The TCU is still reporting a sample from 200 ms into the hold.
+            val tcu = frame().tcu!!.copy(sampleElapsedMs = start + 200)
+            now = start + 2300
+            val partial = frame()
+            val ages = ReadAges(bytes, IntArray(bytes.size).apply { this[index] = 2300 })
+            val cached = partial.copy(live = partial.live.copy(ages = ages), tcu = tcu)
+            assertEquals(3001L, wizard.update(cached).remainingMs)
+
+            now = start + gap
+            val next = wizard.update(frame().copy(tcu = tcu))
+            if (gap == 2500L) {
+                assertEquals(2801L, next.remainingMs)
+                assertNull(tick(linked = false).remainingMs)
+            } else {
+                assertNull("gap for byte " + bytes[index], next.remainingMs)
+                assertTrue(next.confirm)
+            }
+        }
+    }
+
     private fun hold(step: Step, bits: Int, next: Step) {
         if (bits == 1) assertTrue(tick(bits).confirm)
         assertEquals(3001L, tick(bits, confirm = step).remainingMs)

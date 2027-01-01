@@ -35,7 +35,8 @@ internal class DemoSessionRunner(
         try {
         while (serviceActive() && Repo.settings.demo) {
             val now = System.currentTimeMillis()
-            val (snap, tcu) = Demo.ecu(now)
+            val (generated, tcu) = Demo.ecu(now)
+            val snap = generated.copy(sampleElapsedMs = android.os.SystemClock.elapsedRealtime())
             Repo.live.value = snap
             addHistory(snap)
             processKnock(snap)

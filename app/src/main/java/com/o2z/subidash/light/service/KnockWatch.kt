@@ -118,6 +118,7 @@ class KnockWatch internal constructor(
     private fun beep(e: KnockEvent, k: Float, rpm: Int, now: Long) {
         val deg = Repo.settings.knockBeepDeg
         if (deg >= 0f || k > deg || rpm < Repo.settings.knockBeepRpm || e.startMs == beepedStart || now - beepMs < 2000L) return
+        if (!Alerts.policy().soundAllowed(AlertGroup.KNOCK)) return
         beepedStart = e.startMs; beepMs = now
         Alerts.beep(90, 250)
     }

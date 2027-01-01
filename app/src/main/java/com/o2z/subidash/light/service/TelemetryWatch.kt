@@ -63,11 +63,28 @@ internal class TelemetryWatch(
 
     // A separate watch read can seed the display cache but is not part of the next stream frame.
     private var decodedFrame: Map<String, Double> = emptyMap()
+    private val defog = DefogTrigger()
+
+    private fun observeDefog(read: IntArray, raw: ByteArray, fresh: Set<Int>, at: Long) {
+        val before = Repo.recording.value
+        val request = before.defog ?: return
+        val p = params.singleOrNull { it.id == "S20" }
+        if (p == null || !DefogTrigger.supported(p, init, provenanceFor(p).source) ||
+            "S20" in Repo.rrTrustConflicts.value || Repo.rrPolled.value.singleOrNull { it.id == "S20" } != p) {
+            defog.reset()
+            return
+        }
+        if (DefogTrigger.ADDRESS !in fresh) return // skipped by a rotating poll
+        val value = raw.getOrNull(read.indexOf(DefogTrigger.ADDRESS))?.toInt()?.and(255)
+        if (defog.observe(request, value, at, android.os.SystemClock.elapsedRealtime()))
+            Repo.recording.compareAndSet(before, before.toggleEpisode())
+    }
 
     fun consumeFrame(): Map<String, Double> = decodedFrame.also { decodedFrame = emptyMap() }
 
     private fun select(watched: List<RrParam>, addresses: IntArray) {
         decodedFrame = emptyMap()
+        defog.reset()
         params = watched
         addrs = addresses
         dependencies = watched.associateWith { RomRaider.readList(listOf(it), all).toSet() }
@@ -340,6 +357,7 @@ internal class TelemetryWatch(
     ) {
         decodedFrame = emptyMap()
         if (params.isEmpty()) return
+        if (!tcu) observeDefog(read, raw, freshAddresses, receivedMs)
         val freshParams = params.filter { parameter ->
             val required = dependencies.getValue(parameter)
             required.isNotEmpty() && freshAddresses.containsAll(required)

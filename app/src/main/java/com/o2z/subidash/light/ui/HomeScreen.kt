@@ -448,8 +448,9 @@ private fun MinMaxLine(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 @Composable
 fun tripRangeState(key: String, value: State<Float?>): State<Pair<Float, Float>?> {
     val on = Repo.settings.feature("minmax")
-    val all = Repo.tripRange.collectAsStateWithLifecycle()
-    return remember(key, value, on) {
+    val trip = Repo.extrema.collectAsStateWithLifecycle().value
+    val all = trip.ranges.collectAsStateWithLifecycle()
+    return remember(trip, key, value, on) {
         androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
             if (!on) null else all.value[key]?.let { kept ->
                 // kept in metric, like all that is kept; the value beside it is as shown

@@ -53,6 +53,13 @@ fun LogScreen() {
     val ctx = LocalContext.current
     val e by Repo.live.collectAsStateWithLifecycle()
     val current by Repo.logFile.collectAsStateWithLifecycle()
+    val episode by Repo.episodeFile.collectAsStateWithLifecycle()
+    val polled by Repo.rrPolled.collectAsStateWithLifecycle()
+    val sources by Repo.rrProvenance.collectAsStateWithLifecycle()
+    val ecu by Repo.ecuInit.collectAsStateWithLifecycle()
+    val conflicts by Repo.rrTrustConflicts.collectAsStateWithLifecycle()
+    val defogSupported = "S20" !in conflicts && com.o2z.subidash.light.service.DefogTrigger.supported(
+        polled.singleOrNull { it.id == "S20" }, ecu, sources["ECU:S20"]?.source)
     var enabled by remember { mutableStateOf(Repo.settings.logEnabled) }
     var files by remember { mutableStateOf(listOf<File>()) }
     // the list as drawn: a heading for each car's folder, then its files
@@ -141,6 +148,21 @@ fun LogScreen() {
                 }
             }
             Spacer(Modifier.height(8.dp))
+            if (available) {
+                Chip(if (control.episode == null) "Записать эпизод CSV" else "Завершить эпизод",
+                    control.episode != null, { Repo.recording.compareAndSet(control, control.toggleEpisode()) },
+                    if (control.episode == null) Lucide.Play else Lucide.Square)
+                T(episode ?: "Отдельный файл с текущими показаниями. Можно начать до пуска двигателя.",
+                    13.sp, if (episode == null) C.Sub else C.Green, maxLines = 2)
+                if (defogSupported || control.defog != null) {
+                    SwitchRow("Эпизод по кнопке обогрева стекла",
+                        "До отключения от ЭБУ. Каждое включение обогрева начинает или завершает эпизод.",
+                        control.defog != null) { on ->
+                        Repo.recording.compareAndSet(control, control.copy(defog = if (on) Any() else null))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             var hours by remember { mutableStateOf(Repo.settings.logRetentionHours) }
             T("Хранить подробные логи:", 14.sp)
             Spacer(Modifier.height(6.dp))
@@ -206,7 +228,7 @@ fun LogScreen() {
                     if (i > 0 && rows[i - 1] is LogListRow.Item) Box(Modifier.fillMaxWidth().height(1.dp).background(C.Border.copy(alpha = 0.6f)))
                     Row(Modifier.fillMaxWidth().background(C.CardHi).clickable { viewing = f }.padding(start = 10.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        val now = f.name == current
+                        val now = f.name == current || f.name == episode
                         Icon(if (now) Lucide.CirclePlay else Lucide.FileSpreadsheet, null,
                             tint = if (now) C.Green else C.Sub, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
@@ -846,10 +868,13 @@ private fun FeatureSettings() {
                     if (fine) Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // SSM only (the fast poll, the transmission unit): another make has neither
                         if (!com.o2z.subidash.light.data.CarKind.other.collectAsStateWithLifecycle().value) TcuRateSetting()
-                        if (s.feature("minmax")) Box(Modifier.fillMaxWidth().clip(Rounded).background(C.CardHi).padding(10.dp)) { MinMaxLegend() }
+                        if (s.feature("minmax")) {
+                            Box(Modifier.fillMaxWidth().clip(Rounded).background(C.CardHi).padding(10.dp)) { MinMaxLegend() }
+                            ExtremaButton(com.o2z.subidash.light.data.ExtremaGroup.CARDS)
+                        }
                         WarnColorSetting()
                     }
-                SegSwitch(0, 1, "Лампа переключения передач", "Края экрана мигают, когда обороты выше порога", shift) { shift = it; s.shiftLight = it }
+                SegSwitch(0, 1, "Лампа переключения передач", "Полоса заполняется с 70 % порога. При достижении порога мигает рамка.", shift) { shift = it; s.shiftLight = it }
                 if (shift) NumberField("Порог, об/мин (EJ20 турбо ~6300, EJ25 атмо ~5800)", rpm) {
                     rpm = it; it.toIntOrNull()?.takeIf { v -> v in 2000..9000 }?.let { v -> s.shiftRpm = v }
                 }
@@ -875,10 +900,11 @@ internal fun SoundSettings() {
     Chip("Звук плеера (эквалайзер)", false, { eq = true }, Lucide.SlidersHorizontal)
     if (eq) SoundDialog { eq = false }
     Spacer(Modifier.height(10.dp))
-    SegSwitch(0, 1, "Сигнал предупреждений", "Короткий звуковой сигнал, когда на экране появляется предупреждение (перегрев, детонация, АКБ)", beep) {
+    SegSwitch(0, 1, "Сигнал предупреждений", "Общий выключатель звука для всех групп предупреждений", beep) {
         beep = it; s.alertBeep = it
-        if (it) com.o2z.subidash.light.service.Alerts.beep()
+        if (it && !s.demo) com.o2z.subidash.light.service.Alerts.beep()
     }
+    AlertGroupButton()
     Spacer(Modifier.height(12.dp))
     MediaAccessRow()
 }
@@ -972,6 +998,8 @@ private fun TcuRateSetting() {
             }
             if (sti) SettingHint(com.o2z.subidash.light.service.FastPollPolicy.NOTICE)
         }
+        Spacer(Modifier.height(10.dp))
+        LampNotesButton()
         Spacer(Modifier.height(10.dp))
         T("Опрос АКПП", 15.sp)
         SettingHint("Каждый N-й опрос двигателя (при быстром опросе: раз в N × 0,25 с). Реже — быстрее обновляются данные ЭБУ (K-Line медленная).")

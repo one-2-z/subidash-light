@@ -157,6 +157,7 @@ object CanChannels {
 
     fun save(l: List<CanChannel>) {
         Repo.settings.canChannels = JSONArray().also { a -> l.forEach { a.put(it.toJson()) } }.toString()
+        values.keys.removeAll(list().filter { it !in l }.map { it.id }.toSet())
         cache = l
         Repo.customVersion.value++
     }
@@ -204,6 +205,12 @@ object CanChannels {
         sampleElapsedMs > 0L && maxAgeMs >= 0L && elapsedAt >= sampleElapsedMs && elapsedAt - sampleElapsedMs <= maxAgeMs
 
     fun clearValues() = values.clear()
+
+    internal fun timedRole(role: String): TimedRole? {
+        val channel = list().singleOrNull { it.role == role } ?: return null
+        val sample = values[channel.id] ?: return null
+        return TimedRole.of(role, sample.value.toFloat(), channel.units, sample.elapsedMs, channel)
+    }
 
     /** Fresh values of the channels set to [role], each with its unit (see [SensorBox.roleWithUnit]). */
     fun roleValues(

@@ -597,6 +597,7 @@ fun DtcScreen() {
                 // Capture the selected unit before I/O; never label a late result with a different unit's ROM.
                 val readDefs = withContext(Dispatchers.IO) { readingInit?.let { DtcRepo.defs(ctx, it) } ?: emptyList() }
                 val started = System.currentTimeMillis()
+                val km = if (readingObdMode) readingObd?.scanOdometerKm() else null
                 val scan = withContext(Dispatchers.IO) {
                     if (readingObdMode) readingObd?.let { DtcRepo.readObd(ctx, it) }
                     else if (readingInit != null) readingClient?.let { DtcRepo.read(readDefs, readingDest, it, readingInit) }
@@ -611,7 +612,7 @@ fun DtcScreen() {
                 hits = r
                 if (scan != null && session != null) {
                     withContext(Dispatchers.IO) {
-                        if (current()) runCatching { DtcHistory.record(ctx, readingVin, session, scan.checks, started) }
+                        if (current()) runCatching { DtcHistory.record(ctx, readingVin, session, scan.checks, started, km) }
                             .onFailure { SsmTrace.log("DTC history unavailable") }
                     }
                     if (generation != readGeneration || !current()) return@launch

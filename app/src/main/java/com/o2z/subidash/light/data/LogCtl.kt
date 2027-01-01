@@ -8,7 +8,14 @@ package com.o2z.subidash.light.data
 enum class LogCtl { AUTO, PAUSED, STOPPED }
 
 /** Session is deliberately not persisted. A button from an old screen cannot start the next connection. */
-data class Recording(val session: Any? = null, val manual: Boolean = false, val mode: LogCtl = LogCtl.AUTO) {
+data class Recording(
+    val session: Any? = null, val manual: Boolean = false, val mode: LogCtl = LogCtl.AUTO,
+    val episode: Any? = null,
+    val defog: Any? = null,
+) {
+    /** A fresh token also separates a stop/start pair between two frames. */
+    fun toggleEpisode() = if (session == null) this else copy(episode = if (episode == null) Any() else null)
+
     fun forFrame(engine: Boolean, enabled: Boolean): Recording =
         if (!manual && (!engine || !enabled) && mode != LogCtl.AUTO) copy(mode = LogCtl.AUTO) else this
 

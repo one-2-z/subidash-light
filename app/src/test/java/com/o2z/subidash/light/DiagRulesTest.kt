@@ -8,6 +8,7 @@ import com.o2z.subidash.light.service.DiagState
 import com.o2z.subidash.light.service.EngineGuard
 import com.o2z.subidash.light.service.GearSense
 import com.o2z.subidash.light.service.MemoryRuleStore
+import com.o2z.subidash.light.service.Regulator
 import com.o2z.subidash.light.service.RuleInput
 import com.o2z.subidash.light.service.SpoolPoint
 import com.o2z.subidash.light.service.SpoolTrend
@@ -373,27 +374,35 @@ class DiagRulesTest {
 
     private fun idle(t: Long) = cruise(t).copy(rpm = 750, speedKmh = 0, throttlePct = 0f, mafGs = 2.6f, mapKpa = 35f)
 
+    @Test fun unknownOrConstantPressureCannotBlameThePump() {
+        for (mode in listOf(Regulator.UNKNOWN, Regulator.CONSTANT)) {
+            val run = Run()
+            run.feed(40) { RuleInput(idle(it), box = BoxInput(fuelBar = 1.6f, regulator = mode)) }
+            assertFalse(run.ids().contains("fuelDp"))
+        }
+    }
+
     @Test fun fuelPressureAgainstTheManifold() {
         val high = Run()
         warmUp(high)
         // gauge −0.6 bar: 3.3 bar on the rail is 3.9 over the manifold
-        high.feed(40) { RuleInput(idle(it), box = BoxInput(fuelBar = 3.3f, pumpV = 11.4f)) }
+        high.feed(40) { RuleInput(idle(it), box = BoxInput(fuelBar = 3.3f, pumpV = 11.4f, regulator = Regulator.MANIFOLD)) }
         assertTrue(high.ids().contains("fuelDp"))
         assertTrue(high.text("fuelDp").contains("выше"))
         assertTrue(high.text("fuelDp").contains("В:"))
         val low = Run()
         warmUp(low)
-        low.feed(40) { RuleInput(idle(it), box = BoxInput(fuelBar = 1.6f)) }
+        low.feed(40) { RuleInput(idle(it), box = BoxInput(fuelBar = 1.6f, regulator = Regulator.MANIFOLD)) }
         assertTrue(low.text("fuelDp").contains("ниже"))
         val ok = Run()
         warmUp(ok)
-        ok.feed(40) { RuleInput(idle(it), box = BoxInput(fuelBar = 2.4f)) }
+        ok.feed(40) { RuleInput(idle(it), box = BoxInput(fuelBar = 2.4f, regulator = Regulator.MANIFOLD)) }
         assertFalse(ok.ids().contains("fuelDp"))
         assertFalse(ok.ids().contains("fuelPulse"))
         val pulse = Run()
         warmUp(pulse)
         var i = 0
-        pulse.feed(60) { RuleInput(idle(it), box = BoxInput(fuelBar = if (i++ % 2 == 0) 2.1f else 2.7f)) }
+        pulse.feed(60) { RuleInput(idle(it), box = BoxInput(fuelBar = if (i++ % 2 == 0) 2.1f else 2.7f, regulator = Regulator.MANIFOLD)) }
         assertTrue(pulse.ids().contains("fuelPulse"))
     }
 

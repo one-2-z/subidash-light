@@ -30,21 +30,25 @@ data class TcuSnapshot(
     val converterRpm: Int? = null,
     /** Explicit switch only. A zero byte can look like P/N on the dashboard, never in a service procedure. */
     val serviceRange: String? = null,
+    /** Time of the RPM estimate. Only a bracketed (or simultaneous) estimate matches the TCU time. */
+    val converterAtMs: Long? = null,
 )
 
 /**
- * Torque converter lock-up: what the TCU commands (duty) checked against what happens (slip). [SLIPPING] = the
- * TCU has been asking for lock-up for a few seconds and the clutch still slips: worn clutch or tired ATF.
+ * Command and measured response. SLIPPING requires sustained evidence under steady driving conditions.
  */
 enum class LockState(val text: String) {
     UNKNOWN("нет данных"), OPEN("разблокирован"), ENGAGING("блокируется"), LOCKED("заблокирован"), SLIPPING("не держит");
 
     companion object {
-        /** Duty under 10 % = open; over 60 % with under ~3 % slip = locked; in between = engaging. */
+        /** Use the existing 4EAT Analyzer threshold for a slip warning. Partial duty is not a fault. */
+        fun fullyCommanded(duty: Float?): Boolean = duty != null && duty in 90f..100f
+
+        /** Duty under 10 % = open. The low-slip display is independent of the warning threshold. */
         fun of(duty: Float?, slip: Float?, slippingForMs: Long): LockState = when {
             duty == null -> UNKNOWN
             duty < 10f -> OPEN
-            duty > 60f && slip != null && slip > 10f && slippingForMs >= 3000 -> SLIPPING
+            fullyCommanded(duty) && slip != null && slip > 10f && slippingForMs >= 3000 -> SLIPPING
             duty > 60f && (slip == null || slip < 3f) -> LOCKED
             else -> ENGAGING
         }

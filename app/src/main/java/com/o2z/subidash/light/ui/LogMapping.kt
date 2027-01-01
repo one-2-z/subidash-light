@@ -38,6 +38,43 @@ private val names = buildMap<String, Channel> {
 private val roughness = Regex("P[0-9]+ Roughness Monitor Cylinder #([1-6]) misfire count", RegexOption.IGNORE_CASE)
 private val spacing = Regex("[_\\s]+")
 
+private fun channel(name: String) = names[spacing.replace(name.lowercase(Locale.ROOT), " ").trim()]
+
+/** The table keeps values in the file's units. Never use the current car's display preference or a window maximum. */
+internal enum class LogCellScale { RELATIVE, NEUTRAL, IAM_ONE, IAM_SIXTEEN, PULL }
+
+// Extra columns include the original parameter and conversion even if this device has different definitions.
+private val rrIam = Regex("""(?:P90|E1|E31|E96|E111) IAM(?: \([14]-byte\))? (.+)""")
+private val rrPull = Regex("""(?:E39|E94|E102|E10|P91|E41|E95|E101|E12) (?:Feedback|Fine Learning) Knock Correction(?: \([14]-byte\))? (.+)""")
+
+internal fun LogSeries.tableScale(nativeIam: Boolean): LogCellScale {
+    if (externalName == null) {
+        when (key) {
+            "iam" -> return if (nativeIam) LogCellScale.IAM_ONE else LogCellScale.NEUTRAL
+            "fbkc_deg", "flkc_deg", "knock_deg", "max_pull_deg" -> return LogCellScale.PULL
+            "E1 IAM raw ecu value" -> return LogCellScale.IAM_SIXTEEN
+        }
+        rrIam.matchEntire(key)?.let {
+            return if (it.groupValues[1] == "multiplier") LogCellScale.IAM_ONE else LogCellScale.NEUTRAL
+        }
+        rrPull.matchEntire(key)?.let {
+            return if (it.groupValues[1] == "degrees") LogCellScale.PULL else LogCellScale.NEUTRAL
+        }
+    }
+    // Mixed CSVs can contain familiar native keys alongside bracketed external headers.
+    val (label, dimension) = if (externalName != null) externalName to unit
+        else com.o2z.subidash.light.data.CsvRead.nameAndUnit(key)
+    return when (channel(label)?.key) {
+        "iam" -> when (dimension.lowercase(Locale.ROOT).replace(" ", "").replace('–', '-').replace("..", "-")) {
+            "0-1", "multiplier", "ratio", "1" -> LogCellScale.IAM_ONE
+            "0-16" -> LogCellScale.IAM_SIXTEEN
+            else -> LogCellScale.NEUTRAL
+        }
+        "fbkc_deg", "flkc_deg" -> if (dimension in setOf("°", "deg", "degrees")) LogCellScale.PULL else LogCellScale.NEUTRAL
+        else -> LogCellScale.RELATIVE
+    }
+}
+
 /** Keep the plotted keys intact, including the actual file column to open for a finding. */
 internal class LogMapping(series: List<LogSeries>) {
     val ambiguous = mutableListOf<String>()
@@ -52,8 +89,7 @@ internal class LogMapping(series: List<LogSeries>) {
                 val cylinder = roughness.matchEntire(s.key)?.groupValues?.get(1)
                 if (cylinder != null) "misfire_c$cylinder" else s.key
             } else {
-                val label = spacing.replace(name.lowercase(Locale.ROOT), " ").trim()
-                val channel = names[label] ?: continue
+                val channel = channel(name) ?: continue
                 if (channel.units.none { it.equals(s.unit, ignoreCase = true) }) {
                     incompatible += s.key
                     continue

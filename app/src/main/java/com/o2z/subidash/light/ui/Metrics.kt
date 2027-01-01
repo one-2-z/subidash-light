@@ -56,6 +56,8 @@ class MetricCtx(
     val rr: Map<String, Double>,
     /** SensorBox values by input ("A0", "TC0"). */
     val box: Map<String, com.o2z.subidash.light.data.BoxReading> = emptyMap(),
+    val lc1Afr: Float? = null,
+    val lc1Lambda: Float? = null,
 )
 
 /**
@@ -132,6 +134,8 @@ object Metrics {
         Indicator("inj", "Впрыск", "Впрыск", Lucide.Syringe, "мс", "%.2f", 0f, 20f, "Топливо") { it.e.injPwMs },
         Indicator("injDuty", "Загрузка форсунок", "Форсунки", Lucide.Percent, "%", "%.0f", 0f, 100f, "Топливо", warnAbove = 85f) { it.e.injDutyPct },
         Indicator("afr", "AFR", "AFR", Lucide.Flame, "", "%.1f", 10f, 20f, "Топливо") { it.e.afr },
+        Indicator("lc1Afr", "Innovate LC-1 AFR", "LC-1 AFR", Lucide.Flame, "", "%.2f", 5f, 23f, "Доп датчики") { it.lc1Afr },
+        Indicator("lc1Lambda", "Innovate LC-1 λ", "LC-1 λ", Lucide.Flame, "", "%.3f", 0.5f, 1.6f, "Доп датчики") { it.lc1Lambda },
         // on a turbo car the IAT is read before the intercooler, so the number is relative (compare runs, not engines)
         Indicator("ve", "Наполнение VE (расчётное)", "VE", Lucide.Wind, "%", "%.0f", 0f, 130f, "Топливо") { c ->
             // filtered: the raw ratio leaps on every pedal move and has no number on a lift-off (see VeFilter)
@@ -326,12 +330,15 @@ fun rememberMetricCtx(): State<MetricCtx> {
     val rrTrust = Repo.rrTrustConflicts.collectAsStateWithLifecycle()
     val rrAgeTick = Repo.rrAgeTick.collectAsStateWithLifecycle()
     val box = com.o2z.subidash.light.data.SensorBox.readings.collectAsStateWithLifecycle()
+    val lc1 = com.o2z.subidash.light.service.InnovateLink.display.collectAsStateWithLifecycle()
     return remember {
         derivedStateOf {
             rrAgeTick.value // expire cached RR parameters even if the ECU has stopped producing samples
             val currentRr = com.o2z.subidash.light.data.RrValueAge.fresh(rr.value)
                 .filterKeys { it !in rrTrust.value }
-            MetricCtx(e.value, t.value, trip.value, gps.value, guard.value, currentRr, box.value)
+            val sample = lc1.value.reading
+            MetricCtx(e.value, t.value, trip.value, gps.value, guard.value, currentRr, box.value,
+                sample?.afr, sample?.lambda)
         }
     }
 }

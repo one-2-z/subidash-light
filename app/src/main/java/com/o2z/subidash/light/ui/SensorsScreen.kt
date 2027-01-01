@@ -93,14 +93,10 @@ fun SensorsScreen(full: Boolean, expand: (Boolean) -> Unit) {
     val ticked by remember { derivedStateOf { rows.filter { it.param.id in watch } } }
     var filter by remember { mutableStateOf("all") }
     var query by remember { mutableStateOf("") }
-    val session by Repo.rrSession.collectAsStateWithLifecycle()
-    val vin by Repo.vin.collectAsStateWithLifecycle()
-    val definitions by Repo.defsVersion.collectAsStateWithLifecycle()
-    val custom by Repo.customVersion.collectAsStateWithLifecycle()
     val rotating by Repo.rrRotating.collectAsStateWithLifecycle()
     val priorityVersion by Repo.priorityVersion.collectAsStateWithLifecycle()
     val priorities by remember(s) { derivedStateOf { priorityVersion; s.priorityIds } }
-    val extrema = remember(session, vin, definitions, custom) { SensorExtrema() }
+    val extrema = rememberTripTable()
     val catalogScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val polledById by remember { derivedStateOf { polled.groupBy { it.id } } }
     val readings by remember {

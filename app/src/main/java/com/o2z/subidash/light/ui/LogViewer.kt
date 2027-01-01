@@ -93,6 +93,10 @@ internal class LogData(val t: DoubleArray, val startMs: Long?, val series: List<
         return CsvSnapshot(t[rows.first], t[rows.last], csvHeader, csvRows.slice(rows))
     }
 
+    // The looser "own" heuristic also matches ordinary CSVs with a bare "time,iam" header.
+    private val nativeIam = (csvHeader.firstOrNull() == LogColumns.TIME && csvHeader.lastOrNull() == LogColumns.EPOCH_MS) ||
+        (csvHeader.firstOrNull() == "time" && csvHeader.lastOrNull() == LogColumns.T_MS)
+    fun tableScale(column: LogSeries) = column.tableScale(nativeIam)
     val mapping = LogMapping(series)
     val hasTime get() = timeCol >= 0
     val engineRpm = mapping["rpm"]?.v
@@ -322,7 +326,10 @@ private val LOG_NAME = Regex("""^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})(?:-\d{2
 /** A drive's log as the list shows it: «17.11.2026 16:00» for «2026-11-17_16-00-15.csv»; any other file keeps its name. */
 fun logLabel(name: String): String {
     val m = LOG_NAME.matchEntire(name) ?: return name
-    val (y, mo, d, h, mi, rest) = m.destructured
+    val (y, mo, d, h, mi, suffix) = m.destructured
+    val rest = if (com.o2z.subidash.light.service.LogDirs.isEpisode(name))
+        suffix.replace("_episode", com.o2z.subidash.light.data.tr("Эпизод")).replace('_', ' ')
+    else suffix
     return "$d.$mo.$y $h:$mi" + rest.trim('_', '-', ' ').let { if (it.isEmpty()) "" else " · $it" }
 }
 
@@ -332,7 +339,9 @@ fun logLabel(name: String): String {
 @Composable
 fun LogFileActions(file: File, small: Boolean = false, onDeleted: (() -> Unit)? = null) {
     val ctx = LocalContext.current
-    val writing = com.o2z.subidash.light.data.Repo.logFile.collectAsStateWithLifecycle().value == file.name
+    val current by com.o2z.subidash.light.data.Repo.logFile.collectAsStateWithLifecycle()
+    val episode by com.o2z.subidash.light.data.Repo.episodeFile.collectAsStateWithLifecycle()
+    val writing = file.name == current || file.name == episode
     var ask by remember(file) { mutableStateOf(false) }
     if (small) {
         IconTap(Lucide.Download, "Скачать", side = 72.dp, onClick = { if (writing) com.o2z.subidash.light.service.CsvLogger.flushOpen(); saveLog(ctx, file) }, tint = C.Text)

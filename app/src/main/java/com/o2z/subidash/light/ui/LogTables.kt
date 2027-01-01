@@ -33,6 +33,25 @@ import java.util.Locale
 
 private fun seconds(value: Double) = String.format(Locale.ROOT, "%.3f", value)
 
+internal fun LogCellScale.tint(value: Float, range: FloatArray?): Color {
+    if (!value.isFinite()) return Color.Transparent
+    return when (this) {
+        LogCellScale.NEUTRAL -> Color.Transparent
+        LogCellScale.IAM_ONE, LogCellScale.IAM_SIXTEEN -> {
+            val ratio = if (this == LogCellScale.IAM_SIXTEEN) value / 16f else value
+            if (ratio !in 0f..1f) Color.Transparent else iamColor(ratio.toDouble()).copy(alpha = 0.32f)
+        }
+        LogCellScale.PULL -> when {
+            value <= KnockEvent.DEEP_DEG -> C.Red.copy(alpha = 0.45f)
+            value < 0f -> C.Orange.copy(alpha = 0.28f)
+            else -> Color.Transparent
+        }
+        LogCellScale.RELATIVE -> if (range != null && range[2] > range[0])
+            lerp(C.Blue, C.Orange, ((value - range[0]) / (range[2] - range[0])).coerceIn(0f, 1f)).copy(alpha = 0.23f)
+        else Color.Transparent
+    }
+}
+
 @Composable
 internal fun LogTable(
     data: LogData, picked: List<String>, rows: IntRange, cursor: Int?,
@@ -46,6 +65,7 @@ internal fun LogTable(
         val byKey = data.series.associateBy { it.key }
         picked.mapNotNull(byKey::get)
     }
+    val scales = remember(data, columns) { columns.map(data::tableScale) }
     val journal = data.knockDates != null
     var hideLow by remember(data) { mutableStateOf(false) }
     val load = remember(data) { data.series.find { it.key == "load_g_rev" }?.v }
@@ -116,13 +136,7 @@ internal fun LogTable(
                         data.knockSources?.let { T(it[row].ifBlank { "—" }, 14.sp, modifier = Modifier.width(208.dp)) }
                         columns.forEachIndexed { i, s ->
                             val value = s.v[row]
-                            val range = summary.getOrNull(i)
-                            val tint = when {
-                                journal && s.key == "max_pull_deg" && value <= KnockEvent.DEEP_DEG -> C.Red.copy(alpha = 0.45f)
-                                range != null && value.isFinite() && range[2] > range[0] ->
-                                    lerp(C.Blue, C.Orange, ((value - range[0]) / (range[2] - range[0])).coerceIn(0f, 1f)).copy(alpha = 0.23f)
-                                else -> Color.Transparent
-                            }
+                            val tint = scales[i].tint(value, summary.getOrNull(i))
                             T(logNumber(value), 15.sp, modifier = Modifier.width(245.dp).background(tint).padding(8.dp))
                         }
                     }

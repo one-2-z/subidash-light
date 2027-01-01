@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.*
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.service.ruleKey
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 
 @Composable
@@ -31,6 +33,18 @@ internal fun SensorPanel(
     canPrioritize: Boolean, priorities: Set<String>, hasCatalog: Boolean,
 ) {
     val settings = Repo.settings
+    val session by Repo.rrSession.collectAsStateWithLifecycle()
+    val vin by Repo.vin.collectAsStateWithLifecycle()
+    val revision by settings.sensorRules.revision.collectAsStateWithLifecycle()
+    val rules = remember(session, vin, revision) { settings.sensorRules.forCar(session, vin) }
+    var editing by remember(rules) { mutableStateOf<SensorRow?>(null) }
+    editing?.takeIf { it in rows }?.let { row ->
+        SensorRuleDialog(row, rules, change = { rule ->
+            if (session == Repo.rrSession.value && vin == Repo.vin.value)
+                settings.sensorRules.change(rules, row.param.ruleKey(), rule)
+            editing = null
+        }, close = { editing = null })
+    }
     var tiles by remember { mutableStateOf(settings.sensorTiles) }
     val key = sensorZoomKey(tiles, full)
     var zoom by remember(key) { mutableFloatStateOf(sensorZoom(settings.sensorZoom(key))) }
@@ -54,8 +68,8 @@ internal fun SensorPanel(
                     settings.mixtureLambda = !settings.mixtureLambda
                 }, Lucide.ArrowLeftRight)
                 if (zoom != 1f) Chip("${(zoom * 100).roundToInt()} %", false, { select(tiles) })
-                Chip(if (extrema.canUndo) "Отменить сброс" else "Сбросить мин/макс", extrema.canUndo,
-                    { if (extrema.canUndo) extrema.undo() else extrema.reset() })
+                ExtremaButton(com.o2z.subidash.light.data.ExtremaGroup.TABLE)
+                InnovateButton()
             }
             IconTap(if (full) Lucide.Minimize2 else Lucide.Maximize2,
                 if (full) "Свернуть панель" else "Весь экран", { expand(!full) })
@@ -102,7 +116,8 @@ internal fun SensorPanel(
                             val reading = readings[row.key] ?: SensorReading(issue = ReadingIssue.MISSING)
                             val priority = canPrioritize && reading.polled && row.param.target != 2
                             SensorCell(Modifier.weight(1f), row, reading, extrema, tiles, layout,
-                                if (priority) row.param.id in priorities else null)
+                                if (priority) row.param.id in priorities else null,
+                                row.param.ruleKey() in rules.rules) { editing = row }
                         }
                         repeat(layout.columns - line.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -119,7 +134,7 @@ internal fun SensorPanel(
 @Composable
 private fun SensorCell(
     modifier: Modifier, row: SensorRow, reading: SensorReading, extrema: SensorExtrema,
-    tiles: Boolean, layout: SensorLayout, priority: Boolean?,
+    tiles: Boolean, layout: SensorLayout, priority: Boolean?, hasRule: Boolean, edit: () -> Unit,
 ) {
     val p = row.param
     val low = extrema.mins[row.key]
@@ -134,6 +149,11 @@ private fun SensorCell(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 T(reading.caption(row.source), 11.sp, if (reading.issue == null) C.Sub else C.Orange,
                     modifier = Modifier.weight(1f))
+                if (row.param.externalSource == null &&
+                    (row.definition == SensorDefinition.EXACT || row.definition == SensorDefinition.GENERAL)) {
+                    IconTap(Lucide.Bell, "Предупреждение датчика", edit, tint = if (hasRule) C.Violet else C.Sub,
+                        enabled = hasRule || (reading.polled && reading.issue != ReadingIssue.AMBIGUOUS))
+                }
                 if (priority != null) Chip(if (priority) "Чаще" else "Обычно", priority, {
                     val settings = Repo.settings
                     settings.priorityIds = if (priority) settings.priorityIds - p.id else settings.priorityIds + p.id

@@ -231,12 +231,22 @@ private fun BarEditor(
     CarSheet(onClose, 860.dp, 600.dp, head = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(title, 18.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Chip("Как было", false, { store(default) })
+                Chip("Как было", false, {
+                    store(default)
+                    if (!bars) Repo.settings.deviceCharge = false
+                })
                 Spacer(Modifier.width(8.dp))
                 Chip("Готово", true, onClose)
             }
             Spacer(Modifier.height(4.dp))
     }) {
+            if (!bars) {
+                val charge by Repo.deviceCharge.collectAsStateWithLifecycle()
+                SegSwitch(0, 1, "Заряд устройства", "Проценты и значок зарядки под часами", charge) {
+                    Repo.settings.deviceCharge = it
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             T(if (bars) "До $max показателей. «Полоска» — шкала рядом с числом, она занимает больше места." else "До $max показателей.", 12.sp, C.Sub)
             Spacer(Modifier.height(10.dp))
             slots.forEachIndexed { i, s ->

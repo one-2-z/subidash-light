@@ -18,7 +18,6 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
     private var answered = false
     private var atfOnly = false
     private var noForwardRange = false
-    private var lockSlipSinceMs = 0L
     private var engineRpm: Int? = null
     private var engineAtMs = -1L
     private var pending: TcuSnapshot? = null
@@ -34,13 +33,9 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
         if (receivedMs < sample.sampleElapsedMs) return
         pending = null
         val aligned = alignedRpm(start, before ?: return, sample.sampleElapsedMs, receivedMs, rpm) ?: return
-        if (aligned == sample.converterRpm) return
         EcuLink.mutex.withLock {
             if (EcuLink.client !== client || Repo.tcu.value !== sample) return@withLock
             val updated = refine(sample, aligned)
-            if (updated.lock != LockState.SLIPPING && !isSlipping(updated, aligned, updated.slipPct)) {
-                lockSlipSinceMs = 0L
-            }
             Repo.tcu.value = updated
             Repo.tcuHistory.replaceLast(sample, updated)
         }
@@ -56,7 +51,6 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
         engineRpm = null
         engineAtMs = -1L
         pending = null
-        lockSlipSinceMs = 0L
     }
 
     suspend fun poll(client: SsmClient, now: Long, stats: PollStats) {
@@ -179,8 +173,9 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
 
     /** The caller holds the ECU mutex and has checked the TCU identity. */
     internal fun publish(decoded: TcuSnapshot) {
-        val snapshot = lockUp(decoded, engineRpm, decoded.sampleElapsedMs)
-        pending = snapshot.takeIf { it.turbineRpm != null && engineRpm != null }
+        val rpm = engineRpm?.takeIf { engineAtMs >= 0 && decoded.sampleElapsedMs - engineAtMs in 0L..2000L }
+        val snapshot = lockUp(decoded, rpm, engineAtMs)
+        pending = snapshot.takeIf { it.turbineRpm != null && rpm != null }
         Repo.tcu.value = snapshot
         Repo.tcuHistory.add(snapshot)
     }
@@ -203,19 +198,11 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
         }.toIntArray()
     }
 
-    /** Converter slip from engine/turbine speed and lock-up command; the warning window survives ECU polling rounds. */
+    /** Provisional display only. Analyzer decides once the engine samples bracket the TCU reading. */
     fun lockUp(tcu: TcuSnapshot, rpm: Int?, now: Long): TcuSnapshot {
         val slip = slipPercent(tcu, rpm)
-        val slipping = isSlipping(tcu, rpm, slip)
-        if (!slipping) lockSlipSinceMs = 0L else if (lockSlipSinceMs == 0L) lockSlipSinceMs = now
-        val lock = LockState.of(tcu.lockUpPct, slip, if (lockSlipSinceMs == 0L) 0L else now - lockSlipSinceMs)
-        if (lock == LockState.SLIPPING && Repo.settings.feature("atf")) {
-            Alerts.raise(
-                "lockSlip", "Блокировка гидротрансформатора сильно буксует: проскальзывание %.0f %% при команде %.0f %%. Коробка греется и изнашивается, не нагружайте машину и проверьте ATF и ошибки АКПП"
-                    .format(slip, tcu.lockUpPct), Alerts.Level.DANGER, 30 * 60_000L,
-            )
-        }
-        return tcu.copy(slipPct = slip, lock = lock, converterRpm = rpm)
+        return tcu.copy(slipPct = slip, lock = LockState.of(tcu.lockUpPct, slip, 0L),
+            converterRpm = rpm, converterAtMs = now.takeIf { rpm != null })
     }
 
     companion object {
@@ -224,9 +211,6 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
             return (before + (after - before) * ((at - start).toDouble() / (end - start))).roundToInt()
         }
 
-        private fun isSlipping(tcu: TcuSnapshot, rpm: Int?, slip: Float?) =
-            (tcu.lockUpPct ?: 0f) > 60f && (slip ?: 0f) > 10f && (rpm ?: 0) > 1200
-
         private fun slipPercent(tcu: TcuSnapshot, rpm: Int?): Float? =
             if (rpm != null && rpm > 800 && tcu.turbineRpm != null) (rpm - tcu.turbineRpm) * 100f / rpm else null
 
@@ -234,7 +218,7 @@ internal class TcuSessionPoller(private val watch: TelemetryWatch) {
         internal fun refine(sample: TcuSnapshot, rpm: Int): TcuSnapshot {
             val slip = slipPercent(sample, rpm)
             val lock = if (sample.lock == LockState.SLIPPING) sample.lock else LockState.of(sample.lockUpPct, slip, 0L)
-            return sample.copy(converterRpm = rpm, slipPct = slip, lock = lock)
+            return sample.copy(converterRpm = rpm, converterAtMs = sample.sampleElapsedMs, slipPct = slip, lock = lock)
         }
 
         private const val QUIET = "Блок АКПП перестал отвечать, пробую снова"

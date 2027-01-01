@@ -87,7 +87,10 @@ internal object UsbPermissions {
                     ACTION -> intent.getStringExtra(TOKEN)?.let(requests::answered)
                     UsbManager.ACTION_USB_DEVICE_DETACHED ->
                         IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-                            ?.let { requests.detached(it.key()) }
+                            ?.let {
+                                requests.detached(it.key())
+                                InnovateLink.detached(it)
+                            }
                 }
             }
         }

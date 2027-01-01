@@ -289,7 +289,7 @@ MP-T: в ровном круизе скважность небольшая, ра
 Расширенные параметры есть не для всех прошивок. Если ЭБУ какой-то не отдаёт, рядом появится пометка, а остальные продолжат работать.	Extended parameters don't exist for all firmwares. If the ECU doesn't give one, a mark appears next to it and the rest keep working.
 Выбранные параметры	Selected parameters
 Текущее значение, минимум и максимум отмеченных параметров с момента подключения.	Current value, minimum and maximum of the ticked parameters since connecting.
-Минимум и максимум считаются здесь, пока открыт экран; «Сбросить мин/макс» начинает заново.	Minimum and maximum are counted here while the screen is open; “Reset min/max” starts over.
+Таблица учитывает замеры, пока экран открыт. Последний сброс можно отменить до конца поездки.	The table tracks readings while open. You can undo the last reset until the trip ends.
 Переключатели показываются как «вкл/выкл».	Switches show as “on/off”.
 Коды ошибок	Trouble codes
 Чтение и сброс кодов неисправностей двигателя или АКПП.	Reading and clearing engine or transmission trouble codes.
@@ -1054,7 +1054,7 @@ FLKC (обучение)	FLKC (learning)
 Справа от значения на карточках и метками на полосах и шкалах тахометра/спидометра	To the right of the value on cards and as marks on the bars and rev/speed scales
 Проверять обновления	Check for updates
 Лампа переключения передач	Shift light
-Края экрана мигают, когда обороты выше порога	Screen edges flash when rpm is above the threshold
+Полоса заполняется с 70 % порога. При достижении порога мигает рамка.	The bar fills from 70% of the threshold. The border flashes at the threshold.
 Порог, об/мин (EJ20 турбо ~6300, EJ25 атмо ~5800)	Threshold, rpm (EJ20 turbo ~6300, EJ25 NA ~5800)
 Что писать в лог	What to log
 Время пишется всегда. Отмеченные параметры ЭБУ с экрана «Датчики» добавляются в конец. Новый выбор начинает новый файл.	Time is always written. ECU parameters ticked on the “Sensors” screen are added at the end. A new choice starts a new file.
@@ -1440,6 +1440,7 @@ AFR под наддувом	AFR under boost
 Время относится к проверкам. Пропуск чтения не означает, что ошибка исчезла.	Times refer to scans. A missed scan does not mean the code disappeared.
 В истории пока нет кодов.	No codes in the history yet.
 Ожидающая	Pending
+Предыдущая проверка без кода	Previous scan without this code
 Впервые обнаружен	First detected
 Последнее наблюдение	Last seen
 Не обнаружен при проверке	Absent on scan
@@ -2900,6 +2901,10 @@ IAM #, ниже максимума: ЭБУ раньше слышал детон�
 Масло в коробке выше 100°. В пробке на долгих стоянках лучше ставить N или P, а в горку и с прицепом ехать спокойнее	Transmission oil above 100°. In a jam on long stops better select N or P, and go easier uphill and with a trailer
 Горит лампа температуры коробки: блок АКПП сам видит перегрев или неисправность. Снизьте нагрузку и прочитайте ошибки АКПП	Transmission temperature lamp is on: the unit itself sees overheating or a fault. Reduce load and read the transmission codes
 Коробка ушла в аварийный режим и держит третью передачу. Ехать можно спокойно до сервиса, но без нагрузки, и нужно прочитать ошибки АКПП	The transmission went into limp mode and holds third gear. You can drive calmly to a service, but without load, and the codes need reading
+Пропуски за последнюю минуту	Misfires in the last minute
+Нет свежих данных. Для поддерживаемых цилиндров выберите Roughness Monitor в списке параметров ЭБУ.	No recent readings. Select Roughness Monitor for supported cylinders in the ECU parameter list.
+Цилиндр {} · {} за {} с · {}	Cylinder {} · {} in {} s · {}
+Прирост счётчика ЭБУ, не код DTC. Доля от числа рабочих тактов доступна при непрерывных данных об оборотах за 55–60 с.	Change in the ECU counter, separate from trouble codes. A percentage of firing opportunities is shown after 55–60 s of continuous RPM readings.
 Блокировка гидротрансформатора проскальзывает: мотор крутится на {} об/мин быстрее турбины. Начните с проверки уровня и замены масла в коробке, старое масло часто даёт именно это	Torque converter lock-up is slipping: the engine turns {} rpm faster than the turbine. Start by checking the level and changing the transmission oil, old oil often gives exactly this
 Передние и задние колёса крутятся с разной скоростью (на #%), похоже на разный износ или давление в шинах. 	Front and rear wheels turn at different speeds (by #%), it looks like different wear or tyre pressure. 
 {}Для полного привода Subaru это вредно: муфта постоянно работает на проскальзывание	{}This is harmful for Subaru AWD: the clutch keeps working in slip
@@ -3052,7 +3057,7 @@ ATF в АКПП (частичная замена)	Automatic ATF (partial change)
 впускные	intake
 Левый и правый {} распредвалы стоят по-разному: #° и #°. Так бывает, когда ремень ГРМ перескочил на зуб или не работает клапан AVCS одной стороны. Проверьте метки ГРМ	Left and right {} camshafts sit differently: #° and #°. This happens when the timing belt jumped a tooth or the AVCS valve of one side doesn't work. Check the timing marks
 Давление во впуске упёрлось в 255 кПа: это предел стандартного параметра (один байт), наддув выше примерно 1,5 бар он не показывает, и пик наддува занижен. Если ЭБУ отдаёт прямой параметр давления (у Subaru E51, E20, E88, E98), приложение возьмёт его само	Intake pressure hit 255 kPa: the limit of the standard parameter (one byte), it doesn't show boost above about 1.5 bar, and peak boost reads low. If the ECU gives a direct pressure parameter (on a Subaru E51, E20, E88, E98), the app takes it by itself
-Давление топлива не успевает за наддувом: перепад # бар, на холостых был #. Проверьте бензонасос, фильтр и регулятор, смесь под наддувом беднеет	Fuel pressure doesn't keep up with boost: differential # bar, at idle it was #. Check the fuel pump, filter and regulator, the mixture goes lean under boost
+Под наддувом перепад давления топлива снизился до # бар с # на холостых. Проверьте показания датчика и топливную систему	Fuel pressure differential under boost dropped to # bar from # at idle. Check the sensor readings and fuel system
 Давления масла почти нет: остановитесь и заглушите мотор	Almost no oil pressure: stop and switch off the engine
 Давление масла # бар, ниже нормы для # оборотов: проверьте уровень масла	Oil pressure # bar, below normal for # rpm: check the oil level
 Выхлоп {} градусов: сбавьте нагрузку	Exhaust {} degrees: reduce load
@@ -4901,6 +4906,22 @@ ATF крупно со стрелкой и тревогой, селектор, г
 Тонкая настройка	Fine tuning
 Опрос ЭБУ и АКПП, легенда мин/макс, цвет предупреждений	ECU and transmission polling, the min/max legend, the warning colour
 Сигнал предупреждений	Warning beep
+Общий выключатель звука для всех групп предупреждений	Master sound switch for all warning groups
+Группы предупреждений	Warning groups
+Предупреждение датчика	Sensor warning
+Без VIN правило действует только до отключения.	Without a VIN, this rule lasts only until disconnection.
+Выше порога	Above threshold
+Ниже порога	Below threshold
+Порог срабатывания	Trigger threshold
+Граница возврата	Reset threshold
+Для повторного сигнала значение должно опуститься до границы ниже порога.	To rearm the warning, the reading must fall to a reset value below the trigger.
+Для повторного сигнала значение должно подняться до границы выше порога.	To rearm the warning, the reading must rise to a reset value above the trigger.
+Выдержка в секундах (0–3600)	Hold time in seconds (0–3600)
+Только при работающем двигателе	Only with the engine running
+Нужны свежие обороты выше 400 об/мин	Requires a fresh reading above 400 rpm
+Аккумулятор и генератор	Battery and alternator
+Все события остаются в истории. Критические предупреждения всегда видны на экране.	All events stay in the history. Critical warnings always appear on screen.
+Общий звук выключен. Выбранные сигналы заработают после его включения.	Warning sounds are off. Your choices will take effect when you turn them back on.
 Короткий звуковой сигнал, когда на экране появляется предупреждение (перегрев, детонация, АКБ)	A short beep when a warning appears on the screen (overheating, knock, battery)
 Перегрузки по акселерометру магнитолы, датчику VDC или GPS	G-forces from the head unit's accelerometer, the VDC sensor or GPS
 Мотор, ТО и журнал предупреждений (сами предупреждения настраиваются слева)	Engine, service and the warning log (the warnings themselves are set on the left)
@@ -5419,3 +5440,65 @@ ATF ≥ 110 °C, порог 60 с	ATF ≥ 110 °C, threshold 60 s
 Неверная поправка может повредить АКПП. Исходные значения сохранятся перед записью.	An incorrect adjustment can damage the transmission. Original values will be saved before writing.
 Записать поправки	Write adjustments
 Порядок после включения зажигания — P → R → N → D → N.	Sequence after ignition on — P → R → N → D → N.
+Обороты турбины	Turbine speed
+Обороты для расчёта ГДТ	Engine speed used for converter slip
+Команда блокировки	Lock-up command
+Перепад на холостом ходу	Pressure differential at idle
+Свернуть снимок	Hide snapshot
+Показать снимок	Show snapshot
+Баннер	Banner
+Звук разрешён	Sound enabled
+Только в истории	History only
+Снимок неполный	Incomplete snapshot
+Возраст показаний на момент события	Reading age at the time of the event
+Эпизод	Episode
+Эпизод по кнопке обогрева стекла	Control episodes with the rear defogger
+До отключения от ЭБУ. Каждое включение обогрева начинает или завершает эпизод.	Until ECU disconnect. Each time you switch the rear defogger on, an episode starts or stops.
+Записать эпизод CSV	Record CSV episode
+Завершить эпизод	Stop episode
+Отдельный файл с текущими показаниями. Можно начать до пуска двигателя.	Save live readings to a separate file, even before the engine starts.
+Не удалось записать эпизод. Проверьте свободное место.	Could not record the episode. Check available storage.
+Средние значения, путь, топливо и счётчики A/B сохранятся.	Averages, distance, fuel and trip meters A/B will be kept.
+Таблица датчиков	Sensor table
+Минимумы и максимумы отмеченных параметров	Lowest and highest readings for selected parameters
+Значения на карточке пиков	Values on the trip peaks card
+Диапазоны карточек	Card ranges
+Отметки на шкалах и приборах	Marks on scales and gauges
+До конца поездки можно отменить последний сброс. Новые замеры сохранятся.	You can undo the last reset until the trip ends. New readings will be kept.
+Сбросить выбранное	Reset selected
+Заряд устройства	Device battery
+Проценты и значок зарядки под часами	Percentage and charging icon below the clock
+Давление топлива следует за впуском	Fuel pressure follows manifold pressure
+Давление топлива в рампе постоянно	Fuel rail pressure stays constant
+Тип регулятора топлива пока не определён	Fuel pressure regulator type not yet determined
+Давление масла при %s об/мин · %.2f бар · обучение	Oil pressure at %s rpm · %.2f bar · learning
+Масло при %s об/мин · %.2f бар, ниже обычных %.2f бар	Oil at %s rpm · %.2f bar, below the usual %.2f bar
+Масло при %s об/мин · %.2f бар, обычно %.2f бар	Oil at %s rpm · %.2f bar, usually %.2f bar
+Лампы ABS/DCCD	ABS/DCCD lights
+Обе погашены	Both off
+Поток Fast Poll	Fast Poll stream
+Обычные запросы	Standard requests
+Опрос по группам	Rotating requests
+После пуска %d с	%d s since start
+Время пуска неизвестно	Engine start time unknown
+Отметка сохраняет состояние ламп и режим опроса на момент записи. Режим не меняется.	The note saves the current lights and polling mode. The mode stays unchanged.
+Без VIN отметки доступны до отключения.	Without a VIN, notes are available until disconnect.
+Для отметки нужны подключение SSM и три секунды на стоянке.	Connect via SSM and remain parked for three seconds to save a note.
+Сохранить отметку	Save note
+Нет отметок. Состояние ламп неизвестно.	No notes. Light status is unknown.
+LC-1 отключён	LC-1 disconnected
+Адаптер LC-1 занят или недоступен	LC-1 adapter busy or unavailable
+Не удалось прочитать данные LC-1	Could not read LC-1 data
+Ожидание доступа к USB	Waiting for USB permission
+Нет сигнала LC-1	No LC-1 signal
+Ожидание данных LC-1	Waiting for LC-1 data
+Измерение кислорода, AFR недоступен	Measuring oxygen, AFR unavailable
+Калибровка LC-1	Calibrating LC-1
+LC-1 требует калибровки	LC-1 needs calibration
+Неверный пакет LC-1	Invalid LC-1 packet
+Отключить LC-1	Disconnect LC-1
+Выберите USB–RS-232 от Serial OUT одного LC-1 с терминатором в Serial IN. Не выбирайте кабель ЭБУ.	Select the USB–RS-232 adapter on Serial OUT of a single LC-1 with a terminator on Serial IN. Leave the ECU cable unselected.
+Для выбора подключите ЭБУ. В деморежиме LC-1 недоступен.	Connect the ECU first. LC-1 is unavailable in demo mode.
+Нет свободного адаптера USB–RS-232	No free USB–RS-232 adapter
+Читать LC-1	Read LC-1
+AFR и λ доступны на панели как отдельные показатели LC-1. После отключения выберите адаптер заново.	AFR and λ are separate LC-1 gauges on the dashboard. Select the adapter again after disconnecting.

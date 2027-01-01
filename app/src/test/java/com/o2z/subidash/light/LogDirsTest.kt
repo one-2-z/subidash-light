@@ -91,15 +91,14 @@ class LogDirsTest {
         val logger = File(dir, "service/CsvLogger.kt").readText().replace("\r\n", "\n")
         // the lines of the car, then the header of the table
         assertTrue(logger.indexOf("LogDirs.preface(") in 1 until logger.indexOf("LogColumns.header("))
-        assertTrue(logger.contains("LogDirs.dirFor(ctx, romId)"))
-        // the engine's ROM ID and the VIN reach the logger; stop closes the file, pause only holds it
+        assertTrue(svc.contains("LogDirs.dirFor(this, rom)"))
+        // The sensor metadata and car identity come from the service. CsvRecordersTest exercises both outputs.
         assertTrue(svc.contains("Repo.ecuInit.value?.romId"))
         // the gearbox of the settings reaches the preface
-        assertTrue(svc.contains("EcuIds.car(this, it) }, layout.gearbox, sources, endpoints, columns)"))
+        assertTrue(svc.contains("EcuIds.car(this, it) }, layout.gearbox,"))
         assertTrue(logger.contains("LogDirs.preface(romId, vin, car, gearbox)"))
-        assertTrue(svc.contains("LogCtl.STOPPED -> closeFile()"))
-        assertTrue(svc.contains("Repo.logFile.value = null"))
-        assertTrue(svc.contains("LogCtl.PAUSED -> logger?.flush()"))
+        assertTrue(svc.contains("CsvRecorders(Repo.recording, Repo.logFile, Repo.episodeFile"))
+        assertTrue(svc.contains("recorders.close()"))
         // logs stay local: saving/sharing is available, developer upload is not
         val view = File(dir, "ui/LogViewer.kt").readText()
         assertFalse(view.contains("IconTap(Lucide.Send"))

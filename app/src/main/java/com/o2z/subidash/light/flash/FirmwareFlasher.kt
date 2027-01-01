@@ -3,6 +3,7 @@ package com.o2z.subidash.light.flash
 import android.content.Context
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import com.o2z.subidash.light.service.UsbDeviceRegistry
 import com.hoho.android.usbserial.driver.FtdiSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
@@ -215,7 +216,8 @@ object FirmwareFlasher {
     private fun pickDevice(usb: UsbManager): UsbSerialDriver {
         val all = SensorBoxLink.drivers(usb)
         val cands = all.filter { d ->
-            d.device.deviceName != SensorBoxLink.ecuDevice && !com.o2z.subidash.light.service.ScreenLink.isScreen(d.device.vendorId) &&
+            UsbDeviceRegistry.ownership.holder(d.device.deviceName) != UsbDeviceRegistry.LC1 &&
+                d.device.deviceName != SensorBoxLink.ecuDevice && !com.o2z.subidash.light.service.ScreenLink.isScreen(d.device.vendorId) &&
                 !com.o2z.subidash.light.ssm.OpenPort2.matches(d.device.vendorId, d.device.productId) &&
                 !com.o2z.subidash.light.ssm.OpenPort13.matches(d.device.vendorId, d.device.productId)
         }

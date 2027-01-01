@@ -235,6 +235,13 @@ class Settings(ctx: Context) {
         get() = p.getString("bottomBar", null) ?: com.o2z.subidash.light.ui.BottomBarCfg.DEFAULT
         set(v) { p.edit().putString("bottomBar", v).apply(); Repo.bottomBar.value = v }
 
+    var deviceCharge: Boolean
+        get() = p.getBoolean("deviceCharge", false)
+        set(v) {
+            p.edit { putBoolean("deviceCharge", v) }
+            Repo.deviceCharge.value = v
+        }
+
     /** Values in the top bar next to the car's name, same catalogue as the bottom bar. */
     var topBar: String
         get() = p.getString("topBar", null) ?: com.o2z.subidash.light.ui.BottomBarCfg.TOP_DEFAULT
@@ -479,7 +486,20 @@ class Settings(ctx: Context) {
     var knockBeepRpm: Int
         get() = p.getInt("knockBeepRpm", 3000)
         set(v) = p.edit().putInt("knockBeepRpm", v).apply()
-    /** A short beep with each warning shown (Настройки → «Звук»). */
+    internal val sensorRules by lazy {
+        val rules = ctx.applicationContext.getSharedPreferences("sensor_rules", Context.MODE_PRIVATE)
+        com.o2z.subidash.light.service.SensorRuleStore(
+            { key -> rules.getString(key, null) },
+            { key, value -> rules.edit { putString(key, value) } },
+        )
+    }
+
+    /** Opt-outs only. Existing installations and new categories keep both channels by default. */
+    internal var disabledAlertChannels: Set<String>
+        get() = p.getStringSet("disabledAlertChannels", emptySet()).orEmpty()
+        set(v) = p.edit { putStringSet("disabledAlertChannels", v) }
+
+    /** Master switch for warning sounds (Настройки → «Звук»). */
     var alertBeep: Boolean
         get() = p.getBoolean("alertBeep", true)
         set(v) = p.edit().putBoolean("alertBeep", v).apply()
@@ -487,11 +507,17 @@ class Settings(ctx: Context) {
     /** Shift light: the screen edges flash from [shiftRpm]. */
     var shiftLight: Boolean
         get() = p.getBoolean("shiftLight", false)
-        set(v) = p.edit().putBoolean("shiftLight", v).apply()
+        set(v) {
+            p.edit { putBoolean("shiftLight", v) }
+            Repo.shiftVersion.value++
+        }
     var shiftRpm: Int
         // until the driver sets it: a little under this engine's redline when it is known
         get() = p.getInt("shiftRpm", Repo.engineProfile.value.redlineRpm?.let { it - 200 } ?: 6300)
-        set(v) = p.edit().putInt("shiftRpm", v).apply()
+        set(v) {
+            p.edit { putInt("shiftRpm", v) }
+            Repo.shiftVersion.value++
+        }
 
 
     /** Odometer the user typed in, and the app's own trip total at that moment (km). */
@@ -970,6 +996,7 @@ object Repo {
     val trip = MutableStateFlow(TripState(instKnown = false))
     val dataVersion = MutableStateFlow(0L) // bump to make screens re-query the DB
     val logFile = MutableStateFlow<String?>(null)
+    val episodeFile = MutableStateFlow<String?>(null)
     /** The record button of the «Лог» screen: written as usual, held, or stopped for the rest of this run. */
     val recording = MutableStateFlow(Recording())
 
@@ -989,6 +1016,7 @@ object Repo {
     val freeGrid = MutableStateFlow("10x6")
     val bottomBar = MutableStateFlow("")
     val topBar = MutableStateFlow("")
+    val deviceCharge = MutableStateFlow(false)
     val slotVersion = MutableStateFlow(0)
     val customVersion = MutableStateFlow(0)
     /** Bumped when the driver's own RomRaider files or their roles change: the polled parameters are chosen again. */
@@ -1021,6 +1049,7 @@ object Repo {
     val keepScreenOn = MutableStateFlow(true)
     /** Counts the times the Fast Poll switch was turned on: «try once more» for what the running service has learnt against the stream. */
     val fastPollRetry = MutableStateFlow(0)
+    internal val lampSession = MutableStateFlow<com.o2z.subidash.light.service.LampSession?>(null)
     val carVersion = MutableStateFlow(0)
     /** How many parameters the ECU is polled for (fewer than all = some are not supported). */
     val pollAddresses = MutableStateFlow(0)
@@ -1047,15 +1076,13 @@ object Repo {
     val guard = MutableStateFlow(com.o2z.subidash.light.service.GuardState())
     /** Bumped by «Обновить» in the car settings ([com.o2z.subidash.light.ssm.EngineId.forgetBoost]): the guard forgets its boost latch. */
     val boostForget = MutableStateFlow(0)
-    val peaks = MutableStateFlow(com.o2z.subidash.light.service.Peaks())
+    internal val extrema = MutableStateFlow(TripExtrema())
     /** What the units last said about trouble codes (see [com.o2z.subidash.light.service.CodeWatch]); null: not known. */
     val checkEngine = MutableStateFlow<com.o2z.subidash.light.service.CheckEngine?>(null)
     /** A screen asked for from inside a card or the header: its name in MainActivity's Screen, with a stamp so the same one can be asked twice. */
     val openScreen = MutableStateFlow<Pair<Long, String>?>(null)
     val motion = MutableStateFlow(com.o2z.subidash.light.service.MotionState())
-    val shift = MutableStateFlow(false)
-    /** Lowest and highest value of each home card since the trip started, by card id. */
-    val tripRange = MutableStateFlow<Map<String, Pair<Float, Float>>>(emptyMap())
+    val shiftVersion = MutableStateFlow(0)
     val maintenanceVersion = MutableStateFlow(0)
     val featureVersion = MutableStateFlow(0)
     /** The ECU answers only standard OBD-II (no SSM): basic parameters, no transmission data. */
@@ -1111,6 +1138,7 @@ object Repo {
             freeGrid.value = settings.freeGrid
             bottomBar.value = settings.bottomBar
             topBar.value = settings.topBar
+            deviceCharge.value = settings.deviceCharge
             com.o2z.subidash.light.ui.migrateScale(settings.uiScale, com.o2z.subidash.light.isPhone(ctx), settings.scaleMigrated).let { m ->
                 if (m.scale != settings.uiScale) settings.uiScale = m.scale
                 settings.scaleMigrated = m.done

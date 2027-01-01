@@ -1,5 +1,6 @@
 package com.o2z.subidash.light
 
+import androidx.compose.ui.graphics.Color
 import com.o2z.subidash.light.data.DistanceUnits
 import com.o2z.subidash.light.service.LogColumns
 import com.o2z.subidash.light.ui.*
@@ -87,6 +88,70 @@ class LogReviewTest {
         appendLine("Time,rpm,$columns,epoch_ms")
         for (i in 0..seconds) appendLine("${1000 * i},2200,${values(i)},${1000 * i}")
     })
+
+    @Test fun lowIamIsVisibleInAFlatWindowAndKeepsItsColourWhenZooming() {
+        val d = drive("iam", seconds = 3) { if (it < 3) "0.5" else "1" }
+        val iam = d.mapping["iam"]!!
+        val scale = d.tableScale(iam)
+        val low = scale.tint(0.5f, stats(iam.v, 0, 3))
+        assertEquals(C.Red.copy(alpha = 0.32f), low)
+        assertEquals(low, scale.tint(0.5f, stats(iam.v, 0, 4)))
+        assertEquals(C.Orange.copy(alpha = 0.32f), scale.tint(0.75f, null))
+        assertEquals(C.Green.copy(alpha = 0.32f), scale.tint(0.95f, null))
+        assertEquals(Color.Transparent, scale.tint(12f, null))
+        assertEquals(Color.Transparent, scale.tint(Float.NaN, null))
+        val old = read("time,iam,t_ms\n0,0.5,0")
+        assertEquals(scale, old.tableScale(old.series.single()))
+    }
+
+    @Test fun declaredIamScaleAppliesOnlyToTheTableAndNeverChangesCsvValues() {
+        val d = read("Time (s),IAM [0-1],Ignition Advance Multiplier (0–16),IAM (ratio)\n0,0.5,8,0.5\n1,1,16,1")
+        val (one, sixteen, ratio) = d.series
+        assertEquals(LogCellScale.IAM_SIXTEEN, d.tableScale(sixteen))
+        assertEquals(d.tableScale(one).tint(0.5f, null), d.tableScale(sixteen).tint(8f, null))
+        assertEquals(d.tableScale(one), d.tableScale(ratio))
+        assertEquals(8f, sixteen.v[0], 0f)
+        assertEquals(Color.Transparent, d.tableScale(sixteen).tint(17f, null))
+        assertEquals(C.Red.copy(alpha = 0.32f), d.tableScale(sixteen).tint(1f, null))
+    }
+
+    @Test fun romRaiderExtrasUseTheRecordedConversionEvenWithoutLocalDefinitions() {
+        val d = drive("E1 IAM raw ecu value,E1 IAM multiplier,E111 IAM (1-byte) raw ecu value," +
+            "P90 IAM multiplier,E39 Feedback Knock Correction (4-byte) degrees,P91 Fine Learning Knock Correction degrees",
+            seconds = 1) { "1,1,1,1,-2,-2" }
+        val scales = d.series.drop(1).map(d::tableScale)
+        assertEquals(listOf(LogCellScale.IAM_SIXTEEN, LogCellScale.IAM_ONE, LogCellScale.NEUTRAL,
+            LogCellScale.IAM_ONE, LogCellScale.PULL, LogCellScale.PULL), scales)
+        assertNotEquals(scales[0].tint(1f, null), scales[1].tint(1f, null))
+        val mixed = read("time,coolant_c,IAM [raw],FBKC (deg)\n0,90,8,-2")
+        assertEquals(LogCellScale.NEUTRAL, mixed.tableScale(mixed.series[1]))
+        assertEquals(LogCellScale.PULL, mixed.tableScale(mixed.series[2]))
+    }
+
+    @Test fun unknownScaleOrUnitNeverGetsTheRelativeHeatMap() {
+        for (title in listOf("IAM", "iam", "IAM (raw)", "IAM (%)", "FBKC (V)", "FLKC")) {
+            val d = read("time,$title\n0,0.5\n1,8")
+            val s = d.series.single()
+            assertEquals(title, Color.Transparent, d.tableScale(s).tint(s.v[0], stats(s.v, 0, 2)))
+        }
+    }
+
+    @Test fun onlyNegativeDegreeCorrectionsUseThePullScale() {
+        val d = read("Time (s),Feedback Knock Correction (deg),FLKC [°],Engine Speed (rpm)\n0,-3,-1,900\n1,0,1,1200")
+        val range = floatArrayOf(-5f, 0f, 5f)
+        for (s in d.series.take(2)) {
+            val scale = d.tableScale(s)
+            assertEquals(C.Red.copy(alpha = 0.45f), scale.tint(-3f, null))
+            assertEquals(C.Orange.copy(alpha = 0.28f), scale.tint(-1f, range))
+            assertEquals(Color.Transparent, scale.tint(0f, range))
+            assertEquals(Color.Transparent, scale.tint(1f, range))
+        }
+        assertEquals(LogCellScale.RELATIVE, d.tableScale(d.series.last()))
+        val native = drive("fbkc_deg,flkc_deg,knock_deg", seconds = 1) { "-3,-1,0" }
+        assertTrue(native.series.drop(1).all { native.tableScale(it) == LogCellScale.PULL })
+        val journal = read("time,duration_s,max_pull_deg,rpm,load_g_rev\n0,1,-3,2000,1")
+        assertEquals(LogCellScale.PULL, journal.tableScale(journal.mapping["max_pull_deg"]!!))
+    }
 
     @Test fun sustainedEventsComeFirstAndWindowDoesNotBorrowEarlierSamples() {
         val d = drive("inj_duty_pct,coolant_c,atf_c,battery_v") {

@@ -74,9 +74,18 @@ object SensorBoxLink {
     fun canDisplay() = SensorBox.info.value?.let { it.via.startsWith("USB") && it.fw >= 5 } == true
 
     /** A firmware update needs the board alone: the loop lets go of it ([on]), and asks again afterwards. */
-    fun pauseForFlash(on: Boolean) {
+    fun pauseForFlash(on: Boolean) = synchronized(lock) {
         paused = on
-        if (!on) synchronized(lock) { asked.clear() }
+        if (!on) asked.clear()
+    }
+
+    internal fun freeForLc1(path: String): Boolean = synchronized(lock) {
+        !paused && path != ecuDevice && path !in ecuAnswered && path != lastBoxDevice &&
+            path != flashDevice && path !in busy && UsbDeviceRegistry.ownership.available(path, UsbDeviceRegistry.LC1)
+    }
+
+    internal fun claimLc1(path: String): UsbOwnership.Lease? = synchronized(lock) {
+        if (freeForLc1(path)) UsbDeviceRegistry.ownership.claim(path, UsbDeviceRegistry.LC1) else null
     }
 
     /** The usual serial chips plus SparkFun's Pro Micro, which the library's table doesn't list. */
@@ -335,7 +344,7 @@ object SensorBoxLink {
                                 SensorBox.info.value = it
                                 SensorBox.status.value = ""
                             }
-                            if (known) SensorBox.parseFrame(s)?.let { f -> lastData = SystemClock.elapsedRealtime(); SensorBox.apply(f) }
+                            if (known) SensorBox.parseFrame(s)?.let { f -> lastData = SystemClock.elapsedRealtime(); SensorBox.apply(f, lastData) }
                             if (known && s == "Y R") DisplayEngine.redraw()
                         }
                     } else if (line.length < 400) line.append(c)

@@ -170,6 +170,39 @@ class ObdDiagTest {
         assertTrue("the oil temperature asked on its own", o.asked.any { it.contains("5C") })
     }
 
+    @Test fun dtcOdometerNeedsARecentSelectedAndValidA6Response() {
+        var elapsed = 1000L
+        val answers = (0..0x80 step 0x20).associate { base ->
+            "01%02X".format(base) to listOf(b(0x41, base, 0, 0, 0, 1))
+        } + mapOf("01A0" to listOf(b(0x41, 0xa0, 4, 0, 0, 0)),
+            "01A6" to listOf(b(0x41, 0xa6, 0, 0, 4, 210)))
+        val link = FakeObd(true, answers)
+        val obd = Obd2(link) { elapsed }
+        assertTrue(obd.init())
+        assertNull(obd.scanOdometerKm())
+        obd.watched = setOf("OBD_A6")
+        obd.poll(1000)
+        assertEquals(123.4, obd.scanOdometerKm())
+        obd.watched = emptySet()
+        assertNull(obd.scanOdometerKm())
+        obd.watched = setOf("OBD_A6")
+        elapsed = 3500
+        assertEquals(123.4, obd.scanOdometerKm())
+        elapsed++
+        assertNull(obd.scanOdometerKm())
+        repeat(12) { obd.poll(4000L + it) }
+        assertEquals(123.4, obd.scanOdometerKm())
+        // The invalid response must revoke an otherwise fresh sample.
+        link.answers = answers + ("01A6" to listOf(b(0x41, 0xa6, 255, 255, 255, 255)))
+        repeat(12) { obd.poll(5000L + it) }
+        assertNull(obd.scanOdometerKm())
+        link.answers = answers
+        repeat(12) { obd.poll(6000L + it) }
+        assertEquals(123.4, obd.scanOdometerKm())
+        assertTrue(obd.init())
+        assertNull(obd.scanOdometerKm())
+    }
+
     @Test fun pidFreshnessDoesNotAdvanceWhenOnlyOtherPidsAnswer() {
         val elapsed = java.util.concurrent.atomic.AtomicLong(1_000L)
         val link = FakeObd(true, mapOf(

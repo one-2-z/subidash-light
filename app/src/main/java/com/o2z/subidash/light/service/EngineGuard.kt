@@ -1,5 +1,6 @@
 package com.o2z.subidash.light.service
 
+import androidx.core.content.edit
 import com.o2z.subidash.light.data.CustomParam
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
@@ -48,13 +49,16 @@ data class GuardState(
     val thermostat: String = "",
     val coolantMax: Int? = null,
     val atfMax: Int? = null,
+    val roughness: List<RoughnessReading> = emptyList(),
+    val regulator: Regulator? = null,
+    val oilComparison: OilComparison? = null,
 )
 
 /**
  * What a lost link leaves of the guard: the live readings go (the knock corrections, the oil, the boost target), what is
  * kept is what was learned or decided (IAM, the turbo latch, the cool-down).
  */
-fun GuardState.afterLinkLoss() = copy(afrReading = AfrReading.NORMAL, fbkc = null, flkc = null, oilC = null, oilEstimated = true, targetBoostKpa = null)
+fun GuardState.afterLinkLoss() = copy(roughness = emptyList(), afrReading = AfrReading.NORMAL, fbkc = null, flkc = null, oilC = null, oilEstimated = true, targetBoostKpa = null)
 
 /** Highest (and lowest) values since the start of the trip or the last reset. */
 data class Peaks(
@@ -78,6 +82,7 @@ data class Peaks(
  * through [Alerts].
  */
 class EngineGuard {
+    private val roughness = RoughnessMonitor()
     /** The rules from docs/knowledge; fed with every sample and what the guard worked out. */
     var analyzer: Analyzer? = null
     private val romTrust = RomTrust()
@@ -306,57 +311,82 @@ class EngineGuard {
     /** Role → the parameter id read for it (IAM, FBKC…), for the log: those already have a column of their own. */
     fun roleIds(): Map<String, String> = roles.mapValues { it.value.id }
 
-    /** The rail's height over the manifold at idle, learnt each drive; what it should stay at under boost. */
-    private var fuelDpIdle: Float? = null
-    private var fuelDpLowSince = 0L
+    private var oilHistory: OilHistory? = null
 
-    /**
-     * Fuel pressure from the box (or a CAN channel with that role) against the manifold: a return-type regulator
-     * keeps their difference the same at idle and under boost. Under boost 0.5 bar or more below what it was at idle,
-     * for 2 s: the pump or the regulator is not keeping up, and the mixture goes lean exactly when it matters.
-     */
-    private fun fuelPressure(now: Long, rpm: Int, gaugeKpa: Float?, dt: Float) {
-        val gauge = gaugeKpa ?: return
-        val dp = com.o2z.subidash.light.data.Derived.fuelDiffBar(com.o2z.subidash.light.data.SensorBox.roleBar("fuelP"), gauge) ?: return
-        // averaged over ~5 s of idle, by time (0.05 a sample at the plain polling's 4 a second)
-        if (rpm in 600..1100 && gauge < -30f) fuelDpIdle = fuelDpIdle?.let { it + (dp - it) * (dt / 5f).coerceAtMost(1f) } ?: dp
-        val base = fuelDpIdle ?: return
-        val low = gauge > 40f && dp < base - 0.5f
-        fuelDpLowSince = if (low) fuelDpLowSince.takeIf { it > 0 } ?: now else 0L
-        if (fuelDpLowSince > 0 && now - fuelDpLowSince > 2000)
-            Alerts.raise("fuelDp", "Давление топлива не успевает за наддувом: перепад %.1f бар, на холостых был %.1f. Проверьте бензонасос, фильтр и регулятор, смесь под наддувом беднеет"
-                .format(dp, base), Alerts.Level.WARN, 10 * 60_000L)
+    private fun oilComparison(engine: EcuSnapshot, frame: FrameReadings?, elapsed: Long): OilComparison? {
+        val context = ctx ?: return null
+        val sensors = com.o2z.subidash.light.data.SensorBox
+        val p = sensors.timedRole("oilP")
+        if (p == null && oilHistory == null) return null
+        val temp = roles["oil"]?.let { param ->
+            frame?.ecu?.get(param.id)?.let {
+                com.o2z.subidash.light.data.TimedRole.of("oil", it.toFloat(), param.unitsRu, engine.sampleElapsedMs, param.ruleKey())
+            }
+        } ?: sensors.timedRole("oil")
+        RulesHost.profile(context)
+        val code = RulesHost.oilEngine
+        val rom = Repo.ecuInit.value?.romId
+        val car = if (p != null && temp != null && code != null && !rom.isNullOrBlank())
+            OilHistory.Profile(Repo.vin.value, rom, code, p.source, temp.source) else null
+        val history = oilHistory ?: run {
+            if (car == null) return null
+            val prefs = context.getSharedPreferences("oil_pressure", android.content.Context.MODE_PRIVATE)
+            OilHistory({ key -> prefs.getFloat(key, Float.NaN) },
+                { key, bar -> prefs.edit { putFloat(key, bar) } }).also { oilHistory = it }
+        }
+        return history.observe(car, engine, p, temp, elapsed)
+    }
+
+    private val regulator = FuelRegulator()
+    private var pressureSession = -1L
+
+    private fun fuelPressure(engine: EcuSnapshot, elapsed: Long): FuelObservation {
+        val session = Repo.rrSession.value
+        if (pressureSession != session) {
+            regulator.reset()
+            oilHistory?.reset()
+            pressureSession = session
+        }
+        val result = regulator.observe(engine, com.o2z.subidash.light.data.SensorBox.timedRole("fuelP"), elapsed)
+        val base = result.idle
+        val dp = com.o2z.subidash.light.data.Derived.fuelDiffBar(result.rail, engine.gaugeKpa)
+        if (result.low && dp != null && base != null)
+            Alerts.raise("fuelDp", "Под наддувом перепад давления топлива снизился до %.1f бар с %.1f на холостых. Проверьте показания датчика и топливную систему"
+                .format(dp, base), Alerts.Level.WARN, 10 * 60_000L,
+                extra = mapOf(AlertSnapshot.Field.FUEL_DIFF to dp, AlertSnapshot.Field.FUEL_IDLE to base))
+        return result
     }
 
     /** The SensorBox inputs the rules read, by their roles (fuel rail in bar whatever the sensor's unit). */
-    private fun boxInput(): BoxInput {
+    private fun boxInput(fuel: FuelObservation): BoxInput {
         val box = com.o2z.subidash.light.data.SensorBox
         // the box or an own CAN channel with that role (SensorBox.role), pressures in bar whatever the unit
-        return BoxInput(box.roleBar("fuelP"), box.roleBar("oilP"), box.role("iatIn"), box.role("iatOut"), box.role("pumpV"))
+        return BoxInput(fuel.rail, box.roleBar("oilP"), box.role("iatIn"), box.role("iatOut"), box.role("pumpV"), fuel.mode)
     }
 
     private var oilPLowSince = 0L
     private var oilPZeroSince = 0L
 
     /** Oil pressure and exhaust gas from the SensorBox, when they are wired: the warnings the EJ itself can't give. */
-    private fun boxAlarms(now: Long, running: Boolean, rpm: Int, oil: Float?, gaugeKpa: Float?, dt: Float) {
+    private fun boxAlarms(now: Long, running: Boolean, rpm: Int, oil: Float?) {
         val p = com.o2z.subidash.light.data.SensorBox.roleBar("oilP")
         if (p != null && running && engineOnSince > 0 && now - engineOnSince > 5000) {
             oilPZeroSince = if (p < 0.4f) oilPZeroSince.takeIf { it > 0 } ?: now else 0L
             // the factory minimum on oil at 80°: 98 kPa at 800 rpm, 294 kPa at 5000 (FSM), on a line between
-            val min = 0.98f + (rpm - 800).coerceIn(0, 4200) / 4200f * (2.94f - 0.98f)
+            val min = oilMinimumBar(rpm)
             val low = (oil ?: 0f) >= 70f && p < min * 0.85f
             oilPLowSince = if (low) oilPLowSince.takeIf { it > 0 } ?: now else 0L
             if (oilPZeroSince > 0 && now - oilPZeroSince > 1500)
-                Alerts.raise("oilPress", "Давления масла почти нет: остановитесь и заглушите мотор", Alerts.Level.DANGER, 60_000L)
+                Alerts.raise("oilPress", "Давления масла почти нет: остановитесь и заглушите мотор", Alerts.Level.DANGER, 60_000L,
+                    extra = mapOf(AlertSnapshot.Field.OIL to p))
             else if (oilPLowSince > 0 && now - oilPLowSince > 5000)
                 Alerts.raise("oilPress", "Давление масла %.1f бар, ниже нормы для %d оборотов: проверьте уровень масла".format(p, rpm),
-                    Alerts.Level.WARN, 10 * 60_000L)
+                    Alerts.Level.WARN, 10 * 60_000L, extra = mapOf(AlertSnapshot.Field.OIL to p))
         } else { oilPLowSince = 0L; oilPZeroSince = 0L }
-        fuelPressure(now, rpm, gaugeKpa, dt)
         val egt = com.o2z.subidash.light.data.SensorBox.role("egt")
         val egtMax = com.o2z.subidash.light.data.SensorBox.slots.value.firstOrNull { it.role == "egt" }?.warnAbove ?: 900f
-        if (egt != null && egt > egtMax) Alerts.raise("egt", "Выхлоп ${egt.toInt()} градусов: сбавьте нагрузку", Alerts.Level.WARN, 2 * 60_000L)
+        if (egt != null && egt > egtMax) Alerts.raise("egt", "Выхлоп ${egt.toInt()} градусов: сбавьте нагрузку", Alerts.Level.WARN, 2 * 60_000L,
+            extra = mapOf(AlertSnapshot.Field.EGT to egt))
     }
 
     /**
@@ -372,12 +402,17 @@ class EngineGuard {
         romTrust.clear()
         Repo.rrTrustConflicts.value = emptySet()
         afrMonitor.reset()
+        roughness.reset()
+        regulator.reset()
+        oilHistory = null
         analyzer?.reset()
     }
 
     fun newTrip(now: Long) {
-        Repo.peaks.value = Peaks(sinceMs = now)
-        Repo.tripRange.value = emptyMap()
+        roughness.reset()
+        regulator.reset()
+        oilHistory?.reset()
+        Repo.extrema.value = com.o2z.subidash.light.data.TripExtrema(now)
         iamStart = null
         iamLogged = false
     }
@@ -519,7 +554,11 @@ class EngineGuard {
         val warmC = Warmup.warmC(thermo)
         val cold = warmLatch.cold(running, c, oil, oilEcu == null, warmC, engineStart = running && !wasRunning)
         wasRunning = running
-        boxAlarms(now, running, rpm, oil, e.gaugeKpa, dt)
+        boxAlarms(now, running, rpm, oil)
+        val currentEngine = frame?.engine ?: e.thisFrame()
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val fuel = fuelPressure(currentEngine, elapsed)
+        val oilCompared = oilComparison(currentEngine, frame, elapsed)
 
         // --- thermostat: warm-up time from a cold start
         if (running && c != null) {
@@ -544,9 +583,9 @@ class EngineGuard {
         // a rule failing must not cost the guard's own update below
         runCatching {
             fun measured(role: String) = frame == null || roles[role]?.id?.let { it in frame.ecu } == true
-            analyzer?.process(RuleInput(e, tFresh, now, knockFrame = frame?.engine, iam = if (fKnock) iam else null,
+            val confirmed = analyzer?.process(RuleInput(e, tFresh, now, knockFrame = frame?.engine, iam = if (fKnock) iam else null,
                 fbkc = fbkc.takeIf { fKnock && measured("fbkc") }, flkc = flkc.takeIf { fKnock && measured("flkc") },
-                iamInitial = romIam.initial, iamBoostCut = romIam.boostCut, oilC = oil, turbo = turboCar, targetBoostKpa = target, sportEcu = sport, box = boxInput(), cold = cold,
+                iamInitial = romIam.initial, iamBoostCut = romIam.boostCut, oilC = oil, turbo = turboCar, targetBoostKpa = target, sportEcu = sport, box = boxInput(fuel), cold = cold,
                 targetAfr = roles["afrTarget"]?.let { p -> v("afrTarget")?.let { afrOf(it, p.units) } }, mods = s.carMods,
                 boostNormCar = if (otherState == com.o2z.subidash.light.data.TurboState.TURBO) s.otherTurbo.car else null,
                 fanLow = v("fan1")?.let { it >= 0.5f }, fan = listOf("fan1", "fan2", "fan3").mapNotNull { v(it) }.takeIf { it.isNotEmpty() }?.any { it >= 0.5f } ?: v("fanPct")?.let { it > 5f },
@@ -554,6 +593,9 @@ class EngineGuard {
                 ecuGear = v("gearEcu")?.toInt(), automatic = s.gearbox != "mt", displacementL = ctx?.let { RulesHost.displacement(it) },
                 profile = ctx?.let { RulesHost.profile(it) } ?: com.o2z.subidash.light.ssm.EngineProfiles.GENERIC,
                 tripPer100 = Repo.trip.value.trip?.takeIf { it.distanceKm >= 20.0 }?.let { (it.fuelL * 100 / it.distanceKm).toFloat() }))
+            if (confirmed != null && tFresh != null && Repo.tcu.compareAndSet(tFresh, confirmed)) {
+                Repo.tcuHistory.replaceLast(tFresh, confirmed)
+            }
         }.onFailure { com.o2z.subidash.light.ssm.SsmTrace.log("analyzer: $it") }
 
         // --- maintenance reminder once a day when driving off
@@ -562,15 +604,15 @@ class EngineGuard {
             Maintenance.dueText()?.let { Alerts.raise("service", it, Alerts.Level.INFO, 24 * 3600_000L) }
         }
 
-        // --- shift light
-        Repo.shift.value = s.shiftLight && rpm >= s.shiftRpm
-
         val g = Repo.guard.value
         val afrReading = afrMonitor.read(e, now, RulesHost.noWideband.value)
         Repo.guard.value = GuardState(
             afrReading = afrReading,
+            roughness = roughness.process(Repo.ecuInitRaw.value, Repo.rrPolled.value, frame),
+            regulator = fuel.mode.takeIf { fuel.rail != null || com.o2z.subidash.light.data.SensorBox.hasRole("fuelP") },
             iam = iam, iamStart = iamStart, fbkc = fbkc, flkc = flkc, targetBoostKpa = target,
             learnedDeg = v("learned")?.takeIf { it in -20f..30f },
+            oilComparison = oilCompared,
             oilC = oil, oilEstimated = oilEcu == null, cold = cold, turbo = turbo, turboCar = turboCar, heat = heat, cooldownSec = cooldown,
             warmupMin = warmupMin ?: g.warmupMin, warmC = warmC,
             thermostat = when {
@@ -581,8 +623,7 @@ class EngineGuard {
             coolantMax = maxOf(g.coolantMax ?: Int.MIN_VALUE, c ?: Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             atfMax = maxOf(g.atfMax ?: Int.MIN_VALUE, atf ?: Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
         )
-        updatePeaks(e, t, afrReading)
-        updateRange(e, t)
+        Repo.extrema.value.include(peakSample(e, t, afrReading), cardValues(e, t))
     }
 
     /** Run trust checks against the unmodified standard SSM sample, before extended values can replace it. */
@@ -606,10 +647,10 @@ class EngineGuard {
     fun pedalRoles(): List<RrParam> = listOfNotNull(roles["fbkc"], fastMap(roles), roles["afrTarget"]).distinct()
 
     /** Min / max of every home card value over the trip (like BtSSM), only while the engine runs. */
-    private fun updateRange(e: EcuSnapshot, t: TcuSnapshot?) {
-        if ((e.rpm ?: 0) < 400) return
+    private fun cardValues(e: EcuSnapshot, t: TcuSnapshot?): Map<String, Float?> {
+        if ((e.rpm ?: 0) < 400) return emptyMap()
         val trip = Repo.trip.value
-        val now = mapOf(
+        return mapOf(
             "coolant" to e.coolantC?.toFloat(), "intake" to e.intakeC?.toFloat(), "battery" to e.batteryV,
             "throttle" to e.throttlePct, "maf" to e.mafGs, "afr" to e.afr, "afcorr" to e.afCorrPct, "aflearn" to e.afLearnPct,
             "timing" to e.timingDeg, "knock" to e.knockDeg, "inj" to e.injPwMs, "wgdc" to e.wastegatePct, "boost" to e.boostBar,
@@ -618,14 +659,6 @@ class EngineGuard {
             "gps" to Repo.gps.value?.speedKmh, "load" to e.loadGRev,
             "rpm" to e.rpm?.toFloat(), "speed" to e.speedKmh?.toFloat(),
         )
-        val old = Repo.tripRange.value
-        val next = HashMap(old)
-        for ((k, v) in now) {
-            if (v == null || v.isNaN()) continue
-            val r = old[k]
-            next[k] = if (r == null) v to v else minOf(r.first, v) to maxOf(r.second, v)
-        }
-        Repo.tripRange.value = next
     }
 
     companion object {
@@ -768,24 +801,12 @@ class EngineGuard {
         com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value)
             .filterKeys { it !in Repo.rrTrustConflicts.value }
 
-    private fun updatePeaks(e: EcuSnapshot, t: TcuSnapshot?, afrReading: AfrReading) {
-        val p = Repo.peaks.value
-        fun mx(a: Float?, b: Float?) = if (a == null) b else if (b == null) a else maxOf(a, b)
-        fun mxi(a: Int?, b: Int?) = if (a == null) b else if (b == null) a else maxOf(a, b)
-        val lean = e.afr?.takeIf { afrReading == AfrReading.NORMAL && (e.gaugeKpa ?: 0f) > 30f && e.injPwMs != 0f }
-        Repo.peaks.value = p.copy(
-            boostBar = mx(p.boostBar, e.boostBar),
-            mafGs = mx(p.mafGs, e.mafGs),
-            loadGRev = mx(p.loadGRev, e.loadGRev),
-            rpm = mxi(p.rpm, e.rpm),
-            speedKmh = mxi(p.speedKmh, e.speedKmh),
-            intakeC = mxi(p.intakeC, e.intakeC),
-            coolantC = mxi(p.coolantC, e.coolantC),
-            atfC = mxi(p.atfC, t?.atfC),
-            knockDeg = e.knockDeg?.let { k -> p.knockDeg?.let { minOf(it, k) } ?: k },
-            leanAfrUnderBoost = mx(p.leanAfrUnderBoost, lean),
-        )
-    }
+    private fun peakSample(e: EcuSnapshot, t: TcuSnapshot?, afrReading: AfrReading) = Peaks(
+        boostBar = e.boostBar, rpm = e.rpm, mafGs = e.mafGs, loadGRev = e.loadGRev, speedKmh = e.speedKmh,
+        intakeC = e.intakeC, coolantC = e.coolantC, atfC = t?.atfC, knockDeg = e.knockDeg,
+        leanAfrUnderBoost = e.afr?.takeIf { afrReading == AfrReading.NORMAL && (e.gaugeKpa ?: 0f) > 30f && e.injPwMs != 0f },
+        sinceMs = e.timeMs,
+    )
 
     /**
      * The ROM's own IAM constants, read once per connection (see EcuService.readRomIam); null = not read or not sane,

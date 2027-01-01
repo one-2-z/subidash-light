@@ -74,8 +74,11 @@ internal fun DtcHistoryRow(e: DtcEvent, dates: SimpleDateFormat, showUnit: Boole
             T(e.code, 16.sp, if (e.gone == null) C.Orange else C.Sub, FontWeight.Bold)
             T(bank, 14.sp)
         }
-        T(tr("Впервые обнаружен") + " · " + dates.format(Date(e.first)), 13.sp, C.Sub)
-        T(tr("Последнее наблюдение") + " · " + dates.format(Date(e.last)), 13.sp)
-        e.gone?.let { T(tr("Не обнаружен при проверке") + " · " + dates.format(Date(it)), 13.sp, C.Green) }
+        fun scan(at: Long, km: Double?) = dates.format(Date(at)) +
+            (km?.let { " · " + com.o2z.subidash.light.data.DistanceUnits.distanceText(it, 1) } ?: "")
+        e.clean?.let { T(tr("Предыдущая проверка без кода") + " · " + scan(it, e.cleanKm), 13.sp, C.Sub) }
+        T(tr("Впервые обнаружен") + " · " + scan(e.first, e.firstKm), 13.sp, C.Sub)
+        T(tr("Последнее наблюдение") + " · " + scan(e.last, e.lastKm), 13.sp)
+        e.gone?.let { T(tr("Не обнаружен при проверке") + " · " + scan(it, e.goneKm), 13.sp, C.Green) }
     }
 }

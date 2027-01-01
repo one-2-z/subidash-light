@@ -20,6 +20,8 @@ object RulesHost {
     val noWideband = MutableStateFlow(false)
 
     val idleProfile = MutableStateFlow("")
+    internal var oilEngine: String? = null
+        private set
     internal fun idleKey(engine: com.o2z.subidash.light.ssm.EngineInfo, vin: String): String {
         if (engine.source == "демо") return "demo"
         val car = com.o2z.subidash.light.data.DtcHistory.carKey(vin) ?: engine.romId?.takeIf { it.isNotBlank() } ?: return ""
@@ -62,6 +64,10 @@ object RulesHost {
         }
         val p = if (other || engine == null) com.o2z.subidash.light.ssm.EngineProfiles.GENERIC
             else com.o2z.subidash.light.ssm.EngineProfiles.of(engine)
+        oilEngine = engine?.code?.takeIf {
+            p.sure && it.startsWith("EJ") && !Repo.settings.demo && !Repo.obdMode.value &&
+                !Repo.ecuInit.value?.romId.isNullOrEmpty()
+        }
         profileFor = state to p
         Repo.engineProfile.value = p
         return p
@@ -235,7 +241,9 @@ object RulesHost {
     fun create(ctx: Context): Analyzer {
         restore(ctx)
         // in demo mode the findings are shown, not spoken; an info is not spoken either
-        val sink = RuleSink { id, text, level, cooldown -> Alerts.raise(id, text, level, cooldown, speak = level != Alerts.Level.INFO) }
+        val sink = RuleSink { id, text, level, cooldown ->
+            Alerts.raise(id, text, level, cooldown, speak = level != Alerts.Level.INFO, input = this)
+        }
         // the demo's made-up drives must not become this car's memory (IAM, usual boost, parking time)
         val real = Store(ctx)
         val demo = MemoryRuleStore()

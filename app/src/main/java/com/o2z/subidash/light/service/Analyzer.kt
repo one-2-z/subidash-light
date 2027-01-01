@@ -97,6 +97,7 @@ data class BoxInput(
     val iatInC: Float? = null,
     val iatOutC: Float? = null,
     val pumpV: Float? = null,
+    val regulator: Regulator = Regulator.UNKNOWN,
 )
 
 /** What the rules keep between drives: in the app's preferences, in memory for the tests. */
@@ -152,7 +153,7 @@ class MemoryRuleStore : RuleStore {
 
 /** Where a finding goes: [Alerts] in the app, a list in the tests. */
 fun interface RuleSink {
-    fun raise(id: String, text: String, level: Alerts.Level, cooldownMs: Long)
+    fun RuleInput.raise(id: String, text: String, level: Alerts.Level, cooldownMs: Long)
 }
 
 /** Average values over half a minute of warm idle, for the comparison with the factory table. */
@@ -334,7 +335,7 @@ class Analyzer(
     private val cutHold = Hold(); private val wgdcHold = Hold(); private val dutyHold = Hold(); private val idleHighHold = Hold()
     private val idleLowHold = Hold(); private val avcsHold = Hold(); private val warm102Hold = Hold(); private val speedHold = Hold()
     private val atfBadHold = Hold(); private val atf120Hold = Hold(); private val atf110Hold = Hold(); private val atf100Hold = Hold()
-    private val atf105Hold = Hold(); private val lampHold = Hold(); private val lockHold = Hold(); private val jamHold = Hold()
+    private val atf105Hold = Hold(); private val lampHold = Hold(); private val lockSlip = LockSlipMonitor(); private val jamHold = Hold()
     private val idleMafHold = Hold(); private val swingHold = Hold(); private val resetLoopHold = Hold(); private val underTargetHold = Hold()
     private val springHold = Hold(); private val slipHold = Hold(); private val soakHold = Hold(); private val dpHighHold = Hold()
     private val dpLowHold = Hold(); private val pulseHold = Hold(); private val oilRevHold = Hold(); private val trafficHold = Hold()
@@ -351,13 +352,16 @@ class Analyzer(
      * what is learned (gears, spool point, the knock map) is read again from the store, the demo's or this car's.
      */
     fun reset() {
+        lockSlip.reset()
         discardIdleWindow()
         lastSampleMs = Long.MIN_VALUE; runningSince = 0L; lastIamSeen = null
         gearSense = GearSense.fromJson(store.gears); spool = SpoolTrend.fromJson(store.spool); allKnock = KnockMap.fromJson(store.knockMap)
         boostNorm = com.o2z.subidash.light.data.BoostNorm.parse(store.boostNorm)
         lastPull = null; mapPull = null; diagDirty = true
     }
-    private fun say(id: String, text: String, level: Alerts.Level, cooldownMs: Long) = sink.raise(id, text, level, cooldownMs)
+    private lateinit var frame: RuleInput
+    private fun say(id: String, text: String, level: Alerts.Level, cooldownMs: Long) =
+        with(sink) { frame.raise(id, text, level, cooldownMs) }
 
     /** The current sample is from a sports ECU (see [RuleInput.sportEcu]); the car has an automatic. */
     private var sport = false
@@ -368,7 +372,8 @@ class Analyzer(
     @Volatile private var forgetBoost = false
     fun forgetBoostNorms() { forgetBoost = true }
 
-    fun process(x: RuleInput) {
+    fun process(x: RuleInput): TcuSnapshot? {
+        frame = x
         sport = x.sportEcu
         automatic = x.automatic
         mods = x.mods
@@ -484,7 +489,7 @@ class Analyzer(
         if (collectOk) { if (idleNow) collectIdle(e, x, now, dtIdle) } else discardIdleWindow()
         publishIdleStatus(now, running, c, runMs, rpm, speed, thr, thrLimit, idleCollectMs, warmC)
         x.t?.let { t ->
-            if (on("atf")) atf(t, now, speed, rpm, running)
+            if (on("atf")) atf(t, now, speed, running)
             if (on("awd")) tyres(t, now, dt, speed, thr)
         }
         val warmEngine = running && rawC != null && (x.cold?.not() ?: (rawC >= warmC))
@@ -494,6 +499,15 @@ class Analyzer(
         // the A/F learning of a warm engine, kept for spotting the next ECU reset (it comes back exactly 0)
         e.afLearnPct?.let { if (warm && it != 0f && now - learnSavedMs > 60_000L) { learnSavedMs = now; store.lastAfLearn = it } }
         if (diagDirty && now - diagSentMs >= 1000L) publish(now)
+        val steady = on("atf") && !decel && now >= transientUntil && now >= atfImplausibleUntil && abs(accel) < 1.5f
+        return lockSlip.observe(x, steady) { level, diff, slip ->
+            val text = if (level == Alerts.Level.DANGER)
+                "Блокировка гидротрансформатора сильно буксует: проскальзывание %.0f %% при команде %.0f %%. Коробка греется и изнашивается, не нагружайте машину и проверьте ATF и ошибки АКПП"
+                    .format(slip, x.t?.lockUpPct)
+            else "Блокировка гидротрансформатора проскальзывает: мотор крутится на $diff об/мин быстрее турбины. " +
+                "Начните с проверки уровня и замены масла в коробке, старое масло часто даёт именно это"
+            say("lockSlip", text, level, 30 * 60_000L)
+        }
     }
 
     private fun newDrive(e: EcuSnapshot, now: Long) {
@@ -1373,7 +1387,7 @@ class Analyzer(
 
     private fun boxRules(x: RuleInput, now: Long, rpm: Int, gauge: Float?, warm: Boolean, steadyIdle: Boolean, runMs: Long) {
         val b = x.box
-        val fuel = b.fuelBar
+        val fuel = b.fuelBar.takeIf { b.regulator == Regulator.MANIFOLD }
         // the rail over the manifold on vacuum (idle, cruise), the last 20 s
         val dp = Derived.fuelDiffBar(fuel, gauge)
         if (dp != null && warm && (gauge ?: 0f) < -20f) {
@@ -1436,7 +1450,7 @@ class Analyzer(
             Alerts.Level.INFO, 10 * 60_000L)
     }
 
-    private fun atf(t: TcuSnapshot, now: Long, speed: Int, rpm: Int, running: Boolean) {
+    private fun atf(t: TcuSnapshot, now: Long, speed: Int, running: Boolean) {
         val a = t.atfC
         if (a != null) {
             // a leap of more than 20° within a second; the way back from a one-sample spike is the same misread, not another
@@ -1479,15 +1493,6 @@ class Analyzer(
                     Alerts.Level.DANGER, 30 * 60_000L)
             }
         } else g3Start = 0L
-        // the factory lock-up slip criterion (P0741 logic): commanded on, yet engine and turbine apart
-        val tr = t.turbineRpm
-        // steady speed only: the turbine speed comes a TCU poll (up to a second) later than the engine's
-        val slip = t.lockUpPct != null && t.lockUpPct >= 90f && g != null && g in 3..4 && (a ?: 0) >= 50 && tr != null &&
-            abs(accel) < 1.5f && rpm - tr > 40 + speed / 2
-        if (lockHold.ms(slip, now) >= 10_000L) {
-            say("lockSlipF", "Блокировка гидротрансформатора проскальзывает: мотор крутится на ${rpm - (tr ?: rpm)} об/мин быстрее турбины. " +
-                "Начните с проверки уровня и замены масла в коробке, старое масло часто даёт именно это", Alerts.Level.WARN, 30 * 60_000L)
-        }
     }
 
     /** Front and rear axles at different speeds on a steady straight road: different tyres (or pressures). */

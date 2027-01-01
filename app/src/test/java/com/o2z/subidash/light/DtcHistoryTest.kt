@@ -115,6 +115,49 @@ class DtcHistoryTest {
         assertFalse("???" in scan.checks.single().codes)
     }
 
+    @Test fun partialScansRememberOnlyTheCoveredBytesAcrossRestarts() {
+        val clean = DtcLog().update(DtcCheck(engine, emptySet(), setOf("P0010", "P0020")), 100)
+        val next = DtcLog.decode(clean.encode())
+            .update(DtcCheck(engine, emptySet(), setOf("P0010")), 200)
+            .update(DtcCheck(DtcKind.TCU_CURRENT, emptySet(), setOf("P0020")), 250)
+            .update(DtcCheck(DtcKind.ECU_MEMORY, emptySet(), setOf("P0020")), 260)
+            .update(check("P0010", "P0020", "P0030"), 300)
+        val rows = next.events.associateBy { it.code }
+        assertEquals(200L, rows.getValue("P0010").clean)
+        assertEquals(100L, rows.getValue("P0020").clean)
+        assertNull(rows.getValue("P0030").clean)
+        val partial = next.update(DtcCheck(engine, emptySet(), setOf("P0010")), 400)
+        assertEquals("P0010", partial.events.single { it.gone != null }.code)
+        val recurring = DtcLog.decode(partial.encode()).update(check("P0010", "P0020"), 500)
+        assertEquals(400L, recurring.events.single { it.first == 500L }.clean)
+    }
+
+    @Test fun completeBankCarriesItsOwnOdometerAtEachBoundary() {
+        fun read(vararg codes: String) = DtcCheck(DtcKind.OBD_STORED, codes.toSet())
+        val empty = DtcLog().update(read(), 10, 500.5)
+            .update(DtcCheck(DtcKind.OBD_PENDING, emptySet()), 15, 501.0)
+        val seen = DtcLog.decode(empty.encode()).update(read("P0300"), 20, 503.0)
+            .update(read("P0300"), 30, Double.NaN).update(read(), 40, 510.0)
+        val e = DtcLog.decode(seen.encode()).events.single()
+        assertEquals(10L, e.clean)
+        assertEquals(500.5, e.cleanKm)
+        assertEquals(503.0, e.firstKm)
+        assertEquals(30L, e.last)
+        assertNull(e.lastKm)
+        assertEquals(510.0, e.goneKm)
+        assertEquals(40L, e.gone)
+        assertEquals(seen, seen.update(read("P0300"), 40))
+        assertNull(seen.update(read("P0300"), 50, -1.0).events.first().firstKm)
+    }
+
+    @Test fun migrationNeverTreatsALegacyTimestampAsProofOfAbsence() {
+        val legacy = """{"latest":{"ECU_CURRENT":10},"events":[["ECU_CURRENT","P1",5,10,0]]}"""
+        val log = DtcLog.decode(legacy).update(check("P1", "P2"), 20)
+        assertEquals(2, log.events.size)
+        assertTrue(log.events.all { it.clean == null && it.firstKm == null && it.lastKm == null })
+        assertEquals(log, DtcLog.decode(log.encode()))
+    }
+
     @Test fun oldClosedEventsAreBoundedWithoutDroppingOpenCodes() {
         var log = DtcLog()
         for (i in 1L..250L) log = log.update(check("P1234", "P$i"), i)

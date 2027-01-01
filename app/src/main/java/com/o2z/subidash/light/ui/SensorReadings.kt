@@ -114,7 +114,7 @@ internal fun SensorRow.reading(
     }
 }
 
-/** The reset can be undone until the screen closes or the car/session changes. */
+/** Retained for the trip, scoped to the connected car and channel definitions. */
 internal class SensorExtrema {
     val mins = mutableStateMapOf<String, Double>()
     val maxs = mutableStateMapOf<String, Double>()
@@ -129,6 +129,8 @@ internal class SensorExtrema {
             }
         }
     }
+
+    fun forgetUndo() { saved = null }
 
     fun reset() {
         if (mins.isEmpty()) return

@@ -464,7 +464,8 @@ data class BoxFrame(val timeMs: Long, val vccMv: Int, val raw: Map<String, Float
                     val can: String = "")
 
 /** What an input shows now: the value, or why there is none ("обрыв"), and the raw reading under it. */
-data class BoxReading(val value: Float?, val problem: String?, val rawText: String)
+data class BoxReading(val value: Float?, val problem: String?, val rawText: String,
+                      val receivedMs: Long = 0L, val slot: BoxSlot? = null)
 
 data class BoxInfo(val board: String, val id: String, val rate: Int, val inputs: List<String>, val via: String, val fw: Int = 0,
                    /** The display the box found on I2C: "oled", "lcd" or "none". */
@@ -637,8 +638,27 @@ object SensorBox {
     /** Values by indicator id ("box_A0"), for the home cards and the bottom bar. */
     fun values(): Map<String, Double> = readings.value.mapNotNull { (k, r) -> r.value?.let { "box_$k" to it.toDouble() } }.toMap()
 
-    fun apply(f: BoxFrame) {
-        readings.value = slots.value.associate { it.input to read(it, f) }
+    /** Never infer a sample time from a displayed value or from the last ECU poll. */
+    internal fun timedRole(role: String): TimedRole? {
+        if (Repo.demoOn.value) return null
+        if (enabled.value) {
+            val configured = slots.value.filter { it.role == role }
+            if (configured.isNotEmpty()) {
+                val slot = configured.singleOrNull() ?: return null
+                val sample = readings.value[slot.input] ?: return null
+                if (sample.slot != slot || sample.problem != null) return null
+                return TimedRole.of(role, sample.value ?: return null, slot.unit, sample.receivedMs, slot)
+            }
+        }
+        return CanChannels.timedRole(role)
+    }
+
+    fun apply(f: BoxFrame, receivedMs: Long = 0L) {
+        readings.value = slots.value.associate { s ->
+            val sample = read(s, f)
+            s.input to if (s.role == "oilP" || s.role == "fuelP" || s.role == "oil")
+                sample.copy(receivedMs = receivedMs, slot = s) else sample
+        }
         Relays.boxStates.value = f.outs
         Relays.boxFailsafe.value = f.failsafe
         BoxCan.onStatus(f.can, f.timeMs)

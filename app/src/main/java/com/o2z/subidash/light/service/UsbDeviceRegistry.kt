@@ -18,6 +18,7 @@ import com.o2z.subidash.light.ssm.Slcan
 object UsbDeviceRegistry {
     const val ECU = "ecu"
     const val BOX = "sensorbox"
+    const val LC1 = "lc1"
     const val SCREEN = "screen"
     const val FLASH = "flash"
     val ownership = UsbOwnership()

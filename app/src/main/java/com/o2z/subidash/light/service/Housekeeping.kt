@@ -18,20 +18,20 @@ object Housekeeping {
     /** Long-lived journals, trimmed by lines instead of deleted by age. */
     private val journals = setOf("battery.csv", "knock.csv")
 
-    fun run(ctx: Context, currentLog: String?) {
+    fun run(ctx: Context, currentLog: String?, episodeLog: String? = null) {
         val now = System.currentTimeMillis()
-        runCatching { cleanLogs(ctx, now, currentLog) }
+        runCatching { cleanLogs(ctx, now, setOfNotNull(currentLog, episodeLog)) }
         runCatching { trimCsv(ctx, "battery.csv", 5000) }
         runCatching { trimCsv(ctx, "knock.csv", 2000) }
         runCatching { Repo.db.compact(now - 2 * DAY, now - 35 * DAY) }
         runCatching { com.o2z.subidash.light.data.Backup.autoBackupIfDue(ctx) }
     }
 
-    private fun cleanLogs(ctx: Context, now: Long, currentLog: String?) {
+    private fun cleanLogs(ctx: Context, now: Long, openLogs: Set<String>) {
         val dir = LogDirs.root(ctx)
         val keepMs = Repo.settings.logRetentionHours * 3600_000L
         // the files of every car's folder and the old flat ones; a drive's file is named by its start, so the name is unique
-        val files = LogDirs.csvFiles(dir).filter { f -> f.name !in journals && f.name != currentLog }
+        val files = LogDirs.csvFiles(dir).filter { f -> f.name !in journals && f.name !in openLogs }
             .sortedBy { it.lastModified() }
         if (files.isEmpty()) { LogDirs.dropEmptyFolders(dir); return }
         val remaining = files.filter { f ->

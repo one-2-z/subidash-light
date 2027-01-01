@@ -198,13 +198,13 @@ private fun Bar(label: String, v: Float?, max: Float, col: Color, fmt: String = 
 
 @Composable
 fun PeaksCard(info: String, m: Modifier) {
-    val p by Repo.peaks.collectAsStateWithLifecycle()
+    val trip by Repo.extrema.collectAsStateWithLifecycle()
+    val p by trip.peaks.collectAsStateWithLifecycle()
     val tcu by Repo.tcu.collectAsStateWithLifecycle()
     Panel(m, padding = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { CardTitle(Lucide.TrendingUp, "Пики поездки", info) }
-            T("сброс", LocalCar.current.secondary, C.Sub, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(C.CardHi)
-                .clickable { Repo.peaks.value = com.o2z.subidash.light.service.Peaks() }.padding(horizontal = 8.dp, vertical = 3.dp))
+            ExtremaButton(com.o2z.subidash.light.data.ExtremaGroup.PEAKS)
         }
         val rows = listOfNotNull(
             p.boostBar?.let { "наддув" to "%.2f бар".format(it) },

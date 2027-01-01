@@ -150,6 +150,14 @@ class Obd2(val link: ObdLink, private val elapsedNow: () -> Long = SystemClock::
     private val values = HashMap<Int, ByteArray>()
     /** Last successful response time per PID; a fresh snapshot may contain cached values for unanswered PIDs. */
     private val pidSuccessMs = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+    @Volatile private var odometer: Pair<Long, Double>? = null
+
+    /** The same connection's optional PID A6, never a trip total or a value from a previous car. */
+    internal fun scanOdometerKm(): Double? {
+        val (at, km) = odometer ?: return null
+        return km.takeIf { "OBD_A6" in watched && 0xA6 in supported && at > 0 && elapsedNow() - at in 0L..2500L }
+    }
+
     private var multi = link.isCan
     private var slowIdx = 0
     private var cycle = 0
@@ -187,6 +195,7 @@ class Obd2(val link: ObdLink, private val elapsedNow: () -> Long = SystemClock::
 
     /** Reads the "PIDs supported" bitmaps (01 00, 01 20 … 01 C0). */
     fun init(): Boolean {
+        odometer = null
         val out = HashSet<Int>()
         var base = 0
         while (base <= 0xC0) {
@@ -265,7 +274,13 @@ class Obd2(val link: ObdLink, private val elapsedNow: () -> Long = SystemClock::
                 val len = ObdPids.LEN[pid] ?: break
                 if (i + 1 + len > f.size) break
                 values[pid] = f.copyOfRange(i + 1, i + 1 + len)
-                pidSuccessMs[pid] = elapsedNow()
+                val received = elapsedNow()
+                pidSuccessMs[pid] = received
+                if (pid == 0xA6) {
+                    val data = values.getValue(pid)
+                    odometer = if (data.all { it == (-1).toByte() }) null
+                        else ObdPids.EXTRA.first { it.pid == pid }.f(data)?.let { received to it }
+                }
                 n++
                 i += 1 + len
             }

@@ -29,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +71,27 @@ const val ALERT_SHOW_MS = 6000L
 
 @Composable
 private fun ShiftLight() {
-    val on by Repo.shift.collectAsStateWithLifecycle()
-    if (!on) return
+    val version by Repo.shiftVersion.collectAsStateWithLifecycle()
+    val enabled = remember(version) { Repo.settings.shiftLight }
+    if (!enabled) return
+    val profile by Repo.engineProfile.collectAsStateWithLifecycle()
+    val threshold = remember(version, profile) { Repo.settings.shiftRpm }
+    val live by Repo.live.collectAsStateWithLifecycle()
+    val cue = ShiftCue.from(live, threshold, android.os.SystemClock.elapsedRealtime()) ?: return
+    // Expire even if the link goes silent and no new frame arrives.
+    var expired by remember(cue.expiresAt) { mutableStateOf(false) }
+    LaunchedEffect(cue.expiresAt) {
+        delay((cue.expiresAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
+        expired = true
+    }
+    if (expired) return
+    val fill = androidx.compose.animation.core.animateFloatAsState(cue.progress, tween(100), label = "shiftFill")
+    val colors = Brush.horizontalGradient(listOf(C.Red, C.Orange, C.Green, C.Orange, C.Red))
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+        val inset = size.width * (1f - fill.value) / 2f
+        clipRect(left = inset, right = size.width - inset) { drawRect(colors) }
+    }
+    if (!cue.flash) return
     val t = rememberInfiniteTransition(label = "shift")
     // 2.5 flashes a second: more than 3 is not advised
     val a = t.animateFloat(0.25f, 0.9f, infiniteRepeatable(tween(200), RepeatMode.Reverse), label = "shiftA")
@@ -92,12 +114,12 @@ private fun AlertBanner(m: Modifier) {
     val alert = a ?: return
     // information and warnings go away on their own, danger stays until tapped
     LaunchedEffect(alert) {
-        if (alert.level != Alerts.Level.DANGER) { delay(ALERT_SHOW_MS); if (Alerts.current.value == alert) Alerts.dismiss() }
+        if (alert.level != Alerts.Level.DANGER) { delay(ALERT_SHOW_MS); Alerts.dismiss(alert) }
     }
     val col = when (alert.level) { Alerts.Level.DANGER -> C.Red; Alerts.Level.WARN -> C.Orange; else -> C.Violet }
     Row(
         m.widthIn(max = 760.dp).clip(RoundedCornerShape(14.dp)).background(C.Overlay)
-            .border(2.dp, col, RoundedCornerShape(14.dp)).clickable { Alerts.dismiss() }
+            .border(2.dp, col, RoundedCornerShape(14.dp)).clickable { Alerts.dismiss(alert) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -143,12 +165,12 @@ private fun TurboChip(m: Modifier) {
 @Composable
 fun AlertInBottomBar(alert: Alerts.Alert) {
     LaunchedEffect(alert) {
-        if (alert.level != Alerts.Level.DANGER) { delay(ALERT_SHOW_MS); if (Alerts.current.value == alert) Alerts.dismiss() }
+        if (alert.level != Alerts.Level.DANGER) { delay(ALERT_SHOW_MS); Alerts.dismiss(alert) }
     }
     val col = when (alert.level) { Alerts.Level.DANGER -> C.Red; Alerts.Level.WARN -> C.Orange; else -> C.Violet }
     Row(
         Modifier.fillMaxWidth().height(bottomBarHeight()).clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = 0.16f))
-            .border(2.dp, col, RoundedCornerShape(14.dp)).clickable { Alerts.dismiss() }.padding(horizontal = 16.dp),
+            .border(2.dp, col, RoundedCornerShape(14.dp)).clickable { Alerts.dismiss(alert) }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(alertIcon(alert.level), null, tint = col, modifier = Modifier.size(24.dp))

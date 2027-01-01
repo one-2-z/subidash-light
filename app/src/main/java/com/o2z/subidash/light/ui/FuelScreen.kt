@@ -809,6 +809,8 @@ private fun tripLogs(ctx: android.content.Context, t: Trip): List<java.io.File> 
     val fmt = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
     // the logs of every car's folder and the old flat ones
     return com.o2z.subidash.light.service.LogDirs.csvFiles(com.o2z.subidash.light.service.LogDirs.root(ctx)).filter { f ->
+        // An overlapping episode duplicates part of the trip and must not replace the primary log.
+        if (com.o2z.subidash.light.service.LogDirs.isEpisode(f.name)) return@filter false
         val start = runCatching { fmt.parse(f.name.removeSuffix(".csv"))?.time }.getOrNull() ?: return@filter false
         start <= t.endMs && f.lastModified() >= t.startMs + 10_000L
     }.sortedBy { it.name }

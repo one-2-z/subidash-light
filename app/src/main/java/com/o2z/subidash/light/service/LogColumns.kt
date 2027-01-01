@@ -166,9 +166,10 @@ object LogColumns {
     fun header(names: List<String>): String = (listOf(TIME) + names + EPOCH_MS).joinToString(",")
 
     /** One line under [header]: [values] already joined by commas, the file started at [t0]. */
-    fun line(timeMs: Long, t0: Long, values: String): String = buildString {
+    fun line(timeMs: Long, t0: Long, values: String, hasColumns: Boolean = values.isNotEmpty()): String = buildString {
         append((timeMs - t0).coerceAtLeast(0))
-        if (values.isNotEmpty()) append(',').append(values)
+        // One missing value still needs a cell between Time and epoch_ms.
+        if (hasColumns) append(',').append(values)
         append(',').append(timeMs)
     }
 }

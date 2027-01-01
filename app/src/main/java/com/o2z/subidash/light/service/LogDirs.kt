@@ -31,6 +31,9 @@ object LogDirs {
         gearbox?.trim()?.lowercase()?.takeIf { it == "at" || it == "mt" }?.let { add("# Gearbox: $it") }
     }
 
+    private val episodeName = Regex("""\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_episode(?:_\d+)?\.csv""")
+    internal fun isEpisode(name: String) = episodeName.matches(name)
+
     /** A column/vehicle change can rotate logs within the same wall-clock second. */
     internal fun createCsv(dir: File, stamp: String): File {
         var index = 1

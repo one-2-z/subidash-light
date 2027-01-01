@@ -53,6 +53,9 @@ import com.composables.icons.lucide.Wrench
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.IamScale
 import com.o2z.subidash.light.service.Alerts
+import com.o2z.subidash.light.service.AlertSnapshot
+import com.o2z.subidash.light.data.DistanceUnits
+import com.o2z.subidash.light.data.tr
 import com.o2z.subidash.light.service.IdleRef
 import com.o2z.subidash.light.service.RulesHost
 import com.o2z.subidash.light.service.Maintenance
@@ -445,6 +448,22 @@ private fun KnockBoostTab() {
                 }
             }
             Spacer(Modifier.height(12.dp))
+            g.regulator?.let { mode ->
+                val label = when (mode) {
+                    com.o2z.subidash.light.service.Regulator.MANIFOLD -> "Давление топлива следует за впуском"
+                    com.o2z.subidash.light.service.Regulator.CONSTANT -> "Давление топлива в рампе постоянно"
+                    com.o2z.subidash.light.service.Regulator.UNKNOWN -> "Тип регулятора топлива пока не определён"
+                }
+                T(label, 14.sp, C.Sub)
+            }
+            g.oilComparison?.let { oil ->
+                val band = "${oil.rpmFrom}–${oil.rpmFrom + 499}"
+                val label = if (oil.usual == null) "Давление масла при %s об/мин · %.2f бар · обучение"
+                    else if (oil.below) "Масло при %s об/мин · %.2f бар, ниже обычных %.2f бар"
+                    else "Масло при %s об/мин · %.2f бар, обычно %.2f бар"
+                T(com.o2z.subidash.light.data.tr(label).format(band, oil.bar, oil.usual), 14.sp, if (oil.below) C.Orange else C.Sub)
+            }
+            RoughnessRows(g.roughness)
             KnockOptions(all, ctx)
         }
         if (!compact || more) Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
@@ -472,7 +491,31 @@ private fun KnockBoostTab() {
     }
 }
 
-/** The knock map's grid: high load on top, a count in each cell, the rpm under it. */
+@Composable
+private fun RoughnessRows(rows: List<com.o2z.subidash.light.service.RoughnessReading>) {
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    androidx.compose.runtime.LaunchedEffect(rows.isNotEmpty()) {
+        while (rows.isNotEmpty()) {
+            kotlinx.coroutines.delay(1000)
+            now = android.os.SystemClock.elapsedRealtime()
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionLine(Lucide.Flame, "Пропуски за последнюю минуту")
+    val elapsed = maxOf(now, android.os.SystemClock.elapsedRealtime())
+    val current = rows.filter { it.fresh(elapsed) }
+    if (current.isEmpty()) {
+        T("Нет свежих данных. Для поддерживаемых цилиндров выберите Roughness Monitor в списке параметров ЭБУ.", 12.sp, C.Sub)
+        return
+    }
+    current.forEach { r ->
+        val count = r.increase?.let { "+$it" } ?: "—"
+        val share = r.percent?.let { "%.2f %%".format(it) } ?: "—"
+        T("Цилиндр ${r.cylinder} · $count за ${r.durationMs / 1000} с · $share", 14.sp, C.Text)
+    }
+    T("Прирост счётчика ЭБУ, не код DTC. Доля от числа рабочих тактов доступна при непрерывных данных об оборотах за 55–60 с.", 12.sp, C.Sub)
+}
+
 @Composable
 private fun KnockGrid(map: com.o2z.subidash.light.data.KnockMap, turbo: Boolean, picked: Int?, onPick: (Int) -> Unit) {
     val km = com.o2z.subidash.light.data.KnockMap
@@ -673,7 +716,7 @@ private fun EngineTable(switch: @Composable () -> Unit) {
 }
 
 /** IAM colour: full, lowered, low. */
-internal fun iamColor(v: Double) = if (v >= 0.95) C.Green else if (v >= 0.75) C.Orange else C.Red
+internal fun iamColor(v: Double) = if (v >= 0.95f.toDouble()) C.Green else if (v >= 0.75) C.Orange else C.Red
 
 /** The knock sensor's card on the engine: IAM now, the corrections, IAM at the start of each drive. */
 @Composable
@@ -840,9 +883,44 @@ private fun WatchedList() {
 }
 
 @Composable
+internal fun AlertGroupButton() {
+    var open by remember { mutableStateOf(false) }
+    Chip("Группы предупреждений", false, { open = true }, Lucide.Bell)
+    if (!open) return
+    var disabled by remember { mutableStateOf(Repo.settings.disabledAlertChannels) }
+    fun change(key: String, enabled: Boolean) {
+        disabled = if (enabled) disabled - key else disabled + key
+        Repo.settings.disabledAlertChannels = disabled
+    }
+    CarAlertDialog(
+        onDismissRequest = { open = false },
+        title = { T("Группы предупреждений", 19.sp) },
+        confirmButton = { Chip("Готово", true, { open = false }) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                T("Все события остаются в истории. Критические предупреждения всегда видны на экране.", 14.sp, C.Sub)
+                if (!Repo.settings.alertBeep) T("Общий звук выключен. Выбранные сигналы заработают после его включения.", 14.sp, C.Orange)
+                for (group in com.o2z.subidash.light.service.AlertGroup.entries) {
+                    Spacer(Modifier.height(12.dp))
+                    T(group.title, 16.sp, C.Text, FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            SwitchRow("Баннер", "", group.bannerKey !in disabled) { change(group.bannerKey, it) }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            SwitchRow("Звук", "", group.soundKey !in disabled) { change(group.soundKey, it) }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
 private fun AlertBeepSwitch() {
     var beep by remember { mutableStateOf(Repo.settings.alertBeep) }
-    SwitchRow("Сигнал предупреждений", "Короткий звуковой сигнал вместе с предупреждением на экране", beep) {
+    SwitchRow("Сигнал предупреждений", "Общий выключатель звука для всех групп предупреждений", beep) {
         beep = it; Repo.settings.alertBeep = it
     }
 }
@@ -1216,16 +1294,47 @@ private fun AlertsTab() {
     val list by Alerts.history.collectAsStateWithLifecycle()
     val fmt = remember { SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
     Panel(Modifier.fillMaxSize()) {
-        PanelTitle(Lucide.Bell, "Последние предупреждения")
+        PanelTitle(Lucide.Bell, "Последние предупреждения") { AlertGroupButton() }
         Spacer(Modifier.height(8.dp))
         if (list.isEmpty()) T("Предупреждений не было", 13.sp, C.Sub)
         LazyColumn {
             items(list) { a ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    T(fmt.format(Date(a.timeMs)), 13.sp, C.Sub, modifier = Modifier.width(roomFor(100.dp, 13f)), maxLines = 1)
-                    T(a.text, 14.sp, when (a.level) { Alerts.Level.DANGER -> C.Red; Alerts.Level.WARN -> C.Orange; else -> C.Text })
+                var expanded by remember(a) { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth()
+                    .clickable(enabled = a.snapshot != null) { expanded = !expanded }
+                    .padding(vertical = 6.dp)) {
+                    Row {
+                        T(fmt.format(Date(a.timeMs)), 13.sp, C.Sub, modifier = Modifier.width(roomFor(100.dp, 13f)), maxLines = 1)
+                        T(a.text, 14.sp, when (a.level) { Alerts.Level.DANGER -> C.Red; Alerts.Level.WARN -> C.Orange; else -> C.Text })
+                    }
+                    a.snapshot?.let { snapshot ->
+                        T(if (expanded) "Свернуть снимок" else "Показать снимок", 13.sp, C.Sub)
+                        if (expanded) AlertReadings(snapshot)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AlertReadings(snapshot: AlertSnapshot) {
+    val channels = buildList {
+        if (snapshot.banner) add(tr("Баннер"))
+        if (snapshot.sound) add(tr("Звук разрешён"))
+        if (isEmpty()) add(tr("Только в истории"))
+    }
+    T(channels.joinToString(" · "), 13.sp)
+    if (snapshot.incomplete) T("Снимок неполный", 13.sp, C.Orange)
+    if (snapshot.readings.isEmpty()) return
+    T("Возраст показаний на момент события", 12.sp, C.Sub)
+    for ((field, reading) in snapshot.readings) {
+        val value = if (field == AlertSnapshot.Field.SPEED) {
+            DistanceUnits.speedText(reading.value)
+        } else {
+            ("%." + field.decimals + "f").format(reading.value) + " " + tr(field.unit)
+        }
+        val age = reading.ageMs?.let { it.toString() + " " + tr("мс") } ?: "—"
+        T(tr(field.label) + "  " + value.trimEnd() + "  ·  " + age, 13.sp)
     }
 }

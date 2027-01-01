@@ -623,13 +623,31 @@ class AnalyzerTest {
         assertTrue(r.ids().contains("limp"))
     }
 
-    @Test fun lockUpSlipByTheFactoryCriterion() {
+    @Test fun partialLockCannotTriggerEitherSlipWarningOrPrimeTheFullLockTimer() {
+        val r = Run()
+        fun sample(now: Long, command: Float) = RuleInput(cruise(now).copy(speedKmh = 90),
+            TcuSnapshot(timeMs = now, atfC = 70, gear = 4, lockUpPct = command, turbineRpm = 2000, range = "D"))
+        for (command in listOf(61f, 89.99f, 101f)) {
+            r.feed(15) { sample(it, command) }
+            assertFalse(r.ids().any { id -> id.startsWith("lockSlip") })
+            val lock = com.o2z.subidash.light.ssm.LockState.of(command, 20f, 15_000L)
+            assertEquals(com.o2z.subidash.light.ssm.LockState.ENGAGING, lock)
+        }
+        r.feed(3) { sample(it, 90f) }
+        assertFalse("lockSlip" in r.ids())
+        r.feed(1) { sample(it, 90f) }
+        assertEquals(Alerts.Level.DANGER, r.level("lockSlip"))
+        assertEquals(com.o2z.subidash.light.ssm.LockState.SLIPPING,
+            com.o2z.subidash.light.ssm.LockState.of(90f, 20f, 3000L))
+    }
+
+    @Test fun sustainedSlipByTheSpeedDependentCriterion() {
         val r = Run()
         // 50 rpm apart at 90 km/h is within 40 + 90/2: fine
         r.feed(15) { RuleInput(cruise(it).copy(speedKmh = 90), TcuSnapshot(timeMs = it, atfC = 70, gear = 4, lockUpPct = 95f, turbineRpm = 2450, range = "D")) }
-        assertFalse(r.ids().contains("lockSlipF"))
+        assertFalse(r.ids().contains("lockSlip"))
         r.feed(15) { RuleInput(cruise(it).copy(speedKmh = 90), TcuSnapshot(timeMs = it, atfC = 70, gear = 4, lockUpPct = 95f, turbineRpm = 2380, range = "D")) }
-        assertTrue(r.ids().contains("lockSlipF"))
+        assertEquals(Alerts.Level.WARN, r.level("lockSlip"))
     }
 
     @Test fun sensorsDisagreeAfterALongPark() {

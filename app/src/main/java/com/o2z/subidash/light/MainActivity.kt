@@ -1039,7 +1039,7 @@ private fun TopBar(screen: Screen, logo: Boolean) {
             Spacer(Modifier.width(12.dp))
             LinkIcon(24.dp)
             Spacer(Modifier.width(22.dp))
-            T(now, car.label, weight = FontWeight.SemiBold, maxLines = 1)
+            com.o2z.subidash.light.ui.HeaderClock(now)
             // at the far right, away from the status icons; as the head unit's home screen the app is never closed
             if (!homeApp) {
                 Spacer(Modifier.width(14.dp))

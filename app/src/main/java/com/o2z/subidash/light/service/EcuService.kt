@@ -175,9 +175,9 @@ class EcuService : Service() {
     @Volatile private var trackerShutdown = false
     private val battery by lazy { BatteryMonitor(this) }
     private var mafDropLogged = false
-    private var logger: CsvLogger? = null
-    private var logVehicle: LogVehicle? = null
-    private var csvPlan = CsvPlan()
+    private val recorders = CsvRecorders(Repo.recording, Repo.logFile, Repo.episodeFile, ::openCsv) {
+        Toasts.show("Не удалось записать эпизод. Проверьте свободное место.")
+    }
     private var triedHostFix = false
     /** elapsedRealtime of the last successful USB claim: used to hint «перевоткните кабель» after the cable was just working. */
     @Volatile private var lastHadCableMs = 0L
@@ -302,6 +302,7 @@ class EcuService : Service() {
             RelayEngine.start(scope)
             SensorBoxLink.start(scope, usb, { SensorBoxLink.drivers(usb).let { it + usbDiscovery.unknownSerial(usb, it).filterNot(usbDiscovery::isUnitChip) } },
                 { usbDiscovery.isOp2(it) || usbDiscovery.isOp13(it) || usbDiscovery.isCanable(it) }) { requestUsbPermission(usb, it) }
+            InnovateLink.start(scope, this, usb)
             ScreenLink.start(scope, this, usb) { requestUsbPermission(usb, it) }
         }
         wakeWatch.start(scope)
@@ -311,7 +312,7 @@ class EcuService : Service() {
         }
         scope.launch {
             while (isActive) {
-                Housekeeping.run(this@EcuService, Repo.logFile.value)
+                Housekeeping.run(this@EcuService, Repo.logFile.value, Repo.episodeFile.value)
                 // a head unit keeps the screen alive for days: look for a new version from here too (only when it is on)
                 runCatching { com.o2z.subidash.light.data.Updater.checkDaily(this@EcuService) }
                 delay(3600_000)
@@ -383,6 +384,7 @@ class EcuService : Service() {
         com.o2z.subidash.light.RunTrail.note("service: destroyed")
         SsmTrace.log("service: destroyed", keep = true)
         wakeWatch.stop()
+        InnovateLink.stop()
         AudioWatch.stop(this)
         // Android calls onDestroy on main. Do not checkpoint TripTracker here: its synchronized database flush can
         // wait behind an in-flight sample and stall the main thread. Once every child has stopped, shutdownTracker()
@@ -1542,6 +1544,7 @@ class EcuService : Service() {
                 }
             }
             if (!publishedInit) continue
+            SensorBoxLink.noteEcuAnswered()
             runCatching { carFromEcu(init.romId) }
             Repo.link.value = LinkState.CONNECTED
             if (learningDetourHold.phase == LearningDetourHold.Phase.CAN_RESTORE) {
@@ -1634,6 +1637,8 @@ class EcuService : Service() {
             var slowTold = false
             var learningRecoveryDone = false
             var retryBus = false
+            val lamps = LampSession()
+            Repo.lampSession.value = lamps
             client.onDiagnosticStart = pollStats::diagnosticPause
             try { while (scope.isActive && failures < 5 && !Repo.settings.demo && capsSeen == Repo.capsVersion.value &&
                 SensorBoxLink.ecuLease?.permitted != false) {
@@ -1879,6 +1884,7 @@ class EcuService : Service() {
                     fastPlan.frame(fastRun)
                     crank.observe(snap.rpm, frame.receivedMs)
                     tcuPoller.engineFrame(client, snap.rpm, frame.receivedMs)
+                    lamps.observe(snap, frame.receivedMs, LampPoll.STREAM)
                     pollStats.frame(fastGot, snap)
                     ecuWatch.take(fastAddrs, raw, receivedMs = frame.receivedMs)
                     onSnapshot(snap, now, ecuWatch.consumeFrame())
@@ -1967,6 +1973,12 @@ class EcuService : Service() {
                 if (EcuParams.RPM_H in freshAddresses && EcuParams.RPM_L in freshAddresses) {
                     tcuPoller.engineFrame(client, snap.rpm, plainGot)
                 }
+                val lampMode = when {
+                    gentle != null -> LampPoll.GENTLE
+                    useSlowPoll && slowPoll.rounds(read) > 1 -> LampPoll.ROTATING
+                    else -> LampPoll.PLAIN
+                }
+                lamps.observe(snap, plainGot, lampMode)
                 pollStats.frame(plainGot, snap, if (useSlowPoll) slowPoll.askedLast else null)
                 if (read.size > addrs.size) ecuWatch.take(read, raw, freshAddresses, expectedAgeMs)
                 else ecuWatch.pollAlongside(client, read, raw, freshAddresses, expectedAgeMs, gentle)
@@ -1989,6 +2001,7 @@ class EcuService : Service() {
                     BusRetirementAction.REOPEN_ADAPTER -> return
                 }
             } finally {
+                Repo.lampSession.compareAndSet(lamps, null)
                 client.onDiagnosticStart = null
                 // the ECU would go on sending to nobody; whoever comes next starts from a quiet line (a cable taken
                 // from us has no line left to quiet)
@@ -2090,21 +2103,12 @@ class EcuService : Service() {
 
     /** Session teardown also cancels a manual hold even if no file has opened yet. */
     private fun closeLogger() {
-        Repo.recording.value = com.o2z.subidash.light.data.Recording()
-        logVehicle = null
+        recorders.close()
         independent = IndependentSamples()
-        closeFile()
-    }
-
-    private fun closeFile() {
-        val active = logger ?: return
-        csvPlan = CsvPlan()
-        active.close()
-        logger = null
-        Repo.logFile.value = null
     }
 
     private var independent = IndependentSamples()
+    private val sensorRuleMonitor = SensorRuleMonitor()
 
     private fun onSnapshot(raw0: EcuSnapshot, now: Long, ssm: Map<String, Double>? = null) {
         // what the CAN bus broadcasts fills what the diagnostics did not give
@@ -2152,6 +2156,7 @@ class EcuService : Service() {
         }
         knock.process(frame?.engine ?: snap)
         extras(snap, now, frame)
+        sensorRuleMonitor.process(frame)
         recordFrame(snap, frame)
         updateNotification()
     }
@@ -2162,29 +2167,21 @@ class EcuService : Service() {
             return
         }
         val vehicle = LogVehicle(Repo.rrSession.value, Repo.ecuInit.value?.romId, Repo.vin.value)
-        if (vehicle != logVehicle) {
-            closeFile()
-            logVehicle = vehicle
-            Repo.recording.value = com.o2z.subidash.light.data.Recording(session = Any())
-        }
-        val running = (snap.rpm ?: 0) > 0
-        val enabled = Repo.settings.logEnabled
-        val before = Repo.recording.value
-        val next = before.forFrame(running, enabled)
-        if (before != next) Repo.recording.compareAndSet(before, next)
-        val control = Repo.recording.value
-        if (!control.active(running, enabled)) {
-            closeFile()
-            return
-        }
-        when (control.mode) {
-            com.o2z.subidash.light.data.LogCtl.STOPPED -> closeFile()
-            com.o2z.subidash.light.data.LogCtl.PAUSED -> logger?.flush()
-            com.o2z.subidash.light.data.LogCtl.AUTO -> writeFrame(vehicle, snap, frame)
+        recorders.record(vehicle, (snap.rpm ?: 0) > 0, Repo.settings.logEnabled) {
+            csvFrame(vehicle, snap, frame)
         }
     }
 
-    private fun writeFrame(vehicle: LogVehicle, snap: EcuSnapshot, frame: FrameReadings?) {
+    private fun openCsv(frame: CsvFrame, episode: Boolean): CsvLogger {
+        val layout = frame.layout
+        val vehicle = layout.vehicle
+        val rom = vehicle.rom
+        return CsvLogger(LogDirs.dirFor(this, rom), layout.extras, rom, vehicle.vin.ifEmpty { null },
+            rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) }, layout.gearbox,
+            layout.sources, layout.endpoints, frame.columns, episode)
+    }
+
+    private fun csvFrame(vehicle: LogVehicle, snap: EcuSnapshot, frame: FrameReadings?): CsvFrame {
         val choice = CsvChoice(Repo.settings.watchIds, Repo.settings.logOff)
         val columns = LogColumns.offered().filter { it.key !in choice.off }
         val keys = columns.map { it.key }
@@ -2198,29 +2195,20 @@ class EcuService : Service() {
         }
         val layout = CsvLayout(vehicle, endpoints, Repo.settings.gearbox, keys, extras, sources,
             Repo.defsVersion.value, Repo.customVersion.value, Repo.settings.loggerProfile)
-        val action = csvPlan.next(layout, choice, android.os.SystemClock.elapsedRealtime())
-        if (action == CsvPlan.Action.OPEN) {
-            logger?.close()
-            logger = null
-            Repo.logFile.value = null
-        }
-        val rom = vehicle.rom
-        val file = logger ?: CsvLogger(this, extras, rom, vehicle.vin.ifEmpty { null },
-            rom?.let { com.o2z.subidash.light.ssm.EcuIds.car(this, it) }, layout.gearbox, sources, endpoints, columns)
-            .also { logger = it; Repo.logFile.value = it.file.name }
-        val settling = action == CsvPlan.Action.SETTLING
-        val values = if (frame == null) com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value)
-            else buildMap {
-                for (param in extras) {
-                    val values = if (param.target == 2) frame.transmission else frame.ecu
-                    (values[param.id] ?: frame.can[param.id])?.let { put(param.id, it) }
-                }
+        // Only values selected for this sample may reach either file, including while an old header settles.
+        val cached = if (frame == null) com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value) else null
+        val conflicts = Repo.rrTrustConflicts.value
+        val rrFresh = buildMap {
+            for (param in extras) {
+                if (param.id in conflicts) continue
+                val values = if (param.target == 2) frame?.transmission else frame?.ecu
+                (values?.get(param.id) ?: frame?.can?.get(param.id) ?: cached?.get(param.id))?.let { put(param.id, it) }
             }
-        val rrFresh = values.filterKeys { id -> id !in Repo.rrTrustConflicts.value && (!settling || extras.any { it.id == id }) }
+        }
         val rate = Repo.trip.value.lhNow
         val row = if (frame == null) LogRow(snap, Repo.gps.value, rate, Repo.tcu.value, Repo.guard.value)
             else LogRow(frame.recorded, frame.gps, frame.fuelRate(snap, rate), frame.tcu, frame.guardValues(Repo.guard.value, guard.roleIds()))
-        file.write(row, rrFresh, choice.off)
+        return CsvFrame(row, rrFresh, choice, layout, columns, android.os.SystemClock.elapsedRealtime())
     }
 
     /**

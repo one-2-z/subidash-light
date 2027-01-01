@@ -3,6 +3,7 @@ package com.o2z.subidash.light.service
 import androidx.core.content.edit
 import com.o2z.subidash.light.data.CustomParam
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.data.RrValueAge
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import com.o2z.subidash.light.ssm.Iam
 import com.o2z.subidash.light.ssm.RomRaider
@@ -10,6 +11,19 @@ import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.TcuSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Read just the requested roles at one monotonic instant. A missing frame value must stay missing. */
+internal class GuardReadings(
+    private val sampled: Map<String, Double>? = null,
+    private val values: Map<String, Double> = Repo.rrValues.value,
+    private val conflicts: Set<String> = Repo.rrTrustConflicts.value,
+    private val nowMs: Long = android.os.SystemClock.elapsedRealtime(),
+) {
+    operator fun get(id: String): Double? = if (sampled == null) live(id) else sampled[id]
+
+    // The knock guard also needs to know whether feedback is expected on this ROM.
+    fun live(id: String): Double? = values[id]?.takeIf { id !in conflicts && RrValueAge.isFresh(id, nowMs) }
+}
 
 /** What the engine guard knows now; shown on the «Мониторинг» screen and in cards. */
 data class GuardState(
@@ -97,6 +111,7 @@ class EngineGuard {
 
     private var avail: List<RrParam>? = null
     private var roles = emptyMap<String, RrParam>()
+    private var roleIds = emptyMap<String, String>()
     /** Merged frames were left out since the rules last saw a frame: told to them with the next one. */
     /**
      * Another make whose unit has no PID 5C (VW and others keep the oil in their own mode 22 ids): the oil temperature
@@ -209,7 +224,8 @@ class EngineGuard {
             .filter { it.id.startsWith(com.o2z.subidash.light.ssm.Obdb.PREFIX) && it.units == "°C" && oilName.containsMatchIn(it.name) && !notOil.containsMatchIn(it.name) }
             .sortedBy { p -> val n = p.name.trim().lowercase(); if (n == "engine oil temperature") 0 else if (n == "oil temperature") 1 else 2 }
             .take(6)
-        Repo.internalWatch.value = (roles.values.map { it.id } + oilObdb.map { it.id }).toSet()
+        roleIds = roles.mapValues { it.value.id }
+        Repo.internalWatch.value = (roleIds.values + oilObdb.map { it.id }).toSet()
     }
 
     fun role(name: String): RrParam? = roles[name]
@@ -241,7 +257,7 @@ class EngineGuard {
      * ([com.o2z.subidash.light.data.romMapAgrees]): a unit that doesn't serve the parameter's address is left with its byte.
      */
     fun withDirectMap(e: EcuSnapshot, sampled: Map<String, Double>? = null): EcuSnapshot {
-        val rr = sampled ?: rrLiveValues()
+        val rr = GuardReadings(sampled)
         fun v(role: String) = roles[role]?.let { rr[it.id] }?.toFloat()
         fun direct(x: Float) = x in 10f..450f && com.o2z.subidash.light.data.romMapAgrees(e.mapKpa, x)
         val abs = v("mapAbs")?.takeIf { direct(it) }
@@ -257,7 +273,7 @@ class EngineGuard {
         val flkc = trustedFlkc(v("flkc"), roles["flkc"]?.desc)
         // A missing live correction cannot be recovered by the standard advance byte.
         val awaitingFeedback = sampled != null && fbkc == null && roles["fbkc"]?.let {
-            it.id !in sampled && it.id in rrLiveValues() && !it.desc.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE)
+            it.id !in sampled && rr.live(it.id) != null && !it.desc.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE)
         } == true
         val p23 = e.knockDeg.takeUnless { awaitingFeedback }
         val knockSample = pullSample(p23, fbkc, roles["fbkc"]?.desc?.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE) != true, flkc)
@@ -313,7 +329,7 @@ class EngineGuard {
     }
 
     /** Role → the parameter id read for it (IAM, FBKC…), for the log: those already have a column of their own. */
-    fun roleIds(): Map<String, String> = roles.mapValues { it.value.id }
+    fun roleIds(): Map<String, String> = roleIds
 
     private var oilHistory: OilHistory? = null
 
@@ -448,7 +464,7 @@ class EngineGuard {
         if (!running) { engineOnSince = 0L; oilEst = null }
         else if (engineOnSince == 0L) engineOnSince = now
         // 'now' is wall time for the trip and IAM log. RR read ages use elapsedRealtime.
-        val rr = rrLiveValues()
+        val rr = GuardReadings()
         fun v(role: String) = roles[role]?.let { rr[it.id] }?.toFloat()
 
         // --- IAM and knock corrections
@@ -462,7 +478,7 @@ class EngineGuard {
 
         val fbkc = v("fbkc")?.takeIf { it in -16f..2f }
         val flkc = trustedFlkc(v("flkc"), roles["flkc"]?.desc)
-        val target = targetBoost(e)
+        val target = targetBoost(e, rr)
 
         // --- turbo heat and cool-down
         val gauge = e.gaugeKpa ?: 0f
@@ -794,16 +810,11 @@ class EngineGuard {
             Iam.multiplier(v.toDouble(), units).takeIf { it in 0.0..1.0 }?.toFloat()
     }
 
-    private fun targetBoost(e: EcuSnapshot): Float? {
+    private fun targetBoost(e: EcuSnapshot, rr: GuardReadings): Float? {
         val p = roles["target"] ?: return null
-        val raw = rrLiveValues()[p.id]?.toFloat() ?: return null
+        val raw = rr[p.id]?.toFloat() ?: return null
         return targetKpa(raw, p.units, e.atmKpa ?: 101.3f, p.desc.startsWith(com.o2z.subidash.light.ssm.RomRaider.SIBLING_NOTE))
     }
-
-    /** Extra values feed calculations only while their successful read is current and ROMTrust has not flagged them. */
-    private fun rrLiveValues(): Map<String, Double> =
-        com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value)
-            .filterKeys { it !in Repo.rrTrustConflicts.value }
 
     private fun peakSample(e: EcuSnapshot, t: TcuSnapshot?, afrReading: AfrReading) = Peaks(
         boostBar = e.boostBar, rpm = e.rpm, mafGs = e.mafGs, loadGRev = e.loadGRev, speedKmh = e.speedKmh,

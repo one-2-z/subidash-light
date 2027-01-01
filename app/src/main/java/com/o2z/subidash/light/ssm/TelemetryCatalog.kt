@@ -95,6 +95,7 @@ class TelemetryEndpointCatalog(
     /** A shallow defensive copy; wrapped RrParam values remain owned by the existing resolver. */
     val entries: List<TelemetryCatalogEntry> = entries.toList()
     private val byId = this.entries.associateBy { it.id }
+    internal val definitions = RrDefinitions { byId[it]?.definition }
     /** Existing RomRaider availability may contain a base/custom ID collision; retain and expose it. */
     val duplicateIds: Set<String> = this.entries.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys
 
@@ -108,7 +109,7 @@ class TelemetryEndpointCatalog(
     /** Selects the same ordered definitions and dependency-address closure as the legacy Watch resolver. */
     fun watchSelection(selectedIds: Set<String>): Pair<List<RrParam>, IntArray> {
         val selected = entries.filter { it.id in selectedIds }.map { it.definition }
-        return selected to RomRaider.readList(selected, entries.map { it.definition })
+        return selected to definitions.readList(selected)
     }
 
     /** Resolves selected IDs and their dependencies only against this endpoint's definitions. */

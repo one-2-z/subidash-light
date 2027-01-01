@@ -46,12 +46,19 @@ import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.EcuCaps
 import kotlinx.coroutines.delay
 import java.io.File
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 
 @Composable
 fun LogScreen() {
     val ctx = LocalContext.current
-    val e by Repo.live.collectAsStateWithLifecycle()
+    // Keep exports alive when a row scrolls offscreen or the viewer opens. Stop the list and live panel.
+    val listScope = androidx.compose.runtime.rememberCoroutineScope()
+    var viewing by remember { mutableStateOf<File?>(null) }
+    viewing?.let { f -> LogViewer(f) { viewing = null }; return }
+    val live = Repo.live.collectAsStateWithLifecycle()
     val current by Repo.logFile.collectAsStateWithLifecycle()
     val episode by Repo.episodeFile.collectAsStateWithLifecycle()
     val polled by Repo.rrPolled.collectAsStateWithLifecycle()
@@ -61,49 +68,24 @@ fun LogScreen() {
     val defogSupported = "S20" !in conflicts && com.o2z.subidash.light.service.DefogTrigger.supported(
         polled.singleOrNull { it.id == "S20" }, ecu, sources["ECU:S20"]?.source)
     var enabled by remember { mutableStateOf(Repo.settings.logEnabled) }
-    var files by remember { mutableStateOf(listOf<File>()) }
-    // the list as drawn: a heading for each car's folder, then its files
-    var rows by remember { mutableStateOf(listOf<LogListRow>()) }
-    // read with the listing: a file's length is a call to the disk, not for the main thread at each recomposition
-    var sizes by remember { mutableStateOf(emptyMap<String, Long>()) }
+    var listing by remember { mutableStateOf(LogListing(emptyList(), 0, 0L)) }
+    val rows = listing.rows
+    var revision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val control by Repo.recording.collectAsStateWithLifecycle()
     val link by Repo.link.collectAsStateWithLifecycle()
     val available = control.session != null && link == com.o2z.subidash.light.data.LinkState.CONNECTED
-    val listScope = androidx.compose.runtime.rememberCoroutineScope()
-    suspend fun listFiles() {
-        val (list, shown) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val root = com.o2z.subidash.light.service.LogDirs.root(ctx)
-            // a folder per car (the ROM ID of its ECU), the one with the newest file first; its files newest first
-            val cars = com.o2z.subidash.light.service.LogDirs.carFolders(root)
-                .map { d -> d to d.listFiles { f -> f.isFile }.orEmpty().sortedByDescending { it.name } }
-                .filter { it.second.isNotEmpty() }
-                .sortedByDescending { (_, fs) -> fs.maxOf { it.lastModified() } }
-            // what was there before the folders, and the journals
-            val loose = root.listFiles { f -> f.isFile }?.sortedByDescending { it.name } ?: emptyList()
-            val out = ArrayList<LogListRow>()
-            cars.forEach { (d, fs) ->
-                out += LogListRow.Head(carFolderTitle(ctx, d.name), fs.size)
-                fs.forEach { out += LogListRow.Item(it) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(ctx, owner, revision, current, episode) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                listing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    readLogListing(com.o2z.subidash.light.service.LogDirs.root(ctx)) { carFolderTitle(ctx, it) }
+                }
+                delay(5000)
             }
-            if (loose.isNotEmpty()) {
-                if (cars.isNotEmpty()) out += LogListRow.Head("Без машины и общие журналы", loose.size)
-                loose.forEach { out += LogListRow.Item(it) }
-            }
-            out.filterIsInstance<LogListRow.Item>().map { it.file } to out
-        }
-        files = list
-        rows = shown
-        sizes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { list.associate { it.absolutePath to it.length() } }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            listFiles()
-            delay(5000)
         }
     }
 
-    var viewing by remember { mutableStateOf<File?>(null) }
-    viewing?.let { f -> LogViewer(f) { viewing = null }; return }
     Row(Modifier.fillMaxSize()) {
         // the current values beside it have the longer lines
         // wider than before: the files' dates were cut on a 7-8" unit (Enderold, 2026-11-17); «Текущие значения» on the
@@ -122,7 +104,7 @@ fun LogScreen() {
             T("Текущий файл: ${current ?: "—"}", 13.sp, C.Sub)
             T("Папка: Android/data/com.o2z.subidash.light/files/logs", 13.sp, C.Sub)
             T("в ней папка на каждую машину по ROM ID её блока двигателя", 13.sp, C.Sub)
-            val running = (e.rpm ?: 0) > 0
+            val running = live.pick { (it.rpm ?: 0) > 0 }
             val paused = control.mode == com.o2z.subidash.light.data.LogCtl.PAUSED
             val stopped = control.mode == com.o2z.subidash.light.data.LogCtl.STOPPED
             val active = available && control.active(running, enabled) && !stopped
@@ -205,10 +187,10 @@ fun LogScreen() {
                 Icon(Lucide.FolderOpen, null, tint = C.Violet, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 T("Файлы", 15.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.weight(1f))
-                if (files.isNotEmpty()) T("${files.size} шт · ${fileSize(sizes.values.sum())}", 12.sp, C.Sub)
+                if (listing.count > 0) T("${listing.count} шт · ${fileSize(listing.bytes)}", 12.sp, C.Sub)
             }
             Spacer(Modifier.height(6.dp))
-            T(if (files.isEmpty()) "Запустите запись, чтобы появился первый файл." else "Нажмите на файл — откроются графики. Справа: скачать в «Загрузки», поделиться, удалить.", 12.sp, C.Sub)
+            T(if (listing.count == 0) "Запустите запись, чтобы появился первый файл." else "Нажмите на файл — откроются графики. Справа: скачать в «Загрузки», поделиться, удалить.", 12.sp, C.Sub)
             Spacer(Modifier.height(6.dp))
             }, roomyAt = 620.dp) {
                 items(rows.size) { i ->
@@ -236,11 +218,11 @@ fun LogScreen() {
                         // «2026-11-1…» on a 7-8" unit, no day to tell the drives apart (Enderold, 2026-11-17)
                         Column(Modifier.weight(1f)) {
                             T(logLabel(f.name), 13.sp, maxLines = 1)
-                            T(fileSize(sizes[f.absolutePath] ?: 0L), 11.sp, C.Sub, maxLines = 1)
+                            T(fileSize(row.bytes), 11.sp, C.Sub, maxLines = 1)
                         }
                         Spacer(Modifier.width(2.dp))
                         // no «›» after the buttons: the whole row opens the charts, and the room goes to the date
-                        LogFileActions(f, small = true) { listScope.launch { listFiles() } }
+                        LogFileActions(f, small = true, scope = listScope) { revision++ }
                     }
                 }
             }
@@ -249,6 +231,7 @@ fun LogScreen() {
         Panel(Modifier.weight(1f).fillMaxHeight()) {
             PanelTitle(Lucide.Activity, "Текущие значения")
             Spacer(Modifier.height(10.dp))
+            val e = live.value
             val g by Repo.guard.collectAsStateWithLifecycle()
             val engine = listOf(
                 LiveRow(Lucide.Gauge, "Обороты", e.rpm?.toString(), "об/мин"),
@@ -299,9 +282,57 @@ fun LogScreen() {
 }
 
 /** A line of the list of files: a car's heading or one of its files. */
-private sealed class LogListRow {
-    class Head(val title: String, val count: Int) : LogListRow()
-    class Item(val file: File) : LogListRow()
+internal sealed class LogListRow {
+    data class Head(val title: String, val count: Int) : LogListRow()
+    data class Item(val file: File, val bytes: Long) : LogListRow()
+}
+
+internal data class LogListing(val rows: List<LogListRow>, val count: Int, val bytes: Long)
+
+/** Read attributes once per entry on the IO dispatcher. Comparators never touch the filesystem. */
+internal fun readLogListing(root: File, title: (String) -> String): LogListing {
+    data class Folder(val name: String, val newest: Long, val files: List<LogListRow.Item>)
+    fun attributes(f: File) = try {
+        java.nio.file.Files.readAttributes(f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java)
+    } catch (_: java.io.IOException) {
+        null // Retention or journal maintenance can remove a file during the scan.
+    }
+    val cars = ArrayList<Folder>()
+    val loose = ArrayList<LogListRow.Item>()
+    for (entry in root.listFiles().orEmpty()) {
+        val attr = attributes(entry) ?: continue
+        if (attr.isRegularFile && !entry.name.startsWith(".journal-")) {
+            loose += LogListRow.Item(entry, attr.size())
+        } else if (attr.isDirectory) {
+            val items = ArrayList<LogListRow.Item>()
+            var newest = Long.MIN_VALUE
+            for (file in entry.listFiles().orEmpty()) {
+                val info = attributes(file) ?: continue
+                if (!info.isRegularFile) continue
+                newest = maxOf(newest, info.lastModifiedTime().toMillis())
+                items += LogListRow.Item(file, info.size())
+            }
+            if (items.isNotEmpty()) cars += Folder(entry.name, newest, items)
+        }
+    }
+    val rows = ArrayList<LogListRow>()
+    var bytes = 0L
+    var count = 0
+    fun append(items: List<LogListRow.Item>) {
+        rows.addAll(items.sortedByDescending { it.file.name })
+        count += items.size
+        bytes += items.sumOf { it.bytes }
+    }
+    cars.sortWith(compareByDescending<Folder> { it.newest }.thenBy { it.name })
+    for (car in cars) {
+        rows += LogListRow.Head(title(car.name), car.files.size)
+        append(car.files)
+    }
+    if (loose.isNotEmpty()) {
+        if (cars.isNotEmpty()) rows += LogListRow.Head("Без машины и общие журналы", loose.size)
+        append(loose)
+    }
+    return LogListing(rows, count, bytes)
 }
 
 /** The heading of a car's folder: its model when the base knows the ROM ID, and the ID itself. */

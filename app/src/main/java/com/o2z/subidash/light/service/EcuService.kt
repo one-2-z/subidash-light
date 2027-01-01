@@ -76,6 +76,7 @@ internal fun sessionBuses(klineOnly: Boolean, bus: String, lineShared: Boolean, 
 class EcuService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val motionOwner = Any()
     private val serviceReady = kotlinx.coroutines.CompletableDeferred<Unit>()
     private val gps by lazy { GpsController(applicationContext) }
     private val headUnitAwakeGuard by lazy { HeadUnitAwakeGuard(this) { scope.isActive } }
@@ -246,6 +247,7 @@ class EcuService : Service() {
             com.o2z.subidash.light.data.DeviceTier.newSession()
             // the SensorBox may have dropped off with the USB in the sleep: every device is asked again
             SensorBoxLink.wake()
+            ScreenLink.usbChanged()
         }, onScreen = { on ->
             phoneReads?.screen(on, android.os.SystemClock.elapsedRealtime())
         }) {
@@ -283,15 +285,16 @@ class EcuService : Service() {
     }
 
     /** All service-owned workers and observers are installed under the restore admission gate. */
-    private fun initializeAfterAdmission(createdAt: Long) {
+    private suspend fun initializeAfterAdmission(createdAt: Long) {
+        scope.ensureActive()
         SsmTrace.init(this)
         AudioWatch.start(this, this)
         // the open folder for own RomRaider files, there from the first start for a file manager to find
         scope.launch { com.o2z.subidash.light.data.EcuDefs.prepareFolder(this@EcuService) }
         Alerts.init(this)
-        Motion.start(this, this)
+        Motion.start(applicationContext, motionOwner)
         // the feature switched in the settings: the sensor follows
-        scope.launch { Repo.featureVersion.collect { Motion.start(this@EcuService, this@EcuService) } }
+        scope.launch { Repo.featureVersion.collect { Motion.start(applicationContext, motionOwner) } }
         scope.launch { linkLossWatch() }
         startGpsSafely()
         battery // restore the last battery readings for the UI right away
@@ -392,6 +395,7 @@ class EcuService : Service() {
         // performs the final save on IO before the logger is closed. The callback also covers non-USB sessions.
         scope.coroutineContext[Job]?.invokeOnCompletion {
             CoroutineScope(Dispatchers.IO).launch {
+                Motion.stop(motionOwner)
                 shutdownTracker()
                 closeLogger()
                 if (activeInstance === this@EcuService) activeInstance = null
@@ -399,7 +403,7 @@ class EcuService : Service() {
             }
         }
         scope.cancel()
-        Motion.stop(this)
+        Motion.stop(motionOwner)
         gps.stop()
         super.onDestroy()
     }
@@ -407,6 +411,7 @@ class EcuService : Service() {
     /** Stop every IO writer and persist the last trip/bucket before a backup replaces the database. */
     private suspend fun quiesceForRestore() {
         scope.coroutineContext[Job]?.cancelAndJoin()
+        Motion.stop(motionOwner)
         shutdownTracker()
     }
 
@@ -958,7 +963,8 @@ class EcuService : Service() {
 
     /** Demo data instead of a cable; trips, fuel and logs are left alone. */
     private suspend fun demoLoop() {
-        demoSessionRunner.run()
+        Motion.resetSession(motionOwner)
+        try { demoSessionRunner.run() } finally { Motion.resetSession(motionOwner) }
     }
 
     /**
@@ -1907,7 +1913,7 @@ class EcuService : Service() {
                 val readStart = android.os.SystemClock.elapsedRealtime()
                 if (useSlowPoll) {
                     val internalParams = if (singleAddress) guard.pedalRoles() else ecuWatch.params.filter { it.id in Repo.internalWatch.value }
-                    slowPoll.alsoEvery = ecuWatch.addressesOf(internalParams).toSet()
+                    slowPoll.alsoEvery = ecuWatch.addressesOf(internalParams)
                     slowPoll.watch(ecuWatch.groups, ecuWatch.preferred)
                     Repo.rrRotating.value = slowPoll.rounds(read) > 1 && joinWatch
                 }
@@ -2105,6 +2111,7 @@ class EcuService : Service() {
     /** Session teardown also cancels a manual hold even if no file has opened yet. */
     private fun closeLogger() {
         recorders.close()
+        csvSchema.clear()
         independent = IndependentSamples()
     }
 
@@ -2182,25 +2189,27 @@ class EcuService : Service() {
             layout.sources, layout.endpoints, frame.columns, episode)
     }
 
+    private val csvSchema = CsvSchemaCache(
+        endpoints = {
+            buildMap {
+                ecuWatch.catalogIdentity()?.let { put("ECU", it) }
+                tcuWatch.catalogIdentity()?.let { put("TCU", it) }
+            }
+        },
+        source = { p -> if (p.target == 2) tcuWatch.provenanceFor(p) else ecuWatch.provenanceFor(p) },
+    )
+
     private fun csvFrame(vehicle: LogVehicle, snap: EcuSnapshot, frame: FrameReadings?): CsvFrame {
-        val choice = CsvChoice(Repo.settings.watchIds, Repo.settings.logOff)
-        val columns = LogColumns.offered().filter { it.key !in choice.off }
-        val keys = columns.map { it.key }
-        val extras = LogColumns.extras(Repo.rrPolled.value, guard.roleIds(), Repo.internalWatch.value, choice.watch, keys.toSet())
-        val sources = extras.map { p ->
-            if (p.target == 2) tcuWatch.provenanceFor(p) else ecuWatch.provenanceFor(p)
-        }
-        val endpoints = buildMap {
-            ecuWatch.catalogIdentity()?.let { put("ECU", it) }
-            tcuWatch.catalogIdentity()?.let { put("TCU", it) }
-        }
-        val layout = CsvLayout(vehicle, endpoints, Repo.settings.gearbox, keys, extras, sources,
-            Repo.defsVersion.value, Repo.customVersion.value, Repo.settings.loggerProfile)
+        val settings = Repo.settings
+        val choice = CsvChoice(settings.watchIds, settings.logOff)
+        val roles = guard.roleIds()
+        val schema = csvSchema.resolve(CsvSchemaCache.Key(vehicle, choice, Repo.rrPolled.value, roles,
+            Repo.internalWatch.value, settings.gearbox, Repo.defsVersion.value, Repo.customVersion.value, settings.loggerProfile))
         // Only values selected for this sample may reach either file, including while an old header settles.
         val cached = if (frame == null) com.o2z.subidash.light.data.RrValueAge.fresh(Repo.rrValues.value) else null
         val conflicts = Repo.rrTrustConflicts.value
         val rrFresh = buildMap {
-            for (param in extras) {
+            for (param in schema.layout.extras) {
                 if (param.id in conflicts) continue
                 val values = if (param.target == 2) frame?.transmission else frame?.ecu
                 (values?.get(param.id) ?: frame?.can?.get(param.id) ?: cached?.get(param.id))?.let { put(param.id, it) }
@@ -2208,8 +2217,8 @@ class EcuService : Service() {
         }
         val rate = Repo.trip.value.lhNow
         val row = if (frame == null) LogRow(snap, Repo.gps.value, rate, Repo.tcu.value, Repo.guard.value)
-            else LogRow(frame.recorded, frame.gps, frame.fuelRate(snap, rate), frame.tcu, frame.guardValues(Repo.guard.value, guard.roleIds()))
-        return CsvFrame(row, rrFresh, choice, layout, columns, android.os.SystemClock.elapsedRealtime())
+            else LogRow(frame.recorded, frame.gps, frame.fuelRate(snap, rate), frame.tcu, frame.guardValues(Repo.guard.value, roles))
+        return CsvFrame(row, rrFresh, choice, schema.layout, schema.columns, android.os.SystemClock.elapsedRealtime())
     }
 
     /**
@@ -2237,7 +2246,9 @@ class EcuService : Service() {
     private fun extras(snap: EcuSnapshot, now: Long, frame: FrameReadings? = null) {
         runCatching { guard.process(snap, Repo.tcu.value, now, frame) }.onFailure { SsmTrace.log("guard: $it") }
         val s = Repo.settings
-        if (s.feature("motion")) runCatching { Motion.process(snap, Repo.gps.value, now) }
+        if (s.feature("motion")) runCatching {
+            Motion.process(snap, Repo.gps.value, now, motionOwner, elapsedMs = android.os.SystemClock.elapsedRealtime())
+        }
     }
 
     /**
@@ -2521,7 +2532,9 @@ class EcuService : Service() {
         val can = if (Repo.settings.canListen) com.o2z.subidash.light.data.CanChannels.list().map { it.toParam() } else emptyList()
         Repo.rrCatalog.value = ecuWatch.availableEntries + tcuWatch.availableEntries
         Repo.rrAvailable.value = ecuAvail + tcuAvail + can
-        Repo.rrPolled.value = ecuWatch.params + tcuWatch.params + can
+        val polled = ecuWatch.params + tcuWatch.params + can
+        Repo.rrPolled.value = polled
+        csvSchema.published(polled, Repo.rrPolled.value)
         Repo.rrProvenance.value = buildMap {
             ecuWatch.params.forEach { put("ECU:${it.id}", ecuWatch.provenanceFor(it)) }
             tcuWatch.params.forEach { put("TCU:${it.id}", tcuWatch.provenanceFor(it)) }

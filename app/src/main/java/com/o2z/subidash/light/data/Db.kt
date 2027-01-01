@@ -42,6 +42,22 @@ data class Refill(
 /** 10-second consumption buckets for the charts. */
 data class Bucket(val timeMs: Long, val fuelL: Double, val km: Double)
 
+/** A completed 10 min slot can already have a total at its start. Only the other rows are still detail.
+ * Add deltas in a single statement, including late flushes at exactly the slot boundary (SQLite 3.22). */
+internal object BucketSql {
+    private const val STEP = 600_000L
+    private const val MERGE = "INSERT OR REPLACE INTO buckets(time,fuel,km) " +
+        "SELECT t, f + IFNULL(b.fuel,0), k + IFNULL(b.km,0) FROM ("
+    private const val EXISTING = ") AS incoming LEFT JOIN buckets AS b ON b.time=t"
+    const val ADD = MERGE + "SELECT ? AS t, ? AS f, ? AS k" + EXISTING
+
+    // Round the retention boundary up and the detail boundary down. Leave both partial slots alone.
+    private const val DETAILS = "time >= ((? + $STEP - 1)/$STEP)*$STEP AND time < (?/$STEP)*$STEP AND time % $STEP != 0"
+    const val COMPACT = MERGE + "SELECT (time/$STEP)*$STEP AS t, SUM(fuel) AS f, SUM(km) AS k " +
+        "FROM buckets WHERE $DETAILS GROUP BY t" + EXISTING
+    const val DELETE_DETAILS = "DELETE FROM buckets WHERE $DETAILS"
+}
+
 /** [info]: further numbers of the reading as "key=value;key=value" (parked_h, intake_c, crank_rpm, recovery_s, idle_v, rev_v…). */
 data class BatteryEvent(val timeMs: Long, val type: String, val value: Double, val extra: Double, val info: String = "") {
     fun num(key: String): Double? = info.split(';').firstOrNull { it.startsWith("$key=") }?.substringAfter('=')?.toDoubleOrNull()
@@ -221,26 +237,20 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "forester.db", null, 5) {
         try {
             db.delete("buckets", "time<?", arrayOf(dropBefore.toString()))
             db.delete("volts", "time<?", arrayOf(dropBefore.toString()))
-            val step = 600_000L
-            // Re-aggregate everything older than the cut-off into 10-min slots (idempotent; SQLite 3.22 has no upsert).
-            db.execSQL("DROP TABLE IF EXISTS agg")
-            db.execSQL(
-                "CREATE TEMP TABLE agg AS SELECT (time/$step)*$step AS t, SUM(fuel) AS f, SUM(km) AS k " +
-                    "FROM buckets WHERE time<$compactBefore GROUP BY t"
-            )
-            db.execSQL("DELETE FROM buckets WHERE time<$compactBefore")
-            db.execSQL("INSERT INTO buckets(time,fuel,km) SELECT t, f, k FROM agg")
-            db.execSQL("DROP TABLE agg")
+            // No high-water mark: a clock change can put new detail into an already compacted slot.
+            val bounds = arrayOf<Any>(dropBefore, compactBefore)
+            db.execSQL(BucketSql.COMPACT, bounds)
+            db.execSQL(BucketSql.DELETE_DETAILS, bounds)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
     }
 
+    /** TripTracker flushes only the new distance and fuel since the previous flush, even within the same 10 s. */
     @Synchronized
     fun addBucket(b: Bucket) {
-        val cv = ContentValues().apply { put("time", b.timeMs); put("fuel", b.fuelL); put("km", b.km) }
-        writableDatabase.insertWithOnConflict("buckets", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        writableDatabase.execSQL(BucketSql.ADD, arrayOf<Any>(b.timeMs, b.fuelL, b.km))
     }
 
     /** Buckets since [fromMs], aggregated into [stepMs] slots. */

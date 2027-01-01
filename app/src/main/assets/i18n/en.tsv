@@ -1272,6 +1272,10 @@ FLKC (обучение)	FLKC (learning)
 Уменьшить	Zoom out
 Увеличить	Zoom in
 Весь график	Whole chart
+Строки {}–{} / {}	Rows {}–{} / {}
+Недостаточно памяти для этого CSV. Откройте меньший отрезок.	Not enough memory for this CSV. Open a smaller segment.
+Файл CSV изменился. Откройте его заново.	The CSV file changed. Open it again.
+Не удалось создать файл CSV	Could not create the CSV file
 В файле нет данных.	No data in the file.
 нажмите на точку	tap a point
 Параметры	Parameters

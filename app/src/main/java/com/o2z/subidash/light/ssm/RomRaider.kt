@@ -51,7 +51,19 @@ data class RrParam(
      */
     val size: Int get() = if (storage == "float" && len in 1..3) 4 else len
 
-    val addresses: IntArray get() = if (addr < 0) IntArray(0) else IntArray(size) { addr + it } + more.toIntArray()
+    internal inline fun forEachAddress(visit: (Int) -> Unit) {
+        if (addr < 0) return
+        for (i in 0 until size) visit(addr + i)
+        more.forEach(visit)
+    }
+
+    val addresses: IntArray get() {
+        if (addr < 0) return IntArray(0)
+        val result = IntArray(size + more.size)
+        var i = 0
+        forEachAddress { result[i++] = it }
+        return result
+    }
 
     /**
      * The raw number in [b] (big-endian, as the ECU stores it), the way RomRaider's convertor takes it: a float from
@@ -61,11 +73,15 @@ data class RrParam(
     fun raw(b: ByteArray): Double {
         var u = 0L
         for (x in b) u = (u shl 8) or (x.toLong() and 0xFF)
+        return raw(u, b.size)
+    }
+
+    internal fun raw(u: Long, byteCount: Int): Double {
         if (bit >= 0) return ((u shr bit) and 1L).toDouble()
         return when {
             storage == "float" -> java.lang.Float.intBitsToFloat(u.toInt()).toDouble()
-            storage.startsWith("int") && b.size in 1..4 -> {
-                val bits = b.size * 8
+            storage.startsWith("int") && byteCount in 1..4 -> {
+                val bits = byteCount * 8
                 (if (u and (1L shl (bits - 1)) != 0L) u - (1L shl bits) else u).toDouble()
             }
             else -> u.toDouble()
@@ -634,47 +650,10 @@ object RomRaider {
 
     private fun capOk(p: RrParam, init: EcuInit) = p.capByte < 0 || init.supports(p.capByte, p.capBit)
 
-    /**
-     * Values of [params] from one read of [addrs] ([raw] in the same order); calculated parameters use the
-     * others' values, so their parts must be in the read as well (see [readList]).
-     */
-    fun decode(params: List<RrParam>, addrs: IntArray, raw: ByteArray, all: List<RrParam>): Map<String, Double> {
-        val byAddr = HashMap<Int, Byte>(addrs.size)
-        addrs.forEachIndexed { i, a -> if (i < raw.size) byAddr[a] = raw[i] }
-        val defs = all.associateBy { it.id }
-        val rawOf = HashMap<String, Double>()
-        fun rawValue(p: RrParam): Double? {
-            rawOf[p.id]?.let { return it }
-            val ad = p.addresses
-            val bytes = ByteArray(ad.size) { k -> byAddr[ad[k]] ?: return null }
-            return p.raw(bytes).also { rawOf[p.id] = it }
-        }
-        val out = HashMap<String, Double>()
-        fun value(p: RrParam, units: String?, depth: Int): Double? {
-            if (depth > 4) return null
-            val expr = units?.let { p.conversions[it.lowercase()] } ?: p.expr ?: return null
-            val x = if (p.addr >= 0) rawValue(p) ?: return null else 0.0
-            if (p === Iam.jecs && x !in 0.0..16.0) return null
-            // per revolution while cranking or stopping (a few rpm): P200 load came out as 842 g/rev
-            if (p.addr < 0 && "P8" in p.deps && (defs["P8"]?.let { value(it, null, depth + 1) } ?: 0.0) < 300) return null
-            return expr.eval(x) { id, u -> defs[id]?.let { value(it, u, depth + 1) } }
-        }
-        for (p in params) value(p, null, 0)?.let { out[p.id] = it }
-        return out
-    }
+    fun decode(params: List<RrParam>, addrs: IntArray, raw: ByteArray, all: List<RrParam>): Map<String, Double> =
+        RrDefinitions.from(all).decode(params, addrs, raw)
 
-    /** Addresses to read for [params], parts of calculated ones included, without repeats. */
-    fun readList(params: List<RrParam>, all: List<RrParam>): IntArray {
-        val defs = all.associateBy { it.id }
-        val out = LinkedHashSet<Int>()
-        fun add(p: RrParam, depth: Int) {
-            if (depth > 4) return
-            p.addresses.forEach { out += it }
-            (p.deps + (p.expr?.refs ?: emptyList())).forEach { id -> defs[id]?.let { add(it, depth + 1) } }
-        }
-        params.forEach { add(it, 0) }
-        return out.toIntArray()
-    }
+    fun readList(params: List<RrParam>, all: List<RrParam>): IntArray = RrDefinitions.from(all).readList(params)
 
     /** The same ROM-filtered catalogue supplies watched rows, formula dependencies and their read addresses. */
     internal fun watchSelection(available: List<RrParam>, selectedIds: Set<String>): Pair<List<RrParam>, IntArray> {
@@ -685,6 +664,61 @@ object RomRaider {
     /** Removes cached values belonging to the current unit's catalogue when its watch is cleared. */
     internal fun evictWatchValues(values: Map<String, Double>, available: List<RrParam>): Map<String, Double> =
         values - available.map { it.id }.toSet()
+}
+
+/** One resolver per ROM and endpoint. Only definitions survive a read, never bytes or decoded values. */
+internal class RrDefinitions(private val find: (String) -> RrParam?) {
+    companion object {
+        /** One-off reads of simple parameters need no index. Duplicate IDs resolve to the last row as before. */
+        fun from(all: List<RrParam>): RrDefinitions {
+            val byId by lazy { all.associateBy { it.id } }
+            return RrDefinitions { byId[it] }
+        }
+    }
+
+    /**
+     * Values of [params] from one read of [addrs] ([raw] in the same order); calculated parameters use the
+     * others' values, so their parts must be in the read as well (see [readList]).
+     */
+    fun decode(params: List<RrParam>, addrs: IntArray, raw: ByteArray): Map<String, Double> {
+        val byAddr = HashMap<Int, Byte>(addrs.size)
+        addrs.forEachIndexed { i, a -> if (i < raw.size) byAddr[a] = raw[i] }
+        val rawOf = HashMap<String, Double>()
+        fun rawValue(p: RrParam): Double? {
+            rawOf[p.id]?.let { return it }
+            var bits = 0L
+            p.forEachAddress { address ->
+                val byte = byAddr[address] ?: return null
+                bits = (bits shl 8) or (byte.toLong() and 0xFF)
+            }
+            return p.raw(bits, p.size + p.more.size).also { rawOf[p.id] = it }
+        }
+        val out = HashMap<String, Double>()
+        fun value(p: RrParam, units: String?, depth: Int): Double? {
+            if (depth > 4) return null
+            val expr = units?.let { p.conversions[it.lowercase()] } ?: p.expr ?: return null
+            val x = if (p.addr >= 0) rawValue(p) ?: return null else 0.0
+            if (p === Iam.jecs && x !in 0.0..16.0) return null
+            // per revolution while cranking or stopping (a few rpm): P200 load came out as 842 g/rev
+            if (p.addr < 0 && "P8" in p.deps && (find("P8")?.let { value(it, null, depth + 1) } ?: 0.0) < 300) return null
+            return expr.eval(x) { id, u -> find(id)?.let { value(it, u, depth + 1) } }
+        }
+        for (p in params) value(p, null, 0)?.let { out[p.id] = it }
+        return out
+    }
+
+    /** Addresses to read for [params], parts of calculated ones included, without repeats. */
+    fun readList(params: List<RrParam>): IntArray {
+        val out = LinkedHashSet<Int>()
+        fun add(p: RrParam, depth: Int) {
+            if (depth > 4) return
+            p.forEachAddress { out += it }
+            p.deps.forEach { id -> find(id)?.let { add(it, depth + 1) } }
+            p.expr?.refs?.forEach { id -> find(id)?.let { add(it, depth + 1) } }
+        }
+        params.forEach { add(it, 0) }
+        return out.toIntArray()
+    }
 }
 
 /** ECU id (the init's "ROM ID") → the car it comes from, "JDM Forester XT 2003 AT" (assets/ecu_ids.json). */

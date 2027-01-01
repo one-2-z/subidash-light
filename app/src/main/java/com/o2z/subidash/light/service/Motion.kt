@@ -8,6 +8,9 @@ import android.hardware.SensorManager
 import com.o2z.subidash.light.data.GpsFix
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.update
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -42,6 +45,55 @@ class ShockHold {
     }
 }
 
+/** Fixed storage for the last 150 m. Keep the actual end point even between stored half-metre samples. */
+internal class GpsGrade {
+    private companion object {
+        const val WINDOW_M = 150
+        const val SAMPLES_PER_METRE = 2
+        const val CAPACITY = WINDOW_M * SAMPLES_PER_METRE + 1
+    }
+
+    private val metres = DoubleArray(CAPACITY)
+    private val heights = DoubleArray(CAPACITY)
+    private var distance = 0.0
+    private var first = 0
+    var size = 0
+        private set
+    var percent: Float? = null
+        private set
+
+    fun clear() {
+        distance = 0.0
+        first = 0
+        size = 0
+        percent = null
+    }
+
+    fun add(stepM: Double, altitudeM: Double) {
+        if (!stepM.isFinite() || stepM < 0.0 || !altitudeM.isFinite() || (size > 0 && stepM == 0.0)) return
+        distance += stepM
+        // As before, retain the preceding fix even when a single step spans the whole window.
+        while (size > 1 && distance - metres[first] > WINDOW_M) {
+            first = (first + 1) % CAPACITY
+            size--
+        }
+        val next = (first + size) % CAPACITY
+        val last = (next + CAPACITY - 1) % CAPACITY
+        if (size == 0 || distance - metres[last] >= 1.0 / SAMPLES_PER_METRE) {
+            // Also enforce the storage bound independently of distance rounding.
+            if (size == CAPACITY) {
+                first = (first + 1) % CAPACITY
+                size--
+            }
+            metres[next] = distance
+            heights[next] = altitudeM
+            size++
+        }
+        val span = distance - metres[first]
+        percent = if (span > 60) ((altitudeM - heights[first]) / span * 100).toFloat().takeIf { abs(it) < 40 } else null
+    }
+}
+
 /** G-forces and tilt for the G-meter and the inclinometer. */
 data class MotionState(
     /** Sideways (+ = to the right) and along the car (+ = speeding up), in g. */
@@ -70,44 +122,68 @@ data class MotionState(
  * later, via RomRaider P172) or from speed × GPS turn rate, longitudinal G from the ECU speed.
  */
 object Motion : SensorEventListener {
-    private var sm: SensorManager? = null
+    @Volatile private var sm: SensorManager? = null
     private var owner: Any? = null
     private val tracker = GravityTracker()
     private var zero: FloatArray? = null
     /** The car stood still at the last sample (for the moving-off rewind of [GravityTracker]). */
     private var wasStill = false
+    private const val SPEED_WINDOW_MS = 800L
+    private const val MAX_SPEED_SAMPLES = 801 // At most one speed per millisecond, both endpoints included.
     private val speeds = ArrayDeque<Pair<Long, Float>>()
     private var lastGps: GpsFix? = null
     private var gpsLat: Float? = null
-    private val climb = ArrayDeque<Pair<Double, Double>>() // (distance m, altitude m)
-    private var distM = 0.0
-    private var lastSnapMs = 0L
+    private val climb = GpsGrade()
+    private var session = Long.MIN_VALUE
 
     /** The sensor runs only with the G-meter and tilt feature on; call again when the feature changes. */
-    @Synchronized
-    fun start(ctx: Context, owner: Any) {
+    suspend fun start(ctx: Context, owner: Any) {
+        val coroutine = currentCoroutineContext()
+        synchronized(this) {
+            // Cancellation and stop may have overtaken initialization while it waited for the lock.
+            coroutine.ensureActive()
+            configure(ctx, owner)
+        }
+    }
+
+    private fun configure(ctx: Context, owner: Any) {
+        // GPS history belongs to the service even on head units without an accelerometer.
+        val enabled = Repo.settings.feature("motion")
+        if (enabled) this.owner = owner else stop(owner)
         val m = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
         val acc = m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
-        if (!Repo.settings.feature("motion")) {
-            stop(owner)
-            if (!Repo.motion.value.hasSensor) Repo.motion.value = Repo.motion.value.copy(hasSensor = true)
+        if (!enabled) {
+            if (!Repo.motion.value.hasSensor) Repo.motion.update { it.copy(hasSensor = true) }
             return
         }
-        if (sm != null) { this.owner = owner; return }
+        if (sm != null) return
         sm = m
-        this.owner = owner
         m.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME)
         zero = Repo.settings.tiltZero.split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 3 }?.toFloatArray()
         tracker.start(zero)
-        Repo.motion.value = Repo.motion.value.copy(hasSensor = true, calibrated = zero != null)
+        Repo.motion.update { it.copy(hasSensor = true, calibrated = zero != null) }
     }
 
     @Synchronized
     fun stop(owner: Any) {
         if (this.owner !== owner) return
-        sm?.unregisterListener(this)
+        runCatching { sm?.unregisterListener(this) }
         sm = null
         this.owner = null
+        resetSession()
+    }
+
+    /** Discard the previous vehicle's samples without changing calibration or the manually reset peaks. */
+    @Synchronized
+    internal fun resetSession(owner: Any? = null) {
+        if (this.owner !== owner) return
+        speeds.clear()
+        wasStill = false
+        lastGps = null
+        gpsLat = null
+        climb.clear()
+        session = Repo.rrSession.value
+        Repo.motion.update { it.copy(latG = null, lonG = null, gradePct = null) }
     }
 
     override fun onSensorChanged(ev: SensorEvent) {
@@ -129,16 +205,17 @@ object Motion : SensorEventListener {
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     /** Car at rest on level ground: remember which way "down" is for this mounting. */
+    @Synchronized
     fun calibrate() {
         val g = tracker.reading ?: return
         zero = g.copyOf()
         tracker.start(g)
         Repo.settings.tiltZero = g.joinToString(",")
-        Repo.motion.value = Repo.motion.value.copy(calibrated = true)
+        Repo.motion.update { it.copy(calibrated = true) }
     }
 
     fun resetMax() {
-        Repo.motion.value = Repo.motion.value.copy(maxLat = 0f, maxAccel = 0f, maxBrake = 0f, maxLeft = 0f, maxRight = 0f)
+        Repo.motion.update { it.copy(maxLat = 0f, maxAccel = 0f, maxBrake = 0f, maxLeft = 0f, maxRight = 0f) }
     }
 
     /** The car's axes in the sensor's frame from the calibration: up, forward (out of the screen's back), right. */
@@ -153,12 +230,17 @@ object Motion : SensorEventListener {
         return Triple(up, fwd, right)
     }
 
-    fun process(e: EcuSnapshot, gps: GpsFix?, now: Long) {
-        val st = Repo.motion.value
-        // longitudinal from the ECU speed: slope of the last ~0.8 s
+    @Synchronized
+    fun process(e: EcuSnapshot, gps: GpsFix?, now: Long, owner: Any? = null, elapsedMs: Long = now) {
+        if (this.owner !== owner) return
+        if (session != Repo.rrSession.value) resetSession(owner)
+        // GPS uses wall time; the speed slope must survive wall clock corrections and long pauses.
+        if (speeds.isNotEmpty() && elapsedMs < speeds.last().first) speeds.clear()
+        while (speeds.isNotEmpty() && elapsedMs - speeds.first().first > SPEED_WINDOW_MS) speeds.removeFirst()
         e.speedKmh?.let { v ->
-            speeds.addLast(now to v / 3.6f)
-            while (speeds.isNotEmpty() && now - speeds.first().first > 800) speeds.removeFirst()
+            if (speeds.lastOrNull()?.first == elapsedMs) speeds.removeLast()
+            if (speeds.size >= MAX_SPEED_SAMPLES) speeds.removeFirst()
+            speeds.addLast(elapsedMs to v / 3.6f)
         }
         val lonEcu = slope(speeds)?.let { it / 9.81f }
         // lateral from GPS: speed × turn rate
@@ -176,14 +258,9 @@ object Motion : SensorEventListener {
             } else if (gps.speedKmh < 5) gpsLat = 0f
             // grade: height change over distance
             if (prev != null && prev.lat != null && gps.lat != null && prev.lon != null && gps.lon != null) {
-                distM += metres(prev.lat, prev.lon, gps.lat, gps.lon)
-                climb.addLast(distM to gps.altitudeM)
-                while (climb.size > 2 && distM - climb.first().first > 150) climb.removeFirst()
+                climb.add(metres(prev.lat, prev.lon, gps.lat, gps.lon), gps.altitudeM)
             }
         }
-        val grade = if (climb.size >= 2 && climb.last().first - climb.first().first > 60)
-            ((climb.last().second - climb.first().second) / (climb.last().first - climb.first().first) * 100).toFloat()
-                .takeIf { abs(it) < 40 } else null
         // gravity follows the sensor only standing or at a steady speed, by the ECU's speed or else the GPS's; the
         // first second of moving off (the ECU shows 0 below 3–4 km/h) is taken back out of it
         val kmh = e.speedKmh?.toFloat() ?: gps?.takeIf { now - it.timeMs < 3000 }?.speedKmh
@@ -218,15 +295,17 @@ object Motion : SensorEventListener {
         }
         if (lat != null && abs(lat) > 2.5f) lat = null
         if (lon != null && abs(lon) > 2.5f) lon = null
-        lastSnapMs = now
-        Repo.motion.value = st.copy(
-            latG = lat, lonG = lon, source = source, pitchDeg = pitch, rollDeg = roll, gradePct = grade,
-            maxLat = maxOf(st.maxLat, abs(lat ?: 0f)),
-            maxAccel = maxOf(st.maxAccel, lon ?: 0f),
-            maxBrake = maxOf(st.maxBrake, -(lon ?: 0f)),
-            maxLeft = maxOf(st.maxLeft, -(lat ?: 0f)),
-            maxRight = maxOf(st.maxRight, lat ?: 0f),
-        )
+        // A manual reset can happen during the calculation. Merge with the state at publication.
+        Repo.motion.update { st ->
+            st.copy(
+                latG = lat, lonG = lon, source = source, pitchDeg = pitch, rollDeg = roll, gradePct = climb.percent,
+                maxLat = maxOf(st.maxLat, abs(lat ?: 0f)),
+                maxAccel = maxOf(st.maxAccel, lon ?: 0f),
+                maxBrake = maxOf(st.maxBrake, -(lon ?: 0f)),
+                maxLeft = maxOf(st.maxLeft, -(lat ?: 0f)),
+                maxRight = maxOf(st.maxRight, lat ?: 0f),
+            )
+        }
     }
 
     private fun slope(p: ArrayDeque<Pair<Long, Float>>): Float? {
@@ -273,12 +352,14 @@ class GravityTracker {
     @Volatile var tauSec = NO_SPEED_SEC
 
     /** Start from [g] (the calibrated "down"), or from the next reading when null. */
+    @Synchronized
     fun start(g: FloatArray?) {
         gravity = g?.copyOf()
-        synchronized(past) { past.clear() }
+        past.clear()
     }
 
     /** One reading [v] (m/s²) at [tNs] (the sensor's clock, ns). */
+    @Synchronized
     fun sample(v: FloatArray, tNs: Long) {
         val dt = if (lastNs == 0L) 0f else ((tNs - lastNs) / 1e9f).coerceIn(0f, 0.5f)
         lastNs = tNs
@@ -292,16 +373,15 @@ class GravityTracker {
             else -> g
         }
         gravity = next
-        synchronized(past) {
-            if (past.isEmpty() || tNs - past.last().first >= 100_000_000L) past.addLast(tNs to next)
-            while (past.size > 2 && tNs - past.first().first > 3_000_000_000L) past.removeFirst()
-        }
+        if (past.isEmpty() || tNs - past.last().first >= 100_000_000L) past.addLast(tNs to next)
+        while (past.size > 2 && tNs - past.first().first > 3_000_000_000L) past.removeFirst()
     }
 
     /** Gravity back to what it was [sec] ago: the car turned out to be moving already. */
+    @Synchronized
     fun rewind(sec: Float) {
         val t = lastNs - (sec * 1e9f).toLong()
-        synchronized(past) { past.lastOrNull { it.first <= t } ?: past.firstOrNull() }?.let { gravity = it.second.copyOf() }
+        (past.lastOrNull { it.first <= t } ?: past.firstOrNull())?.let { gravity = it.second.copyOf() }
     }
 
     /** The car's own acceleration, m/s² in the sensor's frame. */

@@ -90,6 +90,18 @@ fun TripState.afterLinkLoss() = copy(instLh = 0.0, instKnown = false, instPer100
 /** The instantaneous consumption in l/h, null when there is none (the link was lost). */
 val TripState.lhNow: Double? get() = if (instKnown) instLh else null
 
+/** Keep only the last parsed preference. Check the stored text on every read, including after a restore. */
+internal class IdSetPreference {
+    @Volatile private var last: Pair<String, Set<String>>? = null
+
+    fun parse(text: String): Set<String> {
+        last?.let { if (it.first == text) return it.second }
+        val ids = java.util.Collections.unmodifiableSet(text.split(',').filter { it.isNotBlank() }.toSet())
+        last = text to ids
+        return ids
+    }
+}
+
 class Settings(ctx: Context) {
     private val p: SharedPreferences = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
     /** A phone leaves the car with its owner: there the service should not start on its own. */
@@ -361,8 +373,9 @@ class Settings(ctx: Context) {
     fun sensorZoom(key: String): Float = p.getFloat(key, 1f)
     fun setSensorZoom(key: String, zoom: Float) { p.edit().putFloat(key, zoom).apply() }
 
+    private val watchSelection = IdSetPreference()
     var watchIds: Set<String>
-        get() = str("watch", "").split(',').filter { it.isNotBlank() }.toSet()
+        get() = watchSelection.parse(str("watch", ""))
         set(v) { p.edit().putString("watch", v.joinToString(",")).apply(); Repo.watchVersion.value++ }
 
     private fun str(k: String, d: String): String = p.getString(k, d) ?: d
@@ -434,9 +447,10 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("tcuAtfOnly", false)
         set(v) { p.edit().putBoolean("tcuAtfOnly", v).apply(); Repo.watchVersion.value++ }
 
+    private val disabledColumns = IdSetPreference()
     /** CSV log columns switched off (keys of LogColumns); everything else is written. */
     var logOff: Set<String>
-        get() = str("logOff", "").split(',').filter { it.isNotBlank() }.toSet()
+        get() = disabledColumns.parse(str("logOff", ""))
         set(v) = p.edit().putString("logOff", v.joinToString(",")).apply()
 
     /** Player app the Media screen's «Приложения» shows and controls: a package, "fyt" for the unit's stock player. */

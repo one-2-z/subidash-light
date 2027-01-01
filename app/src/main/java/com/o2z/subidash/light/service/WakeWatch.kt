@@ -61,7 +61,7 @@ class WakeWatch(
     private var usbLines = 0
 
     /**
-     * The going-down side, only logged (see [RunTrail]): the screen off, ACC off as the firmware may send it, a shutdown, a
+     * The going-down side, logged in [RunTrail]: the screen off, ACC off as the firmware may send it, a shutdown, a
      * USB device leaving or coming. A death right after them is the unit's sleep, not a fault of ours.
      */
     private val offReceiver = object : BroadcastReceiver() {
@@ -70,7 +70,10 @@ class WakeWatch(
             if (a !in OFF_ACTIONS) return
             if (a == Intent.ACTION_SCREEN_OFF) onScreen(false)
             val usb = a == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED || a == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED
-            if (usb && usbLines++ >= MAX_USB_LINES) return
+            if (usb) {
+                ScreenLink.usbChanged()
+                if (usbLines++ >= MAX_USB_LINES) return
+            }
             @Suppress("DEPRECATION")
             val dev = if (usb) i.getParcelableExtra<android.hardware.usb.UsbDevice>(android.hardware.usb.UsbManager.EXTRA_DEVICE) else null
             val line = "unit: ${a.substringAfterLast('.')}" + (dev?.let { " %04X:%04X".format(it.vendorId, it.productId) } ?: "")
@@ -130,7 +133,7 @@ class WakeWatch(
             Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT,
         ) + ACC_ACTIONS
 
-        /** Logged only: ACC off under the names FYT-like firmware may use (as for ACC on), a shutdown, USB coming and going. */
+        /** ACC off under the names FYT-like firmware may use (as for ACC on), a shutdown, USB coming and going. */
         val OFF_ACTIONS = listOf(
             Intent.ACTION_SCREEN_OFF, Intent.ACTION_SHUTDOWN,
             "com.fyt.boot.ACCOFF", "com.glsx.boot.ACCOFF", "android.intent.action.ACC_OFF",

@@ -8,7 +8,6 @@ import com.o2z.subidash.light.data.KnockStats
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import java.io.File
-import java.io.FileWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -167,44 +166,29 @@ class KnockWatch internal constructor(
             val first = file.bufferedReader().use { it.readLine() }
             if (first != HEADER) {
                 require(first == BASE || first == BASE + SHOCK) { "Unknown knock.csv layout" }
-                val tmp = File.createTempFile("knock-", ".tmp", file.parentFile)
-                try {
+                EventJournal.rewrite(file) { tmp ->
                     tmp.bufferedWriter().use { w ->
                         w.write(HEADER); w.newLine()
                         file.bufferedReader().use { r -> r.readLine(); r.copyTo(w) }
                     }
-                    // Same-directory rename replaces the old file atomically on Android.
-                    if (!tmp.renameTo(file)) {
-                        // Some desktop file systems require the destination to be absent.
-                        val backup = File(tmp.path + ".bak")
-                        check(file.renameTo(backup))
-                        if (!tmp.renameTo(file)) {
-                            check(backup.renameTo(file))
-                            error("Cannot replace knock.csv")
-                        }
-                        backup.delete()
-                    }
-                } finally { tmp.delete() }
+                }
             }
         }
         headerChecked = true
     }
 
     private fun append(e: KnockEvent) {
-        file.parentFile?.mkdirs()
-        ensureHeader()
-        val fresh = file.length() == 0L
-        FileWriter(file, true).use { w ->
-            if (fresh) w.write("$HEADER\n")
-            fun f(x: Float?) = x?.let { "%.2f".format(Locale.US, it) } ?: ""
-            w.write(
-                listOf(
-                    SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(e.startMs)),
-                    "%.1f".format(Locale.US, e.durationMs / 1000.0), f(e.maxPullDeg), e.rpm?.toString() ?: "",
-                    f(e.loadGRev), f(e.throttlePct), e.speedKmh?.toString() ?: "", e.coolantC?.toString() ?: "", f(e.timingDeg),
-                    if (e.bump) "1" else "0", f(e.shockG), f(e.boostKpa), f(e.afr), e.source.orEmpty(),
-                ).joinToString(",") + "\n"
-            )
+        fun f(x: Float?) = x?.let { "%.2f".format(Locale.US, it) } ?: ""
+        val row = listOf(
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(e.startMs)),
+            "%.1f".format(Locale.US, e.durationMs / 1000.0), f(e.maxPullDeg), e.rpm?.toString() ?: "",
+            f(e.loadGRev), f(e.throttlePct), e.speedKmh?.toString() ?: "", e.coolantC?.toString() ?: "", f(e.timingDeg),
+            if (e.bump) "1" else "0", f(e.shockG), f(e.boostKpa), f(e.afr), e.source.orEmpty(),
+        ).joinToString(",")
+        EventJournal.KNOCK.change {
+            file.parentFile?.mkdirs()
+            ensureHeader()
+            EventJournal.appendRow(file, HEADER, row)
         }
     }
 

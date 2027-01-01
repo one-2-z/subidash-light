@@ -100,6 +100,12 @@ object SensorBoxLink {
     /** Every serial device but a head unit's own chip (see [UsbPick.isUnitChip]): no loop, no flasher opens that one. */
     fun drivers(usb: UsbManager): List<UsbSerialDriver> = prober.findAllDrivers(usb).filterNot(::isUnitChip)
 
+    /** The screen loop needs only Espressif boards. Avoid constructing drivers for other serial devices. */
+    internal fun screenDrivers(usb: UsbManager): List<UsbSerialDriver> =
+        usb.deviceList.values.mapNotNull { device ->
+            if (ScreenLink.isScreen(device.vendorId)) prober.probeDevice(device)?.takeUnless(::isUnitChip) else null
+        }
+
     fun isUnitChip(d: UsbSerialDriver) = UsbPick.isUnitChip(
         runCatching { d.device.manufacturerName }.getOrNull(), runCatching { d.device.productName }.getOrNull())
 

@@ -1,0 +1,23 @@
+// Opt-in: leave the app and its normal test source set untouched.
+allprojects { p ->
+    p.pluginManager.withPlugin('com.android.application') {
+        p.android.sourceSets.getByName('test').kotlin.srcDir(p.rootProject.file('tools/audit-6-1'))
+        p.tasks.withType(Test).matching { it.name == 'testDebugUnitTest' }.configureEach {
+            maxHeapSize = '256m'
+            filter.excludeTestsMatching('*OptimizationAuditTest')
+        }
+        p.tasks.register('auditOptimizations', Test) {
+            def debug = p.tasks.named('testDebugUnitTest', Test).get()
+            testClassesDirs = debug.testClassesDirs
+            classpath = debug.classpath
+            workingDir = p.projectDir
+            include '**/OptimizationAuditTest.class'
+            maxHeapSize = '256m'
+            testLogging {
+                events 'passed', 'failed'
+                exceptionFormat = 'full'
+                showStackTraces = false
+            }
+        }
+    }
+}

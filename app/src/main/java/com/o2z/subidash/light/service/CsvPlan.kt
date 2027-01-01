@@ -17,6 +17,58 @@ internal data class CsvLayout(
     val profile: String,
 )
 
+/** The polling loop reuses one header calculation. Rows, conflict flags and read ages belong to each sample. */
+internal class CsvSchemaCache(
+    private val endpoints: () -> Map<String, Pair<String, String>>,
+    private val source: (RrParam) -> TelemetryProvenance,
+) {
+    data class Key(
+        val vehicle: LogVehicle,
+        val choice: CsvChoice,
+        val polled: List<RrParam>,
+        val roles: Map<String, String>,
+        val internal: Set<String>,
+        val gearbox: String,
+        val definitions: Int,
+        val custom: Int,
+        val profile: String,
+    )
+
+    class Schema(val key: Key, val columns: List<LogColumn>, val layout: CsvLayout)
+    private var last: Schema? = null
+    private var retained: List<RrParam>? = null
+    private var resolved: List<RrParam> = emptyList()
+
+    /** If StateFlow conflated two equal lists, keep the actual catalog rows for this publication.
+     * Other transports publish their own lists and must never inherit these definitions. */
+    fun published(rows: List<RrParam>, visible: List<RrParam>) {
+        clear()
+        if (visible !== rows && visible == rows) {
+            retained = visible
+            resolved = rows
+        }
+    }
+
+    /** A new ECU/TCU catalog can have the same parameters but different provenance. */
+    fun clear() {
+        last = null
+        retained = null
+        resolved = emptyList()
+    }
+
+    fun resolve(key: Key): Schema {
+        // Provenance is looked up by row identity, even for two identical definitions.
+        last?.let { if (it.key.polled === key.polled && it.key == key) return it }
+        val columns = LogColumns.enabled(key.choice.off)
+        val keys = columns.map { it.key }
+        val polled = if (key.polled === retained) resolved else key.polled
+        val extras = LogColumns.extras(polled, key.roles, key.internal, key.choice.watch, keys.toSet())
+        val layout = CsvLayout(key.vehicle, endpoints(), key.gearbox, keys, extras, extras.map(source),
+            key.definitions, key.custom, key.profile)
+        return Schema(key, columns, layout).also { last = it }
+    }
+}
+
 /** Keep writing the established header for a short burst of edits. A removed value is blank immediately.
  * Never delay a different vehicle, controller, calibration, definition or telemetry source. */
 internal class CsvPlan {

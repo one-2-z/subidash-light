@@ -11,15 +11,35 @@ import com.o2z.subidash.light.ui.ScreenRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/** A USB broadcast only wakes discovery. The current device list and the port lease remain authoritative. */
+internal class ScreenDiscovery {
+    private val changes = Channel<Unit>(Channel.CONFLATED)
+
+    fun changed() { changes.trySend(Unit) }
+
+    // Keep the existing retry for a board, a permission prompt or a failed enumeration.
+    // Some head units miss attach broadcasts, so even an empty bus gets a periodic scan.
+    fun intervalMs(idle: Boolean) = if (idle) 10_000L else 2_000L
+
+    suspend fun awaitScan(idle: Boolean) {
+        withTimeoutOrNull(intervalMs(idle)) { changes.receive() }
+    }
+}
 
 /**
  * The colour screen on its own USB (an ESP32-S3, Espressif's vendor id): asks who it is, then draws the chosen page
  * as often as it keeps up and sends only what changed (hardware/usbscreen/usbscreen.ino). Its BOOT button turns pages.
  */
 object ScreenLink {
+    private val discovery = ScreenDiscovery()
+
+    internal fun usbChanged() = discovery.changed()
+
     /** Devices being flashed: their sessions stop, nobody opens them. */
     private val flashing = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     /** Devices with a session running. */
@@ -38,13 +58,18 @@ object ScreenLink {
     fun pauseForFlash(device: String, on: Boolean) {
         if (on) flashing += device else flashing -= device
         UsbDeviceRegistry.flash(device, on)
+        if (!on) usbChanged()
     }
 
     /** Every screen on USB gets its own session: two or three can be on at once. */
     fun start(scope: CoroutineScope, ctx: Context, usb: UsbManager, askPermission: (android.hardware.usb.UsbDevice) -> UsbAccess) {
         scope.launch(Dispatchers.IO) {
             while (isActive) {
-                val all = runCatching { SensorBoxLink.drivers(usb).filter { isScreen(it.device.vendorId) } }.getOrDefault(emptyList())
+                val all = runCatching { SensorBoxLink.screenDrivers(usb) }.getOrNull()
+                if (all == null) {
+                    discovery.awaitScan(idle = false)
+                    continue
+                }
                 val present = all.map { it.device.deviceName }.toSet()
                 boxes.retainAll(present)
                 knownScreens.retainAll(present)
@@ -65,7 +90,7 @@ object ScreenLink {
                         finally { lease.close(); active -= n }
                     }.invokeOnCompletion { lease.close(); active -= n }
                 }
-                delay(2000)
+                discovery.awaitScan(idle = all.isEmpty())
             }
         }
     }

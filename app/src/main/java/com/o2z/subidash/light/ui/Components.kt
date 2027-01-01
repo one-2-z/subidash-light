@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -705,7 +708,9 @@ class ChartLines internal constructor(
     /** The time at the right edge. */
     fun edgeMs(): Long = clock.nowMs(elapsed) - lagMs
 
-    internal fun <T : Any> take(log: com.o2z.subidash.light.data.SampleLog<T>, read: List<(T) -> Float?>) {
+    internal fun <T : Any> take(
+        log: com.o2z.subidash.light.data.SampleLog<T>, read: List<(T) -> Float?>, resumed: Boolean = false,
+    ) {
         if (log.clears != clears) {
             clears = log.clears
             defs.forEach { it.ring.clear() }
@@ -719,17 +724,18 @@ class ChartLines internal constructor(
             defs.forEachIndexed { i, l -> l.ring.add(t, read[i](s) ?: Float.NaN) }
             newest = t
         }
-        if (newest == before) return
-        hasData.value = defs.any { l -> (0 until l.ring.size).any { !l.ring.valueAt(it).isNaN() } }
-        // a whole window of one flat line looks the same with one more reading: no frame for it, and its time stands
-        // still with the picture, so a redraw for any other reason finds it where it was. Its first look is always drawn.
+        // Even without a new reading the frozen picture can lag behind the latest sample on resume.
+        if (newest == before && (!resumed || newest == -1L || edgeMs() == newest - lagMs)) return
+        hasData.value = defs.any { it.ring.hasData }
+        // A batch may contain a change already outside the window. Only freeze a continuing plateau.
         val flat = flat()
-        if (flat && !running && before != -1L) return
-        if (!running) clock.reset()
+        val resync = resumed || before != -1L && newest - before > breakMs
+        if (flat && !running && !resync && before != -1L && defs.none { it.ring.lastChangeMs > before }) return
+        if (!running || resync) clock.reset()
         clock.onSample(newest, elapsed)
         lastSample = elapsed
         samples.intValue++
-        askToPaint()
+        if (resync) ChartPainter.ask(this) else askToPaint()
         if (!flat) { running = true; SmoothDriver.wake(this) }
         // no frames to wait on
         else if (!running && pace.flush(clockMs())) ChartPainter.ask(this)
@@ -779,7 +785,17 @@ fun <T : Any> rememberChart(
     val chart = remember(log, lines.map { it.color }) {
         ChartLines(lines.map { ChartLines.Line(it.name, it.color, capacity) }, windowMs, lagMs, breakMs).also { it.take(log, read) }
     }
-    androidx.compose.runtime.LaunchedEffect(chart) { log.version.collect { chart.take(log, read) } }
+    val owner = LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(chart, owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // StateFlow immediately replays the version. take() catches up, including a clear while stopped.
+            var first = true
+            log.version.collect {
+                chart.take(log, read, resumed = first)
+                first = false
+            }
+        }
+    }
     androidx.compose.runtime.DisposableEffect(chart) { onDispose { SmoothDriver.drop(chart); ChartPainter.drop(chart) } }
     return chart
 }

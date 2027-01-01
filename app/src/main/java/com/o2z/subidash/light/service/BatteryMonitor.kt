@@ -6,7 +6,7 @@ import com.o2z.subidash.light.data.BatteryState
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
 import java.io.File
-import java.io.FileWriter
+import java.nio.file.Files
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -287,22 +287,7 @@ class BatteryMonitor(private val ctx: Context) {
     private fun event(now: Long, type: String, value: Double, extra: Double, info: String = "") {
         val e = BatteryEvent(now, type, value, extra, info)
         Repo.db.addBatteryEvent(e)
-        runCatching {
-            val dir = File(ctx.getExternalFilesDir(null), "logs").apply { mkdirs() }
-            val f = File(dir, "battery.csv")
-            // a file from an older version has fewer columns: keep it aside, start a new one
-            if (f.exists() && f.bufferedReader().use { it.readLine() } != CSV_HEAD) {
-                f.renameTo(File(dir, "battery-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + "-old.csv"))
-            }
-            val newFile = !f.exists()
-            FileWriter(f, true).use { w ->
-                if (newFile) w.write(CSV_HEAD + "\n")
-                val t = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(now))
-                fun col(k: String) = e.num(k)?.let { "%.2f".format(Locale.US, it).trimEnd('0').trimEnd('.') } ?: ""
-                w.write("$t,$type,${"%.2f".format(Locale.US, value)},${"%.0f".format(Locale.US, extra)}," +
-                    CSV_INFO.joinToString(",") { col(it) } + "\n")
-            }
-        }
+        runCatching { appendCsv(LogDirs.root(ctx).resolve(EventJournal.BATTERY.filename), e) }
         Repo.touch()
     }
 
@@ -370,6 +355,28 @@ class BatteryMonitor(private val ctx: Context) {
         /** battery.csv: extra = crank ms / alternator duty %, then the further numbers of each reading. */
         private val CSV_INFO = listOf("parked_h", "soc_pct", "intake_c", "coolant_c", "crank_rpm", "recovery_s", "idle_v", "rev_v", "min_v", "max_v")
         private val CSV_HEAD = "datetime,type,volts,extra," + CSV_INFO.joinToString(",")
+
+        internal fun appendCsv(file: File, e: BatteryEvent) {
+            val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(e.timeMs))
+            fun col(k: String) = e.num(k)?.let { "%.2f".format(Locale.US, it).trimEnd('0').trimEnd('.') } ?: ""
+            val row = "$time,${e.type},${"%.2f".format(Locale.US, e.value)},${"%.0f".format(Locale.US, e.extra)}," +
+                CSV_INFO.joinToString(",") { col(it) }
+            EventJournal.BATTERY.change {
+                val dir = requireNotNull(file.parentFile)
+                dir.mkdirs()
+                if (file.length() > 0 && file.bufferedReader().use { it.readLine() } != CSV_HEAD) {
+                    // Preserve older layouts even if two upgrades happen on the same day.
+                    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    var backup = File(dir, "battery-$date-old.csv")
+                    var n = 2
+                    while (backup.exists()) backup = File(dir, "battery-$date-old-${n++}.csv")
+                    Files.copy(file.toPath(), backup.toPath())
+                    EventJournal.rewrite(file) { EventJournal.appendRow(it, CSV_HEAD, row) }
+                } else {
+                    EventJournal.appendRow(file, CSV_HEAD, row)
+                }
+            }
+        }
 
         /** Approximate state of charge of a rested 12 V lead-acid battery. */
         fun socPct(v: Float): Int = when {

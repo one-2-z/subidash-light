@@ -6,9 +6,14 @@ import java.io.File
 import java.io.FileWriter
 import java.io.IOException
 import java.io.Writer
+import java.nio.file.Files
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+internal const val CSV_FLUSH_ERROR = "Не удалось записать последние строки лога. Проверьте свободное место и доступ к папке."
 
 /** Only storage failures may stop an individual recorder. Other exceptions must remain visible. */
 internal inline fun csvIo(action: () -> Unit): Boolean = try {
@@ -46,6 +51,8 @@ class CsvLogger(
 ) {
     val file: File
     private val w: Writer
+    private val lock = ReentrantLock()
+    @Volatile private var flushedBytes: Long
     private var lines = 0
     private var dirty = false
     /** The start: now, down to the whole second the file name shows. */
@@ -60,6 +67,7 @@ class CsvLogger(
             TelemetryCsvMetadata.comment(extras, provenance, columns.size, endpointIdentities)?.let { w.write(it + "\n") }
             w.write(LogColumns.header(columns.map { it.key } + extras.map { p -> "${p.id} ${p.nameEn} ${p.units}".trim().replace(',', ' ') }) + "\n")
             w.flush()
+            flushedBytes = Files.size(file.toPath())
         } catch (e: Exception) {
             runCatching { w.close() }
             throw e
@@ -68,13 +76,14 @@ class CsvLogger(
     }
 
     // The viewer can flush from another thread. A paused recorder receives a call on every frame.
-    @Synchronized fun flush() {
+    fun flush(): Unit = lock.withLock {
         if (!dirty) return
         w.flush()
+        flushedBytes = Files.size(file.toPath())
         dirty = false
     }
 
-    @Synchronized fun write(row: LogRow, extra: Map<String, Double> = emptyMap(), hidden: Set<String> = emptySet()) {
+    fun write(row: LogRow, extra: Map<String, Double> = emptyMap(), hidden: Set<String> = emptySet()): Unit = lock.withLock {
         val values = csvCells(row, columns, extras, extra, hidden)
         w.write(LogColumns.line(row.s.timeMs, t0, values.joinToString(","), hasColumns = values.isNotEmpty()) + "\n")
         dirty = true
@@ -88,7 +97,7 @@ class CsvLogger(
         if (++lines % 20 == 0) flush()
     }
 
-    @Synchronized fun close() {
+    fun close(): Unit = lock.withLock {
         try {
             w.close()
         } finally {
@@ -107,10 +116,28 @@ class CsvLogger(
         @Volatile internal var lastTripCsv: TripCsv? = null
             private set
 
+        private fun writerFor(file: File): CsvLogger? =
+            current?.takeIf { it.file == file } ?: currentEpisode?.takeIf { it.file == file }
+
         /** Exporting one file must not depend on the other recorder's storage. */
-        fun flushOpen(file: File): Boolean = csvIo {
-            current?.takeIf { it.file == file }?.flush()
-            currentEpisode?.takeIf { it.file == file }?.flush()
+        fun flushOpen(file: File): Boolean = csvIo { writerFor(file)?.flush() }
+
+        /** A viewer racing a write can use the previous complete prefix. A full export waits for flush. */
+        internal fun exportSize(file: File, allowPrevious: Boolean = false): Long {
+            val recorder = writerFor(file) ?: return Files.size(file.toPath())
+            if (allowPrevious) {
+                if (!recorder.lock.tryLock()) return recorder.flushedBytes
+            } else recorder.lock.lock()
+            try {
+                try {
+                    recorder.flush()
+                } catch (e: IOException) {
+                    throw IOException(CSV_FLUSH_ERROR, e)
+                }
+                return Files.size(file.toPath())
+            } finally {
+                recorder.lock.unlock()
+            }
         }
     }
 }

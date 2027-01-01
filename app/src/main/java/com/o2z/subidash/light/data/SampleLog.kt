@@ -50,8 +50,9 @@ class SampleLog<T : Any>(private val capacity: Int, private val clock: () -> Lon
     /** What came after [afterMs], oldest first, each with its stamp. */
     @Suppress("UNCHECKED_CAST")
     @Synchronized fun since(afterMs: Long, f: (Long, T) -> Unit) {
-        var i = size
-        while (i > 0 && stamps[(head - i + capacity) % capacity] <= afterMs) i--
+        // Strictly increasing stamps. Usually just the last entry is new, even in a full ring.
+        var i = 0
+        while (i < size && stamps[(head - 1 - i + capacity) % capacity] > afterMs) i++
         while (i > 0) {
             val at = (head - i + capacity) % capacity
             f(stamps[at], items[at] as T)

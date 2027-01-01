@@ -103,6 +103,13 @@ class LogDirsTest {
         val view = File(dir, "ui/LogViewer.kt").readText()
         assertFalse(view.contains("IconTap(Lucide.Send"))
         assertFalse(view.contains("if (!writing) Chip(\"Отправить разработчику\""))
-        assertTrue(view.contains("if (CsvLogger.flushOpen(file)) action(ctx, file)"))
+        // CsvRecordersTest exercises the flush and byte boundary for both recorders.
+        assertTrue(view.contains("LogExports.run(file)"))
+        assertTrue(view.contains("saveLog(ctx, file.name) { copyLog(file, it) }"))
+        assertTrue(view.contains("withContext(Dispatchers.IO) { copyLogToDownloads("))
+        assertTrue(view.contains("shareLogCopy(file,"))
+        assertTrue(view.contains("MediaStore.Downloads.IS_PENDING, 1"))
+        assertTrue(view.contains("MediaStore.Downloads.IS_PENDING, 0"))
+        assertTrue(view.contains("resolver.delete(uri,"))
     }
 }

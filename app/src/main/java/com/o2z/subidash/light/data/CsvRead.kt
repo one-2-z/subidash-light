@@ -84,30 +84,53 @@ object CsvRead {
      * ("ms" in the name or the unit) or steps between rows are 20 or more, else seconds. If any cell is invalid the table can still show the original rows without inventing times.
      */
     fun times(cells: List<String>, header: String): LongArray {
-        val (name, unit) = nameAndUnit(header)
-        val n = name.lowercase(Locale.ROOT); val u = unit.lowercase(Locale.ROOT)
-        val raw = cells.map { it.trim().trim('"') }
-        val plain = raw.map { it.replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite) }
-        val numeric = plain.all { it != null }
-        val out = LongArray(raw.size)
-        if (numeric) {
-            val vals = plain.filterNotNull()
-            val big = vals.firstOrNull()?.let { it > 1e12 } == true
-            val avgStep = if (vals.size > 1) (vals.last() - vals.first()) / (vals.size - 1) else 0.0
-            val ms = n.endsWith("ms") || n.endsWith("мс") || n == "millis" || n == "msec" || u in MS ||
-                (u.isEmpty() && !n.startsWith("sec") && !n.endsWith(" s") && !n.endsWith(" с") &&
-                    (big || avgStep >= 20 && vals.all { it == Math.floor(it) }))
-            for (i in raw.indices) {
-                val v = vals[i] * if (ms) 1.0 else 1000.0
-                if (v !in -1e15..1e15) return longArrayOf()
-                out[i] = Math.round(v)
+        val times = TimeColumn(header, cells.size)
+        cells.forEachIndexed { i, cell -> times.put(i, cell) }
+        return times.millis()
+    }
+
+    /** Keep only primitive values while determining the scale of an ambiguous numeric clock. */
+    internal class TimeColumn(private val header: String, size: Int, private val rollover: Boolean = false) {
+        private val values = DoubleArray(size)
+        private var numeric = false
+        private var valid = true
+        private var midnight = 0L
+
+        fun put(i: Int, cell: String) {
+            if (!valid) return
+            val raw = cell.trim().trim('"')
+            val number = raw.replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
+            if (i == 0) numeric = number != null
+            if (numeric) {
+                if (number == null) valid = false else values[i] = number
+                return
             }
-            return out
+            val clock = clockMs(raw)
+            val stamp = clock ?: dateMs(raw)
+            if (stamp == null) {
+                valid = false
+                return
+            }
+            if (rollover && i > 0 && clock != null && clock in 0 until 86_400_000L &&
+                values[i - 1] - (clock + midnight) > 43_200_000L) midnight += 86_400_000L
+            values[i] = (stamp + midnight).toDouble()
         }
-        for (i in raw.indices) {
-            out[i] = clockMs(raw[i]) ?: dateMs(raw[i]) ?: return longArrayOf()
+
+        fun millis(): LongArray {
+            if (!valid || values.isEmpty()) return longArrayOf()
+            val (name, unit) = nameAndUnit(header)
+            val n = name.lowercase(Locale.ROOT)
+            val u = unit.lowercase(Locale.ROOT)
+            val avgStep = if (values.size > 1) (values.last() - values.first()) / values.lastIndex else 0.0
+            val ms = !numeric || n.endsWith("ms") || n.endsWith("мс") || n == "millis" || n == "msec" || u in MS ||
+                (u.isEmpty() && !n.startsWith("sec") && !n.endsWith(" s") && !n.endsWith(" с") &&
+                    (values.first() > 1e12 || avgStep >= 20 && values.all { it == Math.floor(it) }))
+            return LongArray(values.size) { i ->
+                val v = values[i] * if (ms) 1.0 else 1000.0
+                if (v !in -1e15..1e15) return longArrayOf()
+                Math.round(v)
+            }
         }
-        return out
     }
 
     /** "1:02:03.5", "02:03", "12:34:56,789" → ms; null when the cell is no clock. */

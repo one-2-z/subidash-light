@@ -3,7 +3,12 @@ package com.o2z.subidash.light.service
 import com.o2z.subidash.light.data.Recording
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.ssm.EcuSnapshot
+import com.o2z.subidash.light.ui.copyLog
+import com.o2z.subidash.light.ui.indexLog
 import com.o2z.subidash.light.ui.logLabel
+import com.o2z.subidash.light.ui.readWhole
+import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.*
@@ -210,6 +215,44 @@ class CsvRecordersTest {
         assertTrue(CsvLogger.flushOpen(primary))
         assertEquals(listOf("1001,1", "1002,2"), rows(primary.name))
         assertTrue(failures.isEmpty())
+    }
+
+    @Test fun comparisonFlushesOnlyTheIndexedFileAndKeepsItsOriginalBoundary() {
+        send(1)
+        toggle()
+        send(2)
+        val primary = File(folder.root, main.value!!)
+        val clip = File(folder.root, episode.value!!)
+        failFlush = true
+        val index = indexLog(clip)
+        assertEquals(CSV_FLUSH_ERROR, assertThrows(IOException::class.java) { indexLog(primary) }.message)
+        failFlush = false
+        send(3)
+        assertEquals(3, indexLog(primary).endRow)
+        assertEquals(2, indexLog(clip).endRow)
+        assertTrue(clip.length() > index.length)
+        assertArrayEquals(floatArrayOf(1002f), index.readWhole(emptyMap()).engineRpm, 0f)
+    }
+
+    @Test fun exportFlushesOnlyItsOwnRecorderAndNeverCopiesStaleBytesOnFailure() = runBlocking {
+        send(1)
+        toggle()
+        send(2)
+        val primary = File(folder.root, main.value!!)
+        val clip = File(folder.root, episode.value!!)
+        failFlush = true
+        val out = ByteArrayOutputStream()
+        copyLog(clip, out)
+        assertArrayEquals(clip.readBytes(), out.toByteArray())
+        assertEquals(listOf("1002,2"), rows(clip.name))
+        out.reset()
+        val error = runCatching { copyLog(primary, out) }.exceptionOrNull()
+        assertEquals(CSV_FLUSH_ERROR, error?.message)
+        assertEquals(0, out.size())
+        failFlush = false
+        copyLog(primary, out)
+        assertEquals(listOf("1001,1", "1002,2"), rows(primary.name))
+        assertArrayEquals(primary.readBytes(), out.toByteArray())
     }
 
     @Test fun pauseFlushFailureStopsOnlyMainAndReportsOnceEvenIfCloseFails() {

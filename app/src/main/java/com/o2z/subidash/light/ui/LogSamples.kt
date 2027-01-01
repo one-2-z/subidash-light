@@ -70,6 +70,37 @@ internal fun logCursor(t: DoubleArray, rows: IntRange, at: Double, focused: Int?
 internal fun logPosition(t: DoubleArray, row: Int, left: Double, right: Double): Float =
     if (right > left) ((t[row] - left) / (right - left)).toFloat().coerceIn(0f, 1f) else 0f
 
+/** A gap starts a new segment even when both sides fall in the same pair of pixels. */
+internal inline fun LogData.forEachPlotBucket(
+    series: LogSeries, i0: Int, i1: Int, w0: Double, w1: Double, width: Float,
+    emit: (x: Float, low: Float, high: Float, start: Boolean) -> Unit,
+) {
+    val sparse = continuity != null && scheduledChannel(series.key)
+    var previous = -1
+    var bucket = -1
+    var low = 0f
+    var high = 0f
+    var start = true
+    for (i in i0 until i1) {
+        val value = series.v[i]
+        if (!value.isFinite()) continue
+        val gap = previous >= 0 && !connectSamples(previous, i, sparse)
+        val next = (((t[i] - w0) / (w1 - w0)) * width / 2).toInt()
+        if (gap || next != bucket) {
+            if (bucket >= 0) emit(bucket * 2f, low, high, start)
+            start = previous < 0 || gap
+            bucket = next
+            low = value
+            high = value
+        } else {
+            if (value < low) low = value
+            if (value > high) high = value
+        }
+        previous = i
+    }
+    if (bucket >= 0) emit(bucket * 2f, low, high, start)
+}
+
 /** min, mean, max of the numbers in [i0, i1). */
 internal fun stats(v: FloatArray, i0: Int, i1: Int): FloatArray {
     var mn = Float.POSITIVE_INFINITY; var mx = Float.NEGATIVE_INFINITY; var sum = 0.0; var k = 0
@@ -102,20 +133,15 @@ private val rotatingKeys = setOf(
 private val watchedKey = Regex("^[PE][0-9]+ ")
 internal fun scheduledChannel(key: String) = key in rotatingKeys || watchedKey.containsMatchIn(key)
 
-internal class LogContinuity(head: List<String>, rows: List<List<String>>, ms: LongArray, boundaries: Set<Int>) {
-    private val broken = BooleanArray(rows.size)
-    private val missing = BooleanArray(rows.size)
-
+internal class LogContinuity(
+    ms: LongArray, epoch: LongArray, private val broken: BooleanArray, private val missing: BooleanArray,
+) {
     init {
-        val rpm = head.indexOf("rpm")
-        var epoch: Long? = null
-        rows.forEachIndexed { i, row ->
-            val stamp = row.getOrNull(head.lastIndex)?.toLongOrNull()
-            val prev = epoch
-            broken[i] = i in boundaries || (i > 0 && stamp != null && prev != null &&
-                (stamp < prev || kotlin.math.abs((stamp - prev) - (ms[i] - ms[i - 1])) > 250))
-            missing[i] = stamp == null || (rpm >= 0 && row.getOrNull(rpm)?.toFloatOrNull()?.isFinite() != true)
-            epoch = stamp
+        for (i in 1 until ms.size) {
+            val prev = epoch[i - 1]
+            val stamp = epoch[i]
+            if (prev != Long.MIN_VALUE && stamp != Long.MIN_VALUE &&
+                (stamp < prev || abs((stamp - prev) - (ms[i] - ms[i - 1])) > 250)) broken[i] = true
         }
     }
 

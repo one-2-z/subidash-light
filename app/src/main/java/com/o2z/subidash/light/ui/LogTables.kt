@@ -27,8 +27,11 @@ import com.o2z.subidash.light.data.KnockEvent
 import com.o2z.subidash.light.service.runSuspendCatching
 import com.o2z.subidash.light.ssm.RomRaider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.util.Locale
 
 private fun seconds(value: Double) = String.format(Locale.ROOT, "%.3f", value)
@@ -129,7 +132,7 @@ internal fun LogTable(
                     Row(Modifier.fillMaxWidth().background(if (row == cursor) C.Violet.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable { seek(row) }, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(timeWidth)) {
-                            T(data.knockDates?.get(row) ?: if (data.hasTime) seconds(data.t[row]) else (row + 1).toString(),
+                            T(data.knockDates?.get(row) ?: if (data.hasTime) seconds(data.t[row]) else (data.firstRow + row + 1).toString(),
                                 14.sp, if (row == cursor) C.Text else C.Sub)
                             if (journal && lowLoad(row)) T("малая нагрузка", 12.sp, C.Orange)
                         }
@@ -146,6 +149,31 @@ internal fun LogTable(
     }
 }
 
+/** A document provider can be slow. Stop between blocks and remove the private copy on every exit. */
+internal suspend fun <T> readImportedCsv(cacheDir: File, open: () -> InputStream, read: (File) -> T): T {
+    val context = currentCoroutineContext()
+    context.ensureActive()
+    val tmp = File.createTempFile("compare-", ".csv", cacheDir)
+    try {
+        open().use { input ->
+            tmp.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    context.ensureActive()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    context.ensureActive()
+                    output.write(buffer, 0, n)
+                }
+            }
+        }
+        context.ensureActive()
+        return read(tmp)
+    } finally {
+        tmp.delete()
+    }
+}
+
 @Composable
 internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, close: () -> Unit) {
     val context = LocalContext.current
@@ -154,6 +182,7 @@ internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, 
     var second by remember { mutableStateOf<LogData?>(null) }
     var label by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
     var noClock by remember { mutableStateOf(false) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { local = null; imported = uri }
@@ -163,23 +192,20 @@ internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, 
         val uri = imported
         if (file == null && uri == null) return@LaunchedEffect
         error = false
+        failure = null
         noClock = false
         runSuspendCatching {
             withContext(Dispatchers.IO) {
                 val defs = RomRaider.load(context).associateBy { it.id }
-                if (file != null) file.name to readLog(file, defs)
+                if (file != null) file.name to indexLog(file, context = coroutineContext).readWhole(defs, coroutineContext)
                 else {
                     val source = requireNotNull(uri)
                     val name = context.contentResolver.query(source, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
                         null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "CSV"
-                    val tmp = File.createTempFile("compare-", ".csv", context.cacheDir)
-                    try {
-                        requireNotNull(context.contentResolver.openInputStream(source)).use { input ->
-                            tmp.outputStream().use { output -> input.copyTo(output) }
-                        }
-                        name to readLog(tmp, defs)
-                    } finally {
-                        tmp.delete()
+                    name to readImportedCsv(context.cacheDir, {
+                        requireNotNull(context.contentResolver.openInputStream(source))
+                    }) { tmp ->
+                        indexLog(tmp, context = coroutineContext).readWhole(defs, coroutineContext)
                     }
                 }
             }
@@ -188,7 +214,10 @@ internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, 
             noClock = !loaded.hasTime
             second = loaded.takeIf { it.series.isNotEmpty() && it.hasTime }
             error = second == null
-        }.onFailure { error = true }
+        }.onFailure {
+            error = true
+            failure = com.o2z.subidash.light.data.Failure.text(it, "Не удалось открыть файл")
+        }
     }
     val b = second
     if (b == null) {
@@ -205,7 +234,7 @@ internal fun CompareLogs(primary: File, a: LogData, start: Double, end: Double, 
                 }.onFailure { error = true } })
                 T(when {
                     noClock -> "В этом файле нет однозначного времени."
-                    error -> "Не удалось открыть файл"
+                    error -> failure ?: "Не удалось открыть файл"
                     local != null || imported != null -> "читаю…"
                     else -> "Выберите второй лог"
                 }, 14.sp, if (error) C.Orange else C.Sub)

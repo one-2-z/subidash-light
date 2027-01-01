@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.o2z.subidash.light.data.MORE_VALUES
 import com.o2z.subidash.light.data.Repo
 import com.o2z.subidash.light.data.lhNow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,7 +78,16 @@ private val HomeTileBase: Map<String, Pair<String, androidx.compose.ui.graphics.
     "speedo" to ("Спидометр" to Lucide.Gauge),
     "minimap" to ("Мини-карта" to Lucide.Map),
     com.o2z.subidash.light.data.HomeLayout.ROAD to ("Ночная дорога" to Lucide.Route),
-) + ExtraCards + com.o2z.subidash.light.data.MORE_VALUES.mapNotNull { id -> Metrics.of(id, emptyList())?.let { id to (it.title to it.icon) } }
+) + ExtraCards + MORE_VALUES.mapNotNull { id -> Metrics.of(id, emptyList())?.let { id to (it.title to it.icon) } }
+
+/** MORE_VALUES only uses these five sources. Custom sensor cards keep their own full context. */
+internal fun homeMetricState(
+    live: State<com.o2z.subidash.light.ssm.EcuSnapshot>, tcu: State<com.o2z.subidash.light.ssm.TcuSnapshot?>,
+    trip: State<com.o2z.subidash.light.data.TripState>, gps: State<com.o2z.subidash.light.data.GpsFix?>,
+    guard: State<com.o2z.subidash.light.service.GuardState>,
+): State<MetricCtx> = androidx.compose.runtime.derivedStateOf {
+    MetricCtx(live.value, tcu.value, trip.value, gps.value, guard.value, emptyMap())
+}
 
 @Composable
 fun HomeScreen() {
@@ -103,6 +113,11 @@ fun HomeScreen() {
             if ((it.id == com.o2z.subidash.light.data.HomeLayout.ROAD && !otherObd) || (it.id == "player" && clusterW > 0f)) it.copy(on = false) else it
         }
     }
+    // Share the existing collectors across the grid and free layout. Read this state only inside metricSlot.
+    val metrics = if (cards.any { it.on && it.id in MORE_VALUES }) {
+        val guard = Repo.guard.collectAsStateWithLifecycle()
+        remember(live, tcu, trip, gps, guard) { homeMetricState(live, tcu, trip, gps, guard) }
+    } else null
     val columns = remember(cards, car.small) { com.o2z.subidash.light.data.HomeLayout.columnsFor(cards, car.small) }
     val rows = remember(cards, columns) { com.o2z.subidash.light.data.HomeLayout.rows(cards, columns) }
     // a tachometer / speedometer added as its own card leaves the block
@@ -128,7 +143,7 @@ fun HomeScreen() {
             FreeArea(
                 HomeEdit, com.o2z.subidash.light.data.HomeLayout.parse(layout).filter { it.on && it.id in HomeTileInfo },
                 edit, HomeTileInfo, longPress, m,
-            ) { t, mm -> HomeTile(t.id, t.style, live, trip, gps, tcu, mm) }
+            ) { t, mm -> HomeTile(t.id, t.style, live, trip, gps, tcu, metrics, mm) }
         }
         return
     }
@@ -156,7 +171,7 @@ fun HomeScreen() {
                         // keyed by the card: one moved along its row keeps its state (the open edit menu goes with it)
                         androidx.compose.runtime.key(t.id) {
                             Box(Modifier.weight(t.width).fillMaxHeight().then(longPress)) {
-                                HomeTile(t.id, t.style, live, trip, gps, tcu, Modifier.fillMaxSize())
+                                HomeTile(t.id, t.style, live, trip, gps, tcu, metrics, Modifier.fillMaxSize())
                                 // the block holds the player in the grid, so it is not offered here (as in the edit bar)
                                 if (edit) TileEditOverlay(HomeEdit, t, HomeTileInfo[t.id]?.first ?: "", names = HomeTileInfo - "player")
                             }
@@ -265,7 +280,7 @@ private fun LiveDial(live: State<com.o2z.subidash.light.ssm.EcuSnapshot>, tach: 
 @Composable
 private fun HomeTile(
     id: String, st: String, live: State<com.o2z.subidash.light.ssm.EcuSnapshot>, trip: State<com.o2z.subidash.light.data.TripState>,
-    gps: State<com.o2z.subidash.light.data.GpsFix?>, tcu: State<com.o2z.subidash.light.ssm.TcuSnapshot?>, m: Modifier,
+    gps: State<com.o2z.subidash.light.data.GpsFix?>, tcu: State<com.o2z.subidash.light.ssm.TcuSnapshot?>, metrics: State<MetricCtx>?, m: Modifier,
 ) {
     if (id.startsWith("outw_")) { OutputWidget(id, m); return }
     val (title, icon) = HomeTileInfo[id] ?: return
@@ -327,9 +342,8 @@ private fun HomeTile(
         "per100" -> BarCard(st, "home.$id", icon, "Расход", trip.slot { t -> com.o2z.subidash.light.data.DistanceUnits.consumption(t.instPer100)?.toFloat() }, 0f, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.CONSUMPTION, 30f), com.o2z.subidash.light.data.DistanceUnits.consumptionUnit, "%.1f", m)
         "range" -> BarCard(st, "home.$id", icon, title, trip.slot { t -> com.o2z.subidash.light.data.DistanceUnits.distance(t.rangeKm)?.toFloat() }, 0f, com.o2z.subidash.light.data.DistanceUnits.top(com.o2z.subidash.light.data.DistanceUnits.Kind.DISTANCE, 800f), com.o2z.subidash.light.data.DistanceUnits.distanceUnit, "%.0f", m, rule = Warn.ofShown("range", com.o2z.subidash.light.data.DistanceUnits.Kind.DISTANCE))
         else -> {
-            // any other value of the common catalogue
             val ind = Metrics.of(id, emptyList()) ?: return
-            val v = metricSlot(rememberMetricCtx(), id) { ind.read(it) }
+            val v = metricSlot(metrics ?: return, id) { ind.read(it) }
             BarCard(st, "home.$id", icon, title, v, ind.min, ind.max, ind.unit, ind.format, m,
                 rule = ind.warnRule)
         }

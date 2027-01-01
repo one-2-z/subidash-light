@@ -6,6 +6,7 @@ import com.o2z.subidash.light.data.RrValueAge
 import com.o2z.subidash.light.ssm.AvcsSide
 import com.o2z.subidash.light.ssm.EcuInit
 import com.o2z.subidash.light.ssm.RomRaider
+import com.o2z.subidash.light.ssm.RrDefinitions
 import com.o2z.subidash.light.ssm.RrParam
 import com.o2z.subidash.light.ssm.SsmClient
 import com.o2z.subidash.light.ssm.SsmTrace
@@ -22,6 +23,31 @@ internal fun evictTelemetryValues(removed: List<RrParam>) {
     RrValueAge.clear(removed.map { it.id })
 }
 
+/** A selection keeps the ordered byte groups for this endpoint until the watch or definitions change. */
+internal class TelemetrySelection(val definitions: RrDefinitions, val params: List<RrParam>) {
+    private val dependencies = params.associateWith { definitions.readList(listOf(it)).toSet() }
+    val groups: Collection<Set<Int>> = dependencies.values
+    val addresses: IntArray = groups.flatMapTo(linkedSetOf()) { it }.toIntArray()
+
+    fun addressesOf(list: List<RrParam>): Set<Int> = list.flatMapTo(linkedSetOf()) { dependencies[it].orEmpty() }
+    fun preferred(ids: Set<String>): Set<Int> = dependencies.filterKeys { it.id in ids }.values.flatten().toSet()
+    fun addressesFor(parameter: RrParam): IntArray = dependencies.getValue(parameter).toIntArray()
+
+    /** A rotating read can include old bytes. Only complete, successful readings refresh their own clocks. */
+    fun decodeFresh(
+        read: IntArray, raw: ByteArray, freshAddresses: Set<Int>, receivedMs: Long, expectedAgeMs: Long,
+    ): Map<String, Double> {
+        val fresh = params.filter { parameter ->
+            val required = dependencies.getValue(parameter)
+            required.isNotEmpty() && freshAddresses.containsAll(required)
+        }
+        if (fresh.isEmpty()) return emptyMap()
+        val decoded = definitions.decode(fresh, read, raw).filterValues { it.isFinite() }
+        if (decoded.isNotEmpty()) RrValueAge.note(fresh.filter { it.id in decoded }, receivedMs, expectedAgeMs)
+        return decoded
+    }
+}
+
 /** Owns one ROM-specific ECU or TCU watch: definitions, selected addresses, provenance and decode state. */
 internal class TelemetryWatch(
     private val context: Context,
@@ -30,8 +56,9 @@ internal class TelemetryWatch(
     private val onAvailabilityChanged: (List<RrParam>) -> Unit,
     private val publish: () -> Unit,
 ) {
-    var params: List<RrParam> = emptyList()
-        private set
+    private var definitions = RrDefinitions.from(emptyList())
+    private var selection = TelemetrySelection(definitions, emptyList())
+    val params: List<RrParam> get() = selection.params
     var avcsSide: AvcsSide? = null
         private set
     private var avail: List<RrParam> = emptyList()
@@ -39,26 +66,27 @@ internal class TelemetryWatch(
             field = value
             avcsSide = if (tcu || value.isEmpty()) null else init?.let { RomRaider.avcsSide(it, value) }
         }
-    /** Definitions available for this live ROM only; formula dependencies must not resolve against another ROM. */
-    private var all: List<RrParam> = emptyList()
-    /** Endpoint-local catalog over the exact resolver output; UNKNOWN provenance is safer than guessed origins. */
+    /** Resolve only against this endpoint, even if building the provenance snapshot failed. */
     private var catalog: TelemetryEndpointCatalog? = null
+        set(value) {
+            field = value
+            definitions = value?.definitions ?: RrDefinitions.from(avail)
+        }
     // Preserve the other unit's row offsets even if the catalog for this unit failed to load.
     val availableEntries: List<TelemetryCatalogEntry?> get() = catalog?.entries ?: List(avail.size) { null }
-    private var addrs = IntArray(0)
+    private val addrs get() = selection.addresses
     private var version = -1
     private var fails = 0
     private var customRomId: String? = null
     private var customDefinitions: Map<String, com.o2z.subidash.light.data.CustomParam> = emptyMap()
-    private var dependencies: Map<RrParam, Set<Int>> = emptyMap()
     private var priorityVersion = -1
     private var priorityIds: Set<String> = emptySet()
-    val groups: Collection<Set<Int>> get() = dependencies.values
+    val groups: Collection<Set<Int>> get() = selection.groups
     var preferred: Set<Int> = emptySet()
         private set
 
     private fun updatePreferred() {
-        preferred = dependencies.filterKeys { it.id in priorityIds }.values.flatten().toSet()
+        preferred = selection.preferred(priorityIds)
     }
 
     // A separate watch read can seed the display cache but is not part of the next stream frame.
@@ -82,12 +110,10 @@ internal class TelemetryWatch(
 
     fun consumeFrame(): Map<String, Double> = decodedFrame.also { decodedFrame = emptyMap() }
 
-    private fun select(watched: List<RrParam>, addresses: IntArray) {
+    private fun select(watched: List<RrParam>) {
         decodedFrame = emptyMap()
         defog.reset()
-        params = watched
-        addrs = addresses
-        dependencies = watched.associateWith { RomRaider.readList(listOf(it), all).toSet() }
+        selection = TelemetrySelection(definitions, watched)
         updatePreferred()
     }
 
@@ -134,7 +160,6 @@ internal class TelemetryWatch(
         val nextAvail = RomRaider.available(context, init, tcu, profile)
         if (!tcu) invalidateChangedCustomValues(init.romId, com.o2z.subidash.light.data.CustomParams.listForRom(init.romId))
         avail = nextAvail
-        all = avail
         catalog = endpointCatalog(init, avail)
         custom = Repo.customVersion.value
         defsSeen = Repo.defsVersion.value
@@ -142,7 +167,7 @@ internal class TelemetryWatch(
         tickVe()
         SsmTrace.log("RomRaider: ${avail.size} parameters for ${if (tcu) "TCU" else "ECU"} ROM ${init.romId}")
         version = -1
-        select(emptyList(), IntArray(0))
+        select(emptyList())
         answers = false
         publish()
     }
@@ -151,9 +176,8 @@ internal class TelemetryWatch(
         // A new transport/unit must not display the previous unit's cached SSM values.
         evictTelemetryValues(avail)
         avail = emptyList()
-        select(emptyList(), IntArray(0))
-        all = emptyList()
         catalog = null
+        select(emptyList())
         init = null
         internal = emptySet()
         answers = false
@@ -204,7 +228,6 @@ internal class TelemetryWatch(
             custom = Repo.customVersion.value
             defsSeen = Repo.defsVersion.value
             avail = nextAvail
-            all = avail
             catalog = init?.let { endpointCatalog(it, avail) }
             onAvailabilityChanged(avail)
             tickVe()
@@ -219,9 +242,8 @@ internal class TelemetryWatch(
         version = Repo.watchVersion.value
         internal = Repo.internalWatch.value
         val ids = Repo.settings.watchIds + internal
-        val selection = catalog?.watchSelection(ids) ?: RomRaider.watchSelection(avail, ids)
         evictTelemetryValues(params.filter { it.id !in ids })
-        select(selection.first, selection.second)
+        select(avail.filter { it.id in ids })
         fails = 0
         answers = false
         publish()
@@ -244,10 +266,13 @@ internal class TelemetryWatch(
             .getOrNull()
     }
 
-    /** Provenance lookup is by the exact resolved row instance, never by its possibly duplicated ID. */
-    fun provenanceFor(definition: RrParam): com.o2z.subidash.light.ssm.TelemetryProvenance =
-        catalog?.entries?.firstOrNull { it.definition === definition }?.provenance
-            ?: com.o2z.subidash.light.ssm.TelemetryProvenance()
+    /** StateFlow can retain an equal row from a previous publication. Never guess among duplicates. */
+    fun provenanceFor(definition: RrParam): com.o2z.subidash.light.ssm.TelemetryProvenance {
+        val rows = catalog?.entries.orEmpty()
+        val entry = rows.firstOrNull { it.definition === definition }
+            ?: rows.singleOrNull { it.definition == definition }
+        return entry?.provenance ?: com.o2z.subidash.light.ssm.TelemetryProvenance()
+    }
 
     fun catalogIdentity(): Pair<String, String>? = init?.let { it.romId to it.ssmId }
 
@@ -346,7 +371,7 @@ internal class TelemetryWatch(
         }
     }
 
-    fun addressesOf(list: List<RrParam>): IntArray = RomRaider.readList(list.filter { it in params }, all)
+    fun addressesOf(list: List<RrParam>): Set<Int> = selection.addressesOf(list)
 
     fun take(
         read: IntArray,
@@ -358,25 +383,18 @@ internal class TelemetryWatch(
         decodedFrame = emptyMap()
         if (params.isEmpty()) return
         if (!tcu) observeDefog(read, raw, freshAddresses, receivedMs)
-        val freshParams = params.filter { parameter ->
-            val required = dependencies.getValue(parameter)
-            required.isNotEmpty() && freshAddresses.containsAll(required)
-        }
-        if (freshParams.isEmpty()) return
-        val decoded = RomRaider.decode(freshParams, read, raw, all).filterValues { it.isFinite() }
+        val decoded = selection.decodeFresh(read, raw, freshAddresses, receivedMs, expectedAgeMs)
         if (decoded.isEmpty()) return
         decodedFrame = decoded
-        RrValueAge.note(freshParams.filter { it.id in decoded }, receivedMs, expectedAgeMs)
         Repo.rrValues.update { it + decoded }
     }
 
     /** The unit keeps refusing the request: keep only the parameters that answer on their own. */
     private suspend fun prune(client: SsmClient, gentle: GentleKLinePoll?) {
-        val original = params
-        val definitions = all
-        val ok = ArrayList<RrParam>(original.size)
-        for (parameter in original) {
-            val addresses = RomRaider.readList(listOf(parameter), definitions)
+        val original = selection
+        val ok = ArrayList<RrParam>(original.params.size)
+        for (parameter in original.params) {
+            val addresses = original.addressesFor(parameter)
             if (addresses.isEmpty()) continue
             when (val result = readQueued(client, addresses, gentle)) {
                 is EcuCommandResult.Completed -> if (result.value != null) ok += parameter
@@ -389,12 +407,12 @@ internal class TelemetryWatch(
             }
         }
         val applied = EcuLink.mutex.withLock {
-            if (!sessionCurrent(client) || params !== original || all !== definitions) false
+            if (!sessionCurrent(client) || selection !== original || definitions !== original.definitions) false
             else {
-                val dropped = original - ok.toSet()
+                val dropped = original.params - ok.toSet()
                 SsmTrace.log("RomRaider: dropped ${dropped.joinToString(" ") { it.id }}")
                 evictTelemetryValues(dropped)
-                select(ok, RomRaider.readList(ok, definitions))
+                select(ok)
                 fails = 0
                 publish()
                 true

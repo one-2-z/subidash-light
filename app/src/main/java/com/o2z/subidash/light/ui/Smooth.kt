@@ -398,6 +398,9 @@ class ChartRing(val capacity: Int) {
     var size = 0
         private set
 
+    private var present = 0
+    val hasData: Boolean get() = present > 0
+
     /** When the line last changed, -1 before the first reading. */
     var lastChangeMs = -1L
         private set
@@ -410,6 +413,8 @@ class ChartRing(val capacity: Int) {
     fun add(t: Long, v: Float) {
         val before = last
         if (size == 0 || !(before == v || (before.isNaN() && v.isNaN()))) lastChangeMs = t
+        if (size == capacity && !values[head].isNaN()) present--
+        if (!v.isNaN()) present++
         times[head] = t
         values[head] = v
         head = (head + 1) % capacity
@@ -419,6 +424,7 @@ class ChartRing(val capacity: Int) {
     fun clear() {
         head = 0
         size = 0
+        present = 0
         lastChangeMs = -1L
     }
 

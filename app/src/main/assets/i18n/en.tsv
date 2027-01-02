@@ -5509,3 +5509,381 @@ LC-1 требует калибровки	LC-1 needs calibration
 Нет свободного адаптера USB–RS-232	No free USB–RS-232 adapter
 Читать LC-1	Read LC-1
 AFR и λ доступны на панели как отдельные показатели LC-1. После отключения выберите адаптер заново.	AFR and λ are separate LC-1 gauges on the dashboard. Select the adapter again after disconnecting.
+Прошивки ЭБУ	ECU firmware
+Показывать в меню редактор и запись прошивок ЭБУ	Show the ECU firmware editor and flashing tools in the menu
+Открыть BIN	Open BIN
+Добавить XML или ZIP	Add XML or ZIP
+Экспорт оригинала	Export original
+Откройте BIN и добавьте XML или ZIP в любом порядке. Подключение к ЭБУ не требуется.	Open a BIN and add XML or ZIP in either order. No ECU connection is needed.
+Имитатор ЭБУ	ECU simulator
+Учебный образ	Training image
+Изменятся 32 байта в двух областях имитатора. Проба не меняет память.	The simulated write changes 32 bytes in two regions. The trial leaves memory unchanged.
+Выполнить пробу	Run trial
+Проба на имитаторе…	Running simulator trial…
+Запись и сверка памяти имитатора…	Writing and verifying simulator memory…
+Проба прошла. Исходная память не изменилась.	Trial passed. Original memory is unchanged.
+Подтвердите действие в течение минуты. При потере связи потребуется новая проба.	Confirm within a minute. A lost connection requires a new trial.
+Записать в имитатор	Write to simulator
+Сымитировать обрыв записи	Simulate an interrupted write
+Прервать учебную запись?	Interrupt the simulated write?
+Изменить память имитатора?	Change simulator memory?
+Запись остановится на середине. Для возврата потребуется исходная копия.	The write will stop halfway. Recovery requires the original backup.
+Сымитировать обрыв	Simulate interruption
+Итог записи неизвестен. Повтор не выполнялся.	Write outcome unknown. No retry was made.
+Запись прервана. В памяти осталась часть образа.	Write interrupted. Memory contains a partial image.
+Итоговая сверка не завершена.	Final verification is incomplete.
+Образ записан в имитатор и проверен.	Image written to the simulator and verified.
+Восстановление не завершено.	Recovery is incomplete.
+Исходная память имитатора восстановлена и проверена.	Original simulator memory restored and verified.
+Восстанавливаю память имитатора…	Restoring simulator memory…
+Возврат к исходной версии требует той же копии и повторного определения блока.	Restoring the original requires the same backup and a fresh identification of the unit.
+Вернуть исходную копию	Restore original backup
+Вернуть исходную память имитатора?	Restore original simulator memory?
+Откаты на карте	Timing pulls on map
+Нужны числовые оси оборотов и нагрузки в г/об.	The table needs numeric RPM and load (g/rev) axes.
+Для привязки событий откройте сохранённую версию без правок.	Open a saved version without pending edits to map events.
+Не удалось прочитать журнал откатов	Could not read the timing pull log
+Нет подходящих данных	No matching data
+Без хеша ROM версия не подтверждена. Выберите только период, когда использовался этот файл.	The ROM version is unverified without a hash. Choose only a period when this file was in use.
+Сопоставить вручную	Match manually
+По хешу ROM	Match by ROM hash
+Убрать слой	Hide overlay
+На карте	Mapped
+Исключено	Excluded
+Версия не подтверждена	Version unverified
+Вне осей	Out of range
+Пропуски и толчки	Missing data and bumps
+Другая привязка	Different binding
+Число событий и самый глубокий откат показаны в ближайшей ячейке.	The nearest cell shows the event count and deepest timing pull.
+Самый глубокий откат	Deepest timing pull
+Выбранная ячейка	Selected cell
+Сохраняю запись в журнале…	Saving the journal entry…
+Учебный сеанс завершён. Данные совпали с копией.	Exercise complete. The data matched the backup.
+Учебное прерывание	Practice an interruption
+Смоделировать прерывание?	Simulate an interruption?
+Имитатор сохранит незавершённый сеанс. До сверки с этой копией новое чтение будет недоступно. Память блока не изменится.	The simulator will save a pending session. A new read requires a match with this backup. Unit memory will remain unchanged.
+Начать упражнение	Start exercise
+Имитатор ЭБУ · сеанс прерван	ECU simulator · session interrupted
+Имитатор ЭБУ · журнал недоступен	ECU simulator · journal unavailable
+Восстановление	Recovery
+Восстановление имитатора	Simulator recovery
+Нет незавершённых операций	No pending operations
+Неизвестная версия журнала	Unknown journal version
+Не удалось прочитать журнал	Could not read the journal
+Журнал сохранён. Нужна помощь специалиста. Новое чтение заблокировано.	The journal has been preserved. Contact a specialist. New reads are blocked.
+Сверяю блок и копию…	Comparing the unit with the backup…
+Учебный сеанс прерван. Сверьте исходные данные без записи в память блока.	Exercise interrupted. Compare the original data without writing to unit memory.
+Данные совпали, но результат не сохранён. Сеанс остаётся открытым.	The data matched, but the result could not be saved. The session is still open.
+Блок или копия не совпадают с журналом. Нужна помощь специалиста.	The unit or backup does not match the journal. Contact a specialist.
+Виртуальный адаптер недоступен. Повторите выбор позже.	The virtual adapter is unavailable. Select it again later.
+Сверить с копией	Compare with backup
+Завершить учебный сеанс?	Finish the exercise?
+Имитатор заново определит блок и прочитает его память. Сеанс закроется только при полном совпадении с привязанной копией.	The simulator will identify the unit again and read its memory. The session will close only on an exact match with the linked backup.
+Сверить и завершить	Compare and finish
+Виртуальное подключение без USB и автомобиля. Копия хранится в закрытом разделе приложения.	Simulated connection without USB or a vehicle. The backup stays in private app storage.
+Выберите адаптер для чтения	Choose an adapter to start reading
+Подключение к имитатору…	Connecting to the simulator…
+Сохранение копии…	Saving backup…
+Сверка с эталоном…	Comparing with reference…
+Последняя проверенная копия	Last verified backup
+В библиотеку	Add to library
+Копия добавлена в библиотеку	Copy added to library
+Копия имитатора. Только просмотр и экспорт.	Simulator copy. View and export only.
+Имитатор не подтвердил стоянку, остановку двигателя или питание	The simulator could not confirm that the vehicle is parked, the engine is off and power is sufficient
+Копия имитатора проверена. Длина и SHA-256 совпадают.	Simulator backup verified. Length and SHA-256 match.
+Нет свободных адаптеров имитатора	No simulator adapters available
+Проверьте разрешение и заново выберите адаптер имитатора	Check access and select the simulator adapter again
+Адаптер имитатора занят или зарезервирован	The simulator adapter is busy or reserved
+Диагностика не успела освободить адаптер имитатора	Diagnostics did not release the simulator adapter in time
+Предыдущая операция не завершена	The previous operation is unfinished
+Эталон имитатора отсутствует или повреждён	Simulator reference data is missing or damaged
+Не удалось подтвердить свободное место для копии	Could not confirm enough free space for the backup
+Хранилище копий недоступно для записи	Backup storage is not writable
+Имитатор не ответил вовремя	The simulator did not respond in time
+Профиль имитатора не совпадает с выбранным	The simulator profile differs from the selected profile
+Данные имитатора неполны или повреждены	Simulator data is incomplete or damaged
+Не удалось проверить копию имитатора	Could not verify the simulator backup
+Дождитесь завершения проверки имитатора ЭБУ и повторите обновление	Wait for the ECU simulator check to finish, then retry the update
+Дождитесь завершения проверки имитатора ЭБУ или отмените её в разделе «Прошивки ЭБУ»	Wait for the ECU simulator check to finish or cancel it under ECU firmware
+Предыдущая проверка прервалась. Откройте «Имитатор ЭБУ».	The previous check was interrupted. Open the ECU simulator.
+Сбросить отметку о прерывании	Clear interruption notice
+Проверка имитатора прервана. Для повтора откройте имитатор заново.	Simulator check interrupted. Reopen the simulator to try again.
+Вернитесь в приложение и запустите проверку заново	Return to the app and restart the check
+Отключите деморежим и повторите проверку	Turn off demo mode and try again
+Дождитесь завершения обновления или выхода и повторите проверку	Wait for the update or exit to finish, then try again
+Дождитесь запуска службы или завершения восстановления и повторите проверку	Wait for service startup or restore to finish, then try again
+Время проверки истекло. Откройте имитатор заново.	The check timed out. Reopen the simulator.
+Чтение прервалось. Сбросьте отметку, чтобы открыть последнюю проверенную копию или начать заново.	Read interrupted. Clear the notice to open the last verified backup or start over.
+Операция недоступна для этого профиля	Operation unavailable for this profile
+Обработка файлов…	Processing files…
+Открыт существующий оригинал	Opened the existing original
+Принято XML # · повторов # · других файлов #	XML files added # · duplicates # · other files #
+Определений XML #	XML definitions #
+Выберите подходящее описание ROM	Choose a matching ROM definition
+Контрольная сумма ЭБУ	ECU checksum
+Таблицы не найдены	No matching tables
+Оригинал экспортирован. SHA-256 совпадает	Original exported. SHA-256 matches
+Файл записан. Провайдер не разрешил проверить копию	File written. The provider did not allow verification
+Не удалось прочитать или записать файл	Could not read or write the file
+Системный выбор документов недоступен	System document picker unavailable
+Превышен лимит библиотеки, архива или таблицы	Library, archive or table limit exceeded
+Нужен двоичный образ Subaru поддерживаемого размера	Choose a Subaru binary image of a supported size
+Нужен корректный XML ECUFlash в UTF-8	Choose a valid UTF-8 ECUFlash XML file
+Архив повреждён, небезопасен или не содержит XML	Archive damaged, unsafe or missing XML files
+Конфликт определений. Прежний набор сохранён	Conflicting definitions. Previous set preserved
+Нарушена целостность файла или каталога	File or catalog integrity check failed
+Недостаточно места в библиотеке	Not enough space in the library
+Выберите новый документ для копии	Choose a new document for the copy
+SHA-256 копии не совпал с оригиналом	Copy SHA-256 does not match the original
+Добавьте определения ECUFlash для просмотра таблиц	Add ECUFlash definitions to view tables
+Ни одно определение не подходит этому BIN	No definition matches this BIN
+Неоднозначное определение или несколько баз	Ambiguous definition or multiple bases
+Не хватает базового XML из include	Missing base XML referenced by include
+Циклическая ссылка include	Circular include reference
+Неполное или неподдерживаемое описание таблицы	Incomplete or unsupported table definition
+Адрес таблицы или оси вне BIN	Table or axis address outside the BIN
+Не удалось вычислить значение или ось	Could not evaluate a value or axis
+Неизвестное состояние переключателя	Unknown switch state
+Не удалось подтвердить контрольную сумму ROM	Could not verify the ROM checksum
+Число указано неверно или выходит за допустимый диапазон	Invalid number or value outside the allowed range
+Проверьте границы и размер выделения	Check the selection bounds and dimensions
+Единицы измерения не совпадают	Units do not match
+Данные пересекаются с другой таблицей, осью или служебной областью	Data overlaps another table, axis or reserved area
+Точки оси должны сохранять строгий порядок	Axis points must remain strictly ordered
+Байты контрольной суммы	Checksum bytes
+Без категории	Uncategorized
+Вернуть исходное	Restore original
+Вставить	Paste
+Выберите второй BIN	Select the second BIN
+Выберите ранее сохранённую копию из библиотеки	Select a previously saved copy from the library
+Два файла	Two files
+Диапазон скопирован	Range copied
+Изменённые таблицы	Modified tables
+Изменено	Modified
+Изменено байтов	Changed bytes
+Копировать	Copy
+Масштаб, %	Scale by, %
+Неизвестные байты	Unmapped bytes
+Оригинал ↔ рабочая копия	Original ↔ working copy
+Оригинал ↔ сохранённая версия	Original ↔ saved version
+Отбросить	Discard
+Отбросить изменения?	Discard changes?
+Отменить правку	Undo edit
+По X	Along X
+По X и Y	Along X and Y
+По Y	Along Y
+Показаны первые 512 отличий. Счётчик учитывает весь файл.	Showing the first 512 differences. The count covers the whole file.
+После перезапуска приложения несохранённые правки недоступны. Оригинал сохранён.	Unsaved edits are unavailable after restarting the app. The original is intact.
+Предпросмотр в памяти. Файл не создан.	In-memory preview. No file has been created.
+Прибавить	Add
+Применить групповую правку?	Apply this group edit?
+Рабочая копия утрачена	Working copy lost
+Рабочая копия хранится только в памяти. При закрытии все правки будут потеряны.	The working copy is held in memory. Closing it will discard all edits.
+Разные или неполные определения. Показаны только байты.	Different or incomplete definitions. Only byte differences are shown.
+Сводка	Summary
+Сводка перед сохранением	Preview before saving
+Связанные таблицы	Linked tables
+Связь с оригиналом не подтверждена	Link to the original is unverified
+Сетка	Grid
+Сначала добавьте второй BIN в библиотеку	Add a second BIN to the library first
+Состояние	State
+Только просмотр	Read only
+Шаг +	Step +
+Шаг −	Step −
+Копия сохранена. Байты, SHA-256 и статус суммы проверены	Copy saved. Bytes, SHA-256 and checksum status verified
+После проверки сохранённой копии редактор закроется.	The editor will close once the saved copy has been verified.
+Исправить сумму в копии	Repair checksum in copy
+Сохранить копию	Save copy
+Выключите деморежим для связи с ЭБУ.	Turn off demo mode to connect to the ECU.
+Подключите USB-адаптер и дождитесь ответа двигателя в диагностике.	Connect a USB adapter and wait for the engine ECU to respond in diagnostics.
+Нет доступа к USB. Проверьте подключение и разрешение в диагностике.	USB access unavailable. Check the connection and permission in diagnostics.
+Для этой проверки нужен KKL, OpenPort 1.3 или OpenPort 2.0.	This check requires a KKL, OpenPort 1.3 or OpenPort 2.0 adapter.
+Линия занята другим прибором или включён пассивный режим.	Another device is using the line or passive mode is on.
+Сеанс изменился. Повторите запрос.	The session changed. Request the ID again.
+Завершите текущую операцию или восстановление.	Finish the current operation or recovery first.
+Не удалось подтвердить ответ ЭБУ.	Could not confirm the ECU response.
+Запросить CALID и CVN	Read CALID and CVN
+Внутренний ID файла найден среди CALID.	The file's internal ID is among the reported calibration IDs.
+Внутренний ID файла не найден среди CALID.	The file's internal ID is absent from the reported calibration IDs.
+Данные OBD-II не определяют профиль SSM. CVN не заменяет проверку файла.	OBD-II data does not identify an SSM profile. CVN does not verify file integrity.
+ЭБУ ответил другим идентификатором. Переподключите диагностику.	The ECU returned a different ID. Reconnect diagnostics.
+ЭБУ вернул неполный или неизвестный идентификатор.	The ECU returned an incomplete or unknown ID.
+Не удалось проверить файлы библиотеки.	Could not check the library files.
+Нужно описание XML с точным идентификатором ЭБУ.	Add an XML definition with the exact ECU ID.
+Идентификатор ЭБУ отличается от указанного в XML.	The ECU ID differs from the one in the XML definition.
+Определения противоречат друг другу или отсутствует базовый XML.	Conflicting definitions or missing base XML.
+Не удалось определить профиль по XML.	Could not determine the profile from the XML definition.
+Шина или адаптер не соответствуют описанию.	The bus or adapter does not match the definition.
+Идентификатор, шина и описание профиля совпали.	The ID, bus and profile metadata match.
+ЭБУ и адаптер	ECU and adapter
+Размер BIN не совпадает с профилем.	The BIN size does not match the profile.
+Контрольная сумма BIN не подтверждена.	The BIN checksum is unverified.
+Профили CarPulse	CarPulse profiles
+Запрос читает только идентификаторы. Содержимое памяти ЭБУ не проверено. Чтение BIN, запись и восстановление на блоке недоступны.	This request only reads IDs. ECU memory contents are unverified. Reading a BIN, programming and recovery on the physical ECU are unavailable.
+Запросить ID двигателя	Read engine ECU ID
+В библиотеке нет BIN с таким описанием.	No BIN in the library matches this definition.
+Файлы с подходящими метаданными	Files with matching metadata
+Нет изменений. Оригинал сохранён.	No changes. The original is intact.
+Копия проверена и открыта из библиотеки.	Copy verified and opened from the library.
+Удалить из библиотеки?	Remove from library?
+Будет удалена локальная копия. Если другого экземпляра нет, сначала экспортируйте файл.	This deletes the local copy. If it is your only copy, export the file first.
+Удалить из библиотеки	Remove from library
+Сверить копию	Verify copy
+Сохранить в библиотеку	Save to library
+Сохранить в файл	Save to file
+Проверка пары BIN	BIN pair checks
+Изменено областей вне загрузчика	Changed regions outside the bootloader
+Не подтверждён общий профиль обоих файлов.	Could not confirm a common profile for both files.
+Размеры файлов различаются или не соответствуют профилю.	File sizes differ or do not match the profile.
+Не совпадают версии ROM или определения XML.	ROM versions or XML definitions differ.
+Изменились области проверки контрольной суммы.	Checksum coverage has changed.
+Изменены первые 32 КиБ с загрузчиком.	Changes detected in the first 32 KiB containing the bootloader.
+Во втором файле целая область стала пустой.	An entire region is blank in the second file.
+Второй файл заканчивается стёртым словом.	The final word in the second file is erased.
+Есть изменения вне известных таблиц и контрольных сумм.	Changes detected outside known tables and checksums.
+Файлы совпадают побайтово.	The files match byte for byte.
+Сравнение файлов не подтверждает совместимость с блоком.	File comparison does not establish ECU compatibility.
+Копия отличается от файла в библиотеке.	The copy differs from the library file.
+В библиотеке	In the library
+Выбранный файл	Selected file
+Первое отличие	First difference
+Сверены только файлы. Источник копии и содержимое памяти ЭБУ не проверялись.	Only the files were compared. The source of the copy and ECU memory contents were not verified.
+// CarPulse beta53 · ECU session
+Чтение и запись ЭБУ	Read and write ECU
+Дождитесь завершения операции в разделе «Прошивки ЭБУ».	Wait for the operation in ECU firmware to finish.
+Диагностика приостановлена на время работы с прошивкой.	Diagnostics are paused during the firmware session.
+Сеанс ЭБУ был прерван.	The ECU session was interrupted.
+Другая операция уже выполняется.	Another operation is in progress.
+Android не разрешил запуск службы прошивки.	Android could not start the firmware service.
+ЭБУ не завершил операцию.	The ECU operation did not finish.
+Не удалось открыть или сохранить BIN и XML. Проверьте библиотеку.	Could not open or save the BIN or XML files. Check the library.
+Обмен с ЭБУ прерван или не удалось сохранить копию.	ECU communication stopped or the backup could not be saved.
+Недостаточно памяти для работы с прошивкой.	There is not enough memory to work with the firmware.
+Не удалось закрыть сеанс ЭБУ.	Could not end the ECU session.
+Вернитесь в приложение и отключите демо и совместный доступ к линии.	Return to the app and turn off demo mode and shared line access.
+Нет данных о питании устройства.	Device power information is unavailable.
+USB-адаптер занят.	The USB adapter is busy.
+USB недоступен.	USB is unavailable.
+Журнал записи изменился.	The programming journal has changed.
+Недостаточно места для резервной копии.	There is not enough space for the backup.
+Сеанс диагностики изменился.	The diagnostic session has changed.
+Остановите автомобиль и заглушите двигатель.	Stop the vehicle and turn off the engine.
+Диагностика не освободила адаптер.	Diagnostics did not release the adapter.
+Адаптер отключён, заменён или недоступен.	The adapter was disconnected, replaced or is unavailable.
+Выбранный USB-адаптер не найден.	The selected USB adapter was not found.
+Адаптер не соответствует выбранному профилю.	The adapter does not match the selected profile.
+Потерян доступ к USB-адаптеру.	Access to the USB adapter was lost.
+Не удалось открыть USB-адаптер.	Could not open the USB adapter.
+Версия OpenPort изменилась.	The OpenPort firmware version has changed.
+Ответ ЭБУ отличается от идентификатора в диагностике.	The ECU ID differs from the one reported in diagnostics.
+Выбранный BIN не соответствует подключённому ЭБУ.	The selected BIN does not match the connected ECU.
+Исходная копия восстановлена. Суммы блоков совпали.	Original image restored. All block checksums match.
+Запись завершена. Суммы блоков совпали.	Write complete. All block checksums match.
+Сначала завершите восстановление ЭБУ.	Finish ECU recovery first.
+Копия ЭБУ сохранена в библиотеке.	ECU backup saved to the library.
+Не удалось подтвердить резервную копию.	Could not verify the backup.
+Файл не прошёл сравнение с исходной прошивкой. Сверьте версию, области и контрольную сумму.	The file failed comparison with the original firmware. Check the version, regions and checksum.
+После пробы изменился файл или набор XML.	The file or XML definitions changed after the trial.
+Не отключайте питание и USB.	Keep power and USB connected.
+Запрос получает только идентификаторы. Для полного BIN откройте «Чтение и запись ЭБУ».	This request only retrieves identifiers. For a full BIN, open Read and write ECU.
+Реальный ЭБУ двигателя. Перед началом остановите автомобиль, заглушите двигатель и обеспечьте стабильное питание.	Physical engine ECU. Stop the vehicle, turn off the engine and ensure stable power before starting.
+Диагностика будет приостановлена. Не отключайте питание и USB до завершения операции.	Diagnostics will pause. Keep power and USB connected until the operation finishes.
+Добавьте XML ECUFlash для своего блока и его базовые определения.	Add the ECUFlash XML for your ECU and its base definitions.
+Полный образ будет сохранён в библиотеке BIN. Резервная копия останется в отдельном архиве.	The full image will be saved to the BIN library. A backup will remain in a separate archive.
+Считать полный ROM	Read full ROM
+Для записи откройте BIN в библиотеке. После редактирования сохраните копию и откройте её.	To write, open a BIN from the library. After editing, save a copy and open it.
+Нужен сохранённый BIN с подходящим XML, шиной, размером и исправной контрольной суммой.	Choose a saved BIN with a matching XML, bus and size, and a valid checksum.
+Перед записью приложение считает оригинал и выполнит пробу. Стирание потребует отдельного подтверждения.	The app will read the original and run a trial. Erasing requires separate confirmation.
+Пробная запись BIN	Trial write
+Архив этого ЭБУ	ECU archive
+Открыть копию в библиотеке	Open backup in library
+Зажигание включено, двигатель остановлен, питание стабильно. Начать сеанс с этим адаптером?	Ignition on, engine stopped and power stable. Start a session with this adapter?
+Подключение к ЭБУ	Connecting to ECU
+Загрузка программы в ОЗУ ЭБУ	Loading the program into ECU RAM
+Сравнение с ЭБУ	Comparing with ECU
+Чтение полного ROM	Reading full ROM
+Запись в ЭБУ	Writing to ECU
+Сверка записанных блоков	Verifying written blocks
+Проба завершена	Trial complete
+Незавершённая запись в ЭБУ	Unfinished ECU write
+Операцию нельзя прервать.	This operation cannot be interrupted.
+Журнал записи ЭБУ повреждён. Автоматический опрос приостановлен.	The ECU programming journal is damaged. Automatic polling is paused.
+Сеанс завершён. Перед возобновлением диагностики выключите зажигание на 10 секунд и включите снова.	Session complete. Switch the ignition off for 10 seconds and back on before resuming diagnostics.
+Зажигание переключено. Возобновить диагностику	Ignition cycled. Resume diagnostics
+Новый BIN	New BIN
+Области стирания	Regions to erase
+Изменено байт	Changed bytes
+Байты вне таблиц	Bytes outside tables
+Запись изменит память реального ЭБУ. Прерывание питания может вывести блок из строя.	Writing changes the physical ECU memory. Losing power can disable the ECU.
+Время на подтверждение	Time to confirm
+Записать в ЭБУ	Write to ECU
+Записать в ЭБУ?	Write to ECU?
+Оставьте питание включённым. Для восстановления выберите тот же адаптер и ЭБУ. Не запускайте двигатель.	Keep power on. Select the same adapter and ECU for recovery. Do not start the engine.
+Подключите исходный USB-адаптер.	Connect the original USB adapter.
+Выбрать адаптер	Select adapter
+Разрешить доступ к USB	Grant USB access
+Продолжить запись BIN	Resume BIN write
+Свернуть	Collapse
+Нельзя заменить журнал незавершённой записи.	Cannot replace an unfinished write journal.
+Не удалось закрыть журнал записи ЭБУ.	Could not close the ECU programming journal.
+В ЭБУ запущена другая программа.	Another program is running on the ECU.
+Изменены области вне исходного плана записи.	Regions outside the original write plan have changed.
+Копия не соответствует журналу записи.	The backup does not match the programming journal.
+// CarPulse beta53 ecuflash strings, upstream en.tsv · 2027-01-02
+в блоке отвечает другая программа: {}	another program answers in the ECU: {}
+запрос номера блока	asking for the ECU ID
+начало сеанса	starting the session
+запрос доступа	requesting access
+ответ на запрос доступа	answering the access request
+режим программирования	programming mode
+загрузка программы в память блока	loading the program into the ECU's memory
+запуск программы в блоке	starting the program in the ECU
+команда программе в блоке	a command to the program in the ECU
+блок не ответил ({})	the ECU did not answer ({})
+блок отказал ({}, код #)	the ECU refused ({}, code #)
+программа в блоке отказала (команда #, код {})	the program in the ECU refused (command #, code {})
+блок перестал отвечать: проверьте кабель и зажигание	the ECU stopped answering: check the cable and the ignition
+размер файла не тот: в блоке {} КБ, в файле {} КБ	wrong file size: the ECU has {} KB, the file has {} KB
+контрольная сумма файла не сходится. Откройте его в редакторе и сохраните: редактор её исправит	the file's checksum is wrong. Open it in the editor and save it: the editor will correct it
+контрольную сумму этого файла приложение проверить не умеет	the app cannot check this file's checksum
+версия прошивки в блоке не та, что в описании	the ROM version in the ECU is not the one in the definition
+файл от другой версии прошивки: в блоке {}, в файле {}	the file is from another ROM version: the ECU has {}, the file has {}
+файл отличается от блока в первых 32 КБ: там загрузчик, его приложение не трогает	the file differs from the ECU in the first 32 KB: that is the bootloader, the app does not touch it
+в файле пусто там, где в блоке программа ({})	the file is empty where the ECU has code ({})
+в файле отключена проверка контрольной суммы, а в блоке она включена	the checksum check is switched off in the file but on in the ECU
+блок не сказал обороты: непонятно, заглушен ли двигатель	the ECU did not give the engine speed: no way to tell whether the engine is off
+двигатель работает ({} об/мин): заглушите его и включите только зажигание	the engine is running ({} rpm): stop it and switch on only the ignition
+телефон заряжен на {} %, а нужно хотя бы {}: поставьте его на зарядку	the phone is at {} % and at least {} is needed: put it on charge
+в блоке осталась программа с прошлого раза. Выключите зажигание на 10 секунд, включите и начните сначала	a program is left in the ECU from last time. Switch the ignition off for 10 seconds, switch it on and start again
+блок не ответил. Включите зажигание (двигатель не заводить) и проверьте кабель	the ECU did not answer. Switch the ignition on (do not start the engine) and check the cable
+для блока {} нет описания ECUFlash: приложение не знает, как с ним работать, и не трогает его	no ECUFlash definition for the ECU {}: the app does not know how to work with it and leaves it alone
+этот блок читают и пишут по CAN: нужен OpenPort 2.0	this ECU is read and written over CAN: an OpenPort 2.0 is needed
+по второму пути отвечает другой блок	a different ECU answers on the other line
+файл программы для блока повреждён: переустановите приложение	the program file for the ECU is damaged: reinstall the app
+нет связи с блоком	no connection to the ECU
+сначала пробная запись этого же файла	a trial write of this same file comes first
+копия не совпадает с тем, что в блоке: прочитайте его ещё раз	the copy does not match what is in the ECU: read it again
+незаконченной записи нет	there is no unfinished write
+копия прошивки повреждена	the copy of the ROM is damaged
+файл прошивки повреждён: верните копию	the ROM file is damaged: restore the copy
+этот блок пишут по CAN: нужен OpenPort 2.0	this ECU is written over CAN: an OpenPort 2.0 is needed
+это другой блок: начатая запись была в {}, отвечает {}	this is a different ECU: the write was begun in {}, {} answers
+это другой блок: у него другой загрузчик	this is a different ECU: its bootloader is not the same
+блок не отвечает. Выключите зажигание на 10 секунд, включите и попробуйте ещё раз. Если не поможет, прошивку придётся вернуть на столе программатором: загрузчик блока и копия прошивки целы	the ECU does not answer. Switch the ignition off for 10 seconds, switch it on and try again. If that does not help, the ROM will have to be restored on the bench with a programmer: the ECU's bootloader and the copy of the ROM are intact
+не удалось сохранить копию прошивки: проверьте, есть ли место	could not save the copy of the ROM: check the free space
+программа в блоке работает иначе, чем ожидалось ({}, {})	the program in the ECU does not work as expected ({}, {})
+часть {} читается каждый раз по-разному: проверьте кабель	part {} reads differently every time: check the cable
+данные доходят до блока с ошибками: проверьте кабель	the data reaches the ECU with errors: check the cable
+пробная запись изменила память блока, а не должна была: настоящую не начинаю	the trial write changed the ECU's memory and should not have: the real one will not begin
+загрузчик блока не такой, как в файле, хотя приложение его не писало	the ECU's bootloader is not the one in the file, although the app did not write it
+после записи не сходятся части {}	after the write these parts do not match: {}
+часть {} не записалась с {} попыток	part {} could not be written in {} attempts
+блок не отвечает. Соедините зелёные разъёмы тестового режима, выключите зажигание на 10 секунд, включите и попробуйте ещё раз. Если не поможет, прошивку придётся вернуть на столе программатором: загрузчик блока и копия прошивки целы	the ECU does not answer. Join the green test mode connectors, switch the ignition off for 10 seconds, on again and try once more. If that does not help, the ROM has to be put back on a bench with a programmer: the ECU's bootloader and the copy of the ROM are whole
+в файле стёрт конец прошивки: блок её не запустит	the end of the ROM is erased in the file: the ECU will not start it
+блок не пускает программу (код #). Соедините зелёные разъёмы тестового режима, выключите зажигание на # секунд, включите и повторите	the ECU does not let the program in (code #). Join the green test mode connectors, switch the ignition off for # seconds, on again and repeat
+вы нажали «Остановить», поэтому работа прервана. В блоке ничего не изменилось	you pressed “Stop”, so the work was broken off. Nothing has changed in the ECU
+в блоке уже точно такая прошивка, записывать нечего. Правки редактор сохраняет в новый файл, в его имени есть edit: записывайте его	the ECU already has exactly this ROM, there is nothing to write. The editor saves edits in a new file, with “edit” in its name: write that one
+напряжение # В, а нужно хотя бы #: зарядите аккумулятор и снимите зарядное, при записи его быть не должно	the voltage is # V and at least # is needed: charge the battery, then take the charger off, it must not be on during a write
+Сеанс остановлен до записи. Для повтора начните заново.	The session stopped before writing. Start a new session to retry.
+Экспериментальная функция. Совместимость с вашим ЭБУ не подтверждена.	Experimental feature. Compatibility with your ECU is unconfirmed.
+Архив прошивок ЭБУ	ECU firmware archive

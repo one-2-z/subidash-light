@@ -770,7 +770,8 @@ object OpenPort13 {
 class KklTransport(val port: UsbSerialPort, val openPort13: Boolean = false) : KLineTransport() {
     private val modes = if (openPort13) listOf(true to false, true to true, false to false, false to true)
     else listOf(true to true, false to false, true to false, false to true)
-    private var mode = 0
+    @Volatile private var mode = 0
+    internal val activeLines get() = modes[mode]
     override val name: String
         get() = (if (openPort13) "OpenPort 1.3, K-Line" else "KKL, K-Line") +
             if (mode == 0) "" else modes[mode].let { (d, r) -> ", DTR ${if (d) 1 else 0} RTS ${if (r) 1 else 0}" }
@@ -820,6 +821,9 @@ class SsmClient(val transport: SsmTransport) {
 
     fun init(dest: Int = ECU): EcuInit? = decodeInit(initDetailed(dest))
 
+    /** A user-requested identity check on an already awake engine must not retry after detachment. */
+    internal fun confirmEngine(): EcuInit? = decodeInit(initDetailed(ECU, wakeRetry = false))
+
     /** Decode the already validated init without sending another request. Keep transport errors in the command queue. */
     internal fun decodeInit(result: SsmExchangeResult): EcuInit? {
         val data = result.bytesOrThrow() ?: return null
@@ -831,12 +835,14 @@ class SsmClient(val transport: SsmTransport) {
     }
 
     /** Init exchange with the retryable transport outcome preserved for diagnostics and safe retry policy. */
-    fun initDetailed(dest: Int = ECU): SsmExchangeResult {
+    fun initDetailed(dest: Int = ECU): SsmExchangeResult = initDetailed(dest, wakeRetry = true)
+
+    private fun initDetailed(dest: Int, wakeRetry: Boolean): SsmExchangeResult {
         val (cmd, ok) = if (transport.isCan) 0xAA to 0xEA else 0xBF to 0xFF
         // The engine ECU gets one extra K-line attempt after a safe miss: just woken up, it may let the first request
         // pass unanswered. Do not resend a refusal, passive/busy line, pending timeout or I/O error.
         var result = transport.exchangeDetailed(dest, byteArrayOf(cmd.toByte()))
-        if (result !is SsmExchangeResult.Reply && !transport.isCan && dest == ECU && result.allowsReadRepeat(kline = true)) {
+        if (wakeRetry && result !is SsmExchangeResult.Reply && !transport.isCan && dest == ECU && result.allowsReadRepeat(kline = true)) {
             result = transport.exchangeDetailed(dest, byteArrayOf(cmd.toByte()))
         }
         if (result !is SsmExchangeResult.Reply) return result

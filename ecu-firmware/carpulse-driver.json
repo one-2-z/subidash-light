@@ -1,0 +1,64 @@
+{
+  "repository": "https://github.com/surtaeff/subaru-ssm-dashboard",
+  "ref": "v1.0-beta53",
+  "commit": "afc863d42f4db11ad700b1c1f8f743b6e2cc0986",
+  "notice": "NOTICE.md",
+  "files": [
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/EcuChip.kt",
+      "upstreamBlob": "181ac4ecc7af73056bc32a0cf9958233419836bb"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/FlashLink.kt",
+      "upstreamBlob": "1c928f48e77c2fd442ea2b94bd5e1a574e216913"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/FlashRules.kt",
+      "upstreamBlob": "e53ddba9af6226a0a271e3518731e849d0ff5c28"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/FlashSession.kt",
+      "upstreamBlob": "fd667fe9d3a9660868a91d452b594316f3f68015"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/FlashShelf.kt",
+      "upstreamBlob": "e9baccfe7abf504b6de26ba925f2001fdff4b77f"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/FlashWires.kt",
+      "upstreamBlob": "9268eee23303e6690e74ffdaa93a631d0596ced0"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/Kernel.kt",
+      "upstreamBlob": "1d2adaa60dbc359086c9af500b9cbbf95c3b8069"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/KernelCodec.kt",
+      "upstreamBlob": "0fc7b469e865428cd24e2f330ac4187db0335a10"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/KLineFlashLink.kt",
+      "upstreamBlob": "ab3bb37bbbf619dfd232b344aefd8d85f2b2bb5d"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/CanFlashLink.kt",
+      "upstreamBlob": "a000069cc77cbd8c0eef8273964630b5ebb96ca2"
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/DensoCipher.kt",
+      "upstreamBlob": "969b972ee5edcf8570b3b8eb9427c31fe619dc9e"
+    },
+    {
+      "path": "app/src/main/assets/ecuflash/ssmk_can_tp_sh7058.bin",
+      "upstreamBlob": "efddd32039e262230dbee942727bb7296f9d53fc"
+    },
+    {
+      "path": "app/src/main/assets/ecuflash/ssmk_kline_sh7055.bin",
+      "upstreamBlob": "4bea57eba146b87a6320aef44e7627f6d1a139f3"
+    },
+    {
+      "path": "app/src/main/assets/ecuflash/ssmk_kline_sh7058.bin",
+      "upstreamBlob": "ee7b6689d11ffc140da30890ccada6a6267b5f36"
+    }
+  ]
+}

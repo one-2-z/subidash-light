@@ -1,6 +1,14 @@
 package com.o2z.subidash.light
 
 import android.app.Application
+import android.os.SystemClock
+import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.data.appUpdateGate
+import com.o2z.subidash.light.ecuflash.SimulationArchive
+import com.o2z.subidash.light.flash.FirmwareLifecycle
+import com.o2z.subidash.light.flash.FirmwareRecovery
+import com.o2z.subidash.light.flash.EcuProgramming
+import com.o2z.subidash.light.service.WakeWatch
 import com.o2z.subidash.light.ssm.SsmTrace
 import java.io.File
 import java.text.SimpleDateFormat
@@ -9,9 +17,27 @@ import java.util.Locale
 
 /** The earliest code of the process, before any activity or service: the crash handler goes in here. */
 class SubiDashApplication : Application() {
+    internal lateinit var firmwareRecovery: FirmwareRecovery
+        private set
+    internal lateinit var programming: EcuProgramming
+        private set
+
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // Load the bounded SIM journal before registration or service startup. No real USB path is reserved.
+        firmwareRecovery = FirmwareRecovery(
+            SimulationArchive(File(noBackupFilesDir, "ecu-simulation")),
+            FirmwareLifecycle(
+                directory = { noBackupFilesDir },
+                updates = appUpdateGate,
+                foreground = { WakeWatch.appOnScreen },
+                demo = { Repo.demoOn.value },
+                installing = { packageManager.packageInstaller.mySessions.isNotEmpty() },
+                elapsedMs = SystemClock::elapsedRealtime,
+            ),
+        )
+        programming = EcuProgramming(this, firmwareRecovery)
         com.o2z.subidash.light.service.UsbPermissions.register(this)
         // how the previous run ended when it left no crash trace (a kill, an ANR, a native crash), and a watch on the
         // main thread that logs where it is stuck before Android's ANR kills the process

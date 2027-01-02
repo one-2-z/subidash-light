@@ -52,6 +52,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -341,6 +342,10 @@ class EcuService : Service() {
                 ACTION_RELEASE -> releaseAdapter()
                 ACTION_RECONNECT -> reconnectAdapter()
                 ACTION_EXIT -> {
+                    val allowed = withContext(Dispatchers.Main.immediate) {
+                        com.o2z.subidash.light.ui.allowAppExit(this@EcuService)
+                    }
+                    if (!allowed) return@launch
                     com.o2z.subidash.light.RunTrail.note("exit by the user (notification)")
                     withContext(Dispatchers.Main.immediate) { LocalMusic.stopForExit(this@EcuService) }
                     exitRequested.tryEmit(Unit)
@@ -497,9 +502,13 @@ class EcuService : Service() {
         // completion callback has persisted TripTracker and closed the logger. Do not let this instance touch
         // shared trip/database state until every predecessor has completed its full shutdown.
         serviceShutdownBarrier.awaitPredecessors(shutdownTicket)
-        ecuAdapterSessionLease.withLease {
-            try { pollLoopSession() }
-            finally { phoneReads?.disconnect(android.os.SystemClock.elapsedRealtime()) }
+        // Cancel and join the entire polling session before transferring the adapter. This also
+        // covers a sticky restart during recovery, when there may be no live diagnostic client.
+        (application as com.o2z.subidash.light.SubiDashApplication).programming.paused.collectLatest { paused ->
+            if (!paused) ecuAdapterSessionLease.withLease {
+                try { pollLoopSession() }
+                finally { phoneReads?.disconnect(android.os.SystemClock.elapsedRealtime()) }
+            }
         }
     }
 
@@ -520,7 +529,7 @@ class EcuService : Service() {
     private suspend fun pollLoopSession() {
         val usb = getSystemService(Context.USB_SERVICE) as UsbManager
         var noCableSince = System.currentTimeMillis()
-        while (scope.isActive && !Repo.adapterReleased.value) {
+        while (kotlinx.coroutines.currentCoroutineContext().isActive && scope.isActive && !Repo.adapterReleased.value) {
             phoneReads?.disconnect(android.os.SystemClock.elapsedRealtime())
             val s = Repo.settings
             if (s.demo) { demoLoop(); continue }
@@ -677,7 +686,7 @@ class EcuService : Service() {
                     }
                     usbDiscovery.isOp13(driver) -> {
                         Repo.adapterFound.value = "USB $id → OpenPort 1.3"
-                        session(klineOnly = true, obd = { kklObd(port) }) { _ -> KklTransport(port, openPort13 = true).also { it.open() } }
+                        session(klineOnly = true, obd = { kklObd(port, openPort13 = true) }) { _ -> KklTransport(port, openPort13 = true).also { it.open() } }
                     }
                     else -> {
                         // a bare KKL cable or an ELM327 behind the same USB chip: ask, and remember the answer
@@ -2465,9 +2474,9 @@ class EcuService : Service() {
      * Standard OBD-II on a bare KKL cable (no ELM327), for a car that does not answer SSM: KWP2000 fast init, then the
      * 5-baud init (KWP2000 or ISO 9141-2 by the key bytes). The port goes back to the SSM transport afterwards.
      */
-    private fun kklObd(port: UsbSerialPort): ObdLink? {
+    private fun kklObd(port: UsbSerialPort, openPort13: Boolean = false): ObdLink? {
         Repo.linkMessage.value = "Пробую OBD-II по K-line (KWP2000, ISO 9141-2)…"
-        val p = com.o2z.subidash.light.ssm.UsbKLinePort(port)
+        val p = com.o2z.subidash.light.ssm.UsbKLinePort(port, openPort13)
         var link: ObdLink? = null
         try {
             p.open()

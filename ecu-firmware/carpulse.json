@@ -1,0 +1,83 @@
+{
+  "repository": "https://github.com/surtaeff/subaru-ssm-dashboard",
+  "ref": "v1.0-beta53",
+  "commit": "afc863d42f4db11ad700b1c1f8f743b6e2cc0986",
+  "license": "GPL-3.0",
+  "notice": "NOTICE.md",
+  "files": [
+    {
+      "path": "LICENSE",
+      "destination": "ecu-firmware/upstream/LICENSE",
+      "blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "localBlob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "patches": []
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/rom/RomDef.kt",
+      "destination": "ecu-firmware/upstream/app/src/main/java/kg/forester/sg/rom/RomDef.kt",
+      "blob": "c19bd6daf098816539eb45f8de24e565fe6c441f",
+      "localBlob": "c19bd6daf098816539eb45f8de24e565fe6c441f",
+      "patches": []
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/rom/RomSession.kt",
+      "destination": "ecu-firmware/upstream/app/src/main/java/kg/forester/sg/rom/RomSession.kt",
+      "blob": "242fc004a9adc6125e3e1253c50a83ca83311413",
+      "localBlob": "242fc004a9adc6125e3e1253c50a83ca83311413",
+      "patches": []
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/rom/RomChecksum.kt",
+      "destination": "ecu-firmware/upstream/app/src/main/java/kg/forester/sg/rom/RomChecksum.kt",
+      "blob": "c7e12b608bde6eae445fb8c96047b27b8a9937e2",
+      "localBlob": "c7e12b608bde6eae445fb8c96047b27b8a9937e2",
+      "patches": []
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/rom/RomSurface.kt",
+      "destination": "ecu-firmware/upstream/app/src/main/java/kg/forester/sg/rom/RomSurface.kt",
+      "blob": "b65b05c948a66fadb99a4843a314123447999878",
+      "localBlob": "b65b05c948a66fadb99a4843a314123447999878",
+      "patches": []
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ssm/RomRaider.kt",
+      "destination": "ecu-firmware/upstream/app/src/main/java/kg/forester/sg/ssm/RomRaider.kt",
+      "blob": "2bd2bd9b53ca1c54166e4e013522da3c7f211730",
+      "localBlob": "69b7bdfaa487227cfdc1024638411cc1d068e4dc",
+      "patches": [
+        "rr-expr"
+      ]
+    },
+    {
+      "path": "app/src/main/java/kg/forester/sg/ecuflash/FlashChanges.kt",
+      "destination": "ecu-firmware/upstream/app/src/main/java/kg/forester/sg/ecuflash/FlashChanges.kt",
+      "blob": "e19aa3ea684aa999474c0542faeaf82a8a54b33f",
+      "localBlob": "e19aa3ea684aa999474c0542faeaf82a8a54b33f",
+      "patches": []
+    },
+    {
+      "path": "app/src/test/java/kg/forester/sg/RomEditTest.kt",
+      "destination": "ecu-firmware/upstream/app/src/test/java/kg/forester/sg/RomEditTest.kt",
+      "blob": "d13dced5422f0cdd5b443263dddf4eaad12a303f",
+      "localBlob": "b7fe0106de4221b1b9300ac2874a863fe9150f1a",
+      "patches": [
+        "addon-test"
+      ]
+    },
+    {
+      "path": "app/src/test/java/kg/forester/sg/RomSurfaceTest.kt",
+      "destination": "ecu-firmware/upstream/app/src/test/java/kg/forester/sg/RomSurfaceTest.kt",
+      "blob": "04072a0190b525cea77e5a6d5b21d63b9764f247",
+      "localBlob": "04072a0190b525cea77e5a6d5b21d63b9764f247",
+      "patches": []
+    },
+    {
+      "path": "app/src/test/java/kg/forester/sg/FlashChangesTest.kt",
+      "destination": "ecu-firmware/upstream/app/src/test/java/kg/forester/sg/FlashChangesTest.kt",
+      "blob": "26f27a7f6c9b10d6806bebaba88cca1fd0d1b85d",
+      "localBlob": "26f27a7f6c9b10d6806bebaba88cca1fd0d1b85d",
+      "patches": []
+    }
+  ]
+}

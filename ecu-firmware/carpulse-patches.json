@@ -1,0 +1,37 @@
+[
+  {
+    "id": "rr-expr",
+    "path": "app/src/main/java/kg/forester/sg/ssm/RomRaider.kt",
+    "blob": "2bd2bd9b53ca1c54166e4e013522da3c7f211730",
+    "reason": "Keep only the standalone RrExpr class. Android, SSM and JSON belong to the CarPulse app.",
+    "check": "RomEditTest and RomLibraryTest",
+    "removeWhen": "RrExpr has its own platform-independent file.",
+    "edits": [
+      {
+        "from": "import android.content.Context",
+        "until": "/** A RomRaider conversion:",
+        "replace": ""
+      },
+      {
+        "from": "\nprivate val UNITS_RU = mapOf(",
+        "until": null,
+        "replace": ""
+      }
+    ]
+  },
+  {
+    "id": "addon-test",
+    "path": "app/src/test/java/kg/forester/sg/RomEditTest.kt",
+    "blob": "d13dced5422f0cdd5b443263dddf4eaad12a303f",
+    "reason": "Remove only the CarPulse AddonCatalog visibility assertion. Light uses NavMenu.",
+    "check": "RomEditTest and NavMenuTest",
+    "removeWhen": "Upstream separates AddonCatalog tests.",
+    "edits": [
+      {
+        "from": "\n    /** Off until the driver switches it on, also at an update. */",
+        "until": null,
+        "replace": "}\n"
+      }
+    ]
+  }
+]

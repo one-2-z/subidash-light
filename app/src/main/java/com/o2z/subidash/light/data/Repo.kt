@@ -251,6 +251,14 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("showSensorSettings", false)
         set(v) = p.edit { putBoolean("showSensorSettings", v) }
 
+    /** Independent of the normal menu editor, including its factory reset. */
+    var showEcuFirmware: Boolean
+        get() = p.getBoolean("showEcuFirmware", false)
+        set(v) {
+            p.edit { putBoolean("showEcuFirmware", v) }
+            Repo.showEcuFirmware.value = v
+        }
+
     /** What the bottom bar shows: "id:bar,…" (see BottomBarCfg); "" = nothing. */
     var bottomBar: String
         get() = p.getString("bottomBar", null) ?: com.o2z.subidash.light.ui.BottomBarCfg.DEFAULT
@@ -1037,6 +1045,7 @@ object Repo {
     val navStyle = MutableStateFlow("normal")
     val miniPlayer = MutableStateFlow("bottom")
     val navMenu = MutableStateFlow(NavMenu.FACTORY)
+    val showEcuFirmware = MutableStateFlow(false)
     val carousel = MutableStateFlow<List<String>>(emptyList())
     val freeGrid = MutableStateFlow("10x6")
     val bottomBar = MutableStateFlow("")
@@ -1159,6 +1168,7 @@ object Repo {
             navStyle.value = settings.navStyle
             miniPlayer.value = settings.miniPlayer
             navMenu.value = settings.navMenu
+            showEcuFirmware.value = settings.showEcuFirmware
             carousel.value = settings.carousel
             freeGrid.value = settings.freeGrid
             bottomBar.value = settings.bottomBar

@@ -132,6 +132,7 @@ class ElmObd(private val elm: Elm327) : ObdLink {
 
 /** OBD over a CAN transport that already does ISO-TP to the engine unit (7E0/7E8), e.g. the OpenPort 2.0. */
 class CanObd(private val t: SsmTransport, adapter: String) : ObdLink {
+    internal val openPort get() = t as? Op2CanTransport
     override val name = "$adapter, OBD-II (CAN)"
     override val isCan = true
     override fun request(req: ByteArray): List<ByteArray>? =

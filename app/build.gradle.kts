@@ -215,6 +215,7 @@ val keepMapping by tasks.registering(Copy::class) {
 tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(keepMapping) }
 
 dependencies {
+    implementation(project(":ecu-firmware"))
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

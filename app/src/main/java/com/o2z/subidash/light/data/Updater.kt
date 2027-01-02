@@ -223,7 +223,7 @@ object Updater {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    private val runGate = UpdateRunGate()
+    private val runGate = appUpdateGate
     @Volatile private var conn: HttpURLConnection? = null
     /** The installer's confirmation of the session waiting for the person, and that session: shown again, not a new one. */
     @Volatile private var confirm: Pair<Int, Intent>? = null
@@ -259,7 +259,11 @@ object Updater {
     @Synchronized
     fun downloadAndInstall(ctx: Context) {
         val r = _state.value.release ?: return
-        val operationId = runGate.start() ?: return
+        val operationId = runGate.start() ?: run {
+            if (runGate.firmwarePending) _state.update { it.copy(failed = true,
+                status = "Дождитесь завершения операции в разделе «Прошивки ЭБУ».") }
+            return
+        }
         val app = ctx.applicationContext
         _state.update { it.copy(progress = 0f, cancelable = true, operationId = operationId, failed = false, status = "Скачиваю…") }
         val operation = scope.launch {
@@ -651,6 +655,7 @@ object Updater {
 
     /** MainActivity.onResume: a confirmation that came while the app was in the background is shown now. */
     fun onAppResumed(ctx: Context) {
+        runGate.resumed()
         if (!confirmDue) return
         val (id, i) = confirm ?: run { confirmDue = false; return }
         val alive = runCatching { ctx.packageManager.packageInstaller.getSessionInfo(id) != null }.getOrDefault(false)

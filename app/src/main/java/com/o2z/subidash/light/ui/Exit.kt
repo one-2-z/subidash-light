@@ -3,6 +3,7 @@ package com.o2z.subidash.light.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,11 +18,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Power
+import com.o2z.subidash.light.data.appUpdateGate
+import com.o2z.subidash.light.data.tr
 import com.o2z.subidash.light.service.EcuService
 import com.o2z.subidash.light.service.LocalMusic
 
+internal fun allowAppExit(ctx: Context): Boolean {
+    if (appUpdateGate.requestExit()) return true
+    Toast.makeText(ctx, tr("Дождитесь завершения операции в разделе «Прошивки ЭБУ»."),
+        Toast.LENGTH_LONG).show()
+    return false
+}
+
 /** Stops the service (polling, fuel, logs) and closes the app, so nothing keeps running on a phone. */
 fun exitApp(ctx: Context) {
+    if (!allowAppExit(ctx)) return
     com.o2z.subidash.light.RunTrail.note("exit by the user")
     ctx.stopService(Intent(ctx, EcuService::class.java))
     LocalMusic.stopForExit(ctx)

@@ -6,3 +6,12 @@ hardware/usbscreen/bigscreen/bigscreen.ino text eol=lf
 hardware/usbscreen/bigscreen/big_boards.h text eol=lf
 # The AVR tools write ihex with CRLF on every platform; build-hex.sh folds it back to LF, and the manifests hash LF.
 hardware/sensorbox/hex/*.hex text eol=lf
+
+# ActiveObdSsm2Catalog pins the SHA-256 of the original LF bytes.
+docs/activeobd-catalog-export-2026-12-26/activeobd_ssm2_catalog_3_8_6.json text eol=lf
+
+# Compare the vendored bytes directly to Git objects on every platform.
+ecu-firmware/upstream/** -text
+ecu-firmware/carpulse*.json text eol=lf
+app/src/main/java/kg/forester/sg/ecuflash/*.kt text eol=lf
+app/src/main/assets/ecuflash/*.bin binary

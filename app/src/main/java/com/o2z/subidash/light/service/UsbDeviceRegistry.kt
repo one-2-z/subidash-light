@@ -12,6 +12,7 @@ object UsbDeviceRegistry {
     const val LC1 = "lc1"
     const val SCREEN = "screen"
     const val FLASH = "flash"
+    const val ECU_FIRMWARE = "ecu-firmware"
     val ownership = UsbOwnership()
 
     /** The serial number, null while Android doesn't let us read it (no permission yet). */

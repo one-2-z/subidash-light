@@ -57,6 +57,30 @@ internal class TopwayChannels(cls: Class<*> = Class.forName(TOPWAY_CLASS)) {
     fun probe(): Int = open().also { if (it == 0) close() }
 }
 
+/** The detection probe only needs open/close. Playback must be able to send commands and detach its callback. */
+internal class TopwayPlayback(private val channels: TopwayChannels = TopwayChannels()) {
+    private val util = channels.util
+    private val cls = util.javaClass
+    private val writeMethod = cls.getMethod("write", Integer.TYPE, Integer.TYPE, Integer.TYPE)
+    private val addHandler = cls.getMethod("addHandler", String::class.java, Handler::class.java)
+    private val removeHandler = cls.getMethod("removeHandler", String::class.java)
+    private val startMethod = cls.getMethod("start")
+
+    fun open() = channels.open()
+
+    fun start(handler: Handler) {
+        addHandler.invoke(util, TW_HANDLER_NAME, handler)
+        startMethod.invoke(util)
+    }
+
+    fun write(what: Int, a: Int, b: Int) { writeMethod.invoke(util, what, a, b) }
+
+    fun close() {
+        runCatching { removeHandler.invoke(util, TW_HANDLER_NAME) }
+        runCatching { channels.close() }
+    }
+}
+
 class TopwayRadio(private val ctx: Context) : RadioBackend {
     private val capsState = MutableStateFlow(emptySet<RadioCap>())
     override val capsFlow: StateFlow<Set<RadioCap>> = capsState.asStateFlow()
@@ -66,17 +90,18 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
     private val running = MutableStateFlow(false)
     override val active: StateFlow<Boolean> = running.asStateFlow()
 
-    @Volatile private var tw: TopwayChannels? = null
+    @Volatile private var tw: TopwayPlayback? = null
     private var seen = 0
     /** Counts the valid frequency reports; a state seen before a command can't confirm it. */
     private val reports = AtomicInteger()
     private val opening = AtomicBoolean(false)
     @Volatile private var first = CompletableDeferred<Unit>()
 
-    private fun write(what: Int, a: Int, b: Int) {
-        val t = tw?.util ?: return
-        runCatching { t.javaClass.getMethod("write", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(t, what, a, b) }
+    private fun write(what: Int, a: Int, b: Int): Boolean {
+        val t = tw ?: return false
+        return runCatching { t.write(what, a, b) }
             .onFailure { SsmTrace.log("topway: write $what failed: $it", keep = true) }
+            .isSuccess
     }
 
     /** A message of the unit: the first few go to the log, so the format can be learned from a real unit. */
@@ -114,35 +139,33 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
     }
 
     /** The open on its own thread with a limit; the mark stays if it doesn't come back, so a hang isn't repeated. */
-    private suspend fun openWithin(limitMs: Long): TopwayChannels? {
-        val done = CompletableDeferred<TopwayChannels?>()
+    private suspend fun openWithin(limitMs: Long): TopwayPlayback? {
+        val done = CompletableDeferred<TopwayPlayback?>()
         val gate = Any()
         var abandoned = false
         TwMark.begin(ctx)
         val t = Thread({
-            var opened: TopwayChannels? = null
+            var opened: TopwayPlayback? = null
             try {
-                val channels = TopwayChannels()
-                val code = channels.open()
+                val playback = TopwayPlayback()
+                val code = playback.open()
                 if (code != 0) {
                     SsmTrace.log("topway: open answered $code, radio left alone", keep = true)
                 } else {
-                    opened = channels
-                    val util = channels.util
+                    opened = playback
                     val h = object : Handler(Looper.getMainLooper()) { override fun handleMessage(msg: Message) { onMessage(msg) } }
-                    util.javaClass.getMethod("addHandler", String::class.java, Handler::class.java).invoke(util, TW_HANDLER_NAME, h)
-                    util.javaClass.getMethod("start").invoke(util)
+                    playback.start(h)
                 }
             } catch (e: Throwable) {
                 SsmTrace.log("topway: open failed: $e", keep = true)
-                opened?.let(::close)
+                opened?.close()
                 opened = null
             }
             TwMark.end(ctx)
             val closeLate = synchronized(gate) {
                 if (abandoned) true else { done.complete(opened); false }
             }
-            if (closeLate) opened?.let(::close)
+            if (closeLate) opened?.close()
         }, "tw-open")
         t.isDaemon = true
         t.start()
@@ -171,15 +194,9 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
                     abandoned = true
                     done.isCompleted
                 }
-                if (completedBeforeAbandon) withContext(NonCancellable) { done.await()?.let(::close) }
+                if (completedBeforeAbandon) withContext(NonCancellable) { done.await()?.close() }
             }
         }
-    }
-
-    private fun close(channels: TopwayChannels) {
-        val util = channels.util
-        runCatching { util.javaClass.getMethod("removeHandler", String::class.java).invoke(util, TW_HANDLER_NAME) }
-        runCatching { channels.close() }
     }
 
     /** Source off, handler removed, channels closed: the stock radio can have them again. */
@@ -189,7 +206,7 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
             write(TW_SOURCE, 192, 0)
             write(TW_SOURCE_HI, 192, 129)
             tw = null
-            close(t)
+            t.close()
         }
         running.value = false
         capsState.value = emptySet()
@@ -200,7 +217,8 @@ class TopwayRadio(private val ctx: Context) : RadioBackend {
         if (tw == null) return false
         val tol = tuneTolerance(f)
         val before = reports.get()
-        withContext(Dispatchers.IO) { write(TW_TUNE, 255, f) }
+        val sent = withContext(Dispatchers.IO) { write(TW_TUNE, 255, f) }
+        if (!sent) return false
         // only a report of the unit that came after the command counts
         return withTimeoutOrNull(2500) {
             while (!readBackConfirms(f, st.value.freq.takeIf { it > 0 }, tol, before, reports.get())) delay(100)

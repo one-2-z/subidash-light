@@ -100,6 +100,7 @@ enum class Screen(val title: String, val icon: ImageVector) {
     Dtc("Ошибки", Lucide.TriangleAlert),
     Sensors("Датчики", Lucide.ListChecks),
     Log("Лог", Lucide.FileText),
+    EcuFirmware("Прошивки ЭБУ", Lucide.Cpu),
     Video("Видео", Lucide.Clapperboard),
     Apps("Приложения", Lucide.LayoutGrid),
     Settings("Настройки", Lucide.SlidersHorizontal),
@@ -116,7 +117,14 @@ private fun android.app.Activity.pretendCodes(i: android.content.Intent) {
 /** The open screen as it is kept over a recreated activity (rememberSaveable), and back; an unknown name is dropped. */
 fun screenSaved(s: Screen): String = s.name
 fun screenRestored(v: String): Screen? = Screen.values().firstOrNull { it.name == v }
-private val ScreenSaver = androidx.compose.runtime.saveable.Saver<Screen, String>({ screenSaved(it) }, { screenRestored(it) })
+internal fun Screen.developerAllowed(showEcuFirmware: Boolean) = this != Screen.EcuFirmware || showEcuFirmware
+
+internal fun navigationTarget(name: String, showEcuFirmware: Boolean) =
+    screenRestored(name)?.takeIf { it.developerAllowed(showEcuFirmware) }
+
+private val ScreenSaver = androidx.compose.runtime.saveable.Saver<Screen, String>(
+    { screenSaved(it) }, { navigationTarget(it, Repo.showEcuFirmware.value) },
+)
 
 class MainActivity : ComponentActivity() {
     private var locationPermissionGranted = false
@@ -199,7 +207,9 @@ class MainActivity : ComponentActivity() {
                         // composed, which is most of a cold start; the others come over the app as they always did
                         var appOn by remember { mutableStateOf(true) }
                         if (appOn) {
-                            App()
+                            com.o2z.subidash.light.ui.FirmwareRecoveryHost(
+                                (application as SubiDashApplication).firmwareRecovery,
+                            ) { App() }
                             var setup by remember { mutableStateOf(!Repo.settings.setupDone) }
                             if (setup) com.o2z.subidash.light.ui.FirstRunSetup { setup = false }
                         }
@@ -499,7 +509,8 @@ fun App() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var screen by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = ScreenSaver) {
         // where the driver left it; the first time the Home screen (it used to be Расход unless the app was the launcher)
-        mutableStateOf(screenRestored(Repo.settings.lastScreen)?.takeIf { it != Screen.Settings } ?: Screen.Home)
+        mutableStateOf(navigationTarget(Repo.settings.lastScreen, Repo.showEcuFirmware.value)
+            ?.takeIf { it != Screen.Settings } ?: Screen.Home)
     }
     LaunchedEffect(screen) { Repo.settings.lastScreen = screen.name; com.o2z.subidash.light.service.AudioWatch.screen = screen.name }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.o2z.subidash.light.service.AudioWatch.screen = "-" } }
@@ -520,7 +531,7 @@ fun App() {
         val request = opened ?: return@LaunchedEffect
         // Navigation requests are events, not durable state. Consume each one exactly once so a
         // stale request (often Media from a player card) cannot replay when the UI is recomposed.
-        screenRestored(request.second)?.let { screen = it }
+        navigationTarget(request.second, Repo.showEcuFirmware.value)?.let { screen = it }
         if (Repo.openScreen.value == request) Repo.openScreen.value = null
     }
     com.o2z.subidash.light.ui.ThemeSizes()
@@ -640,6 +651,7 @@ private fun ScreenBody(screen: Screen, sensorFull: Boolean, expandSensors: (Bool
         Screen.Sensors -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.SensorsScreen(sensorFull, expandSensors) }
         Screen.Health -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.HealthScreen() }
         Screen.Log -> com.o2z.subidash.light.ui.Parked { LogScreen() }
+        Screen.EcuFirmware -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.EcuFirmwareScreen() }
         Screen.Apps -> com.o2z.subidash.light.ui.Parked { com.o2z.subidash.light.ui.AppsScreen() }
         Screen.Settings -> com.o2z.subidash.light.ui.Parked { SettingsScreen() }
     }
@@ -733,7 +745,8 @@ internal fun availableScreens(): List<Screen> {
     Repo.carVersion.collectAsState().value
     Repo.featureVersion.collectAsState().value
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var list = Screen.entries.toList()
+    val showFirmware by Repo.showEcuFirmware.collectAsState()
+    var list = Screen.entries.filter { it.developerAllowed(showFirmware) }
     if (Repo.settings.gearbox == "mt") list = list - Screen.Gearbox
     // another make: the АКПП screen reads Subaru's transmission unit (SSM), which it doesn't have
     if (com.o2z.subidash.light.data.CarKind.other.collectAsState().value) list = list - Screen.Gearbox

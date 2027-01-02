@@ -1,6 +1,7 @@
 package com.o2z.subidash.light
 
 import com.o2z.subidash.light.service.audio.TopwayChannels
+import com.o2z.subidash.light.service.audio.TopwayPlayback
 import com.o2z.subidash.light.service.audio.microntekUnmuteCode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -13,8 +14,11 @@ import java.lang.reflect.InvocationTargetException
 class HeadUnitApiTest {
     interface Bt { fun musicUnmute() }
     interface OtherBt { fun musicUnmute(channel: Int) }
+    object StaticBt { @JvmStatic fun musicUnmute() {} }
 
     object OlderStub { const val TRANSACTION_musicUnmute = 39 }
+    object ShortStub { const val TRANSACTION_musicUnmute: Short = 39 }
+    class InstanceStub { @JvmField val TRANSACTION_musicUnmute = 39 }
     object NewerStub {
         const val TRANSACTION_musicUnmute = 40
         const val TRANSACTION_musicMute = 39
@@ -50,7 +54,14 @@ class HeadUnitApiTest {
         assertThrows(IllegalArgumentException::class.java) { microntekUnmuteCode(firmware(InvalidStub::class.java)) }
     }
 
-    class Radio(val mode: Int) {
+    @Test fun microntekRequiresAnInstanceCallAndAStaticIntCode() {
+        assertNull(microntekUnmuteCode(firmware(OlderStub::class.java, StaticBt::class.java)))
+        for (stub in listOf(ShortStub::class.java, InstanceStub::class.java)) {
+            assertThrows(IllegalArgumentException::class.java) { microntekUnmuteCode(firmware(stub)) }
+        }
+    }
+
+    open class Radio(val mode: Int) {
         var received: ShortArray? = null
         var answer: Any = 0
         var closed = 0
@@ -65,6 +76,43 @@ class HeadUnitApiTest {
     class MissingClose(mode: Int) {
         init { error("should not create radio in mode $mode") }
         fun open(channels: ShortArray) = channels.size
+    }
+
+    open class MissingRemove(mode: Int) : Radio(mode) {
+        var command: List<Int>? = null
+        fun write(what: Int, a: Int, b: Int) { command = listOf(what, a, b) }
+        fun addHandler(name: String, handler: android.os.Handler) {}
+        fun start() {}
+    }
+
+    class PlaybackRadio(mode: Int) : MissingRemove(mode) {
+        var removed: String? = null
+        fun removeHandler(name: String) {
+            removed = name
+            error("firmware could not remove the handler")
+        }
+    }
+
+    @Test fun topwayChecksPlaybackMethodsBeforeTakingChannels() {
+        for (cls in listOf(Radio::class.java, MissingRemove::class.java)) {
+            val channels = TopwayChannels(cls)
+            assertThrows(NoSuchMethodException::class.java) { TopwayPlayback(channels) }
+            val radio = channels.util as Radio
+            assertNull(radio.received)
+            assertEquals(0, radio.closed)
+        }
+    }
+
+    @Test fun topwayPlaybackSendsTheCommandAndClosesEvenIfDetachFails() {
+        val channels = TopwayChannels(PlaybackRadio::class.java)
+        val radio = channels.util as PlaybackRadio
+        val playback = TopwayPlayback(channels)
+        assertEquals(0, playback.open())
+        playback.write(1026, 255, 9850)
+        assertEquals(listOf(1026, 255, 9850), radio.command)
+        playback.close()
+        assertEquals("carpulse", radio.removed)
+        assertEquals(1, radio.closed)
     }
 
     @Test fun topwayProbeReleasesExactlyTheChannelsUsedForPlayback() {

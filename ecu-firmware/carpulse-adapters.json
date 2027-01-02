@@ -1,0 +1,174 @@
+[
+  {
+    "area": "ECUFlash definitions and table display",
+    "upstream": [
+      "app/src/main/java/kg/forester/sg/ssm/RomRaider.kt",
+      "app/src/main/java/kg/forester/sg/rom/RomDef.kt",
+      "app/src/main/java/kg/forester/sg/rom/RomSession.kt",
+      "app/src/main/java/kg/forester/sg/rom/RomChecksum.kt"
+    ],
+    "light": [
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomDocument.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomImports.kt"
+    ],
+    "contract": "Isolate RrExpr. Preflight XML, resolve one base chain, select exact IDs, validate bounds, expose read-only values.",
+    "checks": [
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/rom/RomLibraryTest.kt",
+      "app/src/test/java/kg/forester/sg/RomEditTest.kt"
+    ]
+  },
+  {
+    "area": "File library and navigation",
+    "upstream": [
+      "app/src/main/java/kg/forester/sg/rom/RomStore.kt",
+      "app/src/main/java/kg/forester/sg/ui/RomUi.kt",
+      "app/src/main/java/kg/forester/sg/MainActivity.kt"
+    ],
+    "light": [
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomLibrary.kt",
+      "app/src/main/java/com/o2z/subidash/light/rom/FirmwareDocuments.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/EcuFirmwareScreen.kt",
+      "app/src/main/java/com/o2z/subidash/light/MainActivity.kt",
+      "app/src/main/assets/i18n/en.tsv"
+    ],
+    "contract": "Replace Android store and AddonCatalog with an immutable local library, system document picker and Light menu. No automatic connection.",
+    "checks": [
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/rom/RomLibraryTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/NavMenuTest.kt"
+    ]
+  },
+  {
+    "area": "Editing, surface and delta algorithms",
+    "upstream": [
+      "app/src/main/java/kg/forester/sg/rom/RomDef.kt",
+      "app/src/main/java/kg/forester/sg/rom/RomChecksum.kt",
+      "app/src/main/java/kg/forester/sg/rom/RomSession.kt",
+      "app/src/main/java/kg/forester/sg/rom/RomSurface.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashChanges.kt"
+    ],
+    "light": [
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomDocument.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomWorkingCopy.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomEditChecks.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomReview.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomVerification.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareState.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareTable.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareSurface.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareReviewSheet.kt"
+    ],
+    "contract": "Pin the working copy to its document. Validate selections and every changed offset. Export a separate file and verify bytes, hash, identity and checksum on read-back.",
+    "checks": [
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/rom/RomWorkingCopyTest.kt",
+      "app/src/test/java/kg/forester/sg/RomEditTest.kt",
+      "app/src/test/java/kg/forester/sg/RomSurfaceTest.kt",
+      "app/src/test/java/kg/forester/sg/FlashChangesTest.kt"
+    ]
+  },
+  {
+    "area": "Timing pulls over ROM tables",
+    "upstream": [
+      "app/src/main/java/kg/forester/sg/rom/RomKnock.kt",
+      "app/src/main/java/kg/forester/sg/ui/RomUi.kt",
+      "app/src/main/java/kg/forester/sg/data/Knock.kt"
+    ],
+    "light": [
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomKnock.kt",
+      "app/src/main/java/com/o2z/subidash/light/rom/FirmwarePulls.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareTable.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwarePullSheet.kt"
+    ],
+    "contract": "Map timing pulls to the nearest in-range RPM and g/rev coordinates. Keep the deepest event intact. Separate manual viewing from exact ROM matches. Never write to logs, alter polling or edit ROM from events.",
+    "checks": [
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/rom/RomKnockTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FirmwarePullsTest.kt"
+    ]
+  },
+  {
+    "area": "Physical USB identification, profile metadata and offline BIN checks",
+    "upstream": [
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashPick.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashWires.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/EcuChip.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashRules.kt",
+      "app/src/main/java/kg/forester/sg/rom/RomStore.kt"
+    ],
+    "light": [
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/ecuflash/DiagnosticProfiles.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomHardware.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomDocument.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomImports.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomLibrary.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomReview.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomWorkingCopy.kt",
+      "app/src/main/java/com/o2z/subidash/light/service/EcuService.kt",
+      "app/src/main/java/com/o2z/subidash/light/ssm/SsmClient.kt",
+      "app/src/main/java/com/o2z/subidash/light/ssm/OpenPort2.kt",
+      "app/src/main/java/com/o2z/subidash/light/ssm/Obd2.kt",
+      "app/src/main/java/com/o2z/subidash/light/ssm/KLineObd.kt",
+      "app/src/main/java/com/o2z/subidash/light/flash/FirmwareUsb.kt",
+      "app/src/main/java/com/o2z/subidash/light/flash/FirmwareCalibration.kt",
+      "app/src/main/java/com/o2z/subidash/light/rom/FirmwareDocuments.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/EcuFirmwareScreen.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareState.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareUsbSheet.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareReviewSheet.kt"
+    ],
+    "contract": "Use the active diagnostic USB lease and FIFO only on explicit user request. Match confirmed SSM engine IDs to imported XML and local files. Keep OBD calibration evidence separate. Local BIN comparisons and copy checks cannot authorize programming.",
+    "checks": [
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/rom/RomHardwareTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FirmwareUsbTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FirmwareCalibrationTest.kt"
+    ]
+  },
+  {
+    "area": "Profiles, backup and recovery",
+    "upstream": [
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashSession.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashRules.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashShelf.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/FlashLink.kt",
+      "app/src/main/java/kg/forester/sg/ecuflash/EcuFlashService.kt"
+    ],
+    "light": [
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/ecuflash/FirmwareContracts.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/ecuflash/FirmwareSimulator.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/ecuflash/SimulationArchive.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/ecuflash/SimulationJournal.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/ecuflash/SimulationChanges.kt",
+      "ecu-firmware/src/main/kotlin/com/o2z/subidash/light/rom/RomLibrary.kt",
+      "app/src/main/java/com/o2z/subidash/light/SubiDashApplication.kt",
+      "app/src/main/java/com/o2z/subidash/light/MainActivity.kt",
+      "app/src/main/java/com/o2z/subidash/light/flash/FirmwareRecovery.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareRecoverySheet.kt",
+      "app/src/main/java/com/o2z/subidash/light/flash/FirmwareSimulation.kt",
+      "app/src/main/java/com/o2z/subidash/light/flash/FirmwareAdapterSession.kt",
+      "app/src/main/java/com/o2z/subidash/light/flash/FirmwareLifecycle.kt",
+      "app/src/main/java/com/o2z/subidash/light/data/UpdateRunGate.kt",
+      "app/src/main/java/com/o2z/subidash/light/data/Updater.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/Exit.kt",
+      "app/src/main/java/com/o2z/subidash/light/service/EcuService.kt",
+      "app/src/main/java/com/o2z/subidash/light/service/ServiceRestoreAdmission.kt",
+      "app/src/main/java/com/o2z/subidash/light/service/AdapterSessionLease.kt",
+      "app/src/main/java/com/o2z/subidash/light/service/UsbDeviceRegistry.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareState.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/EcuFirmwareScreen.kt",
+      "app/src/main/java/com/o2z/subidash/light/ui/FirmwareSimulationSheet.kt"
+    ],
+    "contract": "Light exposes changes only for two built-in SIM-0001 targets. Bind trial, one-shot consent and read-back to a single virtual attachment. Keep the verified backup pinned until the original is restored. Load the operation journal before USB registration. Neither the journal nor the separate read marker triggers retry. Physical diagnostics remain separate.",
+    "checks": [
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/ecuflash/FirmwareSimulatorTest.kt",
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/ecuflash/SimulationArchiveTest.kt",
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/ecuflash/SimulationJournalTest.kt",
+      "ecu-firmware/src/test/kotlin/com/o2z/subidash/light/ecuflash/SimulationChangesTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FirmwareRecoveryTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FirmwareSimulationTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FirmwareAdapterSessionTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FirmwareLifecycleTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/UpdateRunGateTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/service/ServiceRestoreAdmissionTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/service/AdapterSessionLeaseTest.kt",
+      "app/src/test/java/com/o2z/subidash/light/FlashOperationGateTest.kt"
+    ]
+  }
+]

@@ -17,9 +17,31 @@ class NavMenuTest {
 
     @Test fun everyScreenEnumIsInTodaysOrder() {
         assertEquals(
-            listOf("Home", "Mine", "Media", "Health", "Battery", "Gearbox", "Fuel", "Drive", "Dtc", "Sensors", "Log", "Video", "Apps", "Settings"),
+            listOf("Home", "Mine", "Media", "Health", "Battery", "Gearbox", "Fuel", "Drive", "Dtc", "Sensors", "Log", "EcuFirmware", "Video", "Apps", "Settings"),
             Screen.entries.map { it.name },
         )
+    }
+
+    @Test fun firmwareRequiresDeveloperOptInEvenWithAPreviouslySavedMenuOrScreen() {
+        val order = Screen.entries.map { it.name }
+        for (menu in listOf(NavMenu.reset(), NavMenu.parse("EcuFirmware,Settings,Home", ""))) {
+            val screens = NavMenu.visible(menu, order).map(Screen::valueOf)
+            assertFalse(Screen.EcuFirmware in screens.filter { it.developerAllowed(false) })
+            assertEquals(1, screens.filter { it.developerAllowed(true) }.count { it == Screen.EcuFirmware })
+        }
+        assertNull(navigationTarget("EcuFirmware", false))
+        assertEquals(Screen.EcuFirmware, navigationTarget("EcuFirmware", true))
+        assertEquals(Screen.Settings, navigationTarget("Settings", false))
+        assertNull(navigationTarget("Unknown", true))
+    }
+
+    @Test fun firmwareAppearsOnceInAnExistingCustomMenu() {
+        val old = NavMenu.parse("Settings,Log,Media,Home,Drive,Apps", "Log")
+        val shown = NavMenu.visible(old, Screen.entries.map { it.name })
+        assertEquals(1, shown.count { it == "EcuFirmware" })
+        assertFalse("Log" in shown)
+        assertTrue(shown.indexOf("Settings") < shown.indexOf("Media"))
+        assertEquals(Screen.EcuFirmware, screenRestored("EcuFirmware"))
     }
 
     @Test fun aSavedOrderStays() {

@@ -14,4 +14,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "SubidashLight"
-include(":app")
+include(":app", ":ecu-firmware")

@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
  * Wire format from the reverse-engineered vendor DLL, see github.com/roffe/libj2534_openport2.
  */
 class OpenPort2(private val port: UsbSerialPort) {
+    internal val usbDevice get() = port.driver.device
     private var io: SerialInputOutputManager? = null
     private val parseLock = Any()
     private var buf = ByteArray(8192)
@@ -83,6 +84,14 @@ class OpenPort2(private val port: UsbSerialPort) {
     var vbatt = -1
         private set
 
+    /** Sample pin 16 again before a flash operation. The value from open() may be minutes old. */
+    internal fun volts(): Double? = try {
+        command("atr 16").trim().split(' ').getOrNull(2)?.toIntOrNull()
+            ?.takeIf { it in 1000..40000 }?.let { it / 1000.0 }
+    } catch (_: IOException) {
+        null
+    }
+
     fun close() {
         runCatching { command("ata", timeoutMs = 600) }
         runCatching { io?.stop() }
@@ -91,13 +100,13 @@ class OpenPort2(private val port: UsbSerialPort) {
 
     /** Sends "<cmd> <seq>\r\n" (+ raw payload) and returns the matching reply line; throws on "are". */
     @Synchronized
-    fun command(cmd: String, payload: ByteArray? = null, timeoutMs: Long = 1500): String {
+    fun command(cmd: String, payload: ByteArray? = null, timeoutMs: Long = 1500, logged: Boolean = true): String {
         ioError?.let { throw IOException(it) }
         seq = if (seq >= 0xFFFF) 1 else seq + 1
         val my = seq
         val line = "$cmd $my\r\n".toByteArray()
         val out = if (payload == null) line else line + payload
-        SsmTrace.log(">> $cmd $my" + (payload?.let { " + " + it.toHex(" ") } ?: ""))
+        if (logged) SsmTrace.log(">> $cmd $my" + (payload?.let { " + " + it.toHex(" ") } ?: ""))
         port.write(out, 1000)
         val deadline = System.currentTimeMillis() + timeoutMs
         try {
@@ -105,7 +114,7 @@ class OpenPort2(private val port: UsbSerialPort) {
                 val left = deadline - System.currentTimeMillis()
                 if (left <= 0) throw OpenPortTimeout("OpenPort: нет ответа на «$cmd»")
                 val r = replies.poll(left, TimeUnit.MILLISECONDS) ?: continue
-                SsmTrace.log("<< $r")
+                if (logged) SsmTrace.log("<< $r")
                 if (r.startsWith("ari")) {
                     if (cmd == "ati") return r else continue
                 }
@@ -245,6 +254,8 @@ class OpenPortError(val code: Int, cmd: String) : IOException("OpenPort: оши�
 
 /** SSM over the OpenPort's K-line (ISO9141 channel at 4800 baud), set up like RomRaider does. */
 class Op2KLineTransport(private val op2: OpenPort2) : KLineTransport() {
+    internal val usbDevice get() = op2.usbDevice
+    internal val adapterFirmware get() = op2.firmware
     override val name = "OpenPort 2.0, K-Line"
 
     fun open() {
@@ -273,6 +284,8 @@ class Op2KLineTransport(private val op2: OpenPort2) : KLineTransport() {
  * channel is used and ISO-TP is done here, so no flow-control filter setup is needed.
  */
 class Op2CanTransport(private val op2: OpenPort2) : SsmTransport {
+    internal val usbDevice get() = op2.usbDevice
+    internal val adapterFirmware get() = op2.firmware
     override val name = "OpenPort 2.0, CAN"
     override val isCan = true
     @Volatile override var lastNrc: Int? = null

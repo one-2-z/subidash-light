@@ -122,6 +122,11 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
 
+        <service
+            android:name=".flash.ProgrammingService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
         <!-- now-playing pushes from the stock Teyes player (sent to the default launcher) -->
         <service
             android:name=".service.FytMusicService"

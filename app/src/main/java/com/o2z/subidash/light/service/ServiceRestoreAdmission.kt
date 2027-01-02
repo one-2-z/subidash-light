@@ -21,6 +21,11 @@ internal object ServiceRestoreAdmission {
         return Lease()
     }
 
+    /** No queued simulation may start later as a side effect of a restore or a sticky service restart. */
+    fun tryForSimulation(): Lease? = tryForFirmware()
+
+    fun tryForFirmware(): Lease? = if (mutex.tryLock()) Lease() else null
+
     class Lease internal constructor() : AutoCloseable {
         private var released = false
 

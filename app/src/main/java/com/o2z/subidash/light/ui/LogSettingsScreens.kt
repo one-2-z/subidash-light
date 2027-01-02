@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.o2z.subidash.light.data.Repo
+import com.o2z.subidash.light.Screen
+import com.o2z.subidash.light.developerAllowed
 import com.o2z.subidash.light.data.EcuCaps
 import com.o2z.subidash.light.service.runSuspendCatching
 import kotlinx.coroutines.Dispatchers
@@ -1078,14 +1080,16 @@ private fun TcuRateSetting() {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CarouselSettings() {
-    val list by Repo.carousel.collectAsStateWithLifecycle()
+    val saved by Repo.carousel.collectAsStateWithLifecycle()
+    val showFirmware by Repo.showEcuFirmware.collectAsStateWithLifecycle()
+    val list = if (showFirmware) saved else saved - Screen.EcuFirmware.name
     T("Карусель экранов", 15.sp)
     SettingHint("Свайп влево или вправо по экрану листает выбранные экраны по кругу. Меню слева остаётся. " +
         "Отметьте от двух до четырёх экранов в нужном порядке; ничего не отмечено, карусель выключена")
     Spacer(Modifier.height(6.dp))
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip("Выключена", list.size < 2, { Repo.settings.carousel = emptyList() })
-        com.o2z.subidash.light.Screen.entries.filter { it != com.o2z.subidash.light.Screen.Settings && it != com.o2z.subidash.light.Screen.Video }.forEach { sc ->
+        Screen.entries.filter { it != Screen.Settings && it != Screen.Video && it.developerAllowed(showFirmware) }.forEach { sc ->
             val i = list.indexOf(sc.name)
             Chip(if (i >= 0) "${i + 1}. ${sc.title}" else sc.title, i >= 0, {
                 Repo.settings.carousel = if (i >= 0) list - sc.name else if (list.size < 4) list + sc.name else list
@@ -1184,20 +1188,38 @@ private fun UpdateSettings(onShowSensorSettingsChanged: (Boolean) -> Unit) {
     }
     if (developerMenu) {
         var showSensors by remember { mutableStateOf(s.showSensorSettings) }
+        val showFirmware by Repo.showEcuFirmware.collectAsStateWithLifecycle()
         AlertDialog(
             onDismissRequest = { developerMenu = false },
             title = { T("Разработчик", 18.sp, C.Text, androidx.compose.ui.text.font.FontWeight.SemiBold) },
             text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        T("Датчики и экраны", 14.sp)
-                        T("Показывать расширенные настройки оборудования", 12.sp, C.Sub)
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            T("Датчики и экраны", 14.sp)
+                            T("Показывать расширенные настройки оборудования", 12.sp, C.Sub)
+                        }
+                        Switch(showSensors, {
+                            showSensors = it
+                            s.showSensorSettings = it
+                            onShowSensorSettingsChanged(it)
+                        }, colors = SwitchDefaults.colors(checkedTrackColor = C.Purple))
                     }
-                    Switch(showSensors, {
-                        showSensors = it
-                        s.showSensorSettings = it
-                        onShowSensorSettingsChanged(it)
-                    }, colors = SwitchDefaults.colors(checkedTrackColor = C.Purple))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            T(Screen.EcuFirmware.title, 14.sp)
+                            T("Показывать в меню редактор и запись прошивок ЭБУ", 12.sp, C.Sub)
+                        }
+                        Switch(showFirmware, { enabled ->
+                            if (enabled) {
+                                val menu = s.navMenu
+                                if (Screen.EcuFirmware.name in menu.hiddenIds)
+                                    s.navMenu = menu.copy(hiddenIds = menu.hiddenIds - Screen.EcuFirmware.name)
+                            }
+                            s.showEcuFirmware = enabled
+                        }, colors = SwitchDefaults.colors(checkedTrackColor = C.Purple))
+                    }
                 }
             },
             confirmButton = { Chip("Готово", false, { developerMenu = false }) },

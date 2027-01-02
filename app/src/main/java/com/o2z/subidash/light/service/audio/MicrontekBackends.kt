@@ -19,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.lang.reflect.Modifier
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -131,9 +132,16 @@ private const val DESCRIPTOR = "android.microntek.mtcser.BTServiceInf"
  * Let other lookup failures reach MtcBtService.unmute so it can fall back without sending a transaction.
  */
 internal fun microntekUnmuteCode(cl: ClassLoader): Int? {
-    cl.loadClass(DESCRIPTOR).getMethod("musicUnmute") // no arguments, as sent below
+    val method = cl.loadClass(DESCRIPTOR).getMethod("musicUnmute") // no arguments, as sent below
+    if (Modifier.isStatic(method.modifiers)) return null
     val stub = cl.loadClass("$DESCRIPTOR\$Stub")
-    fun field(name: String) = stub.getDeclaredField(name).apply { isAccessible = true }.getInt(null)
+    fun field(name: String): Int {
+        val field = stub.getDeclaredField(name)
+        // getInt also widens byte, short and char. Only AIDL's static int is a transaction code.
+        require(Modifier.isStatic(field.modifiers) && field.type == Int::class.javaPrimitiveType)
+        field.isAccessible = true
+        return field.getInt(null)
+    }
     val unmute = field("TRANSACTION_musicUnmute")
     val mute = try { field("TRANSACTION_musicMute") } catch (_: NoSuchFieldException) { null }
     return unmuteCode(unmute, mute)

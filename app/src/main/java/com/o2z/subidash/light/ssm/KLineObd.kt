@@ -31,7 +31,8 @@ interface KLinePort {
  * goes out as timed breaks, 200 ms a bit, the fast init's 25 ms pulse as one break or as a 0x00 byte at 360 baud
  * (start bit and eight zeros = 25 ms, timed by the chip itself).
  */
-class UsbKLinePort(private val port: UsbSerialPort) : KLinePort {
+class UsbKLinePort(private val port: UsbSerialPort, internal val openPort13: Boolean = false) : KLinePort {
+    internal val usbDevice get() = port.driver.device
     private val rx = LinkedBlockingQueue<Byte>()
     private var io: SerialInputOutputManager? = null
     @Volatile private var ioError: Exception? = null
@@ -82,6 +83,7 @@ class UsbKLinePort(private val port: UsbSerialPort) : KLinePort {
  * has an answer sends it, one after another: the engine's values are kept, the trouble codes of all of them.
  */
 class KLineObd private constructor(private val p: KLinePort, val protocol: Protocol, val keyBytes: Int) : ObdLink {
+    internal val usbPort get() = p as? UsbKLinePort
     enum class Protocol(val title: String) { ISO9141("ISO 9141-2"), KWP_SLOW("KWP2000, 5 бод"), KWP_FAST("KWP2000, быстрый") }
 
     override val name get() = "KKL, OBD-II (${protocol.title})"

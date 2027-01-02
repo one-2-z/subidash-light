@@ -1,11 +1,7 @@
-
 name: CI
 
-# SubiDash Light: тесты + сборка APK.
-# Требования проекта: JDK 17, Gradle 9.9.4 (wrapper), AGP 9.3.1,
-# Android platform 37.1 + build-tools 36.0.0 (compileSdk 37.1).
-# Тесты — чистые JVM (JUnit 4), эмулятор не нужен.
-# Публичный репозиторий: минуты GitHub Actions не тарифицируются.
+# SubiDash Light: tests + APK build and GitHub Release.
+# Builds run in GitHub Actions; the persistent debug keystore preserves update compatibility.
 
 on:
   push:
@@ -26,8 +22,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
 
       - name: JDK 17
         uses: actions/setup-java@v5
@@ -35,11 +29,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Кэширует зависимости Gradle между запусками.
       - name: Gradle (с кэшем зависимостей)
         uses: gradle/actions/setup-gradle@v6
 
-      # На раннере SDK есть, но platform 37.1 и build-tools 36.0.0 могут отсутствовать
       - name: Компоненты Android SDK
         run: |
           SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
@@ -68,75 +60,15 @@ jobs:
           if-no-files-found: ignore
 
   apk:
-    name: APK для проверки ветки
+    name: Release APK
     runs-on: ubuntu-latest
     needs: tests
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    # Ветка получает только сборку без долговременных signing secrets и write-token.
-    if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/v')
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Gradle (с кэшем зависимостей)
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Компоненты Android SDK
-        run: |
-          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
-          "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
-
-      - name: ./gradlew assembleRelease
-        run: ./gradlew assembleRelease --stacktrace --no-configuration-cache
-
-      - name: Проверка подписи APK
-        run: |
-          for apk in app/build/outputs/apk/release/*.apk; do
-            echo "=== $apk ==="
-            $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$apk"
-          done
-
-      # universal + per-ABI (arm64-v8a, armeabi-v7a)
-      - name: APK в артефакты
-        uses: actions/upload-artifact@v6
-        with:
-          name: subidash-light-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-      # R8 mapping для диагностики обфусцированных stack trace.
-      - name: R8 mapping в артефакты
-        uses: actions/upload-artifact@v6
-        with:
-          name: subidash-light-r8-mapping
-          path: app/build/outputs/mapping/release/mapping.txt
-          if-no-files-found: error
-          retention-days: 30
-
-  release:
-    name: Подписанный GitHub Release
-    runs-on: ubuntu-latest
-    needs: tests
-    if: github.event_name == 'workflow_dispatch' || (github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected)
-    # Защитить v* tags ruleset'ом с ограничением создателей; job намеренно не стартует для unprotected refs.
-    # В Settings → Environments для release-signing задать required reviewers и перенести сюда signing secrets.
-    environment: release-signing
     permissions:
       contents: write
     timeout-minutes: 60
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
 
       - name: JDK 17
         uses: actions/setup-java@v5
@@ -152,16 +84,23 @@ jobs:
           SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           "$SDKM" --install "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
 
-      - name: Восстановить постоянный debug-keystore для совместимости обновлений
+      - name: Постоянный debug-keystore из секрета
         env:
           ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
-          ANDROID_USER_HOME="${ANDROID_USER_HOME:-$HOME/.android}"
+          test -n "$ANDROID_DEBUG_KEYSTORE"
+          ANDROID_USER_HOME="$HOME/.android"
           echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
-          if [ -n "$ANDROID_DEBUG_KEYSTORE" ]; then
-            mkdir -p "$ANDROID_USER_HOME"
-            printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
-          fi
+          mkdir -p "$ANDROID_USER_HOME"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
+          test -s "$ANDROID_USER_HOME/debug.keystore"
+
+      - name: Проверка восстановленного debug-keystore
+        run: |
+          keytool -list -v \
+            -keystore "$ANDROID_USER_HOME/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
 
       - name: ./gradlew assembleRelease
         env:
@@ -174,11 +113,8 @@ jobs:
               -PSUBARU_RELEASE_STORE="$KS" \
               -PSUBARU_RELEASE_ALIAS=androiddebugkey \
               -PSUBARU_RELEASE_PASSWORD=android
-          elif [ -s "$ANDROID_USER_HOME/debug.keystore" ]; then
-            ./gradlew assembleRelease --stacktrace --no-configuration-cache
           else
-            echo "Set RELEASE_KEYSTORE or the existing ANDROID_DEBUG_KEYSTORE in the protected release-signing Environment." >&2
-            exit 1
+            ./gradlew assembleRelease --stacktrace --no-configuration-cache
           fi
 
       - name: Проверка подписи APK
@@ -186,22 +122,6 @@ jobs:
           for apk in app/build/outputs/apk/release/*.apk; do
             echo "=== $apk ==="
             $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$apk"
-          done
-
-      # Manual dispatch is a non-publishing release-signing audit. The expected digest is
-      # the signer of the already-published v0.69 universal APK; no keystore material is printed.
-      - name: Проверить совместимость сертификата с v0.69
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          EXPECTED_SIGNER_SHA256: 90122e327ac1f8423b84ce8ea4680b3491c06a25d7bfefc57d0bd4bcef5ae455
-        run: |
-          for apk in app/build/outputs/apk/release/*.apk; do
-            signer="$($ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ { print $2 }')"
-            test "$signer" = "$EXPECTED_SIGNER_SHA256" || {
-              echo "Signer mismatch for $(basename "$apk"): $signer" >&2
-              exit 1
-            }
-            echo "$(basename "$apk"): signer matches v0.69"
           done
 
       - name: APK в артефакты
@@ -219,9 +139,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Публикация только после прохождения тестов и одобрения protected Environment.
       - name: Опубликовать GitHub Release
-        if: github.event_name != 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

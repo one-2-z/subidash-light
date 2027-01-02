@@ -43,6 +43,7 @@ The three **FastECU** RAM programs in `app/src/main/assets/ecuflash/` were copie
 from that CarPulse revision. See [CarPulse credits](https://github.com/surtaeff/subaru-ssm-dashboard/blob/v1.0-beta53/README.md),
 [FastECU](https://github.com/miikasyvanen/FastECU),
 [FastECU-kernels](https://github.com/miikasyvanen/FastECU-kernels) and
-[the asset inventory](carpulse-driver.json). The exact upstream build revisions and
-redistribution terms of these binaries were not independently established. Review these separately
-before distribution. No vehicle ROMs or ECUFlash XML definitions are included.
+[the asset inventory](carpulse-driver.json). The project owner has confirmed that permission to
+redistribute these three binaries has been obtained. Their exact upstream build revisions remain
+unverified; the permission confirmation does not establish which source revision produced each
+binary. No vehicle ROMs or ECUFlash XML definitions are included.

@@ -42,14 +42,14 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     private var units: List<IntArray> = emptyList()
     /** How many addresses the last short round asked. */
     private var lastAsked = 0
-    private var plannedAtMs = 0L
+    /** Completion time of the previous successful round; includes work between polls, not just transport latency. */
+    private var lastFilledAtMs = 0L
     private var shortRoundMs = 0.0
     private data class PlanState(
         val next: Int,
         val bonus: Int,
         val askedLast: IntArray,
         val lastAsked: Int,
-        val plannedAtMs: Long,
     )
     /** A planned slice is provisional until a successful transport read fills it. */
     private var pendingPlanState: PlanState? = null
@@ -63,8 +63,7 @@ internal class SlowPoll(private val slice: Int = SLICE) {
     /** The addresses of [read] to ask this round, in [read]'s order. */
     fun plan(read: IntArray): IntArray {
         use(read)
-        pendingPlanState = PlanState(next, bonus, askedLast.copyOf(), lastAsked, plannedAtMs)
-        plannedAtMs = monotonicMs()
+        pendingPlanState = PlanState(next, bonus, askedLast.copyOf(), lastAsked)
         if (units.sumOf { it.size } <= slice || read.any { it !in last }) {
             askedLast = read.copyOf()
             lastAsked = askedLast.size
@@ -102,17 +101,17 @@ internal class SlowPoll(private val slice: Int = SLICE) {
         bonus = previous.bonus
         askedLast = previous.askedLast
         lastAsked = previous.lastAsked
-        plannedAtMs = previous.plannedAtMs
         pendingPlanState = null
     }
 
     /** The bytes for all of [read]: those of [asked] fresh from [got], the others as they last read. */
     fun fill(read: IntArray, asked: IntArray, got: ByteArray, nowMs: Long = monotonicMs()): ByteArray {
-        val elapsed = (nowMs - plannedAtMs).coerceAtLeast(0L)
+        val elapsed = (nowMs - lastFilledAtMs).coerceAtLeast(0L)
         pendingPlanState = null
-        if (asked.size < read.size && elapsed in 1L..30_000L) {
+        if (lastFilledAtMs != 0L && asked.size < read.size && elapsed in 1L..30_000L) {
             shortRoundMs = if (shortRoundMs == 0.0) elapsed.toDouble() else shortRoundMs * 0.8 + elapsed * 0.2
         }
+        lastFilledAtMs = nowMs
         receivedLast = asked.take(got.size).toSet()
         asked.forEachIndexed { i, a ->
             if (i < got.size) {
@@ -139,6 +138,7 @@ internal class SlowPoll(private val slice: Int = SLICE) {
         receivedLast = emptySet()
         askedLast = IntArray(0)
         lastAsked = 0
+        lastFilledAtMs = 0L
     }
 
     /** Rounds it takes the rest of [read] to come round once, about: 1 when it is read whole. */

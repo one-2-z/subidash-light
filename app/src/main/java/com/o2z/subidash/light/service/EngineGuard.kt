@@ -662,9 +662,9 @@ class EngineGuard {
 
     /**
      * What of this ROM's own values moves with the pedal and is asked every round of a cable that takes one address per
-     * request, not in turn with the rest (see SlowPoll): the knock correction, the manifold pressure, the AFR target.
+     * request, not in turn with the rest (see SlowPoll): IAM, knock correction, manifold pressure and AFR target.
      */
-    fun pedalRoles(): List<RrParam> = listOfNotNull(roles["fbkc"], fastMap(roles), roles["afrTarget"]).distinct()
+    fun pedalRoles(): List<RrParam> = listOfNotNull(roles["iam"], roles["fbkc"], fastMap(roles), roles["afrTarget"]).distinct()
 
     /** Min / max of every home card value over the trip (like BtSSM), only while the engine runs. */
     private fun cardValues(e: EcuSnapshot, t: TcuSnapshot?): Map<String, Float?> {

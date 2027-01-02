@@ -104,13 +104,18 @@ class SlowPollTest {
         assertTrue(EcuParams.AF_SENSOR in ask && EcuParams.TIMING in ask)
     }
 
-    @Test fun theRomsOwnPedalValuesComeEveryRound() {
+    @Test fun iamAndTheRomsOwnPedalValuesComeEveryRound() {
         val p = SlowPoll()
+        val iam = 0xFF7F00
         val fbkc = intArrayOf(0xFF8000, 0xFF8001, 0xFF8002, 0xFF8003)
-        val list = read + fbkc
-        p.alsoEvery = fbkc.toSet()
+        val list = read + intArrayOf(iam) + fbkc
+        p.alsoEvery = (fbkc + iam).toSet()
         p.fill(list, list, ByteArray(list.size))
-        repeat(5) { assertTrue(fbkc.all { it in p.plan(list) }) }
+        repeat(5) {
+            val ask = p.plan(list)
+            assertTrue("IAM must be polled every short round", iam in ask)
+            assertTrue(fbkc.all { it in ask })
+        }
     }
 
     @Test fun aLostRoundLeavesNothingOld() {
@@ -193,7 +198,8 @@ class SlowPollTest {
     @Test fun cachedValueHoldTracksTheMeasuredFullTurn() {
         val p = SlowPoll(slice = 1)
         val list = read + IntArray(30) { 0x600 + it * 2 }
-        val firstAt = System.nanoTime() / 1_000_000L
+        // A synthetic clock makes this measure fill-to-fill time, not the duration of plan-to-fill transport.
+        val firstAt = 1_000_000_000_000L
         p.fill(list, list, ByteArray(list.size), nowMs = firstAt)
         val ask = p.plan(list)
         p.fill(list, ask, ByteArray(ask.size), nowMs = firstAt + 2_000L)
